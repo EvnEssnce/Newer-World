@@ -45,6 +45,10 @@ var impact_radius := 0.0
 ## Cosmetic (clients only): a box attack drawn as a conjured beam of this color
 ## along its hitbox (BeamVisual). Alpha 0 (the default) = no beam.
 var beam_color := Color(0.0, 0.0, 0.0, 0.0)
+## Cosmetic (clients only): a radial attack draws a ring of this color growing
+## out to hitbox_range as its first hit window starts (Sapping Pulse;
+## Player._pulse_ring). Alpha 0 (the default) = no ring.
+var pulse_color := Color(0.0, 0.0, 0.0, 0.0)
 ## An aimed beam (aimed_beam key; on by default for a box with beam_color): its
 ## hitbox isn't the level box along the facing but a line from the beam origin
 ## (AimRay.beam_origin: where a projectile is released) toward the crosshair's
@@ -244,6 +248,7 @@ func load_from(file: String, section: String, tps: float) -> void:
 	max_targets = Tuning.get_optional(file, section, "max_targets", 0)
 	impact_radius = Tuning.get_optional(file, section, "impact_radius", 0.0)
 	beam_color = Tuning.get_optional(file, section, "beam_color", Color(0.0, 0.0, 0.0, 0.0))
+	pulse_color = Tuning.get_optional(file, section, "pulse_color", Color(0.0, 0.0, 0.0, 0.0))
 	aimed_beam = shape == SHAPE_BOX and Tuning.get_optional(file, section, "aimed_beam",
 			beam_color.a > 0.0)
 	aimed_cone = (shape == SHAPE_RADIAL and hitbox_arc > 0.0

@@ -69,6 +69,10 @@ var marked_bonus := 0.0
 var mark_attacks := "melee"
 ## A mark: the fraction of the hit that uses it that heals the applier (Sapped).
 var mark_heal := 0.0
+## Cosmetic (clients only): while the owner carries it, a ring of this color
+## turns around its body, and pops when the status ends early (used up or
+## cleansed; StatusMarker). Alpha 0 (the default) = none.
+var marker_color := Color(0.0, 0.0, 0.0, 0.0)
 ## Per stack: fraction more damage the owner takes from whoever applied it
 ## (Hunter's Mark).
 var damage_taken_from_source := 0.0
@@ -186,6 +190,7 @@ static func from_tuning(file: String, status_id: String, tps: float) -> StatusDe
 	s.marked_bonus = Tuning.get_optional(file, section, "marked_bonus", 0.0)
 	s.mark_attacks = Tuning.get_optional(file, section, "mark_attacks", "melee")
 	s.mark_heal = Tuning.get_optional(file, section, "mark_heal", 0.0)
+	s.marker_color = Tuning.get_optional(file, section, "marker_color", Color(0.0, 0.0, 0.0, 0.0))
 	s.blind = clampf(Tuning.get_optional(file, section, "blind", 0.0), 0.0, 1.0)
 	s.roll_zone = Tuning.get_optional(file, section, "roll_zone", "")
 	s.veils = Tuning.get_optional(file, section, "veils", false)

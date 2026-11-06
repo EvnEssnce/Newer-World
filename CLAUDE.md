@@ -191,6 +191,9 @@ game/
   status/status_effects.gd   One owner's statuses: apply/stack/refresh, tick, queries,
                              cleanse, on-hit (Bloodlust), immunities, taunt source.
                              Pure logic, unit tested.
+  status/status_marker.gd    StatusMarker: client ring around a body carrying a status with
+                             `marker_color` (Sapped), popping when it ends early. Attacks'
+                             `pulse_color` draws a ground ring (`Player._pulse_ring`).
 ui/                  connect_menu (client start screens: address, login/create account,
                      character list, create character with a class picker; pages built
                      in code), crosshair (screen-centre ticks + dot,

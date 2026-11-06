@@ -90,6 +90,12 @@ var _hit_flash_until := 0
 ## The local player's damage on it (the dummy's readout; params.reset_ticks > 0).
 var _meter: DamageMeter
 var _meter_text := ""
+## A mark's ring around the body (StatusMarker; Sapped), from the snapshot statuses.
+var _marker: StatusMarker
+## The ring's height and radius as fractions of the look's label height (m).
+const MARKER_HEIGHT_FRACTION := 0.5
+const MARKER_RADIUS_FRACTION := 0.3
+const MARKER_MIN_RADIUS := 0.65
 
 @onready var _model: Node3D = $Model
 @onready var _body_pivot: Node3D = $Model/BodyPivot
@@ -125,6 +131,11 @@ func _ready() -> void:
 	_look.build()
 	_material.albedo_color = _look.base_color()
 	_name_label.position.y = _look.label_height()
+	# A mark's ring (Sapped) around the body's middle, sized to the look.
+	_marker = StatusMarker.new()
+	add_child(_marker)
+	_marker.setup(_look.label_height() * MARKER_HEIGHT_FRACTION,
+			maxf(MARKER_MIN_RADIUS, _look.label_height() * MARKER_RADIUS_FRACTION))
 	_hitbox_material = StandardMaterial3D.new()
 	_hitbox_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_hitbox_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -370,7 +381,10 @@ func show_hit(damage: float, result: int) -> void:
 ## Client: the statuses from the latest snapshot (StatusEffects.to_packed()),
 ## shown as a line under its health.
 func set_statuses(data: PackedInt32Array) -> void:
-	var text := StatusEffects.from_packed(data).summary(status_defs)
+	var drawn := StatusEffects.from_packed(data)
+	if _marker:
+		_marker.show_for(drawn, status_defs)
+	var text := drawn.summary(status_defs)
 	if text == _status_text:
 		return
 	_status_text = text

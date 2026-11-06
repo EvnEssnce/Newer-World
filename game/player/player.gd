@@ -271,6 +271,16 @@ var _beam: BeamVisual
 var _hammer_pivot: Node3D
 ## Upheaval's impact puff was shown for the current use (_upheaval_puff).
 var _upheaval_puffed := false
+## A pulse_color attack's ring was shown for the current use (_pulse_ring).
+var _pulse_shown := false
+## Seconds a pulse ring takes to reach the attack's range, and its band (m).
+const PULSE_RING_TIME := 0.4
+const PULSE_RING_BAND := 1.2
+## A mark's ring around the body (StatusMarker; Sapped): height over the
+## feet and radius (m).
+var _marker: StatusMarker
+const MARKER_HEIGHT := 1.2
+const MARKER_RADIUS := 0.75
 
 @onready var _model: Node3D = $Model
 @onready var _roll_pivot: Node3D = $Model/RollPivot
@@ -310,6 +320,9 @@ func _ready() -> void:
 	_build_ranger_models()
 	_beam = BeamVisual.new()
 	_model.add_child(_beam)
+	_marker = StatusMarker.new()
+	add_child(_marker)
+	_marker.setup(MARKER_HEIGHT, MARKER_RADIUS)
 	var accounts := get_node_or_null("/root/Main/Accounts") as AccountService
 	if accounts:
 		accounts.name_changed.connect(_on_name_changed)
@@ -898,6 +911,9 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	var line := _beam_line(view, attack, yaw)
 	_show_hitbox(attack, attack_tick, line)
 	_beam.update(attack, attack_tick, line[0], line[1], line[2])
+	_pulse_ring(attack, attack_tick)
+	if _marker:
+		_marker.show_for(view.statuses, params.statuses)
 	_show_phoenix(view, attack, attack_tick)
 
 	# Hyper armor, from the drawn attack timeline (predicted or interpolated).
@@ -1538,6 +1554,27 @@ func _show_phoenix(view: PlayerState, attack: AttackParams, attack_tick: float) 
 		height *= 1.0 + 0.08 * sin(Time.get_ticks_msec() / 70.0)
 		_rebirth_mesh.height = height
 		_rebirth_fire.position = Vector3(0.0, height / 2.0, 0.0)
+
+
+## A radial attack with pulse_color (client, cosmetic: Sapping Pulse): a ring
+## out to its range as its first hit window starts, once per use (the server
+## decides the hits).
+func _pulse_ring(attack: AttackParams, tick: float) -> void:
+	if attack == null or attack.pulse_color.a <= 0.0 or tick < attack.windup_ticks:
+		_pulse_shown = false
+		return
+	if _pulse_shown or tick > attack.recovery_start_tick():
+		return
+	_pulse_shown = true
+	for i in 2:  # a bright ring and a fainter echo just behind it
+		var ring := ShockRingVisual.new()
+		ring.top_level = true
+		add_child(ring)
+		var color := attack.pulse_color if i == 0 else attack.pulse_color.darkened(0.35)
+		ring.setup(global_position, attack.hitbox_range / PULSE_RING_TIME, attack.hitbox_range,
+				PULSE_RING_BAND, color, 0.08 * i)
+	if LaunchArgs.has_flag("verbose"):
+		print("[client] %d pulse goes off (frame %d)" % [peer_id, Time.get_ticks_msec() / 250])
 
 
 ## Rebirth burst (client, cosmetic): a fire ring out to [rebirth] burst_radius

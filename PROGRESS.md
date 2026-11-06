@@ -278,27 +278,19 @@ full_points` on to compare). Also: the keybinds list
 **Session 60:** the K Wings tab's class bonus line (turn on `full_points` and play a
 level 21+ character, or trust the feed line); Mending Beam healing you while it heals an
 ally, Renewal Pulse healing you from outside; Sapping Pulse, then a light or heavy on a
-sapped Husk: a bigger number and a green heal (the smoke bots never followed up in
-time, so this path is untested).
+sapped Husk: a bigger number and a green heal (a session 70 screenshot run saw one
+mark heal on the server, `mark_heals=1`; not yet checked by hand).
 
-**Session 68 (playtest feedback):** Plumage Flash blinding a Ranger hovering on
-Updraft when you look up at them (and still hitting on the ground when you look ahead);
-Juggernaut 1200 / Ranger and Mage 900 health feel right (`[class] base_health` in the
-class files); every Ranger, Assassin and Mage projectile ability tells apart from the
-others by color (`data/projectiles.cfg`, "One color per ability"; Recall's knives keep
-the knife color).
+**Session 68 (playtest feedback):** the rest was confirmed in session 70; still open:
+Plumage Flash blinding a Ranger hovering on Updraft when you look up at them (and still
+hitting on the ground when you look ahead).
 
-**Session 69 (feedback list):** after 10 s with no damage dealt or taken you heal 1% of
-max health a second (watch the health number climb; it stops the moment you hit or are
-hit); a Rebirth hurts what stands within 3 m as you rise (an orange ring; a Husk loses
-20% of its max health); F3 draws a red sphere at each projectile's hit size (small next
-to some glows: firebolt 0.25 m); the Forge panel's tabs (Pinned / Refining /
-Weaponforging / Armorcraft), Pin buttons and the pinned list on the HUD's right (have /
-need, green or red; hidden while the Forge is open; pins kept between runs in
-`user://pinned_recipes.cfg`); after a weapon or armor craft, a window with each piece's
-stats, OK (next / back to the Forge) or Discard (two clicks); the P panel's "Class
-passive" line and gathering that resource 15% faster; "N unspent points (K): Spear 2,
-Wings 1" under the XP line; Ashvale's 9 new nodes feeling like enough (31, was 22).
+**Session 70 (Sapping Pulse visuals):** casting it draws a sap-green ring on the
+ground out to its 4 m reach; a sapped enemy (or player) has a green ring of segments
+turning around its middle while the mark lasts, which pops outward when your light or
+heavy uses it up (and simply vanishes when the 6 s run out). Whether it reads well in
+a fight; the colours are `pulse_color` in `weapon_gauntlet.cfg` and `marker_color` in
+`status_effects.cfg [status_sapped]`.
 
 **Never reported in a playtest** (spot-check when convenient; most need `-NoBot` or a
 capstone learned in K): the War Hammer's Breaker capstone breaking a real guard;
@@ -590,6 +582,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 67 | 2026-11-06 | Developer confirmed by hand: progression (XP feed lines, XP bar, a level-up point in K, level kept on rejoin; build order 4.4 done) and the session 65 Ashvale fixes (smooth Forge batch bar, choppable pines stand out). Docs only |
 | 68 | 2026-11-06 | Feedback from the 3-player playtest (~26 min; 2–3 corrections per player: fine, nothing changed). **Plumage Flash** follows the crosshair up and down (`aimed_cone`: `MeleeHitbox.cone_hits` along `World._beam_of`'s line; was a level cone 2.2 m tall, so an Updrafting Ranger was out of reach). **Class base health** (`[class] base_health`, `Player.base_max_health`; clients take the max from snapshots): Juggernaut 1200, Ranger and Mage 900, others 1000; the smoke test tunes every class to 150. **Projectile colors per ability**: `like="<kind>"` in projectiles.cfg (a kind that copies another, changing only what it lists); 11 new colored copies for abilities that shared their weapon's projectile, 6 near-identical kinds recolored. 923 tests (7 new: the aimed cone, projectile kinds against the data); smoke default, `-Party`, `-Class ranger` ×2 and `-Class assassin` ×2 pass (one Assassin run failed loot: no Husk died in time; one Ranger run had 1 correction at seq 7, a 2 cm join-time mismatch, not seen again). Needs the hand checks in §4 |
 | 69 | 2026-11-06 | The developer's follow-up feedback list. **Health regen** out of combat (`HealthRegen`, `data/combat.cfg [health_regen]`: 1% max health/s after 10 s with no damage dealt or taken, `PlayerState.combat_ticks`; × `health_regen_pct` gear and statuses' `health_regen`; server only). **Rebirth burst** (`World._rebirth_burst`, `ember.cfg [rebirth] burst_*`: 20% of each hostile's max health within 3 m as you rise; an orange ring on clients). **F3 projectile spheres** (`ProjectileVisual._hit_sphere`, the kind's `hit_radius`). **Forge panel**: tabs per recipe skill plus Pinned, Pin buttons (`RecipePins`, up to 6, `user://pinned_recipes.cfg`), a pinned list on the HUD (`PinnedRecipesHud`: have/need), and a result window after a gear craft (`CraftResultDialog`, `_receive_crafted_gear`: stats, OK or Discard). **Class gathering passives** (`[gathering]` in the class files, `ClassDef.gather_*`, `World._gather_time_multiplier`/`_gather_bonus_yield`: ore for Fighter/Juggernaut/Assassin, wood for Ranger/Mage/Paladin; 15% faster, +10% bonus chance; shown in P). **Unspent points** line under the XP line (`CharacterBuild.unspent_points`, `Hud.points_text`). **Ashvale** 22 → 31 gather nodes (+41%). Dropping/trading items and recall to town noted under Later. 937 tests (14 new: regen, unspent points, gathering passives, pins, Forge tabs); smoke default and `-Party` pass (`rebirth_bursts=2`, hits 4/3; `regen_healed=0`: the bots never rest 10 s). Screenshot runs show ~25 corrections (gather-lock timing on a lone windowed bot); the committed code shows the same (26), so it isn't from this session and smoke runs stay at 0. Needs the hand checks in §4 |
+| 70 | 2026-11-06 | Developer confirmed every session 68 and 69 hand check except Plumage Flash. **Sapping Pulse visuals** (developer: no sign it went off or that a target is sapped): attack key `pulse_color` (cosmetic, a radial attack's ground ring out to its range as its first hit window starts, `Player._pulse_ring`, two `ShockRingVisual`s) and status key `marker_color` (cosmetic, `StatusMarker` in `game/status/`: a turning ring of glowing segments around a player's or enemy's middle while it carries the status, popping outward when it ends with time left, i.e. used up or cleansed; fed from `Player._show` and `Enemy.set_statuses`); Sapping Pulse and Sapped use sap green. Any attack or mark can use them now (Marked doesn't yet). 939 tests (2 new: `StatusMarker.marked_index`/`ended_early`); smoke `-Class mage` passes, 0 corrections; checked in screenshot runs with a second hidden headless bot (a lone bot never fights; the second bot needs `--account`/`--character`: a random "Bot…" name can hit the name filter). Needs the hand check in §4 |
 
 ---
 
