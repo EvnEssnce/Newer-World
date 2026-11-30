@@ -65,6 +65,9 @@ game/
                      (incl. placeholder wings, the Rebirth fire and the Juggernaut
                      weapons, built in code: `_build_halberd_greataxe`,
                      `_build_hammer_model`/`_show_hammer`).
+  player/character_model.gd  CharacterModel: the rigged body (client; see "Player model").
+  player/player_animation.gd PlayerAnimation: which clip and where in it, from the drawn
+                             state (data/animations.cfg). Pure, unit tested.
   player/player_movement.gd  Shared deterministic sim step: PlayerState + physics.
   player/player_state.gd     Stamina, dodge, attacks, abilities, cooldowns, weapon swap,
                              stagger, death, facing, Wing abilities, Ember, Rebirth.
@@ -238,10 +241,15 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      name_filter (words names can't contain),
                      world (which map the server runs),
                      saving (periodic and after-change save delays), progression
-                     (character/mastery level caps and XP curves, tree points per level) (.cfg).
+                     (character/mastery level caps and XP curves, tree points per level),
+                     animations (locomotion speeds, clip markers) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
-assets/              CC0 art packs go here (Kenney, Quaternius, Mixamo).
+assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_bot/y_bot.fbx
+                     (Mixamo's Y Bot, a placeholder: names, art and UI must be original),
+                     animations/mixamo/<clip>.fbx (idle, walk, run, roll, attack_light,
+                     attack_heavy, block, stagger, death).
+                     Exported (imported resources, `all_resources`); not in CodeVersion.
 addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and Linux x86_64
                      and macOS (universal) binaries (`gdsqlite.gdextension` lists them). Other
                      platforms: copy their binaries from the release's addons.zip.
@@ -589,6 +597,37 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the count; at most 8 per thrower, 10 s; missed knives just drop). Recall
   (`recalls="embedded_knife"`) strikes each target once for its damage × that target's
   knives, then cosmetic `knife_recall` projectiles (`hits=false`) fly back.
+
+## Player model (session 72)
+
+- **Drawing only.** The capsule collision, `PlayerState`, `PlayerMovement` and
+  snapshots don't know about the model; the server never builds it (`Player._ready`
+  returns first). `CharacterModel` (under `RollPivot`, origin at the feet) instances
+  the Y Bot, swaps its AnimationPlayer's libraries for one shared library built once
+  from the clip FBXs (`CharacterModel.library()`: each file's `mixamo_com` take; the
+  one-shot clips' hips pinned horizontally, `_pin_hips`, since Mixamo's attacks step
+  2.6 m and its death falls 1.2 m back) and runs it in manual callback mode.
+- **Which clip:** `Player._animate_body` → `PlayerAnimation.pick` from the drawn state
+  (predicted for the local player, interpolated for others; ground speed from velocity
+  or the two snapshots), in this order: death (seeked; a Rebirth plays it backwards as
+  the body rises) > roll (seeked over `[roll] start..end` by dodge progress) > stagger
+  or forced movement > light/heavy attack (abilities and Wings use the heavy) > block >
+  idle/walk/run by speed (play rate = speed / the clip's own foot speed). **Attacks are
+  seeked:** windup → clip 0..`hit_start`, the hit windows (or the projectile/zone tick)
+  → `hit_start..hit_end`, recovery → the rest (`PlayerAnimation.attack_time`), so
+  retuning an attack keeps the swing on its hit window.
+- **Weapons:** every code-built weapon/shield under `RollPivot` is moved onto a hand
+  follower (x < 0 → left hand, else right; `Player._attach_to_body`) that each frame
+  sits at the hand bone's position minus a grip point (`RIGHT_GRIP`, `LEFT_GRIP`), so
+  the old swing/raise poses still apply on top. The wings hang on a
+  `CharacterModel.mount("mixamorig_Spine2")` frame. The body material (tint, i-frame
+  white, hit flash, veil fade, dead grey) is mirrored on the joints' darker material.
+- **Preload:** `World` calls `CharacterModel.preload_assets()` before `_client_ready`:
+  loading the FBXs at the first spawn stalled the client long enough to cost a
+  prediction correction.
+- **Another character:** any Mixamo auto-rigged model works as is (`MODEL_PATH`); a
+  model with another rig needs Godot's BoneMap / SkeletonProfileHumanoid retarget on
+  import (not set up).
 
 ## Zones and summons (AREA, SUMMON)
 
@@ -1481,7 +1520,10 @@ use the smoke test instead.
 
 - `export_presets.cfg` has a "Windows Desktop" preset (one exe with the pack embedded,
   `include_filter="data/*, code_version.txt"`: `data/*.cfg` aren't Godot resources;
-  tests/tools/design excluded). `tools\export_client.ps1` writes `code_version.txt`
+  tests/tools/design excluded; `export_filter="all_resources"` takes the imported
+  `assets/` FBX files, so the model and clips ship). `assets/` is outside the
+  CodeVersion hash (like data/): a changed model or clip doesn't refuse friends'
+  builds, which is fine while it's drawing only. `tools\export_client.ps1` writes `code_version.txt`
   (see "Code version check"), exports to `build\export\` and zips it; it
   needs Godot's export templates (installed from the editor). The zip holds the exe
   and the godot-sqlite DLL exported beside it (session 55: the exe ran as a headless

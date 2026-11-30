@@ -420,6 +420,9 @@ func _ready() -> void:
 			_mastery_panel.toggle()
 			if LaunchArgs.get_value("mastery-panel") == "wings":
 				_mastery_panel.show_wings()
+		# Load the player model and its clips now, not as the first player spawns
+		# (a long frame there cost a prediction correction).
+		CharacterModel.preload_assets()
 		_client_ready.rpc_id(1)
 
 

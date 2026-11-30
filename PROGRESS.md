@@ -222,6 +222,11 @@ tested and playtested). Each sub-item is roughly one session with one testable g
 6. **Art pass basics:** a CC0 character with Mixamo idle/run/roll/attack animations in
    place of the capsule (the developer downloads the packs; Mixamo needs an Adobe
    login). Then the Milestone 6 playtest with real people.
+   **Started (session 72, branch `claude/mixamo-character-0d8df1`, not on main):**
+   Mixamo's Y Bot (a placeholder: original art later) with 9 Mixamo clips replaces the
+   player capsule; drawing only (CLAUDE.md "Player model"). Waits for the developer's
+   hand playtest before main. Next: per-weapon clips (bow, staff, two-handers, dual
+   wield), attacking while moving (an upper-body blend), enemies, then original art.
 
 **Network headroom.** **Done (session 63): interest management**: each client's
 snapshots carry only the players and enemies within 60 m of it (kept to 70 m), plus
@@ -291,6 +296,16 @@ turning around its middle while the mark lasts, which pops outward when your lig
 heavy uses it up (and simply vanishes when the 6 s run out). Whether it reads well in
 a fight; the colours are `pulse_color` in `weapon_gauntlet.cfg` and `marker_color` in
 `status_effects.cfg [status_sapped]`.
+
+**Session 72 (rigged player model, branch `claude/mixamo-character-0d8df1`):** run
+`run_local_test.ps1` from that worktree. Check for every class you play: idle, walk and
+run match the ground speed (no foot sliding: `data/animations.cfg [locomotion]`); the
+roll; light and heavy swings land on their hit (`[attack_light]`/`[attack_heavy]`
+markers); block; stagger and knockback; death and a Rebirth rising; weapons sit in the
+hands (both hands for shields and dual weapons); i-frame white, hit flash, the veiled
+fade, the wings on the back. Abilities and Wing abilities all play the heavy swing for
+now. The HUD's corrections must stay 0 on localhost (a load stall at the first spawn
+cost one before the preload). If approved, merge into main.
 
 **Never reported in a playtest** (spot-check when convenient; most need `-NoBot` or a
 capstone learned in K): the War Hammer's Breaker capstone breaking a real guard;
@@ -583,6 +598,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 68 | 2026-11-06 | Feedback from the 3-player playtest (~26 min; 2–3 corrections per player: fine, nothing changed). **Plumage Flash** follows the crosshair up and down (`aimed_cone`: `MeleeHitbox.cone_hits` along `World._beam_of`'s line; was a level cone 2.2 m tall, so an Updrafting Ranger was out of reach). **Class base health** (`[class] base_health`, `Player.base_max_health`; clients take the max from snapshots): Juggernaut 1200, Ranger and Mage 900, others 1000; the smoke test tunes every class to 150. **Projectile colors per ability**: `like="<kind>"` in projectiles.cfg (a kind that copies another, changing only what it lists); 11 new colored copies for abilities that shared their weapon's projectile, 6 near-identical kinds recolored. 923 tests (7 new: the aimed cone, projectile kinds against the data); smoke default, `-Party`, `-Class ranger` ×2 and `-Class assassin` ×2 pass (one Assassin run failed loot: no Husk died in time; one Ranger run had 1 correction at seq 7, a 2 cm join-time mismatch, not seen again). Needs the hand checks in §4 |
 | 69 | 2026-11-06 | The developer's follow-up feedback list. **Health regen** out of combat (`HealthRegen`, `data/combat.cfg [health_regen]`: 1% max health/s after 10 s with no damage dealt or taken, `PlayerState.combat_ticks`; × `health_regen_pct` gear and statuses' `health_regen`; server only). **Rebirth burst** (`World._rebirth_burst`, `ember.cfg [rebirth] burst_*`: 20% of each hostile's max health within 3 m as you rise; an orange ring on clients). **F3 projectile spheres** (`ProjectileVisual._hit_sphere`, the kind's `hit_radius`). **Forge panel**: tabs per recipe skill plus Pinned, Pin buttons (`RecipePins`, up to 6, `user://pinned_recipes.cfg`), a pinned list on the HUD (`PinnedRecipesHud`: have/need), and a result window after a gear craft (`CraftResultDialog`, `_receive_crafted_gear`: stats, OK or Discard). **Class gathering passives** (`[gathering]` in the class files, `ClassDef.gather_*`, `World._gather_time_multiplier`/`_gather_bonus_yield`: ore for Fighter/Juggernaut/Assassin, wood for Ranger/Mage/Paladin; 15% faster, +10% bonus chance; shown in P). **Unspent points** line under the XP line (`CharacterBuild.unspent_points`, `Hud.points_text`). **Ashvale** 22 → 31 gather nodes (+41%). Dropping/trading items and recall to town noted under Later. 937 tests (14 new: regen, unspent points, gathering passives, pins, Forge tabs); smoke default and `-Party` pass (`rebirth_bursts=2`, hits 4/3; `regen_healed=0`: the bots never rest 10 s). Screenshot runs show ~25 corrections (gather-lock timing on a lone windowed bot); the committed code shows the same (26), so it isn't from this session and smoke runs stay at 0. Needs the hand checks in §4 |
 | 70 | 2026-11-06 | Developer confirmed every session 68 and 69 hand check except Plumage Flash. **Sapping Pulse visuals** (developer: no sign it went off or that a target is sapped): attack key `pulse_color` (cosmetic, a radial attack's ground ring out to its range as its first hit window starts, `Player._pulse_ring`, two `ShockRingVisual`s) and status key `marker_color` (cosmetic, `StatusMarker` in `game/status/`: a turning ring of glowing segments around a player's or enemy's middle while it carries the status, popping outward when it ends with time left, i.e. used up or cleansed; fed from `Player._show` and `Enemy.set_statuses`); Sapping Pulse and Sapped use sap green. Any attack or mark can use them now (Marked doesn't yet). 939 tests (2 new: `StatusMarker.marked_index`/`ended_early`); smoke `-Class mage` passes, 0 corrections; checked in screenshot runs with a second hidden headless bot (a lone bot never fights; the second bot needs `--account`/`--character`: a random "Bot…" name can hit the name filter). Needs the hand check in §4 |
+| 72 | 2026-11-30 | Build order 6 started, on branch `claude/mixamo-character-0d8df1` (session 71, procedural trees and rocks, ran in parallel on main). **Rigged player:** Mixamo's Y Bot and 9 clips (idle, walk, run, roll, light/heavy attack, block, stagger, death; the developer approved the list and each download) in `assets/`; `CharacterModel` (one shared `AnimationLibrary` from the clips, one-shot clips' hips pinned, manual playback, hand positions, a spine mount for the wings) and `PlayerAnimation` (pure: the clip and time from the drawn state; attacks seeked so windup/hit windows/recovery land on the clip's swing; roll by dodge progress; death played backwards for a Rebirth) with `data/animations.cfg` (markers measured from hand speed, hips height and planted-foot speed). Capsule mesh and nose removed (collision unchanged); code-built weapons follow the hand bones; body tint, flashes and fades mirrored on the joints. A first-spawn load stall cost a prediction correction: the client now preloads the model before `_client_ready`. Export takes `assets/` (`all_resources`), and CodeVersion skips it. 957 tests (18 new); smoke default and `-Party` pass, 0 corrections; screenshot duels (a second hidden bot) show the model for all six classes. Needs the hand playtest in §4 |
 
 ---
 

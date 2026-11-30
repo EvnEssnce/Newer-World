@@ -57,10 +57,10 @@ const INVULNERABLE_COLOR := Color(0.95, 0.95, 1.0)
 const HIT_COLOR := Color(1.0, 0.15, 0.1)
 const DEAD_COLOR := Color(0.35, 0.35, 0.38)
 const HIT_FLASH_MS := 150
+## How much darker the body's joints are than its colour (0..1).
+const JOINT_DARKEN := 0.45
 ## Nameplate colour of party members (others' are white).
 const PARTY_NAME_COLOR := Color(0.45, 0.9, 1.0)
-## Body tilt (radians, backward) while staggered.
-const STAGGER_TILT := 0.4
 ## Shield pivot position/yaw at the left side, and raised in front while blocking.
 const SHIELD_REST := Vector3(-0.5, 0.0, 0.0)
 const SHIELD_REST_YAW := PI / 2.0
@@ -282,6 +282,23 @@ var _marker: StatusMarker
 const MARKER_HEIGHT := 1.2
 const MARKER_RADIUS := 0.75
 
+## The rigged body (client) and what follows its hands: carried weapons keep
+## their code-made poses and swings (on the roll pivot's axes), moved so the
+## sword's grip sits in the right hand and the shield's in the left
+## (CharacterModel.hand_position); the other weapons keep their places
+## relative to those two.
+const RIGHT_GRIP := Vector3(0.45, 0.25, -0.1)  # the sword pivot's scene position
+const LEFT_GRIP := SHIELD_REST
+var _character: CharacterModel
+var _joint_material: StandardMaterial3D
+var _right_hand: Node3D
+var _left_hand: Node3D
+## When the drawn death / stagger began (ms; client): their clips play from it.
+var _dead_since := 0
+var _stagger_since := 0
+var _drawn_dead := false
+var _drawn_staggered := false
+
 @onready var _model: Node3D = $Model
 @onready var _roll_pivot: Node3D = $Model/RollPivot
 @onready var _sword_pivot: Node3D = $Model/RollPivot/SwordPivot
@@ -306,7 +323,11 @@ func _ready() -> void:
 	_base_color = LOCAL_COLOR if is_local else REMOTE_COLOR
 	_material = StandardMaterial3D.new()
 	_material.albedo_color = _base_color
-	($Model/RollPivot/Body as MeshInstance3D).material_override = _material
+	_joint_material = StandardMaterial3D.new()
+	_character = CharacterModel.new()
+	_character.position = Vector3.DOWN * BODY_HEIGHT / 2.0  # feet on the ground
+	_roll_pivot.add_child(_character)
+	_character.set_materials(_material, _joint_material)
 	_hitbox_material = StandardMaterial3D.new()
 	_hitbox_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_hitbox_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -318,6 +339,7 @@ func _ready() -> void:
 	_build_hammer_model()
 	_build_assassin_models()
 	_build_ranger_models()
+	_attach_to_body()
 	_beam = BeamVisual.new()
 	_model.add_child(_beam)
 	_marker = StatusMarker.new()
@@ -331,12 +353,32 @@ func _ready() -> void:
 		_setup_camera()
 
 
+## Client, after the weapon models are built: every carried weapon follows a
+## hand (left of the body's centre line = the left hand: shield, bow, the left
+## axe/talon/knife/stave), and the wings ride the upper back.
+func _attach_to_body() -> void:
+	_right_hand = Node3D.new()
+	_left_hand = Node3D.new()
+	for pivot in _roll_pivot.get_children():
+		if pivot == _character or not pivot is Node3D or pivot in _wing_pivots:
+			continue
+		pivot.reparent(_left_hand if (pivot as Node3D).position.x < 0.0 else _right_hand, false)
+	_roll_pivot.add_child(_right_hand)
+	_roll_pivot.add_child(_left_hand)
+	var back := _character.mount(CharacterModel.UPPER_SPINE)
+	for wing in _wing_pivots:
+		wing.reparent(back, false)
+		# The mount's space is the model's (origin at the feet), not the roll pivot's.
+		wing.position.y += BODY_HEIGHT / 2.0
+
+
 func _process(delta: float) -> void:
 	if is_local:
 		if _smoothing:
 			_draw_offset = _smoothing.step(delta)
 			_camera_pivot.position = Vector3(0.0, _camera_pivot_height, 0.0) + _draw_offset
-		_show(state, state.yaw, state.dodge_progress(params), state.attack_tick)
+		_show(state, state.yaw, state.dodge_progress(params), state.attack_tick,
+				Vector2(velocity.x, velocity.z).length())
 
 
 func _simulate(move: Vector2, buttons: int, aim_yaw: float, aim_pitch: float, delta: float) -> void:
@@ -770,9 +812,12 @@ func interpolate(render_time: float) -> void:
 	var yaw := from_state.yaw
 	var dodge_progress := from_state.dodge_progress(params)
 	var attack_tick := float(from_state.attack_tick)
+	var ground_speed := 0.0
 	if _snapshots.size() >= 2 and render_time > from[0]:
 		var to: Array = _snapshots[1]
 		var to_state: PlayerState = to[2]
+		var step: Vector3 = to[1] - from[1]
+		ground_speed = Vector2(step.x, step.z).length() / maxf(to[0] - from[0], 0.001)
 		var weight: float = (render_time - from[0]) / (to[0] - from[0])
 		new_pos = from[1].lerp(to[1], weight)
 		var teleport_ago := to_state.ticks_since_teleport(from_state, params)
@@ -790,7 +835,7 @@ func interpolate(render_time: float) -> void:
 	global_position = new_pos
 	view_state = from_state
 	_set_status_text(from_state.statuses.summary(params.statuses))
-	_show(from_state, yaw, dodge_progress, attack_tick)
+	_show(from_state, yaw, dodge_progress, attack_tick, ground_speed)
 
 
 # --- Client feedback ---
@@ -844,12 +889,14 @@ func set_axe_thrown(thrown: bool) -> void:
 	_axe_thrown = thrown
 
 
-## Applies facing, roll, stagger/death pose, weapon model and swing, hitbox and
-## color. Client only, placeholder animation. view supplies the discrete state
-## (attack type, ability, weapon, dead, staggered, i-frames, parry); yaw,
-## dodge_progress and attack_tick may be interpolated, and attack_tick is -1
-## when not attacking.
-func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: float) -> void:
+## Applies facing, the body's animation (PlayerAnimation: idle/walk/run, roll,
+## attack, block, stagger, death), weapon model and swing, hitbox and color.
+## Client only. view supplies the discrete state (attack type, ability, weapon,
+## dead, staggered, i-frames, parry); yaw, dodge_progress and attack_tick may
+## be interpolated, and attack_tick is -1 when not attacking; ground_speed is
+## the drawn horizontal speed (m/s).
+func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: float,
+		ground_speed: float) -> void:
 	var attack := view.attack_params(params) if attack_tick >= 0.0 else null
 	var ability := attack as AbilityParams
 	var ability_id := ability.id if ability else ""
@@ -860,19 +907,9 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	var lift := ability.leap_lift(attack_tick) if ability else 0.0
 	_model.rotation.y = yaw + spin
 	_model.position = _draw_offset + Vector3.UP * lift
-	if view.dead:
-		# Face down on the ground; a Rebirth stands the body back up at the end.
-		var rise := _rebirth_rise(view)
-		_roll_pivot.rotation.x = -PI / 2.0 * (1.0 - rise)
-		_roll_pivot.position.y = lerpf(BODY_RADIUS, BODY_HEIGHT / 2.0, rise)
-	else:
-		_roll_pivot.position.y = BODY_HEIGHT / 2.0
-		if dodge_progress >= 0.0:
-			_roll_pivot.rotation.x = -TAU * dodge_progress  # a full forward somersault
-		elif view.is_staggered() or view.is_forced():
-			_roll_pivot.rotation.x = STAGGER_TILT
-		else:
-			_roll_pivot.rotation.x = 0.0
+	_roll_pivot.position.y = BODY_HEIGHT / 2.0
+	_roll_pivot.rotation.x = 0.0
+	_animate_body(view, attack, attack_tick, dodge_progress, ground_speed)
 	_show_crouch(_tripwire_crouch(attack, ability_id, attack_tick)
 			if not view.dead and dodge_progress < 0.0 else 0.0)
 
@@ -941,7 +978,36 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_material.transparency = (BaseMaterial3D.TRANSPARENCY_ALPHA if veiled
 			else BaseMaterial3D.TRANSPARENCY_DISABLED)
 	_material.albedo_color.a = VEILED_ALPHA if veiled else 1.0
+	# The joints: the same colour, darker (flashes and the fade included).
+	_joint_material.albedo_color = Color(_material.albedo_color.darkened(JOINT_DARKEN),
+			_material.albedo_color.a)
+	_joint_material.transparency = _material.transparency
+	_joint_material.metallic = _material.metallic
+	_joint_material.roughness = _material.roughness
 	_name_label.visible = not is_local and not veiled
+
+
+## The rigged body's clip for this frame (PlayerAnimation) and the hands'
+## followers. Weapons are hidden while dead (the body lies, they'd stand).
+func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
+		dodge_progress: float, ground_speed: float) -> void:
+	var now := Time.get_ticks_msec()
+	if view.dead and not _drawn_dead:
+		_dead_since = now
+	_drawn_dead = view.dead
+	var staggered := view.is_staggered() or view.is_forced()
+	if staggered and not _drawn_staggered:
+		_stagger_since = now
+	_drawn_staggered = staggered
+	var timing := PlayerAnimation.tuned()
+	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_speed,
+			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
+			timing)
+	_character.show_pick(pick, timing.blend)
+	_right_hand.position = _character.hand_position(true) - RIGHT_GRIP
+	_left_hand.position = _character.hand_position(false) - LEFT_GRIP
+	_right_hand.visible = not view.dead
+	_left_hand.visible = not view.dead
 
 
 ## Where a beam attack is drawn, in model space: [start, unit direction, length
@@ -1327,11 +1393,13 @@ static func _tripwire_crouch(attack: AttackParams, ability_id: String, tick: flo
 
 func _show_crouch(crouch: float) -> void:
 	if _body_mesh == null:
-		_body_mesh = $Model/RollPivot/Body
+		_body_mesh = _character
 		_reach_arm = _weapon_pivot(REACH_SHOULDER, [[Vector3(0.12, REACH_ARM_LENGTH, 0.12),
 				Vector3(0.0, -REACH_ARM_LENGTH / 2.0, 0.0), _material]])
 	var squash := lerpf(1.0, CROUCH_SQUASH, crouch)
 	_body_mesh.scale = Vector3(1.0, squash, 1.0)
+	# The model squashes toward its feet, so it rises as much as the pivot drops.
+	_character.position.y = -BODY_HEIGHT / 2.0 * squash
 	_reach_arm.visible = crouch > 0.02
 	if crouch <= 0.0:
 		return
