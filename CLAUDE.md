@@ -57,6 +57,8 @@ game/
                      400 x 400 m blockout), terrain.gd + terrain_shape.gd (TerrainShape:
                      heights, the exact collision surface, colours; pure, unit tested),
                      decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested),
+                     decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
+                     models, visual only; unit tested),
                      blockout_building.gd, palisade.gd (placeholder props, @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
                      prediction, interpolation, hit display; test bot.
@@ -1170,7 +1172,13 @@ charges are cross-class).
 - **Decor** (`MapDecor`, `DecorScatter`): ~520 trees (forests from noise, denser around
   wood nodes) and ~160 rocks, kept off roads, flats, markers and props
   (`metadata/clearance`); trunks and rocks collide (hex prisms: a `CylinderShape3D`
-  parses into hundreds of navmesh triangles). Drawn with MultiMeshes.
+  parses into hundreds of navmesh triangles). Drawn with one MultiMesh per model
+  (session 71, `DecorMeshes`): 3 pines, 2 broadleaf, 1 autumn (`tree_variant`: pines
+  more to the north), 4 rocks; flat-shaded ArrayMeshes coloured per face, one shared
+  vertex-colour material, seeded per variant. **Visual only:** a model may use trig;
+  the colliders never come from it (a test keeps trunks inside their prism near the
+  ground and rocks fitted to theirs). **Art is made in code** (developer, session 71),
+  one family per session, in this style (palette constants at the top of the file).
 - **Ashvale** (session 64, blockout, `ashvale.tscn`; north = −Z gets harder): town at
   (0, 105) (palisade r 34 with east/west/north gates, 6 houses, the Forge at (9, 95),
   the training dummy at (−13, 95), a spawn brazier on the plaza); spawn shrines west
@@ -1183,7 +1191,11 @@ charges are cross-class).
   enemies' navmesh takes ~1.1 s to bake here (startup, and in the background for each
   enemy-blocking wall).
 - To redo the overview image: load the map under an orthographic camera at y 200,
-  size 400 (session 64 did it with a throwaway scene; no tool yet).
+  size 400 (session 64 did it with a throwaway scene; no tool yet). Session 71 checked
+  decor the same way: a gitignored scene in `build/` that instances `ashvale.tscn`,
+  moves a `Camera3D` to a few spots (e.g. the densest trees in a region) and saves
+  `get_viewport().get_texture().get_image()` PNGs, launched like
+  `screenshot_run.ps1`'s client (`override.cfg` with `no_focus`, deleted once it's up).
 
 ## Controls
 

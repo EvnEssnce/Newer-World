@@ -70,7 +70,7 @@ housing, no large-scale open-world events. PvE is the main focus; PvP is minor.
 | 3. Gathering and crafting | **Done** (sessions 45–48: built, playtested, two rounds of feedback; on main since session 52) |
 | 4. Second weapon and weapon swap | **Done**, and far past it: six classes, 15 weapons, Wings, statuses, forced movement, projectiles, zones, parties, enemy threat (sessions 11–37) |
 | 5. Persistence | **Done** (session 49: the database module; 50: accounts and character select; 51: saving; hand checked and on main since session 52) |
-| 6. One zone, then playtest with real people | Internet readiness built (session 43); Husk navmesh done (session 42); the rest is items 1, 5 and 6 |
+| 6. One zone, then playtest with real people | Playtests with friends done (item 1); Ashvale blockout approved; procedural trees and rocks (session 71); the rest is items 5.2 (art) and 6 |
 
 All six classes are built and have had a hand playtest; four rounds of playtest feedback
 (sessions 26, 41, 41, 42) are built and approved. Gathering, tradeskills, refining and
@@ -88,7 +88,8 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
-1. **Playtest with real people** (developer first, then one session of fixes).
+1. **Done: playtest with real people** (developer, session 71: both playtests' feedback
+   is built and tested; the session 43 checklist below is covered).
    - **Developer's setup** (`HOSTING.md`): install Tailscale, share the PC with a
      friend. Export templates are installed and `tools\export_client.ps1` works
      (session 55).
@@ -101,11 +102,9 @@ tested and playtested). Each sub-item is roughly one session with one testable g
      developer's follow-up list in session 69 (health regen, Rebirth burst, F3
      projectile spheres, Forge tabs/pins/result window, class gathering passives,
      unspent points line, +9 gather nodes on Ashvale).
-   - **Next:** the rest of the session 43 list (§4) at a later playtest.
-   - **Fix session** for what it finds. Candidate already known: projectile lag
-     compensation if leading shots feels bad. (The build check is done, session 61:
-     a friend on another build is refused with a message naming both versions;
-     re-send the zip after code changes.)
+   - Still a candidate if it ever feels bad: projectile lag compensation for leading
+     shots. (The build check is done, session 61: a friend on another build is refused
+     with a message naming both versions; re-send the zip after code changes.)
 2. **Done: Milestone 3, gathering and crafting** (sessions 45–48; on main since
    session 52). Brief: two or three node types, one refining step, one crafting station,
    tradeskill XP. Decided (§4): F gathers, no durability, no item weight yet, no tool
@@ -211,9 +210,14 @@ tested and playtested). Each sub-item is roughly one session with one testable g
          and edge mountains, seeded trees and rocks, blockout town (palisade, houses,
          Forge, dummy) and **Ashvale**: 21 enemies in 8 groups (GS 120 near town to
          185 in the north), 22 gather nodes, 4 spawn points (`CLAUDE.md` "Maps").
-      2. Next: CC0 packs (Kenney Nature Kit,
-         Fantasy Town Kit or Quaternius) dropped into `assets/` to replace the
-         blockout pieces; more stations in town when more station kinds exist.
+      2. **Art, made in code** (developer, session 71: procedural low-poly models
+         instead of CC0 packs, one family per session; flat-shaded, vertex colours,
+         visual only: collision stays the deterministic hex prisms and terrain).
+         **Built (session 71): trees and rocks** (`DecorMeshes`: 3 pines, 2 broadleaf, 1
+         autumn, 4 rock shapes). Next, in order: buildings (timber frames, roofs,
+         doors, chimneys), the palisade with real gates, props (crates, barrels,
+         fences, braziers, stalls), water. More stations in town when more station
+         kinds exist.
       3. Later (developer, session 65): a **minimap** to find your way around the
          zone, with enemies and resources on it. Maybe a larger view radius
          (`network.cfg [interest]` 60/70 → 80/100; check snapshot size with
@@ -221,7 +225,9 @@ tested and playtested). Each sub-item is roughly one session with one testable g
          objectives exist.
 6. **Art pass basics:** a CC0 character with Mixamo idle/run/roll/attack animations in
    place of the capsule (the developer downloads the packs; Mixamo needs an Adobe
-   login). Then the Milestone 6 playtest with real people.
+   login). Then the Milestone 6 playtest with real people. **Started (session 72, its
+   own worktree and branch, in parallel with session 71):** a Mixamo-rigged character
+   with animations driven from `PlayerState`, visual only.
 
 **Network headroom.** **Done (session 63): interest management**: each client's
 snapshots carry only the players and enemies within 60 m of it (kept to 70 m), plus
@@ -262,13 +268,13 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
-**Session 43, with friends over Tailscale (build order item 1):** first run (session
-56, one friend, ~104 ms): the export ran and connected, and play felt smooth, not laggy.
-Still to check at the 2–3 friend playtest: the HUD's correction count stays low for
-each friend; hits land on what you see at their ping (compare with
-`[lag_compensation] enabled=false` in `data/network.cfg`); no visible jerks after
-corrections; a tuning edit on your side reaches them after a server restart; names on
-party frames (session 53; nameplates showed names in the session 56 playtest).
+**Session 71 (trees and rocks on Ashvale):** walk the forests north and south of town:
+pines (three shapes) dominate the north, broadleaf trees and some orange autumn ones
+the south; rocks come in four shapes (boulder, flat slab, tall angular stone, a boulder
+with two small stones), most with mossy tops. Check that trunks and rocks still stop
+you where they look solid (the colliders didn't change; the two small stones beside a
+boulder are walk-through), and whether the colours suit. Colours are the constants at
+the top of `game/maps/decor_meshes.gd`; the north/south mix is `tree_variant`.
 
 **Progression (sessions 57–58):** the core loop was confirmed in session 67 (feed lines, XP
 bar, a level-up point in K, the level kept on rejoin). Still open: whether 8 Husks per
@@ -447,8 +453,8 @@ Maps (session 64):
   out ~1 s late. Tiled baking (rebake only the tiles a wall touches) if it matters.
 - Interest management: enemies and players appear at 60 m, which an open map shows
   more than the walled test map did (the fog starts at 90 m).
-- Blockout only: no water, no ambient sounds, trees are cones; roads are colour only.
-  The palisade has no gate doors.
+- Blockout buildings, palisade and props; no water, no ambient sounds; roads are
+  colour only. The palisade has no gate doors. Trees don't sway.
 
 Networking:
 - Snapshots fit one packet up to about 6 players and 8 enemies **in view** (6 bots,
@@ -583,6 +589,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 68 | 2026-11-06 | Feedback from the 3-player playtest (~26 min; 2–3 corrections per player: fine, nothing changed). **Plumage Flash** follows the crosshair up and down (`aimed_cone`: `MeleeHitbox.cone_hits` along `World._beam_of`'s line; was a level cone 2.2 m tall, so an Updrafting Ranger was out of reach). **Class base health** (`[class] base_health`, `Player.base_max_health`; clients take the max from snapshots): Juggernaut 1200, Ranger and Mage 900, others 1000; the smoke test tunes every class to 150. **Projectile colors per ability**: `like="<kind>"` in projectiles.cfg (a kind that copies another, changing only what it lists); 11 new colored copies for abilities that shared their weapon's projectile, 6 near-identical kinds recolored. 923 tests (7 new: the aimed cone, projectile kinds against the data); smoke default, `-Party`, `-Class ranger` ×2 and `-Class assassin` ×2 pass (one Assassin run failed loot: no Husk died in time; one Ranger run had 1 correction at seq 7, a 2 cm join-time mismatch, not seen again). Needs the hand checks in §4 |
 | 69 | 2026-11-06 | The developer's follow-up feedback list. **Health regen** out of combat (`HealthRegen`, `data/combat.cfg [health_regen]`: 1% max health/s after 10 s with no damage dealt or taken, `PlayerState.combat_ticks`; × `health_regen_pct` gear and statuses' `health_regen`; server only). **Rebirth burst** (`World._rebirth_burst`, `ember.cfg [rebirth] burst_*`: 20% of each hostile's max health within 3 m as you rise; an orange ring on clients). **F3 projectile spheres** (`ProjectileVisual._hit_sphere`, the kind's `hit_radius`). **Forge panel**: tabs per recipe skill plus Pinned, Pin buttons (`RecipePins`, up to 6, `user://pinned_recipes.cfg`), a pinned list on the HUD (`PinnedRecipesHud`: have/need), and a result window after a gear craft (`CraftResultDialog`, `_receive_crafted_gear`: stats, OK or Discard). **Class gathering passives** (`[gathering]` in the class files, `ClassDef.gather_*`, `World._gather_time_multiplier`/`_gather_bonus_yield`: ore for Fighter/Juggernaut/Assassin, wood for Ranger/Mage/Paladin; 15% faster, +10% bonus chance; shown in P). **Unspent points** line under the XP line (`CharacterBuild.unspent_points`, `Hud.points_text`). **Ashvale** 22 → 31 gather nodes (+41%). Dropping/trading items and recall to town noted under Later. 937 tests (14 new: regen, unspent points, gathering passives, pins, Forge tabs); smoke default and `-Party` pass (`rebirth_bursts=2`, hits 4/3; `regen_healed=0`: the bots never rest 10 s). Screenshot runs show ~25 corrections (gather-lock timing on a lone windowed bot); the committed code shows the same (26), so it isn't from this session and smoke runs stay at 0. Needs the hand checks in §4 |
 | 70 | 2026-11-06 | Developer confirmed every session 68 and 69 hand check except Plumage Flash. **Sapping Pulse visuals** (developer: no sign it went off or that a target is sapped): attack key `pulse_color` (cosmetic, a radial attack's ground ring out to its range as its first hit window starts, `Player._pulse_ring`, two `ShockRingVisual`s) and status key `marker_color` (cosmetic, `StatusMarker` in `game/status/`: a turning ring of glowing segments around a player's or enemy's middle while it carries the status, popping outward when it ends with time left, i.e. used up or cleansed; fed from `Player._show` and `Enemy.set_statuses`); Sapping Pulse and Sapped use sap green. Any attack or mark can use them now (Marked doesn't yet). 939 tests (2 new: `StatusMarker.marked_index`/`ended_early`); smoke `-Class mage` passes, 0 corrections; checked in screenshot runs with a second hidden headless bot (a lone bot never fights; the second bot needs `--account`/`--character`: a random "Bot…" name can hit the name filter). Needs the hand check in §4 |
+| 71 | 2026-11-30 | Developer: build order item 1 (playtests) is done. Art made in code instead of CC0 packs (developer's choice after discussing it). **Procedural trees and rocks** on Ashvale: `DecorMeshes` (`game/maps/decor_meshes.gd`: flat-shaded ArrayMeshes, colour per face, seeded per variant; 3 pines of stacked jagged tiers, 2 broadleaf with forked trunks and blob crowns, 1 autumn, 4 rocks fitted to the rock collider), `MapDecor` draws one MultiMesh per model (pines more to the north by `tree_variant`, ~12% of broadleaf autumn), colliders unchanged. 945 tests (6 new: seeded, rocks fit the collider, trunks inside theirs, normals match the winding, rocks face outward, variants by position); smoke default and `-Party` pass first time, 0 corrections. Checked with a throwaway preview scene (Ashvale with fixed cameras, launched with no focus like `screenshot_run.ps1`); pines and rocks darkened once. In parallel, session 72 (item 6, Mixamo) started in its own worktree. Needs the hand check in §4 |
 
 ---
 
