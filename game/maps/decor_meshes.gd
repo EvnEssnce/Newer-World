@@ -57,48 +57,6 @@ const _ICO_FACES := [
 	[4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
 
 
-## Flat-shaded triangles with a colour each.
-class Builder:
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var rng := RandomNumberGenerator.new()
-	## How much each face's colour varies (fraction), for a faceted look.
-	var color_jitter := 0.05
-
-	func _init(seed_value: int) -> void:
-		rng.seed = seed_value
-
-	## One triangle facing away from `inside` (a point inside its piece).
-	func tri(a: Vector3, b: Vector3, c: Vector3, color: Color, inside: Vector3) -> void:
-		var n := (b - a).cross(c - a)
-		if n.length_squared() < 1e-10:
-			return
-		if n.dot((a + b + c) / 3.0 - inside) < 0.0:
-			var swap := b
-			b = c
-			c = swap
-			n = -n
-		n = n.normalized()
-		var k := 1.0 + rng.randf_range(-color_jitter, color_jitter)
-		var shaded := Color(color.r * k, color.g * k, color.b * k)
-		# Godot's front faces wind clockwise as seen from outside.
-		for p in [a, c, b]:
-			verts.append(p)
-			normals.append(n)
-			colors.append(shaded)
-
-	func to_mesh() -> ArrayMesh:
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		arrays[Mesh.ARRAY_COLOR] = colors
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		return mesh
-
-
 ## Which tree model stands at (x, z): pines grow more to the north (−z, the
 ## harder, rockier end of Ashvale), broadleaf trees to the south.
 static func tree_variant(x: float, z: float) -> int:
@@ -131,7 +89,7 @@ static func tree(variant: int) -> ArrayMesh:
 
 
 static func rock(variant: int) -> ArrayMesh:
-	var b := Builder.new(500 + variant)
+	var b := MeshBuilder.new(500 + variant)
 	b.color_jitter = 0.07
 	var pieces: Array = []  # [points, faces]
 	match variant:
@@ -232,7 +190,7 @@ static func _blob(rng: RandomNumberGenerator, center: Vector3, size: Vector3, ji
 
 
 static func _pine(variant: int) -> ArrayMesh:
-	var b := Builder.new(100 + variant)
+	var b := MeshBuilder.new(100 + variant)
 	var tiers: int = [4, 3, 5][variant]
 	var width: float = [1.0, 1.15, 0.8][variant]
 	var top: float = [7.2, 6.4, 8.2][variant]
@@ -251,7 +209,7 @@ static func _pine(variant: int) -> ArrayMesh:
 
 
 ## One skirt of needles: a jagged cone with a shallow underside.
-static func _pine_tier(b: Builder, y: float, radius: float, height: float, sides: int,
+static func _pine_tier(b: MeshBuilder, y: float, radius: float, height: float, sides: int,
 		color: Color, turn: float) -> void:
 	var rim := PackedVector3Array()
 	for i in sides:
@@ -271,7 +229,7 @@ static func _pine_tier(b: Builder, y: float, radius: float, height: float, sides
 
 
 static func _broadleaf(variant: int, autumn: bool) -> ArrayMesh:
-	var b := Builder.new(200 + variant + (10 if autumn else 0))
+	var b := MeshBuilder.new(200 + variant + (10 if autumn else 0))
 	var dark := AUTUMN_DARK if autumn else LEAF_DARK
 	var mid := AUTUMN_MID if autumn else LEAF_MID
 	var light := AUTUMN_LIGHT if autumn else LEAF_LIGHT
@@ -316,7 +274,7 @@ static func _broadleaf(variant: int, autumn: bool) -> ArrayMesh:
 
 
 ## A tapered prism standing on `base`, its top shifted by `lean`.
-static func _frustum(b: Builder, base: Vector3, bottom_radius: float, top_radius: float,
+static func _frustum(b: MeshBuilder, base: Vector3, bottom_radius: float, top_radius: float,
 		height: float, sides: int, color: Color, lean: Vector3, cap: bool) -> void:
 	var turn := b.rng.randf() * TAU
 	var low := PackedVector3Array()

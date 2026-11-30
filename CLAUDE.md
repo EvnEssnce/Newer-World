@@ -58,8 +58,11 @@ game/
                      heights, the exact collision surface, colours; pure, unit tested),
                      decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested),
                      decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
-                     models, visual only; unit tested),
-                     blockout_building.gd, palisade.gd (placeholder props, @tool).
+                     models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
+                     flat-shaded tris/quads/boxes with a colour each, for models built in
+                     code), building_meshes.gd (BuildingMeshes: the town houses; unit
+                     tested), blockout_building.gd (a box collider; with a roof drawn as a
+                     BuildingMeshes house, otherwise placeholder boxes), palisade.gd (@tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
                      prediction, interpolation, hit display; test bot.
   world/build_service.gd  World/Builds node: class/weapon/mastery/Wing requests (RPCs), validation.
@@ -1178,7 +1181,15 @@ charges are cross-class).
   vertex-colour material, seeded per variant. **Visual only:** a model may use trig;
   the colliders never come from it (a test keeps trunks inside their prism near the
   ground and rocks fitted to theirs). **Art is made in code** (developer, session 71),
-  one family per session, in this style (palette constants at the top of the file).
+  one family per session, in this style (palette constants at the top of the file),
+  built with `MeshBuilder`. **Vertex colours are linear** (Godot's default): a
+  palette constant is a linear value; a colour from the editor or a scene export is
+  sRGB, so convert it (`srgb_to_linear()`) or it renders washed out.
+- **Houses** (session 73, `BuildingMeshes`): a `BlockoutBuilding` with `roof_height`
+  > 0 is drawn as a timber-frame house on its collider box (walls exactly on the box's
+  sides, trim a few cm proud, door and step on −Z, ridge along X); `wall_color` /
+  `roof_color` from the scene; shutter colour and chimney from `style_seed()` (its
+  position). `BuildingMeshes.wall_layout` picks door/window/brace per ~2 m bay.
 - **Ashvale** (session 64, blockout, `ashvale.tscn`; north = −Z gets harder): town at
   (0, 105) (palisade r 34 with east/west/north gates, 6 houses, the Forge at (9, 95),
   the training dummy at (−13, 95), a spawn brazier on the plaza); spawn shrines west
