@@ -216,8 +216,10 @@ tested and playtested). Each sub-item is roughly one session with one testable g
          **Built (session 71): trees and rocks** (`DecorMeshes`: 3 pines, 2 broadleaf, 1
          autumn, 4 rock shapes). **Built (session 73): the town houses**
          (`BuildingMeshes`: timber frame, shuttered windows, door and step, shingle
-         roof, chimney). Next, in order: the palisade with real gates, props (crates,
-         barrels, fences, braziers, the Seer stones and ruin walls, stalls), water.
+         roof, chimney). **Built (session 74): the palisade and its gates** (sharpened
+         stakes, inner rails; gatehouses with posts, lintel, plank roof and two door
+         leaves open into the town). Next, in order: props (crates, barrels, fences,
+         braziers, the Seer stones and ruin walls, stalls), water.
          More stations in town when more station kinds exist.
       3. Later (developer, session 65): a **minimap** to find your way around the
          zone, with enemies and resources on it. Maybe a larger view radius
@@ -268,6 +270,15 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Session 74 (palisade and gates):** the town wall is sharpened stakes of uneven
+height with two rails along the inside; the east, west and north gaps each have a
+gatehouse: two big posts, a lintel with a small plank roof, and two plank door leaves
+swung open into the town. **New colliders:** the two gate posts and the two open
+leaves of each gate block you (the way through stays clear: ≥ 2 m either side of the
+middle; about 4.9 m wide at the east gate, 7.9 m at the west and north). Walk through
+each gate and along the leaves; check enemies chasing you into town still path
+through the gates.
 
 **Session 73 (town houses):** the six houses in Ashvale's town: a stone plinth,
 plastered walls in a dark timber frame with chevron braces, shuttered windows (shutter
@@ -461,9 +472,12 @@ Maps (session 64):
   out ~1 s late. Tiled baking (rebake only the tiles a wall touches) if it matters.
 - Interest management: enemies and players appear at 60 m, which an open map shows
   more than the walled test map did (the fog starts at 90 m).
-- Blockout palisade and props (braziers, Seer stones, ruin walls); no water, no
-  ambient sounds; roads are colour only. The palisade has no gate doors. Trees don't
-  sway. Houses have no interiors (solid boxes, as before).
+- Blockout props (braziers, Seer stones, ruin walls); no water, no ambient sounds;
+  roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
+  before). The gates are always open (no closing doors).
+- The palisade's gaps are whole wall segments, so its gates aren't all `gate_width`
+  wide: on Ashvale the east one is 2 segments (~6 m between posts), west and north 3
+  (~9 m).
 
 Networking:
 - Snapshots fit one packet up to about 6 players and 8 enemies **in view** (6 bots,
@@ -600,6 +614,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 70 | 2026-11-06 | Developer confirmed every session 68 and 69 hand check except Plumage Flash. **Sapping Pulse visuals** (developer: no sign it went off or that a target is sapped): attack key `pulse_color` (cosmetic, a radial attack's ground ring out to its range as its first hit window starts, `Player._pulse_ring`, two `ShockRingVisual`s) and status key `marker_color` (cosmetic, `StatusMarker` in `game/status/`: a turning ring of glowing segments around a player's or enemy's middle while it carries the status, popping outward when it ends with time left, i.e. used up or cleansed; fed from `Player._show` and `Enemy.set_statuses`); Sapping Pulse and Sapped use sap green. Any attack or mark can use them now (Marked doesn't yet). 939 tests (2 new: `StatusMarker.marked_index`/`ended_early`); smoke `-Class mage` passes, 0 corrections; checked in screenshot runs with a second hidden headless bot (a lone bot never fights; the second bot needs `--account`/`--character`: a random "Bot…" name can hit the name filter). Needs the hand check in §4 |
 | 71 | 2026-11-30 | Developer: build order item 1 (playtests) is done. Art made in code instead of CC0 packs (developer's choice after discussing it). **Procedural trees and rocks** on Ashvale: `DecorMeshes` (`game/maps/decor_meshes.gd`: flat-shaded ArrayMeshes, colour per face, seeded per variant; 3 pines of stacked jagged tiers, 2 broadleaf with forked trunks and blob crowns, 1 autumn, 4 rocks fitted to the rock collider), `MapDecor` draws one MultiMesh per model (pines more to the north by `tree_variant`, ~12% of broadleaf autumn), colliders unchanged. 945 tests (6 new: seeded, rocks fit the collider, trunks inside theirs, normals match the winding, rocks face outward, variants by position); smoke default and `-Party` pass first time, 0 corrections. Checked with a throwaway preview scene (Ashvale with fixed cameras, launched with no focus like `screenshot_run.ps1`); pines and rocks darkened once. In parallel, session 72 (item 6, Mixamo) started in its own worktree. Needs the hand check in §4 |
 | 73 | 2026-11-30 | Art 5.2 continued: **procedural town houses**. `MeshBuilder` (`game/maps/mesh_builder.gd`: the flat-shaded triangle/quad/box builder, moved out of `DecorMeshes`, whose models are unchanged) and `BuildingMeshes` (`game/maps/building_meshes.gd`: plinth, plaster body on the collider box's sides, corner posts, sill/rail/top plate, studs per bay, chevron braces, windows with mullion, sill and shutters, plank door with frame and step, gabled roof of stepped shingle rows with gable/eave overhangs and a ridge cap, gables with a king post, chimney; `wall_layout` decides door/window/brace per bay, symmetric, door centred). `BlockoutBuilding` draws a house with it when `roof_height` > 0 (seeded by position: shutter colour, chimney); pillars, braziers and ruin walls stay boxes for the props session. Found while checking: vertex colours are linear in Godot, so the scene's sRGB wall/roof colours are converted (`srgb_to_linear`). 951 tests (6 new: layouts, fits its box, walls cover the collider, seeded, winding); smoke default and `-Party` pass first time, 0 corrections; checked in the preview scene (four houses, a back corner, the town from above). Needs the hand check in §4 |
+| 74 | 2026-11-30 | Art 5.2 continued: **the palisade and gates** (`palisade.gd`, rewritten visuals). One procedural mesh: sharpened 6-sided stakes (height, lean, radius and shade varied; lighter cut points), two log rails along the inside; a gatehouse per gap: 8-sided posts, a lintel and lower beam, a pitched plank roof on short posts with a ridge, and two door leaves open 90° into the town (planks, battens, a Z-brace, iron straps). `MeshBuilder.cylinder`/`cone` added. Colliders: the wall segments unchanged, plus per gate two post boxes and two leaf boxes (`Palisade.gate_colliders`; frame from `gate_frame`, square by construction from the rounded corners). `Palisade.corners`/`segment_count`/`openings` (the gaps as built). 953 tests (2 new: openings match the left-out segments, the east gate wraps; gates' frame is square and leaves a 2 m clear way either side of the middle); smoke default and `-Party` pass first time, 0 corrections; an Ashvale bot run: no errors, 1 correction at join (as before). Checked in the preview scene (east, north and west gates, the wall from inside, the town from above). Needs the hand check in §4 |
 
 ---
 

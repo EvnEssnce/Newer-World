@@ -45,6 +45,26 @@ func box(center: Vector3, basis: Basis, size: Vector3, color: Color) -> void:
 	quad(c - x - y + z, c + x - y + z, c + x + y + z, c - x + y + z, color, c)
 
 
+## A log: an n-sided tapered prism from `from` (radius r0) to `to` (r1),
+## open at both ends (hide them in the ground or against something).
+func cylinder(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, color: Color,
+		turn := 0.0) -> void:
+	var ring0 := _ring(from, to - from, r0, sides, turn)
+	var ring1 := _ring(to, to - from, r1, sides, turn)
+	var inside := (from + to) / 2.0
+	for i in sides:
+		var j := (i + 1) % sides
+		quad(ring0[i], ring0[j], ring1[j], ring1[i], color, inside)
+
+
+## A cone (a sharpened stake's point): base ring of `r` around `base`, tip at `apex`.
+func cone(base: Vector3, apex: Vector3, r: float, sides: int, color: Color, turn := 0.0) -> void:
+	var ring := _ring(base, apex - base, r, sides, turn)
+	var inside := base + (apex - base) * 0.25
+	for i in sides:
+		tri(ring[i], ring[(i + 1) % sides], apex, color, inside)
+
+
 ## An upright box (world axes).
 func block(center: Vector3, size: Vector3, color: Color) -> void:
 	box(center, Basis.IDENTITY, size, color)
@@ -59,6 +79,18 @@ func to_mesh() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+func _ring(centre: Vector3, axis: Vector3, r: float, sides: int, turn: float) -> PackedVector3Array:
+	var dir := axis.normalized()
+	var u := dir.cross(Vector3.UP) if absf(dir.y) < 0.99 else Vector3.RIGHT
+	u = u.normalized()
+	var v := u.cross(dir)
+	var out := PackedVector3Array()
+	for i in sides:
+		var a := turn + TAU * i / sides
+		out.append(centre + (u * cos(a) + v * sin(a)) * r)
+	return out
 
 
 func _shade(color: Color) -> Color:

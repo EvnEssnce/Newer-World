@@ -62,7 +62,9 @@ game/
                      flat-shaded tris/quads/boxes with a colour each, for models built in
                      code), building_meshes.gd (BuildingMeshes: the town houses; unit
                      tested), blockout_building.gd (a box collider; with a roof drawn as a
-                     BuildingMeshes house, otherwise placeholder boxes), palisade.gd (@tool).
+                     BuildingMeshes house, otherwise placeholder boxes), palisade.gd
+                     (Palisade: the town wall and its gatehouses, colliders + one
+                     procedural mesh; openings/gate colliders unit tested; @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
                      prediction, interpolation, hit display; test bot.
   world/build_service.gd  World/Builds node: class/weapon/mastery/Wing requests (RPCs), validation.
@@ -1190,6 +1192,12 @@ charges are cross-class).
   sides, trim a few cm proud, door and step on −Z, ridge along X); `wall_color` /
   `roof_color` from the scene; shutter colour and chimney from `style_seed()` (its
   position). `BuildingMeshes.wall_layout` picks door/window/brace per ~2 m bay.
+- **Palisade** (session 74): wall segments (box colliders between corners rounded to
+  1/4096) are left out where `in_gate`; each run of left-out segments
+  (`Palisade.openings`) gets a gatehouse with **colliders** for its two posts and two
+  leaves (open 90° into the town; `gate_colliders`, built in `gate_frame`, square by
+  construction, from the rounded corners with + − × ÷ and sqrt only, so every machine
+  builds the same). Everything else (stakes, rails, lintel, roof) is one visual mesh.
 - **Ashvale** (session 64, blockout, `ashvale.tscn`; north = −Z gets harder): town at
   (0, 105) (palisade r 34 with east/west/north gates, 6 houses, the Forge at (9, 95),
   the training dummy at (−13, 95), a spawn brazier on the plaza); spawn shrines west
