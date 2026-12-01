@@ -131,6 +131,51 @@ func test_palisade_gates() -> void:
 	palisade.free()
 
 
+func test_palisade_openings_match_the_left_out_segments() -> void:
+	var palisade := Palisade.new()  # Ashvale's: r 36, gates east, west, north, 8 m
+	var count := palisade.segment_count()
+	var openings := palisade.openings()
+	assert_eq(openings.size(), 3)
+	var skipped := 0
+	for i in count:
+		if palisade.in_gate(360.0 * (i + 0.5) / count):
+			skipped += 1
+	var covered := 0
+	for gate in openings:
+		covered += gate.y - gate.x + 1
+		assert_false(palisade.in_gate(360.0 * (posmod(gate.x - 1, count) + 0.5) / count), "wall before")
+		assert_false(palisade.in_gate(360.0 * (posmod(gate.y + 1, count) + 0.5) / count), "wall after")
+	assert_eq(covered, skipped, "every gap is a gate")
+	assert_true(openings.any(func(g: Vector2i) -> bool: return g.y >= count), "the east gate wraps past 0")
+	palisade.free()
+
+
+func test_palisade_gates_leave_a_clear_way_through() -> void:
+	var palisade := Palisade.new()
+	var ring := palisade.corners()
+	var count := palisade.segment_count()
+	for gate in palisade.openings():
+		var left := ring[posmod(gate.x, count)]
+		var right := ring[posmod(gate.y + 1, count)]
+		var frame := Palisade.gate_frame(left, right)
+		assert_almost(frame.x.dot(frame.z), 0.0, 0.000001, "across square to inward (colliders need it)")
+		assert_true(frame.z.dot(-(left + right)) > 0.0, "inward points to the town")
+		var parts := Palisade.gate_colliders(left, right)
+		assert_eq(parts.size(), 4, "two posts, two leaves")
+		# Along the line through the gate's middle, nothing within 2 m either side.
+		var centre := (left + right) / 2.0
+		for part: Array in parts:
+			var at: Transform3D = part[1]
+			var size: Vector3 = part[0]
+			var across_offset := absf((at.origin - centre).dot(frame.x))
+			assert_true(across_offset - size.x / 2.0 > 2.0, "clear %.2f m from the middle" % (across_offset - size.x / 2.0))
+		# Leaves lie inside the town, not across the opening.
+		for k in [2, 3]:
+			var leaf: Transform3D = parts[k][1]
+			assert_true((leaf.origin - centre).dot(frame.z) > 1.0, "leaf swung inward")
+	palisade.free()
+
+
 func test_hex_prisms_are_the_same_everywhere() -> void:
 	var shape := MapDecor.hex_prism(0.5, 2.0)
 	assert_eq(shape.points.size(), 12)

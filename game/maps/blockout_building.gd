@@ -1,11 +1,13 @@
 @tool
 class_name BlockoutBuilding
 extends StaticBody3D
-## A placeholder building built from boxes: walls (collide, layer 1), an
-## optional pitched roof and door, and an optional ember glow on top (spawn
-## braziers). Its origin is the middle of its base; the front (door) faces -Z.
-## Put it under the map's Props node to have it set on the ground when the map
-## loads (GameMap). Replaced by CC0 models later.
+## A building: a box that collides (layer 1, `size`). With a roof it's a
+## house drawn by BuildingMeshes (timber frame, windows, door, gabled roof,
+## chimney; `door` false leaves the door out); without one it's still a
+## placeholder of boxes (pillars, walls, plinths) with an optional ember glow
+## on top (spawn braziers). Its origin is the middle of its base; the front
+## (door) faces -Z. Put it under the map's Props node to have it set on the
+## ground when the map loads (GameMap).
 
 @export var size := Vector3(6.0, 3.5, 5.0):
 	set(value):
@@ -57,6 +59,17 @@ func rebuild() -> void:
 	collision.shape = box
 	collision.position = Vector3.UP * size.y / 2.0
 	_add(collision)
+	if roof_height > 0.0:
+		# A house: the procedural model (BuildingMeshes), visual only.
+		var house := BuildingMeshes.house(size, roof_height, door, wall_color, roof_color, style_seed())
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.roughness = 1.0
+		house.surface_set_material(0, material)
+		var node := MeshInstance3D.new()
+		node.mesh = house
+		_add(node)
+		return
 	_box(size, Vector3.UP * size.y / 2.0, wall_color)
 	if roof_height > 0.0:
 		var roof := PrismMesh.new()
@@ -78,6 +91,12 @@ func rebuild() -> void:
 		light.omni_range = 7.0
 		light.position = Vector3.UP * (size.y + 0.8)
 		_add(light)
+
+
+## Picks a house's shutter colour and chimney: from where it stands, so two
+## houses of one size still differ.
+func style_seed() -> int:
+	return int(round(position.x * 7.0 + position.z * 13.0))
 
 
 func _box(box_size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:

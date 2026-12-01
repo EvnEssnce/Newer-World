@@ -57,7 +57,14 @@ game/
                      400 x 400 m blockout), terrain.gd + terrain_shape.gd (TerrainShape:
                      heights, the exact collision surface, colours; pure, unit tested),
                      decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested),
-                     blockout_building.gd, palisade.gd (placeholder props, @tool).
+                     decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
+                     models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
+                     flat-shaded tris/quads/boxes with a colour each, for models built in
+                     code), building_meshes.gd (BuildingMeshes: the town houses; unit
+                     tested), blockout_building.gd (a box collider; with a roof drawn as a
+                     BuildingMeshes house, otherwise placeholder boxes), palisade.gd
+                     (Palisade: the town wall and its gatehouses, colliders + one
+                     procedural mesh; openings/gate colliders unit tested; @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
                      prediction, interpolation, hit display; test bot.
   world/build_service.gd  World/Builds node: class/weapon/mastery/Wing requests (RPCs), validation.
@@ -1229,7 +1236,27 @@ charges are cross-class).
 - **Decor** (`MapDecor`, `DecorScatter`): ~520 trees (forests from noise, denser around
   wood nodes) and ~160 rocks, kept off roads, flats, markers and props
   (`metadata/clearance`); trunks and rocks collide (hex prisms: a `CylinderShape3D`
-  parses into hundreds of navmesh triangles). Drawn with MultiMeshes.
+  parses into hundreds of navmesh triangles). Drawn with one MultiMesh per model
+  (session 71, `DecorMeshes`): 3 pines, 2 broadleaf, 1 autumn (`tree_variant`: pines
+  more to the north), 4 rocks; flat-shaded ArrayMeshes coloured per face, one shared
+  vertex-colour material, seeded per variant. **Visual only:** a model may use trig;
+  the colliders never come from it (a test keeps trunks inside their prism near the
+  ground and rocks fitted to theirs). **Art is made in code** (developer, session 71),
+  one family per session, in this style (palette constants at the top of the file),
+  built with `MeshBuilder`. **Vertex colours are linear** (Godot's default): a
+  palette constant is a linear value; a colour from the editor or a scene export is
+  sRGB, so convert it (`srgb_to_linear()`) or it renders washed out.
+- **Houses** (session 73, `BuildingMeshes`): a `BlockoutBuilding` with `roof_height`
+  > 0 is drawn as a timber-frame house on its collider box (walls exactly on the box's
+  sides, trim a few cm proud, door and step on −Z, ridge along X); `wall_color` /
+  `roof_color` from the scene; shutter colour and chimney from `style_seed()` (its
+  position). `BuildingMeshes.wall_layout` picks door/window/brace per ~2 m bay.
+- **Palisade** (session 74): wall segments (box colliders between corners rounded to
+  1/4096) are left out where `in_gate`; each run of left-out segments
+  (`Palisade.openings`) gets a gatehouse with **colliders** for its two posts and two
+  leaves (open 90° into the town; `gate_colliders`, built in `gate_frame`, square by
+  construction, from the rounded corners with + − × ÷ and sqrt only, so every machine
+  builds the same). Everything else (stakes, rails, lintel, roof) is one visual mesh.
 - **Ashvale** (session 64, blockout, `ashvale.tscn`; north = −Z gets harder): town at
   (0, 105) (palisade r 34 with east/west/north gates, 6 houses, the Forge at (9, 95),
   the training dummy at (−13, 95), a spawn brazier on the plaza); spawn shrines west
@@ -1242,7 +1269,11 @@ charges are cross-class).
   enemies' navmesh takes ~1.1 s to bake here (startup, and in the background for each
   enemy-blocking wall).
 - To redo the overview image: load the map under an orthographic camera at y 200,
-  size 400 (session 64 did it with a throwaway scene; no tool yet).
+  size 400 (session 64 did it with a throwaway scene; no tool yet). Session 71 checked
+  decor the same way: a gitignored scene in `build/` that instances `ashvale.tscn`,
+  moves a `Camera3D` to a few spots (e.g. the densest trees in a region) and saves
+  `get_viewport().get_texture().get_image()` PNGs, launched like
+  `screenshot_run.ps1`'s client (`override.cfg` with `no_focus`, deleted once it's up).
 
 ## Controls
 

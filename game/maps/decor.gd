@@ -1,10 +1,11 @@
 @tool
 class_name MapDecor
 extends StaticBody3D
-## Blockout trees and rocks scattered over a map's Terrain (DecorScatter):
-## low-poly shapes drawn with MultiMeshes, trunks and rocks colliding (layer
-## 1: players, enemies and projectiles stop at them; the enemies' navmesh
-## goes around them). Placeholders until the CC0 packs replace them.
+## Trees and rocks scattered over a map's Terrain (DecorScatter): procedural
+## low-poly models (DecorMeshes: pines more to the north, broadleaf and some
+## autumn trees to the south, four rock shapes) drawn with one MultiMesh per
+## model; trunks and rocks collide as hex prisms (layer 1: players, enemies
+## and projectiles stop at them; the enemies' navmesh goes around them).
 ## Built on every machine when the map loads; kept off roads, flats (town,
 ## camps, spawn points), the map's markers and its props (metadata/clearance,
 ## meters, default 5).
@@ -25,6 +26,7 @@ extends StaticBody3D
 var trees: Array[Vector4] = []
 var rocks: Array[Vector4] = []
 var _built: Array[Node] = []
+var _material: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -76,41 +78,25 @@ func _add(node: Node) -> void:
 
 
 func _build_trees() -> void:
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.22
-	trunk.bottom_radius = 0.32
-	trunk.height = 3.0
-	trunk.radial_segments = 6
-	trunk.rings = 0
-	var low := CylinderMesh.new()
-	low.top_radius = 0.0
-	low.bottom_radius = 2.0
-	low.height = 3.2
-	low.radial_segments = 7
-	low.rings = 0
-	var high := CylinderMesh.new()
-	high.top_radius = 0.0
-	high.bottom_radius = 1.4
-	high.height = 2.6
-	high.radial_segments = 7
-	high.rings = 0
-	var trunks := _multimesh("Trunks", trunk, Color(0.4, 0.29, 0.2))
-	var lows := _multimesh("FoliageLow", low, Color(0.2, 0.38, 0.2))
-	var highs := _multimesh("FoliageHigh", high, Color(0.24, 0.43, 0.22))
-	for mm in [trunks, lows, highs]:
-		mm.multimesh.instance_count = trees.size()
+	var by_variant: Array[Array] = []
+	by_variant.resize(DecorMeshes.TREE_VARIANTS)
 	for i in trees.size():
-		var t := trees[i]
+		by_variant[DecorMeshes.tree_variant(trees[i].x, trees[i].z)].append(trees[i])
+	for variant in by_variant.size():
+		var placed: Array = by_variant[variant]
+		var node := _multimesh("Trees%d" % variant, DecorMeshes.tree(variant))
+		node.multimesh.instance_count = placed.size()
+		for i in placed.size():
+			var t: Vector4 = placed[i]
+			var s := t.w
+			# Cosmetic: a turn and a little height variety (the collider doesn't change).
+			var stretch := 0.9 + 0.2 * fposmod(t.x * 0.29 + t.z * 0.83, 1.0)
+			var turn := Basis(Vector3.UP, fposmod(t.x * 1.7 + t.z * 0.9, TAU)).scaled(Vector3(s, s * stretch, s))
+			node.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(t.x, t.y, t.z)))
+			var tint := 0.9 + 0.2 * fposmod(t.x * 0.37 + t.z * 0.61, 1.0)
+			node.multimesh.set_instance_color(i, Color(tint, tint, tint))
+	for t in trees:
 		var s := t.w
-		var base := Vector3(t.x, t.y - 0.4, t.z)
-		var turn := Basis(Vector3.UP, fposmod(t.x * 1.7 + t.z * 0.9, TAU)).scaled(Vector3.ONE * s)
-		var tint := 0.85 + 0.3 * fposmod(t.x * 0.37 + t.z * 0.61, 1.0)
-		trunks.multimesh.set_instance_transform(i, Transform3D(turn, base + Vector3.UP * 1.5 * s))
-		lows.multimesh.set_instance_transform(i, Transform3D(turn, base + Vector3.UP * 3.6 * s))
-		highs.multimesh.set_instance_transform(i, Transform3D(turn, base + Vector3.UP * 5.2 * s))
-		lows.multimesh.set_instance_color(i, Color(tint, tint, tint))
-		highs.multimesh.set_instance_color(i, Color(tint, tint, tint))
-		trunks.multimesh.set_instance_color(i, Color.WHITE)
 		var collision := CollisionShape3D.new()
 		collision.shape = hex_prism(0.35 * s, 4.0 * s)
 		collision.position = Vector3(t.x, t.y + 1.6 * s, t.z)
@@ -118,20 +104,23 @@ func _build_trees() -> void:
 
 
 func _build_rocks() -> void:
-	var rock := SphereMesh.new()
-	rock.radius = 1.0
-	rock.height = 1.4
-	rock.radial_segments = 6
-	rock.rings = 3
-	var rocks_mm := _multimesh("Rocks", rock, Color(0.5, 0.49, 0.47))
-	rocks_mm.multimesh.instance_count = rocks.size()
+	var by_variant: Array[Array] = []
+	by_variant.resize(DecorMeshes.ROCK_VARIANTS)
 	for i in rocks.size():
-		var r := rocks[i]
+		by_variant[DecorMeshes.rock_variant(rocks[i].x, rocks[i].z)].append(rocks[i])
+	for variant in by_variant.size():
+		var placed: Array = by_variant[variant]
+		var node := _multimesh("Rocks%d" % variant, DecorMeshes.rock(variant))
+		node.multimesh.instance_count = placed.size()
+		for i in placed.size():
+			var r: Vector4 = placed[i]
+			var s := r.w
+			var turn := Basis(Vector3.UP, fposmod(r.x * 2.3 + r.z * 1.1, TAU)).scaled(Vector3.ONE * s)
+			node.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(r.x, r.y, r.z)))
+			var tint := 0.85 + 0.25 * fposmod(r.x * 0.53 + r.z * 0.29, 1.0)
+			node.multimesh.set_instance_color(i, Color(tint, tint, tint))
+	for r in rocks:
 		var s := r.w
-		var turn := Basis(Vector3.UP, fposmod(r.x * 2.3 + r.z * 1.1, TAU)).scaled(Vector3(s * 1.2, s, s))
-		rocks_mm.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(r.x, r.y + 0.1 * s, r.z)))
-		var tint := 0.8 + 0.35 * fposmod(r.x * 0.53 + r.z * 0.29, 1.0)
-		rocks_mm.multimesh.set_instance_color(i, Color(tint, tint, tint))
 		var collision := CollisionShape3D.new()
 		collision.shape = hex_prism(1.0 * s, 1.6 * s)
 		collision.position = Vector3(r.x, r.y + 0.1 * s, r.z)
@@ -154,12 +143,12 @@ static func hex_prism(radius: float, height: float) -> ConvexPolygonShape3D:
 	return shape
 
 
-func _multimesh(node_name: String, mesh: PrimitiveMesh, color: Color) -> MultiMeshInstance3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	mesh.material = material
+func _multimesh(node_name: String, mesh: ArrayMesh) -> MultiMeshInstance3D:
+	if _material == null:
+		_material = StandardMaterial3D.new()
+		_material.vertex_color_use_as_albedo = true
+		_material.roughness = 1.0
+	mesh.surface_set_material(0, _material)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

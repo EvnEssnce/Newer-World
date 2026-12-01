@@ -70,7 +70,7 @@ housing, no large-scale open-world events. PvE is the main focus; PvP is minor.
 | 3. Gathering and crafting | **Done** (sessions 45–48: built, playtested, two rounds of feedback; on main since session 52) |
 | 4. Second weapon and weapon swap | **Done**, and far past it: six classes, 15 weapons, Wings, statuses, forced movement, projectiles, zones, parties, enemy threat (sessions 11–37) |
 | 5. Persistence | **Done** (session 49: the database module; 50: accounts and character select; 51: saving; hand checked and on main since session 52) |
-| 6. One zone, then playtest with real people | Internet readiness built (session 43); Husk navmesh done (session 42); the rest is items 1, 5 and 6 |
+| 6. One zone, then playtest with real people | Playtests with friends done (item 1); Ashvale blockout approved; procedural trees and rocks (session 71); the rest is items 5.2 (art) and 6 |
 
 All six classes are built and have had a hand playtest; four rounds of playtest feedback
 (sessions 26, 41, 41, 42) are built and approved. Gathering, tradeskills, refining and
@@ -88,7 +88,8 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
-1. **Playtest with real people** (developer first, then one session of fixes).
+1. **Done: playtest with real people** (developer, session 71: both playtests' feedback
+   is built and tested; the session 43 checklist below is covered).
    - **Developer's setup** (`HOSTING.md`): install Tailscale, share the PC with a
      friend. Export templates are installed and `tools\export_client.ps1` works
      (session 55).
@@ -101,11 +102,9 @@ tested and playtested). Each sub-item is roughly one session with one testable g
      developer's follow-up list in session 69 (health regen, Rebirth burst, F3
      projectile spheres, Forge tabs/pins/result window, class gathering passives,
      unspent points line, +9 gather nodes on Ashvale).
-   - **Next:** the rest of the session 43 list (§4) at a later playtest.
-   - **Fix session** for what it finds. Candidate already known: projectile lag
-     compensation if leading shots feels bad. (The build check is done, session 61:
-     a friend on another build is refused with a message naming both versions;
-     re-send the zip after code changes.)
+   - Still a candidate if it ever feels bad: projectile lag compensation for leading
+     shots. (The build check is done, session 61: a friend on another build is refused
+     with a message naming both versions; re-send the zip after code changes.)
 2. **Done: Milestone 3, gathering and crafting** (sessions 45–48; on main since
    session 52). Brief: two or three node types, one refining step, one crafting station,
    tradeskill XP. Decided (§4): F gathers, no durability, no item weight yet, no tool
@@ -211,9 +210,17 @@ tested and playtested). Each sub-item is roughly one session with one testable g
          and edge mountains, seeded trees and rocks, blockout town (palisade, houses,
          Forge, dummy) and **Ashvale**: 21 enemies in 8 groups (GS 120 near town to
          185 in the north), 22 gather nodes, 4 spawn points (`CLAUDE.md` "Maps").
-      2. Next: CC0 packs (Kenney Nature Kit,
-         Fantasy Town Kit or Quaternius) dropped into `assets/` to replace the
-         blockout pieces; more stations in town when more station kinds exist.
+      2. **Art, made in code** (developer, session 71: procedural low-poly models
+         instead of CC0 packs, one family per session; flat-shaded, vertex colours,
+         visual only: collision stays the deterministic hex prisms and terrain).
+         **Built (session 71): trees and rocks** (`DecorMeshes`: 3 pines, 2 broadleaf, 1
+         autumn, 4 rock shapes). **Built (session 73): the town houses**
+         (`BuildingMeshes`: timber frame, shuttered windows, door and step, shingle
+         roof, chimney). **Built (session 74): the palisade and its gates** (sharpened
+         stakes, inner rails; gatehouses with posts, lintel, plank roof and two door
+         leaves open into the town). Next, in order: props (crates, barrels, fences,
+         braziers, the Seer stones and ruin walls, stalls), water.
+         More stations in town when more station kinds exist.
       3. Later (developer, session 65): a **minimap** to find your way around the
          zone, with enemies and resources on it. Maybe a larger view radius
          (`network.cfg [interest]` 60/70 → 80/100; check snapshot size with
@@ -222,11 +229,12 @@ tested and playtested). Each sub-item is roughly one session with one testable g
 6. **Art pass basics:** a CC0 character with Mixamo idle/run/roll/attack animations in
    place of the capsule (the developer downloads the packs; Mixamo needs an Adobe
    login). Then the Milestone 6 playtest with real people.
-   **Started (session 72, branch `claude/mixamo-character-0d8df1`, not on main):**
-   Mixamo's Y Bot (a placeholder: original art later) with 9 Mixamo clips replaces the
-   player capsule; drawing only (CLAUDE.md "Player model"). Waits for the developer's
-   hand playtest before main. Next: per-weapon clips (bow, staff, two-handers, dual
-   wield), attacking while moving (an upper-body blend), enemies, then original art.
+   **Started (session 72; hand checked and merged into main 2026-12-01):** Mixamo's Y
+   Bot (a placeholder: original art later) with 15 Mixamo clips replaces the player
+   capsule; drawing only (CLAUDE.md "Player model"). Next: a jump, ability clips
+   (thrust, uppercut, throw, shield bash), per-weapon clips (spear and dual-wield
+   blocks, bow, staff, two-handers), attacking while moving (the upper-body overlay),
+   enemies, then original art.
 
 **Network headroom.** **Done (session 63): interest management**: each client's
 snapshots carry only the players and enemies within 60 m of it (kept to 70 m), plus
@@ -267,13 +275,29 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
-**Session 43, with friends over Tailscale (build order item 1):** first run (session
-56, one friend, ~104 ms): the export ran and connected, and play felt smooth, not laggy.
-Still to check at the 2–3 friend playtest: the HUD's correction count stays low for
-each friend; hits land on what you see at their ping (compare with
-`[lag_compensation] enabled=false` in `data/network.cfg`); no visible jerks after
-corrections; a tuning edit on your side reaches them after a server restart; names on
-party frames (session 53; nameplates showed names in the session 56 playtest).
+**Session 74 (palisade and gates):** the town wall is sharpened stakes of uneven
+height with two rails along the inside; the east, west and north gaps each have a
+gatehouse: two big posts, a lintel with a small plank roof, and two plank door leaves
+swung open into the town. **New colliders:** the two gate posts and the two open
+leaves of each gate block you (the way through stays clear: ≥ 2 m either side of the
+middle; about 4.9 m wide at the east gate, 7.9 m at the west and north). Walk through
+each gate and along the leaves; check enemies chasing you into town still path
+through the gates.
+
+**Session 73 (town houses):** the six houses in Ashvale's town: a stone plinth,
+plastered walls in a dark timber frame with chevron braces, shuttered windows (shutter
+colour and chimney vary by house), a plank door with a stone step on the −Z side, a
+stepped shingle roof. Walk around them: you should bump into the walls where they're
+drawn (the collider is the old box), and the step is walk-through. Each house's wall
+and roof colour are still its `wall_color`/`roof_color` in `ashvale.tscn`.
+
+**Session 71 (trees and rocks on Ashvale):** walk the forests north and south of town:
+pines (three shapes) dominate the north, broadleaf trees and some orange autumn ones
+the south; rocks come in four shapes (boulder, flat slab, tall angular stone, a boulder
+with two small stones), most with mossy tops. Check that trunks and rocks still stop
+you where they look solid (the colliders didn't change; the two small stones beside a
+boulder are walk-through), and whether the colours suit. Colours are the constants at
+the top of `game/maps/decor_meshes.gd`; the north/south mix is `tree_variant`.
 
 **Progression (sessions 57–58):** the core loop was confirmed in session 67 (feed lines, XP
 bar, a level-up point in K, the level kept on rejoin). Still open: whether 8 Husks per
@@ -482,8 +506,12 @@ Maps (session 64):
   out ~1 s late. Tiled baking (rebake only the tiles a wall touches) if it matters.
 - Interest management: enemies and players appear at 60 m, which an open map shows
   more than the walled test map did (the fog starts at 90 m).
-- Blockout only: no water, no ambient sounds, trees are cones; roads are colour only.
-  The palisade has no gate doors.
+- Blockout props (braziers, Seer stones, ruin walls); no water, no ambient sounds;
+  roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
+  before). The gates are always open (no closing doors).
+- The palisade's gaps are whole wall segments, so its gates aren't all `gate_width`
+  wide: on Ashvale the east one is 2 segments (~6 m between posts), west and north 3
+  (~9 m).
 
 Networking:
 - Snapshots fit one packet up to about 6 players and 8 enemies **in view** (6 bots,
@@ -618,9 +646,12 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 68 | 2026-11-06 | Feedback from the 3-player playtest (~26 min; 2–3 corrections per player: fine, nothing changed). **Plumage Flash** follows the crosshair up and down (`aimed_cone`: `MeleeHitbox.cone_hits` along `World._beam_of`'s line; was a level cone 2.2 m tall, so an Updrafting Ranger was out of reach). **Class base health** (`[class] base_health`, `Player.base_max_health`; clients take the max from snapshots): Juggernaut 1200, Ranger and Mage 900, others 1000; the smoke test tunes every class to 150. **Projectile colors per ability**: `like="<kind>"` in projectiles.cfg (a kind that copies another, changing only what it lists); 11 new colored copies for abilities that shared their weapon's projectile, 6 near-identical kinds recolored. 923 tests (7 new: the aimed cone, projectile kinds against the data); smoke default, `-Party`, `-Class ranger` ×2 and `-Class assassin` ×2 pass (one Assassin run failed loot: no Husk died in time; one Ranger run had 1 correction at seq 7, a 2 cm join-time mismatch, not seen again). Needs the hand checks in §4 |
 | 69 | 2026-11-06 | The developer's follow-up feedback list. **Health regen** out of combat (`HealthRegen`, `data/combat.cfg [health_regen]`: 1% max health/s after 10 s with no damage dealt or taken, `PlayerState.combat_ticks`; × `health_regen_pct` gear and statuses' `health_regen`; server only). **Rebirth burst** (`World._rebirth_burst`, `ember.cfg [rebirth] burst_*`: 20% of each hostile's max health within 3 m as you rise; an orange ring on clients). **F3 projectile spheres** (`ProjectileVisual._hit_sphere`, the kind's `hit_radius`). **Forge panel**: tabs per recipe skill plus Pinned, Pin buttons (`RecipePins`, up to 6, `user://pinned_recipes.cfg`), a pinned list on the HUD (`PinnedRecipesHud`: have/need), and a result window after a gear craft (`CraftResultDialog`, `_receive_crafted_gear`: stats, OK or Discard). **Class gathering passives** (`[gathering]` in the class files, `ClassDef.gather_*`, `World._gather_time_multiplier`/`_gather_bonus_yield`: ore for Fighter/Juggernaut/Assassin, wood for Ranger/Mage/Paladin; 15% faster, +10% bonus chance; shown in P). **Unspent points** line under the XP line (`CharacterBuild.unspent_points`, `Hud.points_text`). **Ashvale** 22 → 31 gather nodes (+41%). Dropping/trading items and recall to town noted under Later. 937 tests (14 new: regen, unspent points, gathering passives, pins, Forge tabs); smoke default and `-Party` pass (`rebirth_bursts=2`, hits 4/3; `regen_healed=0`: the bots never rest 10 s). Screenshot runs show ~25 corrections (gather-lock timing on a lone windowed bot); the committed code shows the same (26), so it isn't from this session and smoke runs stay at 0. Needs the hand checks in §4 |
 | 70 | 2026-11-06 | Developer confirmed every session 68 and 69 hand check except Plumage Flash. **Sapping Pulse visuals** (developer: no sign it went off or that a target is sapped): attack key `pulse_color` (cosmetic, a radial attack's ground ring out to its range as its first hit window starts, `Player._pulse_ring`, two `ShockRingVisual`s) and status key `marker_color` (cosmetic, `StatusMarker` in `game/status/`: a turning ring of glowing segments around a player's or enemy's middle while it carries the status, popping outward when it ends with time left, i.e. used up or cleansed; fed from `Player._show` and `Enemy.set_statuses`); Sapping Pulse and Sapped use sap green. Any attack or mark can use them now (Marked doesn't yet). 939 tests (2 new: `StatusMarker.marked_index`/`ended_early`); smoke `-Class mage` passes, 0 corrections; checked in screenshot runs with a second hidden headless bot (a lone bot never fights; the second bot needs `--account`/`--character`: a random "Bot…" name can hit the name filter). Needs the hand check in §4 |
+| 71 | 2026-11-30 | Developer: build order item 1 (playtests) is done. Art made in code instead of CC0 packs (developer's choice after discussing it). **Procedural trees and rocks** on Ashvale: `DecorMeshes` (`game/maps/decor_meshes.gd`: flat-shaded ArrayMeshes, colour per face, seeded per variant; 3 pines of stacked jagged tiers, 2 broadleaf with forked trunks and blob crowns, 1 autumn, 4 rocks fitted to the rock collider), `MapDecor` draws one MultiMesh per model (pines more to the north by `tree_variant`, ~12% of broadleaf autumn), colliders unchanged. 945 tests (6 new: seeded, rocks fit the collider, trunks inside theirs, normals match the winding, rocks face outward, variants by position); smoke default and `-Party` pass first time, 0 corrections. Checked with a throwaway preview scene (Ashvale with fixed cameras, launched with no focus like `screenshot_run.ps1`); pines and rocks darkened once. In parallel, session 72 (item 6, Mixamo) started in its own worktree. Needs the hand check in §4 |
 | 72 | 2026-11-30 | Build order 6 started, on branch `claude/mixamo-character-0d8df1` (session 71, procedural trees and rocks, ran in parallel on main). **Rigged player:** Mixamo's Y Bot and 9 clips (idle, walk, run, roll, light/heavy attack, block, stagger, death; the developer approved the list and each download) in `assets/`; `CharacterModel` (one shared `AnimationLibrary` from the clips, one-shot clips' hips pinned, manual playback, hand positions, a spine mount for the wings) and `PlayerAnimation` (pure: the clip and time from the drawn state; attacks seeked so windup/hit windows/recovery land on the clip's swing; roll by dodge progress; death played backwards for a Rebirth) with `data/animations.cfg` (markers measured from hand speed, hips height and planted-foot speed). Capsule mesh and nose removed (collision unchanged); code-built weapons follow the hand bones; body tint, flashes and fades mirrored on the joints. A first-spawn load stall cost a prediction correction: the client now preloads the model before `_client_ready`. Export takes `assets/` (`all_resources`), and CodeVersion skips it. 957 tests (18 new); smoke default and `-Party` pass, 0 corrections; screenshot duels (a second hidden bot) show the model for all six classes. Needs the hand playtest in §4 |
 | 72 (cont.) | 2026-12-01 | Developer's first hand playtest (Fighter, §4), then round 1 of its fixes, the ones that need no downloads. **Weapons in the hands:** each pivot follows its hand bone's whole frame (`CharacterModel.hand_transform`) at a grip per kind (`CharacterModel.grip`: hilt, fist, bow, shield; measured from the hand's finger bones); the code-made swing poses are overwritten (`Player._hold_weapons`). **Roll:** ends at 1.72 s, before the clip's stutter step (measured from the feet), and blends out over 0.25 s (`[roll] blend_out`). **Block while moving:** an upper-body overlay (`PlayerAnimation.upper`, `CharacterModel._show_upper`: the block clip on Spine1 and above, eased in and out). **Ember Double:** the character model. 965 tests (8 new: grips, block overlay, roll blend); smoke default passes, `-Party` passes on the second run (the first failed only the known `party_members=0` quit timing), 0 corrections; screenshot duels show the sword, shield, spear, axes, talons and knives in the hands. Round 2 (new clips) waits for the developer's download list |
 | 72 (cont. 2) | 2026-12-01 | Round 1 hand checked: good, but blocking sideways or backward still walked forward. **Guard moves:** six Mixamo sword-and-shield clips (backward walk and run, left/right strafe walk and run, In Place; the developer approved them and signed in to Mixamo) in `assets/animations/mixamo/`. While blocking, the legs pick one by the drawn velocity relative to the facing (`PlayerAnimation.facing_velocity`, `guard_direction`: forward within 50°, back beyond 130°, so W+D/S+D keep forward/back), each played at its measured foot speed (`[guard_moves]` in animations.cfg); the block overlay stays on top. `Player._show` now passes the drawn ground velocity (local: velocity; remote: snapshot step), not its speed. 971 tests (6 new); smoke default and `-Party` pass, 0 corrections. Hand checked the same day: everything looks good |
+| 73 | 2026-11-30 | Art 5.2 continued: **procedural town houses**. `MeshBuilder` (`game/maps/mesh_builder.gd`: the flat-shaded triangle/quad/box builder, moved out of `DecorMeshes`, whose models are unchanged) and `BuildingMeshes` (`game/maps/building_meshes.gd`: plinth, plaster body on the collider box's sides, corner posts, sill/rail/top plate, studs per bay, chevron braces, windows with mullion, sill and shutters, plank door with frame and step, gabled roof of stepped shingle rows with gable/eave overhangs and a ridge cap, gables with a king post, chimney; `wall_layout` decides door/window/brace per bay, symmetric, door centred). `BlockoutBuilding` draws a house with it when `roof_height` > 0 (seeded by position: shutter colour, chimney); pillars, braziers and ruin walls stay boxes for the props session. Found while checking: vertex colours are linear in Godot, so the scene's sRGB wall/roof colours are converted (`srgb_to_linear`). 951 tests (6 new: layouts, fits its box, walls cover the collider, seeded, winding); smoke default and `-Party` pass first time, 0 corrections; checked in the preview scene (four houses, a back corner, the town from above). Needs the hand check in §4 |
+| 74 | 2026-11-30 | Art 5.2 continued: **the palisade and gates** (`palisade.gd`, rewritten visuals). One procedural mesh: sharpened 6-sided stakes (height, lean, radius and shade varied; lighter cut points), two log rails along the inside; a gatehouse per gap: 8-sided posts, a lintel and lower beam, a pitched plank roof on short posts with a ridge, and two door leaves open 90° into the town (planks, battens, a Z-brace, iron straps). `MeshBuilder.cylinder`/`cone` added. Colliders: the wall segments unchanged, plus per gate two post boxes and two leaf boxes (`Palisade.gate_colliders`; frame from `gate_frame`, square by construction from the rounded corners). `Palisade.corners`/`segment_count`/`openings` (the gaps as built). 953 tests (2 new: openings match the left-out segments, the east gate wraps; gates' frame is square and leaves a 2 m clear way either side of the middle); smoke default and `-Party` pass first time, 0 corrections; an Ashvale bot run: no errors, 1 correction at join (as before). Checked in the preview scene (east, north and west gates, the wall from inside, the town from above). Needs the hand check in §4 |
 
 ---
 
