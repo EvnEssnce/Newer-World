@@ -300,19 +300,15 @@ a fight; the colours are `pulse_color` in `weapon_gauntlet.cfg` and `marker_colo
 **Session 72 (rigged player model, branch `claude/mixamo-character-0d8df1`):** first
 hand playtest (2026-12-01, Fighter): idle, run, stagger, the red flash, death, Rebirth,
 remote players, the veiled fade and 0 corrections are all good. Not merged yet.
-- **Fixed, to check by hand (round 1, no downloads):**
-  - Weapons follow the hand bone's rotation with a grip per weapon kind. Check every
-    weapon you can: the sword points up out of the fist, the shield sits on the outside
-    of the left forearm facing out, the axes, talons, knives and staves are in the fists,
-    the spear goes through the right fist. The bow, crossbow, staffs, gauntlet and
-    two-handers were not checked in screenshots. Grip offsets are
-    `CharacterModel.GRIP_*`. The old code swing poses (spear thrust, sword across for
-    Riposte, a swap lowering the weapon) no longer show: the clips swing the weapons.
-  - The roll now ends before the clip's stutter step and blends out over 0.25 s
-    (`data/animations.cfg [roll] end`, `blend_out`).
-  - Blocking while walking or running: the legs walk, the arms hold the guard.
-  - The Ember Double decoy is the character model standing idle. The bots never cast
-    it, so it hasn't been seen in a screenshot.
+- **Round 1 (no downloads), hand checked 2026-12-01:** weapons sit in the hands "much
+  better" (grip offsets are `CharacterModel.GRIP_*`; the bow, crossbow, staffs, gauntlet
+  and two-handers weren't singled out), the roll's stutter step is gone, the Ember
+  Double looks good, and blocking while walking forward looks good. The old code swing
+  poses (spear thrust, sword across for Riposte, a swap lowering the weapon) no longer
+  show: the clips swing the weapons.
+- **Still to fix:** blocking while walking sideways or backwards plays forward-walking
+  legs. The body faces the aim while blocking, but the legs only have a forward walk
+  and run.
 - **Need new Mixamo clips (the developer approves each download):**
   - A jump (none today).
   - Ability clips, since every ability plays the heavy swing: a thrust, an uppercut
