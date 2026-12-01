@@ -297,15 +297,27 @@ heavy uses it up (and simply vanishes when the 6 s run out). Whether it reads we
 a fight; the colours are `pulse_color` in `weapon_gauntlet.cfg` and `marker_color` in
 `status_effects.cfg [status_sapped]`.
 
-**Session 72 (rigged player model, branch `claude/mixamo-character-0d8df1`):** run
-`run_local_test.ps1` from that worktree. Check for every class you play: idle, walk and
-run match the ground speed (no foot sliding: `data/animations.cfg [locomotion]`); the
-roll; light and heavy swings land on their hit (`[attack_light]`/`[attack_heavy]`
-markers); block; stagger and knockback; death and a Rebirth rising; weapons sit in the
-hands (both hands for shields and dual weapons); i-frame white, hit flash, the veiled
-fade, the wings on the back. Abilities and Wing abilities all play the heavy swing for
-now. The HUD's corrections must stay 0 on localhost (a load stall at the first spawn
-cost one before the preload). If approved, merge into main.
+**Session 72 (rigged player model, branch `claude/mixamo-character-0d8df1`):** first
+hand playtest (2026-12-01, Fighter): idle, run, stagger, the red flash, death, Rebirth,
+remote players, the veiled fade and 0 corrections are all good. Not merged yet. To fix:
+- **No downloads needed:**
+  - Weapons sit badly: the sword points down, the shield clips through the hand and
+    faces the wrong way (in and out of block), the dual axes are upside down and not
+    gripped, the spear floats under the hands. Weapons follow the hand's position only,
+    not its rotation. They need the hand bone's rotation and a grip per weapon.
+  - The roll has a small stutter step at its end (`[roll] end`, or the blend out of it).
+  - Blocking while moving slides in the block pose. The legs should walk while the arms
+    hold the guard (an upper-body blend; the same blend lets attacks play while running).
+  - The Ember Double decoy still draws the old blob; it should be the character model.
+- **Need new Mixamo clips (the developer approves each download):**
+  - A jump (none today).
+  - Ability clips, since every ability plays the heavy swing: a thrust, an uppercut
+    slash, a throw and a shield bash. These felt mismatched: Shield Charge, Diving Strike,
+    Riposte, Rising Cut, Opening Strike.
+  - Per-weapon sets. Today's clips are sword-and-shield. A spear blocks with its shaft
+    held level, and dual weapons block crossed in an X. Two-handers, bow and staffs
+    probably need their own idle, attack and block clips too.
+- Slow walking wasn't checked.
 
 **Never reported in a playtest** (spot-check when convenient; most need `-NoBot` or a
 capstone learned in K): the War Hammer's Breaker capstone breaking a real guard;
