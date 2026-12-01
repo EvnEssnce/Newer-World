@@ -19,6 +19,12 @@ func before_each() -> void:
 	timing.heavy_hit = Vector2(1.0, 1.2)
 	timing.roll_span = Vector2(0.5, 2.0)
 	timing.stagger_speed = 1.0
+	timing.forward_within = 50.0
+	timing.back_beyond = 130.0
+	for clip in [PlayerAnimation.WALK_BACK, PlayerAnimation.WALK_LEFT, PlayerAnimation.WALK_RIGHT]:
+		timing.guard_speeds[clip] = 1.0
+	for clip in [PlayerAnimation.RUN_BACK, PlayerAnimation.RUN_LEFT, PlayerAnimation.RUN_RIGHT]:
+		timing.guard_speeds[clip] = 3.0
 	for clip in PlayerAnimation.CLIPS:
 		timing.lengths[clip] = 1.0
 	timing.lengths[PlayerAnimation.HEAVY] = 2.0
@@ -31,10 +37,16 @@ func before_each() -> void:
 	swing.recovery_ticks = 16
 
 
+## Moving at `speed` straight ahead.
 func _pick(attack: AttackParams = null, tick := -1.0, dodge := -1.0, speed := 0.0,
 		dead_time := 0.0, stagger_time := 0.0, rise := 0.0) -> PlayerAnimation:
-	return PlayerAnimation.pick(view, attack, tick, dodge, speed, dead_time, stagger_time, rise,
-			timing)
+	return PlayerAnimation.pick(view, attack, tick, dodge, Vector2(0.0, speed), dead_time,
+			stagger_time, rise, timing)
+
+
+## Moving at `velocity` (x right, y ahead of the facing), nothing else going on.
+func _moving(velocity: Vector2) -> PlayerAnimation:
+	return PlayerAnimation.pick(view, null, -1.0, -1.0, velocity, 0.0, 0.0, 0.0, timing)
 
 
 func test_standing_still_idles() -> void:
@@ -208,3 +220,61 @@ func test_blending_out_of_a_roll_is_slower() -> void:
 	assert_almost(standing.blend_from(PlayerAnimation.RUN, timing), 0.1, 0.0001, "anything else")
 	var rolling := _pick(null, -1.0, 0.5, 6.0)
 	assert_almost(rolling.blend_from(PlayerAnimation.ROLL, timing), 0.1, 0.0001, "still rolling")
+
+
+func test_guarding_backward_or_sideways_moves_the_legs_that_way() -> void:
+	view.blocking = true
+	var cases := {
+		Vector2(0.0, -1.0): PlayerAnimation.WALK_BACK,
+		Vector2(-1.0, 0.0): PlayerAnimation.WALK_LEFT,
+		Vector2(1.0, 0.0): PlayerAnimation.WALK_RIGHT,
+		Vector2(0.0, -3.0): PlayerAnimation.RUN_BACK,
+		Vector2(-3.0, 0.0): PlayerAnimation.RUN_LEFT,
+		Vector2(3.0, 0.0): PlayerAnimation.RUN_RIGHT,
+	}
+	for velocity: Vector2 in cases:
+		var a := _moving(velocity)
+		assert_eq(a.clip, cases[velocity], str(velocity))
+		assert_eq(a.upper, PlayerAnimation.BLOCK, "the guard stays up")
+		assert_false(a.seek)
+
+
+func test_guard_clips_play_at_their_own_foot_speed() -> void:
+	view.blocking = true
+	assert_almost(_moving(Vector2(0.0, -1.5)).speed, 1.5, 0.001, "1.5 m/s on a 1 m/s clip")
+	assert_almost(_moving(Vector2(2.4, 0.0)).speed, 0.8, 0.001, "2.4 m/s on a 3 m/s clip")
+	assert_almost(_moving(Vector2(-9.0, 0.0)).speed, 2.0, 0.001, "clamped")
+
+
+func test_guarding_diagonals_keep_the_forward_and_back_clips() -> void:
+	view.blocking = true
+	assert_eq(_moving(Vector2(1.0, 1.0)).clip, PlayerAnimation.WALK, "W+D")
+	assert_eq(_moving(Vector2(-1.0, 1.0)).clip, PlayerAnimation.WALK, "W+A")
+	assert_eq(_moving(Vector2(1.0, -1.0)).clip, PlayerAnimation.WALK_BACK, "S+D")
+	assert_eq(_moving(Vector2(-1.0, -1.0)).clip, PlayerAnimation.WALK_BACK, "S+A")
+	assert_eq(_moving(Vector2(1.0, 0.3)).clip, PlayerAnimation.WALK_RIGHT, "mostly sideways")
+
+
+func test_without_a_guard_the_legs_always_walk_forward() -> void:
+	# The body turns toward where it moves; while it turns it shouldn't strafe.
+	assert_eq(_moving(Vector2(1.0, 0.0)).clip, PlayerAnimation.WALK)
+	assert_eq(_moving(Vector2(0.0, -3.0)).clip, PlayerAnimation.RUN)
+	assert_eq(PlayerAnimation.guard_direction(Vector2(0.0, 1.0), timing), "")
+
+
+func test_standing_guard_ignores_the_direction() -> void:
+	view.blocking = true
+	assert_eq(_moving(Vector2(-0.1, -0.1)).clip, PlayerAnimation.BLOCK)
+
+
+func test_facing_velocity_turns_world_velocity_into_the_facing() -> void:
+	# yaw 0 faces -Z, its right is +X.
+	assert_almost(PlayerAnimation.facing_velocity(Vector2(0.0, -2.0), 0.0).y, 2.0, 0.0001, "ahead")
+	assert_almost(PlayerAnimation.facing_velocity(Vector2(2.0, 0.0), 0.0).x, 2.0, 0.0001, "right")
+	# Facing -X (yaw 90 degrees): moving -X is ahead, -Z is to its right.
+	var ahead := PlayerAnimation.facing_velocity(Vector2(-1.0, 0.0), PI / 2.0)
+	assert_almost(ahead.y, 1.0, 0.0001)
+	assert_almost(ahead.x, 0.0, 0.0001)
+	var right := PlayerAnimation.facing_velocity(Vector2(0.0, -1.0), PI / 2.0)
+	assert_almost(right.x, 1.0, 0.0001)
+	assert_almost(right.y, 0.0, 0.0001)

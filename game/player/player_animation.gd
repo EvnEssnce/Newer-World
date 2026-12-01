@@ -19,11 +19,24 @@ const HEAVY := "attack_heavy"
 const BLOCK := "block"
 const STAGGER := "stagger"
 const DEATH := "death"
+## The legs' clips while blocking and moving other than forward (the guard's
+## stance: Mixamo's sword-and-shield strafes).
+const WALK_BACK := "walk_back"
+const WALK_LEFT := "strafe_left"
+const WALK_RIGHT := "strafe_right"
+const RUN_BACK := "run_back"
+const RUN_LEFT := "run_strafe_left"
+const RUN_RIGHT := "run_strafe_right"
 ## Every clip, by the name it has in the shared library (and its file name
 ## in assets/animations/mixamo/).
-const CLIPS: Array[String] = [IDLE, WALK, RUN, ROLL, LIGHT, HEAVY, BLOCK, STAGGER, DEATH]
+const CLIPS: Array[String] = [IDLE, WALK, RUN, ROLL, LIGHT, HEAVY, BLOCK, STAGGER, DEATH,
+		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
 ## Clips that loop (the rest play once and hold their last frame).
-const LOOPED: Array[String] = [IDLE, WALK, RUN, BLOCK]
+const LOOPED: Array[String] = [IDLE, WALK, RUN, BLOCK,
+		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
+## The guard's leg clips: [walk, run] for back, left and right.
+const GUARD_CLIPS := {"back": [WALK_BACK, RUN_BACK], "left": [WALK_LEFT, RUN_LEFT],
+		"right": [WALK_RIGHT, RUN_RIGHT]}
 
 ## The clip to show.
 var clip := IDLE
@@ -46,6 +59,12 @@ class Timing:
 	var min_play_speed := 0.6
 	var max_play_speed := 1.6
 	var blend := 0.12
+	## Blocking: degrees off the facing within which the legs walk forward, and
+	## beyond which they walk backward (sideways in between).
+	var forward_within := 50.0
+	var back_beyond := 130.0
+	## The guard's leg clips' own foot speeds (m/s), by clip name.
+	var guard_speeds: Dictionary[String, float] = {}
 	## Seconds into the clip where its swing's hit window starts (x) and ends (y).
 	var light_hit := Vector2(0.4, 0.6)
 	var heavy_hit := Vector2(0.8, 1.1)
@@ -85,6 +104,12 @@ static func tuned() -> Timing:
 		_tuned.min_play_speed = Tuning.get_value("animations", "locomotion", "min_play_speed")
 		_tuned.max_play_speed = Tuning.get_value("animations", "locomotion", "max_play_speed")
 		_tuned.blend = Tuning.get_value("animations", "locomotion", "blend")
+		_tuned.forward_within = Tuning.get_value("animations", "guard_moves", "forward_within")
+		_tuned.back_beyond = Tuning.get_value("animations", "guard_moves", "back_beyond")
+		for pair: Array in GUARD_CLIPS.values():
+			for clip_name: String in pair:
+				_tuned.guard_speeds[clip_name] = Tuning.get_value("animations", "guard_moves",
+						clip_name)
 		_tuned.light_hit = Vector2(Tuning.get_value("animations", "attack_light", "hit_start"),
 				Tuning.get_value("animations", "attack_light", "hit_end"))
 		_tuned.heavy_hit = Vector2(Tuning.get_value("animations", "attack_heavy", "hit_start"),
@@ -99,13 +124,15 @@ static func tuned() -> Timing:
 
 ## The clip and its time for one drawn frame. `attack`/`attack_tick` and
 ## `dodge_progress` as Player._show gets them (attack null / tick -1 when not
-## attacking; progress -1 when not rolling); `ground_speed` m/s horizontal;
+## attacking; progress -1 when not rolling); `ground_velocity` the horizontal
+## velocity (m/s) relative to the drawn facing: x to its right, y ahead;
 ## `dead_time` / `stagger_time` seconds since the drawn death / stagger began;
 ## `rise` 0..1 as a Rebirth stands the body back up.
 static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
-		dodge_progress: float, ground_speed: float, dead_time: float, stagger_time: float,
+		dodge_progress: float, ground_velocity: Vector2, dead_time: float, stagger_time: float,
 		rise: float, t: Timing) -> PlayerAnimation:
 	var a := PlayerAnimation.new()
+	var ground_speed := ground_velocity.length()
 	if view.dead:
 		a.clip = DEATH
 		a.seek = true
@@ -137,9 +164,35 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.clip = RUN
 		a.speed = clampf(ground_speed / t.run_clip_speed, t.min_play_speed, t.max_play_speed)
 	if view.blocking and a.clip in [WALK, RUN]:
-		# The legs walk; the arms keep the guard up.
+		# The legs walk the way the body moves (it faces the aim); the arms
+		# keep the guard up.
+		var side := guard_direction(ground_velocity, t)
+		if side != "":
+			var running := a.clip == RUN
+			a.clip = GUARD_CLIPS[side][1 if running else 0]
+			a.speed = clampf(ground_speed / t.guard_speeds.get(a.clip, 1.0),
+					t.min_play_speed, t.max_play_speed)
 		a.upper = BLOCK
 	return a
+
+
+## A world horizontal velocity (X, Z) relative to a body facing `yaw` (models
+## face -Z): x to its right, y ahead.
+static func facing_velocity(world: Vector2, yaw: float) -> Vector2:
+	return Vector2(world.x * cos(yaw) - world.y * sin(yaw),
+			-world.x * sin(yaw) - world.y * cos(yaw))
+
+
+## Which way the legs go for a velocity relative to the facing (x right, y
+## ahead): "" forward (within forward_within degrees), "back" (beyond
+## back_beyond), else "left" or "right".
+static func guard_direction(velocity: Vector2, t: Timing) -> String:
+	var off := absf(rad_to_deg(atan2(velocity.x, velocity.y)))
+	if off <= t.forward_within:
+		return ""
+	if off >= t.back_beyond:
+		return "back"
+	return "right" if velocity.x > 0.0 else "left"
 
 
 ## Seconds to crossfade from the clip `from` into this pick's.

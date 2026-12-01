@@ -392,7 +392,7 @@ func _process(delta: float) -> void:
 			_draw_offset = _smoothing.step(delta)
 			_camera_pivot.position = Vector3(0.0, _camera_pivot_height, 0.0) + _draw_offset
 		_show(state, state.yaw, state.dodge_progress(params), state.attack_tick,
-				Vector2(velocity.x, velocity.z).length())
+				Vector2(velocity.x, velocity.z))
 
 
 func _simulate(move: Vector2, buttons: int, aim_yaw: float, aim_pitch: float, delta: float) -> void:
@@ -826,12 +826,12 @@ func interpolate(render_time: float) -> void:
 	var yaw := from_state.yaw
 	var dodge_progress := from_state.dodge_progress(params)
 	var attack_tick := float(from_state.attack_tick)
-	var ground_speed := 0.0
+	var ground_velocity := Vector2.ZERO
 	if _snapshots.size() >= 2 and render_time > from[0]:
 		var to: Array = _snapshots[1]
 		var to_state: PlayerState = to[2]
 		var step: Vector3 = to[1] - from[1]
-		ground_speed = Vector2(step.x, step.z).length() / maxf(to[0] - from[0], 0.001)
+		ground_velocity = Vector2(step.x, step.z) / maxf(to[0] - from[0], 0.001)
 		var weight: float = (render_time - from[0]) / (to[0] - from[0])
 		new_pos = from[1].lerp(to[1], weight)
 		var teleport_ago := to_state.ticks_since_teleport(from_state, params)
@@ -849,7 +849,7 @@ func interpolate(render_time: float) -> void:
 	global_position = new_pos
 	view_state = from_state
 	_set_status_text(from_state.statuses.summary(params.statuses))
-	_show(from_state, yaw, dodge_progress, attack_tick, ground_speed)
+	_show(from_state, yaw, dodge_progress, attack_tick, ground_velocity)
 
 
 # --- Client feedback ---
@@ -907,10 +907,10 @@ func set_axe_thrown(thrown: bool) -> void:
 ## attack, block, stagger, death), weapon model and swing, hitbox and color.
 ## Client only. view supplies the discrete state (attack type, ability, weapon,
 ## dead, staggered, i-frames, parry); yaw, dodge_progress and attack_tick may
-## be interpolated, and attack_tick is -1 when not attacking; ground_speed is
-## the drawn horizontal speed (m/s).
+## be interpolated, and attack_tick is -1 when not attacking; ground_velocity is
+## the drawn horizontal velocity (m/s, world X and Z).
 func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: float,
-		ground_speed: float) -> void:
+		ground_velocity: Vector2) -> void:
 	var attack := view.attack_params(params) if attack_tick >= 0.0 else null
 	var ability := attack as AbilityParams
 	var ability_id := ability.id if ability else ""
@@ -923,7 +923,8 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_model.position = _draw_offset + Vector3.UP * lift
 	_roll_pivot.position.y = BODY_HEIGHT / 2.0
 	_roll_pivot.rotation.x = 0.0
-	_animate_body(view, attack, attack_tick, dodge_progress, ground_speed)
+	_animate_body(view, attack, attack_tick, dodge_progress,
+			PlayerAnimation.facing_velocity(ground_velocity, yaw))
 	_show_crouch(_tripwire_crouch(attack, ability_id, attack_tick)
 			if not view.dead and dodge_progress < 0.0 else 0.0)
 
@@ -1005,7 +1006,7 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 ## The rigged body's clip for this frame (PlayerAnimation) and the hands'
 ## followers. Weapons are hidden while dead (the body lies, they'd stand).
 func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
-		dodge_progress: float, ground_speed: float) -> void:
+		dodge_progress: float, ground_velocity: Vector2) -> void:
 	var now := Time.get_ticks_msec()
 	if view.dead and not _drawn_dead:
 		_dead_since = now
@@ -1015,7 +1016,7 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		_stagger_since = now
 	_drawn_staggered = staggered
 	var timing := PlayerAnimation.tuned()
-	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_speed,
+	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
 			timing)
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing))

@@ -248,7 +248,8 @@ design/              classes.md: class/weapon/ability design, then per-class imp
 assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_bot/y_bot.fbx
                      (Mixamo's Y Bot, a placeholder: names, art and UI must be original),
                      animations/mixamo/<clip>.fbx (idle, walk, run, roll, attack_light,
-                     attack_heavy, block, stagger, death).
+                     attack_heavy, block, stagger, death; the guard's legs: walk_back,
+                     strafe_left/right, run_back, run_strafe_left/right).
                      Exported (imported resources, `all_resources`); not in CodeVersion.
 addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and Linux x86_64
                      and macOS (universal) binaries (`gdsqlite.gdextension` lists them). Other
@@ -620,7 +621,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (`PlayerAnimation.upper`): blocking while walking or running plays the walk/run on the
   legs and the block clip's rotations on `mixamorig_Spine1` and every bone under it
   (`CharacterModel._show_upper`, after the AnimationPlayer's advance; eased in and out
-  over the blend). Attacking while moving can use the same overlay later.
+  over the blend). Attacking while moving can use the same overlay later. **Guard
+  moves:** while blocking, the body faces the aim, so the legs play the walk/run (or a
+  backward/sideways clip) by the drawn velocity relative to the facing
+  (`PlayerAnimation.facing_velocity`, `guard_direction`; `[guard_moves]` in
+  animations.cfg: diagonals keep forward/back, each clip's measured foot speed). Not
+  without block: the body turns toward where it moves, and a strafe would flash while
+  it turns.
 - **Weapons:** each code-built weapon/shield pivot is reparented into a hand follower
   (`Player._attach_to_body`'s list: which hand and grip kind) that takes the hand bone's
   whole frame every frame (`CharacterModel.hand_transform`: +Y along the fingers, +Z out
