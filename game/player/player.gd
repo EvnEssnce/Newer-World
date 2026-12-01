@@ -282,17 +282,17 @@ var _marker: StatusMarker
 const MARKER_HEIGHT := 1.2
 const MARKER_RADIUS := 0.75
 
-## The rigged body (client) and what follows its hands: carried weapons keep
-## their code-made poses and swings (on the roll pivot's axes), moved so the
-## sword's grip sits in the right hand and the shield's in the left
-## (CharacterModel.hand_position); the other weapons keep their places
-## relative to those two.
-const RIGHT_GRIP := Vector3(0.45, 0.25, -0.1)  # the sword pivot's scene position
-const LEFT_GRIP := SHIELD_REST
+## The rigged body (client) and what follows its hands: each carried weapon's
+## pivot sits in a hand (CharacterModel.hand_transform) at its grip
+## (CharacterModel.grip), so the clips swing it. The code-made swing poses the
+## _show_* functions still set are overwritten by the grips (_hold_weapons)
+## until per-weapon clips replace them.
 var _character: CharacterModel
 var _joint_material: StandardMaterial3D
 var _right_hand: Node3D
 var _left_hand: Node3D
+## Each carried weapon pivot -> its transform in its hand.
+var _grips: Dictionary[Node3D, Transform3D] = {}
 ## When the drawn death / stagger began (ms; client): their clips play from it.
 var _dead_since := 0
 var _stagger_since := 0
@@ -353,18 +353,32 @@ func _ready() -> void:
 		_setup_camera()
 
 
-## Client, after the weapon models are built: every carried weapon follows a
-## hand (left of the body's centre line = the left hand: shield, bow, the left
-## axe/talon/knife/stave), and the wings ride the upper back.
+## Client, after the weapon models are built: every carried weapon goes into a
+## hand with its grip (the left: shield, bow, the left axe/talon/knife/stave/
+## wrap; two-handers in the right), and the wings ride the upper back.
 func _attach_to_body() -> void:
 	_right_hand = Node3D.new()
 	_left_hand = Node3D.new()
-	for pivot in _roll_pivot.get_children():
-		if pivot == _character or not pivot is Node3D or pivot in _wing_pivots:
-			continue
-		pivot.reparent(_left_hand if (pivot as Node3D).position.x < 0.0 else _right_hand, false)
 	_roll_pivot.add_child(_right_hand)
 	_roll_pivot.add_child(_left_hand)
+	const HILT := CharacterModel.Grip.HILT
+	const FIST := CharacterModel.Grip.FIST
+	var held := [
+		[_sword_pivot, true, HILT], [_shield_pivot, false, CharacterModel.Grip.SHIELD],
+		[_axe_right_pivot, true, HILT], [_axe_left_pivot, false, HILT],
+		[_spear_pivot, true, HILT], [_halberd_pivot, true, HILT], [_greataxe_pivot, true, HILT],
+		[_hammer_pivot, true, HILT], [_knife_right, true, HILT], [_knife_left, false, HILT],
+		[_shortstaff_right, true, HILT], [_shortstaff_left, false, HILT],
+		[_longstaff, true, HILT], [_staff, true, HILT],
+		[_talon_right, true, FIST], [_talon_left, false, FIST],
+		[_wrap_right, true, FIST], [_wrap_left, false, FIST],
+		[_gauntlet, true, FIST], [_crossbow, true, FIST],
+		[_bow, false, CharacterModel.Grip.BOW],
+	]
+	for entry: Array in held:
+		var pivot: Node3D = entry[0]
+		pivot.reparent(_right_hand if entry[1] else _left_hand, false)
+		_grips[pivot] = CharacterModel.grip(entry[2], entry[1])
 	var back := _character.mount(CharacterModel.UPPER_SPINE)
 	for wing in _wing_pivots:
 		wing.reparent(back, false)
@@ -944,6 +958,7 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_show_hammer(model == "war_hammer", attack, view.attack_type, ability_id, attack_tick, lowered)
 	_show_assassin(model, attack, view.attack_type, ability_id, attack_tick, lowered)
 	_show_ranger(model, attack, attack_tick, lowered)
+	_hold_weapons()
 
 	var line := _beam_line(view, attack, yaw)
 	_show_hitbox(attack, attack_tick, line)
@@ -1003,11 +1018,18 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_speed,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
 			timing)
-	_character.show_pick(pick, timing.blend)
-	_right_hand.position = _character.hand_position(true) - RIGHT_GRIP
-	_left_hand.position = _character.hand_position(false) - LEFT_GRIP
+	_character.show_pick(pick, pick.blend_from(_character.clip, timing))
+	_right_hand.transform = _character.hand_transform(true)
+	_left_hand.transform = _character.hand_transform(false)
 	_right_hand.visible = not view.dead
 	_left_hand.visible = not view.dead
+
+
+## Puts every carried weapon back at its grip in its hand (after the _show_*
+## functions' code-made poses).
+func _hold_weapons() -> void:
+	for pivot in _grips:
+		pivot.transform = _grips[pivot]
 
 
 ## Where a beam attack is drawn, in model space: [start, unit direction, length

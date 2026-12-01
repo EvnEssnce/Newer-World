@@ -47,8 +47,10 @@ var _meteor_fill_rim: MeshInstance3D
 var _meteor: Node3D
 var _meteor_flash: MeshInstance3D
 var _meteor_shock: MeshInstance3D
-# Decoy: its seconds left.
+# Decoy: its seconds left, and its body (the players' model, standing idle).
 var _countdown: Label3D
+var _decoy_body: CharacterModel
+var _idle := PlayerAnimation.new()
 
 
 ## `size`: a wall's (width, depth) for this placement; zero = the kind's.
@@ -94,10 +96,11 @@ func setup(p: ZoneParams, yaw: float, size := Vector2.ZERO) -> void:
 		"firewall":
 			_box(Vector3(width, p.height, depth), Vector3(0.0, p.height / 2.0, 0.0), 0.45)
 		"decoy":
-			var mesh := CapsuleMesh.new()
-			mesh.radius = Player.BODY_RADIUS
-			mesh.height = Player.BODY_HEIGHT
-			_add(mesh, Vector3(0.0, Player.BODY_HEIGHT / 2.0, 0.0), 0.55, true)
+			_decoy_body = CharacterModel.new()
+			add_child(_decoy_body)
+			var joints := _material(0.55, true)
+			joints.albedo_color = Color(_params.color.darkened(Player.JOINT_DARKEN), 0.55)
+			_decoy_body.set_materials(_material(0.55, true), joints)
 			_countdown = Label3D.new()
 			_countdown.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			_countdown.no_depth_test = true
@@ -166,6 +169,8 @@ func update(seconds_left: float, armed: bool, delta: float) -> void:
 		# Flames flicker out of step with each other.
 		var flicker := 0.75 + 0.35 * sin(_time * 9.0 + i * 1.7)
 		_flames[i].scale = Vector3(1.0, flicker, 1.0)
+	if _decoy_body:
+		_decoy_body.show_pick(_idle, 0.0)
 	if _countdown:
 		_countdown.text = "%.1f" % seconds_left
 		_countdown.modulate.a = fade

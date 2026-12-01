@@ -299,16 +299,20 @@ a fight; the colours are `pulse_color` in `weapon_gauntlet.cfg` and `marker_colo
 
 **Session 72 (rigged player model, branch `claude/mixamo-character-0d8df1`):** first
 hand playtest (2026-12-01, Fighter): idle, run, stagger, the red flash, death, Rebirth,
-remote players, the veiled fade and 0 corrections are all good. Not merged yet. To fix:
-- **No downloads needed:**
-  - Weapons sit badly: the sword points down, the shield clips through the hand and
-    faces the wrong way (in and out of block), the dual axes are upside down and not
-    gripped, the spear floats under the hands. Weapons follow the hand's position only,
-    not its rotation. They need the hand bone's rotation and a grip per weapon.
-  - The roll has a small stutter step at its end (`[roll] end`, or the blend out of it).
-  - Blocking while moving slides in the block pose. The legs should walk while the arms
-    hold the guard (an upper-body blend; the same blend lets attacks play while running).
-  - The Ember Double decoy still draws the old blob; it should be the character model.
+remote players, the veiled fade and 0 corrections are all good. Not merged yet.
+- **Fixed, to check by hand (round 1, no downloads):**
+  - Weapons follow the hand bone's rotation with a grip per weapon kind. Check every
+    weapon you can: the sword points up out of the fist, the shield sits on the outside
+    of the left forearm facing out, the axes, talons, knives and staves are in the fists,
+    the spear goes through the right fist. The bow, crossbow, staffs, gauntlet and
+    two-handers were not checked in screenshots. Grip offsets are
+    `CharacterModel.GRIP_*`. The old code swing poses (spear thrust, sword across for
+    Riposte, a swap lowering the weapon) no longer show: the clips swing the weapons.
+  - The roll now ends before the clip's stutter step and blends out over 0.25 s
+    (`data/animations.cfg [roll] end`, `blend_out`).
+  - Blocking while walking or running: the legs walk, the arms hold the guard.
+  - The Ember Double decoy is the character model standing idle. The bots never cast
+    it, so it hasn't been seen in a screenshot.
 - **Need new Mixamo clips (the developer approves each download):**
   - A jump (none today).
   - Ability clips, since every ability plays the heavy swing: a thrust, an uppercut
@@ -611,6 +615,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 69 | 2026-11-06 | The developer's follow-up feedback list. **Health regen** out of combat (`HealthRegen`, `data/combat.cfg [health_regen]`: 1% max health/s after 10 s with no damage dealt or taken, `PlayerState.combat_ticks`; × `health_regen_pct` gear and statuses' `health_regen`; server only). **Rebirth burst** (`World._rebirth_burst`, `ember.cfg [rebirth] burst_*`: 20% of each hostile's max health within 3 m as you rise; an orange ring on clients). **F3 projectile spheres** (`ProjectileVisual._hit_sphere`, the kind's `hit_radius`). **Forge panel**: tabs per recipe skill plus Pinned, Pin buttons (`RecipePins`, up to 6, `user://pinned_recipes.cfg`), a pinned list on the HUD (`PinnedRecipesHud`: have/need), and a result window after a gear craft (`CraftResultDialog`, `_receive_crafted_gear`: stats, OK or Discard). **Class gathering passives** (`[gathering]` in the class files, `ClassDef.gather_*`, `World._gather_time_multiplier`/`_gather_bonus_yield`: ore for Fighter/Juggernaut/Assassin, wood for Ranger/Mage/Paladin; 15% faster, +10% bonus chance; shown in P). **Unspent points** line under the XP line (`CharacterBuild.unspent_points`, `Hud.points_text`). **Ashvale** 22 → 31 gather nodes (+41%). Dropping/trading items and recall to town noted under Later. 937 tests (14 new: regen, unspent points, gathering passives, pins, Forge tabs); smoke default and `-Party` pass (`rebirth_bursts=2`, hits 4/3; `regen_healed=0`: the bots never rest 10 s). Screenshot runs show ~25 corrections (gather-lock timing on a lone windowed bot); the committed code shows the same (26), so it isn't from this session and smoke runs stay at 0. Needs the hand checks in §4 |
 | 70 | 2026-11-06 | Developer confirmed every session 68 and 69 hand check except Plumage Flash. **Sapping Pulse visuals** (developer: no sign it went off or that a target is sapped): attack key `pulse_color` (cosmetic, a radial attack's ground ring out to its range as its first hit window starts, `Player._pulse_ring`, two `ShockRingVisual`s) and status key `marker_color` (cosmetic, `StatusMarker` in `game/status/`: a turning ring of glowing segments around a player's or enemy's middle while it carries the status, popping outward when it ends with time left, i.e. used up or cleansed; fed from `Player._show` and `Enemy.set_statuses`); Sapping Pulse and Sapped use sap green. Any attack or mark can use them now (Marked doesn't yet). 939 tests (2 new: `StatusMarker.marked_index`/`ended_early`); smoke `-Class mage` passes, 0 corrections; checked in screenshot runs with a second hidden headless bot (a lone bot never fights; the second bot needs `--account`/`--character`: a random "Bot…" name can hit the name filter). Needs the hand check in §4 |
 | 72 | 2026-11-30 | Build order 6 started, on branch `claude/mixamo-character-0d8df1` (session 71, procedural trees and rocks, ran in parallel on main). **Rigged player:** Mixamo's Y Bot and 9 clips (idle, walk, run, roll, light/heavy attack, block, stagger, death; the developer approved the list and each download) in `assets/`; `CharacterModel` (one shared `AnimationLibrary` from the clips, one-shot clips' hips pinned, manual playback, hand positions, a spine mount for the wings) and `PlayerAnimation` (pure: the clip and time from the drawn state; attacks seeked so windup/hit windows/recovery land on the clip's swing; roll by dodge progress; death played backwards for a Rebirth) with `data/animations.cfg` (markers measured from hand speed, hips height and planted-foot speed). Capsule mesh and nose removed (collision unchanged); code-built weapons follow the hand bones; body tint, flashes and fades mirrored on the joints. A first-spawn load stall cost a prediction correction: the client now preloads the model before `_client_ready`. Export takes `assets/` (`all_resources`), and CodeVersion skips it. 957 tests (18 new); smoke default and `-Party` pass, 0 corrections; screenshot duels (a second hidden bot) show the model for all six classes. Needs the hand playtest in §4 |
+| 72 (cont.) | 2026-12-01 | Developer's first hand playtest (Fighter, §4), then round 1 of its fixes, the ones that need no downloads. **Weapons in the hands:** each pivot follows its hand bone's whole frame (`CharacterModel.hand_transform`) at a grip per kind (`CharacterModel.grip`: hilt, fist, bow, shield; measured from the hand's finger bones); the code-made swing poses are overwritten (`Player._hold_weapons`). **Roll:** ends at 1.72 s, before the clip's stutter step (measured from the feet), and blends out over 0.25 s (`[roll] blend_out`). **Block while moving:** an upper-body overlay (`PlayerAnimation.upper`, `CharacterModel._show_upper`: the block clip on Spine1 and above, eased in and out). **Ember Double:** the character model. 965 tests (8 new: grips, block overlay, roll blend); smoke default passes, `-Party` passes on the second run (the first failed only the known `party_members=0` quit timing), 0 corrections; screenshot duels show the sword, shield, spear, axes, talons and knives in the hands. Round 2 (new clips) waits for the developer's download list |
 
 ---
 

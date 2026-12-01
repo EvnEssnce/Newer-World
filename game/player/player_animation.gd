@@ -32,6 +32,9 @@ var clip := IDLE
 var seek := false
 var time := 0.0
 var speed := 1.0
+## A looped clip the upper body plays over `clip` ("" = none): the guard while
+## walking or running with block held.
+var upper := ""
 
 
 ## data/animations.cfg plus each clip's length (seconds, read from the clip).
@@ -48,6 +51,8 @@ class Timing:
 	var heavy_hit := Vector2(0.8, 1.1)
 	## The part of the roll clip played over one dodge: start (x), end (y), s.
 	var roll_span := Vector2(0.0, 1.0)
+	## Seconds to blend out of a roll into the next clip.
+	var roll_blend_out := 0.25
 	## Playback speed of the stagger clip from the moment a stagger starts.
 	var stagger_speed := 1.0
 	## Playback speed of the death clip (it stands a moment before falling).
@@ -86,6 +91,7 @@ static func tuned() -> Timing:
 				Tuning.get_value("animations", "attack_heavy", "hit_end"))
 		_tuned.roll_span = Vector2(Tuning.get_value("animations", "roll", "start"),
 				Tuning.get_value("animations", "roll", "end"))
+		_tuned.roll_blend_out = Tuning.get_value("animations", "roll", "blend_out")
 		_tuned.stagger_speed = Tuning.get_value("animations", "stagger", "speed")
 		_tuned.death_speed = Tuning.get_value("animations", "death", "speed")
 	return _tuned
@@ -120,7 +126,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.seek = true
 		a.time = attack_time(attack, attack_tick, t.light_hit if light else t.heavy_hit,
 				t.length(a.clip))
-	elif view.blocking:
+	elif view.blocking and ground_speed < t.idle_below:
 		a.clip = BLOCK
 	elif ground_speed < t.idle_below:
 		a.clip = IDLE
@@ -130,7 +136,15 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 	else:
 		a.clip = RUN
 		a.speed = clampf(ground_speed / t.run_clip_speed, t.min_play_speed, t.max_play_speed)
+	if view.blocking and a.clip in [WALK, RUN]:
+		# The legs walk; the arms keep the guard up.
+		a.upper = BLOCK
 	return a
+
+
+## Seconds to crossfade from the clip `from` into this pick's.
+func blend_from(from: String, t: Timing) -> float:
+	return t.roll_blend_out if from == ROLL and clip != ROLL else t.blend
 
 
 ## The ticks (from the attack's start) its strike covers: the first hit

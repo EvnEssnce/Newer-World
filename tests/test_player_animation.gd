@@ -58,9 +58,28 @@ func test_play_speed_is_clamped() -> void:
 	assert_almost(_pick(null, -1.0, -1.0, 20.0).speed, 2.0, 0.001, "a teleport's jump")
 
 
-func test_block_beats_moving() -> void:
+func test_block_standing_is_the_whole_body() -> void:
 	view.blocking = true
-	assert_eq(_pick(null, -1.0, -1.0, 3.0).clip, PlayerAnimation.BLOCK)
+	var a := _pick(null, -1.0, -1.0, 0.0)
+	assert_eq(a.clip, PlayerAnimation.BLOCK)
+	assert_eq(a.upper, "", "no overlay standing still")
+
+
+func test_block_while_moving_walks_under_the_guard() -> void:
+	view.blocking = true
+	var walking := _pick(null, -1.0, -1.0, 1.0)
+	assert_eq(walking.clip, PlayerAnimation.WALK, "the legs walk")
+	assert_eq(walking.upper, PlayerAnimation.BLOCK, "the arms guard")
+	var running := _pick(null, -1.0, -1.0, 6.0)
+	assert_eq(running.clip, PlayerAnimation.RUN)
+	assert_eq(running.upper, PlayerAnimation.BLOCK)
+
+
+func test_no_overlay_without_block() -> void:
+	assert_eq(_pick(null, -1.0, -1.0, 6.0).upper, "")
+	view.blocking = true
+	assert_eq(_pick(swing, 3.0, -1.0, 6.0).upper, "", "attacking drops it")
+	assert_eq(_pick(null, -1.0, 0.5, 6.0).upper, "", "rolling drops it")
 
 
 func test_roll_follows_the_dodge_progress() -> void:
@@ -179,3 +198,13 @@ func test_every_clip_and_the_model_are_in_the_project() -> void:
 	for clip in PlayerAnimation.CLIPS:
 		var path := CharacterModel.CLIP_DIR + clip + ".fbx"
 		assert_true(ResourceLoader.exists(path), path)
+
+
+func test_blending_out_of_a_roll_is_slower() -> void:
+	timing.blend = 0.1
+	timing.roll_blend_out = 0.3
+	var standing := _pick(null, -1.0, -1.0, 0.0)
+	assert_almost(standing.blend_from(PlayerAnimation.ROLL, timing), 0.3, 0.0001, "out of a roll")
+	assert_almost(standing.blend_from(PlayerAnimation.RUN, timing), 0.1, 0.0001, "anything else")
+	var rolling := _pick(null, -1.0, 0.5, 6.0)
+	assert_almost(rolling.blend_from(PlayerAnimation.ROLL, timing), 0.1, 0.0001, "still rolling")

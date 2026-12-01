@@ -610,18 +610,31 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
 - **Which clip:** `Player._animate_body` → `PlayerAnimation.pick` from the drawn state
   (predicted for the local player, interpolated for others; ground speed from velocity
   or the two snapshots), in this order: death (seeked; a Rebirth plays it backwards as
-  the body rises) > roll (seeked over `[roll] start..end` by dodge progress) > stagger
-  or forced movement > light/heavy attack (abilities and Wings use the heavy) > block >
+  the body rises; it ends before the clip's stutter step, and blends out over
+  `[roll] blend_out`, `PlayerAnimation.blend_from`) > stagger or forced movement >
+  light/heavy attack (abilities and Wings use the heavy) > block standing still >
   idle/walk/run by speed (play rate = speed / the clip's own foot speed). **Attacks are
   seeked:** windup → clip 0..`hit_start`, the hit windows (or the projectile/zone tick)
   → `hit_start..hit_end`, recovery → the rest (`PlayerAnimation.attack_time`), so
-  retuning an attack keeps the swing on its hit window.
-- **Weapons:** every code-built weapon/shield under `RollPivot` is moved onto a hand
-  follower (x < 0 → left hand, else right; `Player._attach_to_body`) that each frame
-  sits at the hand bone's position minus a grip point (`RIGHT_GRIP`, `LEFT_GRIP`), so
-  the old swing/raise poses still apply on top. The wings hang on a
-  `CharacterModel.mount("mixamorig_Spine2")` frame. The body material (tint, i-frame
-  white, hit flash, veil fade, dead grey) is mirrored on the joints' darker material.
+  retuning an attack keeps the swing on its hit window. **Upper-body overlay**
+  (`PlayerAnimation.upper`): blocking while walking or running plays the walk/run on the
+  legs and the block clip's rotations on `mixamorig_Spine1` and every bone under it
+  (`CharacterModel._show_upper`, after the AnimationPlayer's advance; eased in and out
+  over the blend). Attacking while moving can use the same overlay later.
+- **Weapons:** each code-built weapon/shield pivot is reparented into a hand follower
+  (`Player._attach_to_body`'s list: which hand and grip kind) that takes the hand bone's
+  whole frame every frame (`CharacterModel.hand_transform`: +Y along the fingers, +Z out
+  of the palm, +X toward the right thumb / left little finger). The pivot sits at
+  `CharacterModel.grip(kind, right)` (pure, `tests/test_weapon_grips.gd`): HILT through
+  the fist out of the thumb side, FIST over the knuckles (talons, wraps, gauntlet,
+  crossbow), BOW the limb through the fist, SHIELD on the back of the hand; every
+  weapon is built with its grip at the pivot, pointing along -Z, its top along +Y. So
+  the clips swing the weapons; the old code-made poses that `_show_*` still set are
+  overwritten each frame (`Player._hold_weapons`) until per-weapon clips replace them.
+  The wings hang on a `CharacterModel.mount("mixamorig_Spine2")` frame. The body
+  material (tint, i-frame white, hit flash, veil fade, dead grey) is mirrored on the
+  joints' darker material. The Ember Double decoy (`ZoneVisual`, "decoy") is a
+  `CharacterModel` too, standing idle in the zone's glowing colour.
 - **Preload:** `World` calls `CharacterModel.preload_assets()` before `_client_ready`:
   loading the FBXs at the first spawn stalled the client long enough to cost a
   prediction correction.

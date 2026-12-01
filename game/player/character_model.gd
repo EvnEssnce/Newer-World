@@ -18,6 +18,10 @@ const RIGHT_HAND := "mixamorig_RightHand"
 const LEFT_HAND := "mixamorig_LeftHand"
 const UPPER_SPINE := "mixamorig_Spine2"
 const HIPS := "mixamorig_Hips"
+## The upper body (this bone and everything under it: chest, head, arms) can
+## play another clip over the legs' one (PlayerAnimation.upper: blocking while
+## walking).
+const UPPER_ROOT := "mixamorig_Spine1"
 
 static var _library: AnimationLibrary
 static var _scene: PackedScene
@@ -26,10 +30,19 @@ var skeleton: Skeleton3D
 var _model: Node3D
 var _player: AnimationPlayer
 var _surfaces: Array[MeshInstance3D] = []
-var _clip := ""
+## The clip showing (the last pick's).
+var clip := ""
 var _last_usec := 0
 var _right_hand := -1
 var _left_hand := -1
+## The upper-body clip: its name, seconds into it, and how much of it shows
+## (0..1, eased in and out over the blend time).
+var _upper_clip := ""
+var _upper_time := 0.0
+var _upper_weight := 0.0
+## [bone index, rotation track index] of each upper-body bone, per clip.
+var _upper_tracks: Dictionary[String, Array] = {}
+var _upper_bones: PackedInt32Array
 
 
 ## Loads the model and builds the clip library (once; a client does it as its
@@ -91,9 +104,16 @@ func _ready() -> void:
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_right_hand = skeleton.find_bone(RIGHT_HAND)
 	_left_hand = skeleton.find_bone(LEFT_HAND)
+	var upper_root := skeleton.find_bone(UPPER_ROOT)
+	for bone in skeleton.get_bone_count():
+		var at := bone
+		while at >= 0 and at != upper_root:
+			at = skeleton.get_bone_parent(at)
+		if at == upper_root:
+			_upper_bones.append(bone)
 	_player.play(PlayerAnimation.IDLE)
 	_player.seek(0.0, true)
-	_clip = PlayerAnimation.IDLE
+	clip = PlayerAnimation.IDLE
 
 
 ## Materials for the body (`body`) and its joints (`joints`): the player's
@@ -108,9 +128,9 @@ func show_pick(pick: PlayerAnimation, blend: float) -> void:
 	var now := Time.get_ticks_usec()
 	var delta := 0.0 if _last_usec == 0 else minf((now - _last_usec) / 1000000.0, 0.1)
 	_last_usec = now
-	if pick.clip != _clip or not _player.is_playing():
-		_player.play(pick.clip, blend if pick.clip != _clip else 0.0)
-		_clip = pick.clip
+	if pick.clip != clip or not _player.is_playing():
+		_player.play(pick.clip, blend if pick.clip != clip else 0.0)
+		clip = pick.clip
 	if pick.seek:
 		# Land exactly on pick.time after this frame's advance (which also
 		# moves any crossfade on).
@@ -119,13 +139,82 @@ func show_pick(pick: PlayerAnimation, blend: float) -> void:
 	else:
 		_player.speed_scale = pick.speed
 	_player.advance(delta)
+	_show_upper(pick.upper, delta, blend)
 
 
-## Where a hand is in the parent's space (m): carried weapons follow it.
-func hand_position(right: bool) -> Vector3:
-	if right:
-		return transform * _bone_position(_right_hand)
-	return transform * _bone_position(_left_hand)
+## Lays `upper` (looped, from where it was) over the upper body's bones, eased in
+## and out over `blend` s ("" = none: eases out).
+func _show_upper(upper: String, delta: float, blend: float) -> void:
+	_upper_weight = move_toward(_upper_weight, 1.0 if upper != "" else 0.0,
+			delta / maxf(blend, 0.001))
+	if upper != "":
+		_upper_time = _upper_time + delta if upper == _upper_clip else 0.0
+		_upper_clip = upper
+	if _upper_weight <= 0.0 or _upper_clip == "":
+		return
+	var anim := library().get_animation(_upper_clip)
+	var time := fposmod(_upper_time, anim.length) if anim.length > 0.0 else 0.0
+	for pair: Array in _tracks_of(_upper_clip, anim):
+		var bone: int = pair[0]
+		var pose := anim.rotation_track_interpolate(pair[1], time)
+		skeleton.set_bone_pose_rotation(bone,
+				skeleton.get_bone_pose_rotation(bone).slerp(pose, _upper_weight))
+
+
+func _tracks_of(clip_name: String, anim: Animation) -> Array:
+	if not _upper_tracks.has(clip_name):
+		var pairs := []
+		for bone in _upper_bones:
+			var track := anim.find_track(NodePath("Skeleton3D:" + skeleton.get_bone_name(bone)),
+					Animation.TYPE_ROTATION_3D)
+			if track >= 0:
+				pairs.append([bone, track])
+		_upper_tracks[clip_name] = pairs
+	return _upper_tracks[clip_name]
+
+
+## How a carried weapon sits in a hand: HILT a handle through the fist (swords,
+## axes, spears, staves, knives), FIST worn over the knuckles (talons, the
+## Firebolts' wraps, the gauntlet, the crossbow's stock), BOW a bow's limb
+## through the fist, SHIELD on the back of the hand.
+enum Grip { HILT, FIST, BOW, SHIELD }
+## Where the grip is in the hand's frame (m, see hand_transform): the middle of
+## the closed fist, the knuckles, and a shield's centre out from the back of
+## the hand.
+const GRIP_FIST := Vector3(0.0, 0.085, 0.03)
+const GRIP_KNUCKLES := Vector3(0.0, 0.07, 0.0)
+const GRIP_SHIELD := Vector3(0.0, 0.06, -0.08)
+
+
+## A weapon pivot's transform in its hand's frame. Every code-built weapon's
+## pivot is its grip, with the weapon along its -Z and its top (an axe's head,
+## a shield's upper edge, a bow's upper limb) along +Y. Pure.
+static func grip(kind: Grip, right: bool) -> Transform3D:
+	var s := 1.0 if right else -1.0
+	# The hand's axes: +Y along the fingers, +Z out of the palm, s * X toward
+	# the thumb.
+	var x := Vector3.RIGHT
+	var y := Vector3.UP
+	var z := Vector3.BACK
+	match kind:
+		Grip.HILT:  # out of the thumb side, its top toward the knuckles
+			return Transform3D(Basis(s * z, y, -s * x), GRIP_FIST)
+		Grip.FIST:  # out past the knuckles, its top on the back of the hand
+			return Transform3D(Basis(-x, -z, -y), GRIP_KNUCKLES)
+		Grip.BOW:  # the limb through the fist (top at the thumb), facing the knuckles' way
+			return Transform3D(Basis(-s * z, s * x, -y), GRIP_FIST)
+		_:  # SHIELD: its face out from the back of the hand, its top toward the thumb
+			return Transform3D(Basis(s * y, s * x, -z), GRIP_SHIELD)
+
+
+## A hand bone's frame in the parent's space (m, unscaled): carried weapons
+## follow it (Player._attach_to_body). Its +Y runs along the fingers, +Z out
+## of the palm, and +X toward the thumb for the right hand (the little finger
+## for the left).
+func hand_transform(right: bool) -> Transform3D:
+	var bone := _right_hand if right else _left_hand
+	var t := transform * (_model.transform * skeleton.transform) * skeleton.get_bone_global_pose(bone)
+	return Transform3D(t.basis.orthonormalized(), t.origin)
 
 
 ## A node that follows `bone` and whose space is this node's while the bone is
@@ -141,7 +230,3 @@ func mount(bone: String) -> Node3D:
 			* skeleton_from_here)
 	attachment.add_child(frame)
 	return frame
-
-
-func _bone_position(bone: int) -> Vector3:
-	return (_model.transform * skeleton.transform) * skeleton.get_bone_global_pose(bone).origin
