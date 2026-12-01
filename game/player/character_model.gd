@@ -124,7 +124,11 @@ func set_materials(body: Material, joints: Material) -> void:
 
 
 ## Shows one frame of `pick`, crossfading `blend` seconds into a new clip.
+## Nothing before the model is in the tree (ZoneSystem's prewarm draws an Ember
+## Double before adding it).
 func show_pick(pick: PlayerAnimation, blend: float) -> void:
+	if _player == null:
+		return
 	var now := Time.get_ticks_usec()
 	var delta := 0.0 if _last_usec == 0 else minf((now - _last_usec) / 1000000.0, 0.1)
 	_last_usec = now
