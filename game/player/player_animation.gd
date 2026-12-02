@@ -8,7 +8,8 @@ extends RefCounted
 ## Attack clips are seeked, not played: the attack's windup, hit windows and
 ## recovery (ticks from the weapon file) map onto the clip's own swing, marked
 ## by data/animations.cfg, so a tuning edit to an attack keeps the swing on its
-## hit window. Rolls follow the dodge's progress the same way.
+## hit window. Rolls follow the dodge's progress the same way, and jumps the
+## body's vertical speed.
 
 const IDLE := "idle"
 const WALK := "walk"
@@ -27,16 +28,40 @@ const WALK_RIGHT := "strafe_right"
 const RUN_BACK := "run_back"
 const RUN_LEFT := "run_strafe_left"
 const RUN_RIGHT := "run_strafe_right"
+## In the air: standing and running jumps.
+const JUMP := "jump"
+const JUMP_RUNNING := "jump_running"
+## Abilities' moves ([ability_moves] in data/animations.cfg picks one per ability).
+const THRUST := "thrust_two_hand"
+const THRUST_SLASH := "thrust_slash"
+const CROSS_SLASH := "cross_slash"
+const THROW := "throw"
+const LEAP := "leap_attack"
+## Weapons' own guards ([weapon_blocks]).
+const BLOCK_SPEAR := "block_spear"
+const BLOCK_DUAL := "block_dual"
 ## Every clip, by the name it has in the shared library (and its file name
 ## in assets/animations/mixamo/).
 const CLIPS: Array[String] = [IDLE, WALK, RUN, ROLL, LIGHT, HEAVY, BLOCK, STAGGER, DEATH,
-		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
+		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT, JUMP, JUMP_RUNNING,
+		THRUST, THRUST_SLASH, CROSS_SLASH, THROW, LEAP, BLOCK_SPEAR, BLOCK_DUAL]
 ## Clips that loop (the rest play once and hold their last frame).
 const LOOPED: Array[String] = [IDLE, WALK, RUN, BLOCK,
 		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
+## Clips whose hips never rise above where they start: the sim (or a leap's
+## cosmetic lift) moves the body up, the clip only tucks the legs.
+const HIPS_CAPPED: Array[String] = [JUMP, JUMP_RUNNING, LEAP]
+## Clips that hold one long weapon in both hands: the spear points from the
+## right hand through the left (Player._hold_weapons).
+const TWO_HANDED: Array[String] = [THRUST, BLOCK_SPEAR]
 ## The guard's leg clips: [walk, run] for back, left and right.
 const GUARD_CLIPS := {"back": [WALK_BACK, RUN_BACK], "left": [WALK_LEFT, RUN_LEFT],
 		"right": [WALK_RIGHT, RUN_RIGHT]}
+## The light and heavy attacks' moves, and an ability's move that is the guard
+## (no clip of its own: Riposte, Shield Charge).
+const LIGHT_MOVE := "light"
+const HEAVY_MOVE := "heavy"
+const GUARD_MOVE := "guard"
 
 ## The clip to show.
 var clip := IDLE
@@ -45,9 +70,30 @@ var clip := IDLE
 var seek := false
 var time := 0.0
 var speed := 1.0
-## A looped clip the upper body plays over `clip` ("" = none): the guard while
+## A clip the upper body plays over `clip` ("" = none): the guard while
 ## walking or running with block held.
 var upper := ""
+## Seconds into `upper` it holds still at (a weapon's own guard), or -1: it
+## loops on from where it was.
+var upper_time := -1.0
+
+
+## A part of a clip one attack plays: the windup plays start..hit.x, the hit
+## windows hit.x..hit.y and the recovery hit.y..end (s into the clip; end < 0 =
+## the clip's end).
+class Move:
+	var clip := HEAVY
+	var start := 0.0
+	var hit := Vector2.ZERO
+	var end := -1.0
+
+	static func create(clip_name: String, from: float, hit_span: Vector2, to: float) -> Move:
+		var m := Move.new()
+		m.clip = clip_name
+		m.start = from
+		m.hit = hit_span
+		m.end = to
+		return m
 
 
 ## data/animations.cfg plus each clip's length (seconds, read from the clip).
@@ -65,9 +111,20 @@ class Timing:
 	var back_beyond := 130.0
 	## The guard's leg clips' own foot speeds (m/s), by clip name.
 	var guard_speeds: Dictionary[String, float] = {}
-	## Seconds into the clip where its swing's hit window starts (x) and ends (y).
-	var light_hit := Vector2(0.4, 0.6)
-	var heavy_hit := Vector2(0.8, 1.1)
+	## Moves by id: "light", "heavy" and every [move_<id>].
+	var moves: Dictionary[String, Move] = {}
+	## Ability id -> move id ("guard" = the block); unlisted abilities play "heavy".
+	var ability_moves: Dictionary[String, String] = {}
+	## Weapon id -> its own guard clip (held still at block_holds[clip]).
+	var weapon_blocks: Dictionary[String, String] = {}
+	var block_holds: Dictionary[String, float] = {}
+	## The part of each jump clip played in the air: x at take-off, y coming down
+	## as fast as it went up (s into the clip), by clip name.
+	var jump_spans: Dictionary[String, Vector2] = {}
+	## A jump's take-off speed (m/s, movement.cfg) and how long a fall (not a
+	## jump) is in the air before it shows the jump clip.
+	var jump_speed := 5.5
+	var air_delay := 0.15
 	## The part of the roll clip played over one dodge: start (x), end (y), s.
 	var roll_span := Vector2(0.0, 1.0)
 	## Seconds to blend out of a roll into the next clip.
@@ -97,42 +154,84 @@ static func tuned() -> Timing:
 		_tuned_version = Tuning.version
 		_tuned = Timing.new()
 		_tuned.lengths = lengths
-		_tuned.idle_below = Tuning.get_value("animations", "locomotion", "idle_below")
-		_tuned.run_from = Tuning.get_value("animations", "locomotion", "run_from")
-		_tuned.walk_clip_speed = Tuning.get_value("animations", "locomotion", "walk_clip_speed")
-		_tuned.run_clip_speed = Tuning.get_value("animations", "locomotion", "run_clip_speed")
-		_tuned.min_play_speed = Tuning.get_value("animations", "locomotion", "min_play_speed")
-		_tuned.max_play_speed = Tuning.get_value("animations", "locomotion", "max_play_speed")
-		_tuned.blend = Tuning.get_value("animations", "locomotion", "blend")
-		_tuned.forward_within = Tuning.get_value("animations", "guard_moves", "forward_within")
-		_tuned.back_beyond = Tuning.get_value("animations", "guard_moves", "back_beyond")
+		_tuned.idle_below = _value("locomotion", "idle_below")
+		_tuned.run_from = _value("locomotion", "run_from")
+		_tuned.walk_clip_speed = _value("locomotion", "walk_clip_speed")
+		_tuned.run_clip_speed = _value("locomotion", "run_clip_speed")
+		_tuned.min_play_speed = _value("locomotion", "min_play_speed")
+		_tuned.max_play_speed = _value("locomotion", "max_play_speed")
+		_tuned.blend = _value("locomotion", "blend")
+		_tuned.forward_within = _value("guard_moves", "forward_within")
+		_tuned.back_beyond = _value("guard_moves", "back_beyond")
 		for pair: Array in GUARD_CLIPS.values():
 			for clip_name: String in pair:
-				_tuned.guard_speeds[clip_name] = Tuning.get_value("animations", "guard_moves",
-						clip_name)
-		_tuned.light_hit = Vector2(Tuning.get_value("animations", "attack_light", "hit_start"),
-				Tuning.get_value("animations", "attack_light", "hit_end"))
-		_tuned.heavy_hit = Vector2(Tuning.get_value("animations", "attack_heavy", "hit_start"),
-				Tuning.get_value("animations", "attack_heavy", "hit_end"))
-		_tuned.roll_span = Vector2(Tuning.get_value("animations", "roll", "start"),
-				Tuning.get_value("animations", "roll", "end"))
-		_tuned.roll_blend_out = Tuning.get_value("animations", "roll", "blend_out")
-		_tuned.stagger_speed = Tuning.get_value("animations", "stagger", "speed")
-		_tuned.death_speed = Tuning.get_value("animations", "death", "speed")
+				_tuned.guard_speeds[clip_name] = _value("guard_moves", clip_name)
+		_tuned.moves[LIGHT_MOVE] = Move.create(LIGHT, 0.0, Vector2(
+				_value("attack_light", "hit_start"), _value("attack_light", "hit_end")), -1.0)
+		_tuned.moves[HEAVY_MOVE] = Move.create(HEAVY, 0.0, Vector2(
+				_value("attack_heavy", "hit_start"), _value("attack_heavy", "hit_end")), -1.0)
+		for section in Tuning.get_sections("animations"):
+			if not section.begins_with("move_"):
+				continue
+			var clip_name: String = _value(section, "clip")
+			if clip_name not in CLIPS:
+				push_error("animations.cfg [%s]: no clip %s" % [section, clip_name])
+				continue
+			_tuned.moves[section.trim_prefix("move_")] = Move.create(clip_name,
+					_value(section, "start"),
+					Vector2(_value(section, "hit_start"), _value(section, "hit_end")),
+					_value(section, "end"))
+		for ability_id in Tuning.get_keys("animations", "ability_moves"):
+			var move_id: String = _value("ability_moves", ability_id)
+			if move_id != GUARD_MOVE and not _tuned.moves.has(move_id):
+				push_error("animations.cfg [ability_moves] %s: no move %s" % [ability_id, move_id])
+				continue
+			_tuned.ability_moves[ability_id] = move_id
+		for weapon_id in Tuning.get_keys("animations", "weapon_blocks"):
+			var clip_name: String = _value("weapon_blocks", weapon_id)
+			if clip_name not in CLIPS:
+				push_error("animations.cfg [weapon_blocks] %s: no clip %s" % [weapon_id, clip_name])
+				continue
+			_tuned.weapon_blocks[weapon_id] = clip_name
+			_tuned.block_holds[clip_name] = _value(clip_name, "hold")
+		for clip_name in [JUMP, JUMP_RUNNING]:
+			_tuned.jump_spans[clip_name] = Vector2(_value(clip_name, "start"),
+					_value(clip_name, "end"))
+		_tuned.air_delay = _value(JUMP, "air_delay")
+		_tuned.jump_speed = Tuning.get_value("movement", "player", "jump_velocity")
+		_tuned.roll_span = Vector2(_value("roll", "start"), _value("roll", "end"))
+		_tuned.roll_blend_out = _value("roll", "blend_out")
+		_tuned.stagger_speed = _value("stagger", "speed")
+		_tuned.death_speed = _value("death", "speed")
 	return _tuned
+
+
+static func _value(section: String, key: String) -> Variant:
+	return Tuning.get_value("animations", section, key)
 
 
 ## The clip and its time for one drawn frame. `attack`/`attack_tick` and
 ## `dodge_progress` as Player._show gets them (attack null / tick -1 when not
 ## attacking; progress -1 when not rolling); `ground_velocity` the horizontal
 ## velocity (m/s) relative to the drawn facing: x to its right, y ahead;
+## `vertical_speed` its drawn vertical speed (m/s, up = positive); `air_time`
+## seconds since the drawn body left the floor (-1 on the floor);
 ## `dead_time` / `stagger_time` seconds since the drawn death / stagger began;
 ## `rise` 0..1 as a Rebirth stands the body back up.
 static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
-		dodge_progress: float, ground_velocity: Vector2, dead_time: float, stagger_time: float,
-		rise: float, t: Timing) -> PlayerAnimation:
+		dodge_progress: float, ground_velocity: Vector2, vertical_speed: float, air_time: float,
+		dead_time: float, stagger_time: float, rise: float, t: Timing) -> PlayerAnimation:
 	var a := PlayerAnimation.new()
 	var ground_speed := ground_velocity.length()
+	var guarding := view.blocking
+	var move: Move = null
+	if attack != null and attack_tick >= 0.0:
+		var move_id := move_of(view, attack, t)
+		if move_id == GUARD_MOVE:
+			guarding = true
+		else:
+			move = t.moves.get(move_id, t.moves.get(HEAVY_MOVE))
+	var guard := guard_clip(view, t)
 	if view.dead:
 		a.clip = DEATH
 		a.seek = true
@@ -147,14 +246,18 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.clip = STAGGER
 		a.seek = true
 		a.time = minf(stagger_time * t.stagger_speed, t.length(STAGGER))
-	elif attack != null and attack_tick >= 0.0:
-		var light := view.attack_type == PlayerState.ATTACK_LIGHT
-		a.clip = LIGHT if light else HEAVY
+	elif move != null:
+		a.clip = move.clip
 		a.seek = true
-		a.time = attack_time(attack, attack_tick, t.light_hit if light else t.heavy_hit,
-				t.length(a.clip))
-	elif view.blocking and ground_speed < t.idle_below:
-		a.clip = BLOCK
+		a.time = attack_time(attack, attack_tick, move, t.length(a.clip))
+	elif air_time >= 0.0 and (air_time >= t.air_delay or vertical_speed > t.jump_speed * 0.5):
+		a.clip = JUMP_RUNNING if ground_speed >= t.run_from else JUMP
+		a.seek = true
+		a.time = jump_time(vertical_speed, t.jump_spans.get(a.clip, Vector2(0.0, 1.0)),
+				t.jump_speed)
+	elif guarding and ground_speed < t.idle_below:
+		a.clip = guard
+		_hold(a, guard, t)
 	elif ground_speed < t.idle_below:
 		a.clip = IDLE
 	elif ground_speed < t.run_from:
@@ -163,7 +266,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 	else:
 		a.clip = RUN
 		a.speed = clampf(ground_speed / t.run_clip_speed, t.min_play_speed, t.max_play_speed)
-	if view.blocking and a.clip in [WALK, RUN]:
+	if guarding and a.clip in [WALK, RUN]:
 		# The legs walk the way the body moves (it faces the aim); the arms
 		# keep the guard up.
 		var side := guard_direction(ground_velocity, t)
@@ -172,8 +275,43 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 			a.clip = GUARD_CLIPS[side][1 if running else 0]
 			a.speed = clampf(ground_speed / t.guard_speeds.get(a.clip, 1.0),
 					t.min_play_speed, t.max_play_speed)
-		a.upper = BLOCK
+		a.upper = guard
+		a.upper_time = t.block_holds.get(guard, -1.0)
 	return a
+
+
+## The move an attack plays: "light", "heavy", or an ability's from
+## [ability_moves] ("heavy" when it isn't listed; "guard" = the block).
+static func move_of(view: PlayerState, attack: AttackParams, t: Timing) -> String:
+	if view.attack_type == PlayerState.ATTACK_LIGHT:
+		return LIGHT_MOVE
+	var ability := attack as AbilityParams
+	if ability and view.attack_type != PlayerState.ATTACK_HEAVY:
+		return t.ability_moves.get(ability.id, HEAVY_MOVE)
+	return HEAVY_MOVE
+
+
+## The guard's clip for the weapon that's out: its own ([weapon_blocks]) or the
+## shield block.
+static func guard_clip(view: PlayerState, t: Timing) -> String:
+	if view.equipped >= 0 and view.equipped < view.weapons.size():
+		return t.weapon_blocks.get(view.weapons[view.equipped], BLOCK)
+	return BLOCK
+
+
+## A guard clip with a hold time is shown still at it; the shield block loops.
+static func _hold(a: PlayerAnimation, guard: String, t: Timing) -> void:
+	if t.block_holds.has(guard):
+		a.seek = true
+		a.time = t.block_holds[guard]
+
+
+## Seconds into a jump clip for a vertical speed: take-off (rising at
+## `jump_speed`) at span.x, the top of the jump halfway, coming down as fast at
+## span.y (held there for a longer fall).
+static func jump_time(vertical_speed: float, span: Vector2, jump_speed: float) -> float:
+	var phase := clampf(0.5 - vertical_speed / (2.0 * maxf(jump_speed, 0.001)), 0.0, 1.0)
+	return lerpf(span.x, span.y, phase)
 
 
 ## A world horizontal velocity (X, Z) relative to a body facing `yaw` (models
@@ -215,19 +353,21 @@ static func strike_ticks(attack: AttackParams) -> Vector2:
 	return Vector2(at, at)
 
 
-## Seconds into a swing clip for `tick` of `attack`: the windup plays the clip
-## up to its hit window (`hit`: start, end, s), the strike plays the hit window,
-## the recovery plays the rest, each stretched or squeezed to fit.
-static func attack_time(attack: AttackParams, tick: float, hit: Vector2, length: float) -> float:
+## Seconds into a move's clip for `tick` of `attack`: the windup plays the
+## move from its start up to its hit window, the strike plays the hit window,
+## the recovery plays the rest up to the move's end, each stretched or
+## squeezed to fit.
+static func attack_time(attack: AttackParams, tick: float, move: Move, length: float) -> float:
+	var end := move.end if move.end >= 0.0 else length
 	var strike := strike_ticks(attack)
 	var total := float(attack.total_ticks())
 	var time := 0.0
 	if tick < strike.x:
-		time = hit.x * tick / strike.x
+		time = lerpf(move.start, move.hit.x, tick / strike.x)
 	elif tick < strike.y:
-		time = lerpf(hit.x, hit.y, (tick - strike.x) / (strike.y - strike.x))
+		time = lerpf(move.hit.x, move.hit.y, (tick - strike.x) / (strike.y - strike.x))
 	elif total > strike.y:
-		time = lerpf(hit.y, length, (tick - strike.y) / (total - strike.y))
+		time = lerpf(move.hit.y, end, (tick - strike.y) / (total - strike.y))
 	else:
-		time = length
+		time = end
 	return clampf(time, 0.0, length)

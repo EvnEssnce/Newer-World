@@ -249,14 +249,17 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      world (which map the server runs),
                      saving (periodic and after-change save delays), progression
                      (character/mastery level caps and XP curves, tree points per level),
-                     animations (locomotion speeds, clip markers) (.cfg).
+                     animations (locomotion speeds, clip markers, ability moves, weapon
+                     guards, jumps) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
 assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_bot/y_bot.fbx
                      (Mixamo's Y Bot, a placeholder: names, art and UI must be original),
                      animations/mixamo/<clip>.fbx (idle, walk, run, roll, attack_light,
                      attack_heavy, block, stagger, death; the guard's legs: walk_back,
-                     strafe_left/right, run_back, run_strafe_left/right).
+                     strafe_left/right, run_back, run_strafe_left/right; jump,
+                     jump_running; ability moves: thrust_two_hand, thrust_slash,
+                     cross_slash, throw, leap_attack; guards: block_spear, block_dual).
                      Exported (imported resources, `all_resources`); not in CodeVersion.
 addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and Linux x86_64
                      and macOS (universal) binaries (`gdsqlite.gdextension` lists them). Other
@@ -620,11 +623,24 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   or the two snapshots), in this order: death (seeked; a Rebirth plays it backwards as
   the body rises; it ends before the clip's stutter step, and blends out over
   `[roll] blend_out`, `PlayerAnimation.blend_from`) > stagger or forced movement >
-  light/heavy attack (abilities and Wings use the heavy) > block standing still >
-  idle/walk/run by speed (play rate = speed / the clip's own foot speed). **Attacks are
-  seeked:** windup → clip 0..`hit_start`, the hit windows (or the projectile/zone tick)
-  → `hit_start..hit_end`, recovery → the rest (`PlayerAnimation.attack_time`), so
-  retuning an attack keeps the swing on its hit window. **Upper-body overlay**
+  the attack's move > in the air > guard standing still > idle/walk/run by speed (play
+  rate = speed / the clip's own foot speed). **Attacks are seeked** through a
+  `PlayerAnimation.Move` (a clip and its start, `hit_start`, `hit_end`, end marks):
+  windup → start..`hit_start`, the hit windows (or the projectile/zone tick) →
+  `hit_start..hit_end`, recovery → the rest up to end (`PlayerAnimation.attack_time`),
+  so retuning an attack keeps the swing on its hit window. Light and heavy are
+  `[attack_light]`/`[attack_heavy]`; an ability or Wing ability plays the move
+  `[ability_moves]` names (`[move_<id>]` sections; two moves can share a clip),
+  else the heavy; `"guard"` = no move, the guard as if blocking (Riposte, Shield
+  Charge's dash: running legs + the guard overlay). **Jumps** (`[jump]`,
+  `[jump_running]` from `run_from`): off the floor (`PlayerState.on_floor`, synced),
+  shown at once when rising faster than half `jump_velocity`, else after `air_delay`
+  (a step down shouldn't flash it); seeked by the drawn vertical speed (take-off →
+  start, the top halfway, falling as fast → end, `PlayerAnimation.jump_time`). The jump
+  and leap clips' hips never rise above their start (`HIPS_CAPPED`: the sim or
+  `leap_height` lifts the body). **Weapon guards** (`[weapon_blocks]`: spear →
+  `block_spear`, dual weapons → `block_dual`, else the shield `block`): held still at
+  the clip's `hold`, standing or on the upper body (`upper_time`). **Upper-body overlay**
   (`PlayerAnimation.upper`): blocking while walking or running plays the walk/run on the
   legs and the block clip's rotations on `mixamorig_Spine1` and every bone under it
   (`CharacterModel._show_upper`, after the AnimationPlayer's advance; eased in and out
@@ -645,6 +661,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   weapon is built with its grip at the pivot, pointing along -Z, its top along +Y. So
   the clips swing the weapons; the old code-made poses that `_show_*` still set are
   overwritten each frame (`Player._hold_weapons`) until per-weapon clips replace them.
+  In a clip that holds one long weapon in both hands (`PlayerAnimation.TWO_HANDED`:
+  the spear's thrust and guard) the spear turns to point from the right hand through
+  the left (`CharacterModel.two_hand_aim`, by `two_hand_weight()`: the overlay's
+  weight while it's on the upper body).
+- **Checking poses by eye:** a gitignored scene in `build/` that places
+  `CharacterModel`s in a grid, shows a seeked `PlayerAnimation` pick on each (sticks
+  at the hands for weapons) and saves one PNG, launched like `screenshot_run.ps1`'s
+  client (`override.cfg` with `no_focus`). Bot screenshot runs rarely catch a given
+  move. Clip markers were measured headless from hand paths, hips and feet
+  (`Skeleton3D.get_bone_global_pose` while seeking).
   The wings hang on a `CharacterModel.mount("mixamorig_Spine2")` frame. The body
   material (tint, i-frame white, hit flash, veil fade, dead grey) is mirrored on the
   joints' darker material. The Ember Double decoy (`ZoneVisual`, "decoy") is a

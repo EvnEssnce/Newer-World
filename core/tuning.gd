@@ -170,6 +170,13 @@ func get_sections(file: String) -> PackedStringArray:
 	return cfg.get_sections() if cfg else PackedStringArray()
 
 
+## A section's keys in file order (for sections that map names to things), or
+## none if it doesn't exist.
+func get_keys(file: String, section: String) -> PackedStringArray:
+	var cfg: ConfigFile = _files.get(file)
+	return cfg.get_section_keys(section) if cfg and cfg.has_section(section) else PackedStringArray()
+
+
 func get_value(file: String, section: String, key: String) -> Variant:
 	var cfg: ConfigFile = _files.get(file)
 	if cfg == null:

@@ -15,8 +15,14 @@ func before_each() -> void:
 	timing.run_clip_speed = 4.0
 	timing.min_play_speed = 0.5
 	timing.max_play_speed = 2.0
-	timing.light_hit = Vector2(0.4, 0.6)
-	timing.heavy_hit = Vector2(1.0, 1.2)
+	timing.moves[PlayerAnimation.LIGHT_MOVE] = PlayerAnimation.Move.create(PlayerAnimation.LIGHT,
+			0.0, Vector2(0.4, 0.6), -1.0)
+	timing.moves[PlayerAnimation.HEAVY_MOVE] = PlayerAnimation.Move.create(PlayerAnimation.HEAVY,
+			0.0, Vector2(1.0, 1.2), -1.0)
+	timing.jump_speed = 5.0
+	timing.air_delay = 0.15
+	timing.jump_spans[PlayerAnimation.JUMP] = Vector2(0.2, 0.8)
+	timing.jump_spans[PlayerAnimation.JUMP_RUNNING] = Vector2(0.1, 0.7)
 	timing.roll_span = Vector2(0.5, 2.0)
 	timing.stagger_speed = 1.0
 	timing.forward_within = 50.0
@@ -40,13 +46,30 @@ func before_each() -> void:
 ## Moving at `speed` straight ahead.
 func _pick(attack: AttackParams = null, tick := -1.0, dodge := -1.0, speed := 0.0,
 		dead_time := 0.0, stagger_time := 0.0, rise := 0.0) -> PlayerAnimation:
-	return PlayerAnimation.pick(view, attack, tick, dodge, Vector2(0.0, speed), dead_time,
-			stagger_time, rise, timing)
+	return PlayerAnimation.pick(view, attack, tick, dodge, Vector2(0.0, speed), 0.0, -1.0,
+			dead_time, stagger_time, rise, timing)
 
 
 ## Moving at `velocity` (x right, y ahead of the facing), nothing else going on.
 func _moving(velocity: Vector2) -> PlayerAnimation:
-	return PlayerAnimation.pick(view, null, -1.0, -1.0, velocity, 0.0, 0.0, 0.0, timing)
+	return PlayerAnimation.pick(view, null, -1.0, -1.0, velocity, 0.0, -1.0, 0.0, 0.0, 0.0, timing)
+
+
+## In the air for `air_time` s, rising at `vertical_speed`, moving ahead at `speed`.
+func _air(vertical_speed: float, air_time := 0.5, speed := 0.0, attack: AttackParams = null,
+		tick := -1.0, dodge := -1.0) -> PlayerAnimation:
+	return PlayerAnimation.pick(view, attack, tick, dodge, Vector2(0.0, speed), vertical_speed,
+			air_time, 0.0, 0.0, 0.0, timing)
+
+
+## An ability with `swing`'s timeline (windup 10, hit 10..14, recovery to 30).
+func _ability(id: String) -> AbilityParams:
+	var ability := AbilityParams.new()
+	ability.id = id
+	ability.windup_ticks = 10
+	ability.active_ticks = 4
+	ability.recovery_ticks = 16
+	return ability
 
 
 func test_standing_still_idles() -> void:
@@ -278,3 +301,119 @@ func test_facing_velocity_turns_world_velocity_into_the_facing() -> void:
 	var right := PlayerAnimation.facing_velocity(Vector2(0.0, -1.0), PI / 2.0)
 	assert_almost(right.x, 1.0, 0.0001)
 	assert_almost(right.y, 0.0, 0.0001)
+
+
+func test_a_listed_ability_plays_its_own_move() -> void:
+	timing.moves["thrust"] = PlayerAnimation.Move.create(PlayerAnimation.THRUST, 0.2,
+			Vector2(0.8, 1.0), 1.5)
+	timing.ability_moves["lunge"] = "thrust"
+	timing.lengths[PlayerAnimation.THRUST] = 2.0
+	view.attack_type = PlayerState.ATTACK_ABILITY
+	var lunge := _ability("lunge")
+	var a := _pick(lunge, 0.0)
+	assert_eq(a.clip, PlayerAnimation.THRUST)
+	assert_true(a.seek)
+	assert_almost(a.time, 0.2, 0.001, "the move's start")
+	assert_almost(_pick(lunge, 5.0).time, 0.5, 0.001, "halfway through the windup")
+	assert_almost(_pick(lunge, 10.0).time, 0.8, 0.001, "the strike connects")
+	assert_almost(_pick(lunge, 12.0).time, 0.9, 0.001, "mid strike")
+	assert_almost(_pick(lunge, 22.0).time, 1.25, 0.001, "halfway through recovery")
+	assert_almost(_pick(lunge, 30.0).time, 1.5, 0.001, "the move's end, not the clip's")
+
+
+func test_wing_abilities_use_the_same_list() -> void:
+	timing.moves["leap"] = PlayerAnimation.Move.create(PlayerAnimation.LEAP, 0.0,
+			Vector2(0.5, 0.6), -1.0)
+	timing.ability_moves["diving_strike"] = "leap"
+	view.attack_type = PlayerState.ATTACK_WING
+	assert_eq(_pick(_ability("diving_strike"), 3.0).clip, PlayerAnimation.LEAP)
+
+
+func test_an_unlisted_ability_plays_the_heavy_swing() -> void:
+	timing.ability_moves["lunge"] = "thrust"
+	view.attack_type = PlayerState.ATTACK_ABILITY
+	var a := _pick(_ability("whirlwind_edge"), 10.0)
+	assert_eq(a.clip, PlayerAnimation.HEAVY)
+	assert_almost(a.time, 1.0, 0.001)
+
+
+func test_a_guard_ability_shows_the_guard() -> void:
+	timing.ability_moves["riposte"] = PlayerAnimation.GUARD_MOVE
+	view.attack_type = PlayerState.ATTACK_ABILITY
+	var riposte := _ability("riposte")
+	assert_eq(_pick(riposte, 3.0).clip, PlayerAnimation.BLOCK, "standing: the block")
+	var charging := _pick(riposte, 3.0, -1.0, 6.0)
+	assert_eq(charging.clip, PlayerAnimation.RUN, "dashing (Shield Charge): running legs")
+	assert_eq(charging.upper, PlayerAnimation.BLOCK, "with the guard up")
+
+
+func test_a_jump_follows_the_vertical_speed() -> void:
+	var a := _air(5.0, 0.0)
+	assert_eq(a.clip, PlayerAnimation.JUMP, "a jump shows at once")
+	assert_true(a.seek)
+	assert_almost(a.time, 0.2, 0.001, "take-off")
+	assert_almost(_air(0.0).time, 0.5, 0.001, "the top")
+	assert_almost(_air(-5.0).time, 0.8, 0.001, "coming down as fast")
+	assert_almost(_air(-20.0).time, 0.8, 0.001, "a long fall holds the landing pose")
+	assert_almost(PlayerAnimation.jump_time(2.5, Vector2(0.0, 1.0), 5.0), 0.25, 0.001)
+
+
+func test_a_running_jump_uses_its_own_clip() -> void:
+	var a := _air(0.0, 0.5, 6.0)
+	assert_eq(a.clip, PlayerAnimation.JUMP_RUNNING)
+	assert_almost(a.time, 0.4, 0.001)
+	assert_eq(_air(0.0, 0.5, 1.0).clip, PlayerAnimation.JUMP, "walking: the standing jump")
+
+
+func test_a_short_fall_keeps_the_legs_walking() -> void:
+	assert_eq(_air(-1.0, 0.05).clip, PlayerAnimation.IDLE, "off a step")
+	assert_eq(_air(-1.0, 0.05, 6.0).clip, PlayerAnimation.RUN)
+	assert_eq(_air(-1.0, 0.2).clip, PlayerAnimation.JUMP, "a real fall")
+	assert_eq(_pick(null).clip, PlayerAnimation.IDLE, "on the floor")
+
+
+func test_attacks_and_rolls_beat_a_jump() -> void:
+	view.attack_type = PlayerState.ATTACK_LIGHT
+	assert_eq(_air(0.0, 0.5, 0.0, swing, 3.0).clip, PlayerAnimation.LIGHT)
+	view.attack_type = PlayerState.ATTACK_NONE
+	assert_eq(_air(0.0, 0.5, 0.0, null, -1.0, 0.5).clip, PlayerAnimation.ROLL)
+	view.blocking = true
+	assert_eq(_air(0.0).clip, PlayerAnimation.JUMP, "a jump beats the guard")
+
+
+func test_a_weapon_with_its_own_guard_holds_it_still() -> void:
+	timing.weapon_blocks["spear"] = PlayerAnimation.BLOCK_SPEAR
+	timing.block_holds[PlayerAnimation.BLOCK_SPEAR] = 0.45
+	view.weapons = PackedStringArray(["spear", "broadsword"])
+	view.equipped = 0
+	view.blocking = true
+	var a := _pick(null)
+	assert_eq(a.clip, PlayerAnimation.BLOCK_SPEAR)
+	assert_true(a.seek)
+	assert_almost(a.time, 0.45, 0.001)
+	var backing := _moving(Vector2(0.0, -1.0))
+	assert_eq(backing.clip, PlayerAnimation.WALK_BACK)
+	assert_eq(backing.upper, PlayerAnimation.BLOCK_SPEAR)
+	assert_almost(backing.upper_time, 0.45, 0.001, "held, not looped")
+	view.equipped = 1
+	var shield := _pick(null)
+	assert_eq(shield.clip, PlayerAnimation.BLOCK, "the broadsword: the shield block")
+	assert_false(shield.seek)
+	assert_almost(_moving(Vector2(0.0, -1.0)).upper_time, -1.0, 0.001, "looped")
+
+
+func test_the_real_moves_are_consistent() -> void:
+	var t := PlayerAnimation.tuned()
+	for ability_id in t.ability_moves:
+		var move_id := t.ability_moves[ability_id]
+		assert_true(move_id == PlayerAnimation.GUARD_MOVE or t.moves.has(move_id),
+				"%s -> %s" % [ability_id, move_id])
+	for move_id in t.moves:
+		var move := t.moves[move_id]
+		assert_true(move.clip in PlayerAnimation.CLIPS, move_id)
+		assert_true(move.start <= move.hit.x and move.hit.x <= move.hit.y, move_id)
+		assert_true(move.end < 0.0 or move.hit.y <= move.end, move_id)
+	for weapon_id in t.weapon_blocks:
+		assert_true(t.block_holds.has(t.weapon_blocks[weapon_id]), weapon_id)
+	for clip in [PlayerAnimation.JUMP, PlayerAnimation.JUMP_RUNNING]:
+		assert_true(t.jump_spans[clip].x < t.jump_spans[clip].y, clip)

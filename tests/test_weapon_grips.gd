@@ -37,6 +37,18 @@ func test_a_bow_stands_through_the_fist() -> void:
 	assert_true((-b.z).is_equal_approx(Vector3.UP), "facing the knuckles' way")
 
 
+func test_a_two_handed_weapon_points_at_the_left_hand() -> void:
+	var grip := CharacterModel.grip(CharacterModel.Grip.HILT, true)
+	var left := grip.origin + Vector3(0.1, 0.4, 0.2)
+	var aimed := CharacterModel.two_hand_aim(grip, left)
+	assert_true((-aimed.basis.z).is_equal_approx((left - grip.origin).normalized()))
+	assert_true(aimed.origin.is_equal_approx(grip.origin), "still held at the grip")
+	assert_almost(aimed.basis.determinant(), 1.0, 0.0001)
+	assert_true(aimed.basis.y.dot(grip.basis.y) > 0.0, "its top stays on the same side")
+	assert_true(CharacterModel.two_hand_aim(grip, grip.origin).is_equal_approx(grip),
+			"hands together: the grip as is")
+
+
 func test_a_shield_faces_out_from_the_back_of_the_hand() -> void:
 	var t := CharacterModel.grip(CharacterModel.Grip.SHIELD, false)
 	assert_true(t.basis.z.is_equal_approx(Vector3.FORWARD), "face away from the palm")

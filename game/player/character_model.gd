@@ -65,7 +65,7 @@ static func library() -> AnimationLibrary:
 			var looped := clip in PlayerAnimation.LOOPED
 			anim.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 			if not looped:
-				_pin_hips(anim)
+				_pin_hips(anim, clip in PlayerAnimation.HIPS_CAPPED)
 			_library.add_animation(clip, anim)
 			root.free()
 	var timing := PlayerAnimation.tuned()
@@ -76,15 +76,17 @@ static func library() -> AnimationLibrary:
 
 ## Keeps a one-shot clip's hips over where they start (height still moves):
 ## Mixamo's attacks step forward (2.6 m for the light one) and its death falls
-## 1.2 m back, while the body has to stay on the player's capsule.
-static func _pin_hips(anim: Animation) -> void:
+## 1.2 m back, while the body has to stay on the player's capsule. `cap`: they
+## never rise above where they start either (jumps: the sim lifts the body).
+static func _pin_hips(anim: Animation, cap: bool) -> void:
 	var track := anim.find_track(NodePath("Skeleton3D:" + HIPS), Animation.TYPE_POSITION_3D)
 	if track < 0 or anim.track_get_key_count(track) == 0:
 		return
 	var start: Vector3 = anim.track_get_key_value(track, 0)
 	for key in anim.track_get_key_count(track):
 		var at: Vector3 = anim.track_get_key_value(track, key)
-		anim.track_set_key_value(track, key, Vector3(start.x, at.y, start.z))
+		anim.track_set_key_value(track, key,
+				Vector3(start.x, minf(at.y, start.y) if cap else at.y, start.z))
 
 
 func _ready() -> void:
@@ -143,16 +145,19 @@ func show_pick(pick: PlayerAnimation, blend: float) -> void:
 	else:
 		_player.speed_scale = pick.speed
 	_player.advance(delta)
-	_show_upper(pick.upper, delta, blend)
+	_show_upper(pick.upper, pick.upper_time, delta, blend)
 
 
-## Lays `upper` (looped, from where it was) over the upper body's bones, eased in
-## and out over `blend` s ("" = none: eases out).
-func _show_upper(upper: String, delta: float, blend: float) -> void:
+## Lays `upper` (looped, from where it was; or held at `hold` s when that is
+## >= 0) over the upper body's bones, eased in and out over `blend` s ("" =
+## none: eases out).
+func _show_upper(upper: String, hold: float, delta: float, blend: float) -> void:
 	_upper_weight = move_toward(_upper_weight, 1.0 if upper != "" else 0.0,
 			delta / maxf(blend, 0.001))
 	if upper != "":
 		_upper_time = _upper_time + delta if upper == _upper_clip else 0.0
+		if hold >= 0.0:
+			_upper_time = hold
 		_upper_clip = upper
 	if _upper_weight <= 0.0 or _upper_clip == "":
 		return
@@ -209,6 +214,28 @@ static func grip(kind: Grip, right: bool) -> Transform3D:
 			return Transform3D(Basis(-s * z, s * x, -y), GRIP_FIST)
 		_:  # SHIELD: its face out from the back of the hand, its top toward the thumb
 			return Transform3D(Basis(s * y, s * x, -z), GRIP_SHIELD)
+
+
+## How much the clip showing holds one long weapon in both hands (0..1: 1 for
+## a PlayerAnimation.TWO_HANDED clip, or the upper body's overlay weight while
+## it plays one).
+func two_hand_weight() -> float:
+	if clip in PlayerAnimation.TWO_HANDED:
+		return 1.0
+	return _upper_weight if _upper_clip in PlayerAnimation.TWO_HANDED else 0.0
+
+
+## A right-hand grip turned so the weapon points at `left` (the left hand's
+## position in the right hand's frame), its top kept as near the grip's as it
+## can be. Pure.
+static func two_hand_aim(right_grip: Transform3D, left: Vector3) -> Transform3D:
+	var along := left - right_grip.origin
+	if along.length() < 0.01:
+		return right_grip
+	var up := right_grip.basis.y
+	if absf(along.normalized().dot(up)) > 0.99:
+		up = right_grip.basis.z
+	return Transform3D(Basis.looking_at(along, up), right_grip.origin)
 
 
 ## A hand bone's frame in the parent's space (m, unscaled): carried weapons
