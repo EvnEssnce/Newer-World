@@ -1,0 +1,480 @@
+@tool
+class_name PropMeshes
+extends RefCounted
+## Procedural low-poly props (MapProp): braziers, standing stones, ruined
+## walls and pillars, crates, barrels, fences and market stalls. Flat-shaded,
+## one vertex-colour surface each (MeshBuilder), seeded per prop so two of a
+## kind differ. Colours here are linear, like every vertex colour.
+##
+## Cosmetic only: a prop collides as MapProp's box (`size`), so this may use
+## trig. Each model stands in that box (origin at the middle of its base,
+## front toward −Z); stone and posts reach BURY m below it for slopes, and a
+## few things lie a little outside it (a stall's awning, a ruin's fallen
+## blocks, a lean): at most OUTSIDE m.
+
+const KINDS: Array[String] = ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate",
+	"barrel", "fence", "stall"]
+## How far stone and posts go below the origin (slopes), m.
+const BURY := 0.3
+## The most a model reaches past its box's sides, m.
+const OUTSIDE := 1.0
+
+const STONE := Color(0.3, 0.29, 0.27)
+const STONE_DARK := Color(0.21, 0.2, 0.19)
+const STONE_LIGHT := Color(0.38, 0.37, 0.35)
+const MOSS := Color(0.19, 0.28, 0.11)
+const IRON := Color(0.12, 0.12, 0.13)
+const IRON_DARK := Color(0.07, 0.07, 0.08)
+const WOODS := [Color(0.36, 0.24, 0.14), Color(0.42, 0.3, 0.18), Color(0.3, 0.2, 0.12)]
+const WOOD_DARK := Color(0.2, 0.13, 0.08)
+const WEATHERED := Color(0.33, 0.29, 0.24)
+const CLOTHS := [Color(0.45, 0.07, 0.05), Color(0.07, 0.16, 0.38), Color(0.11, 0.28, 0.09),
+	Color(0.55, 0.33, 0.04)]
+const CREAM := Color(0.72, 0.65, 0.5)
+const EMBER_DARK := Color(0.45, 0.06, 0.02)
+const EMBER := Color(0.95, 0.3, 0.04)
+const FLAME := Color(1.0, 0.5, 0.08)
+const FLAME_LIGHT := Color(1.0, 0.78, 0.25)
+const GOODS := [Color(0.55, 0.06, 0.04), Color(0.25, 0.45, 0.1), Color(0.75, 0.5, 0.08),
+	Color(0.4, 0.22, 0.4)]
+
+
+## The model of `kind` for a box of `size`.
+static func build(kind: String, size: Vector3, seed_value: int) -> ArrayMesh:
+	var b := MeshBuilder.new(seed_value)
+	match kind:
+		"brazier":
+			_brazier(b, size)
+		"standing_stone":
+			_standing_stone(b, size)
+		"ruin_wall":
+			_ruin_wall(b, size)
+		"ruin_pillar":
+			_ruin_pillar(b, size, seed_value)
+		"barrel":
+			_barrel(b, Vector3.ZERO, size)
+		"fence":
+			_fence(b, size)
+		"stall":
+			_stall(b, size, seed_value)
+		_:
+			_crate(b, Vector3.ZERO, size)
+	return b.to_mesh()
+
+
+## A brazier's fire (glowing coals and flame tongues), for an unshaded
+## material: its origin is the bowl's rim (the top of the box).
+static func brazier_fire(size: Vector3, seed_value: int) -> ArrayMesh:
+	var b := MeshBuilder.new(seed_value + 7)
+	b.color_jitter = 0.2
+	var r := minf(size.x, size.z) / 2.0
+	# A lumpy mound of coals filling the bowl.
+	var sides := 10
+	var rim := PackedVector3Array()
+	var mid := PackedVector3Array()
+	for i in sides:
+		var a := TAU * i / sides
+		var dir := Vector3(cos(a), 0, sin(a))
+		rim.append(dir * r * 0.9 + Vector3.UP * -0.1)
+		mid.append(dir * r * b.rng.randf_range(0.4, 0.6) + Vector3.UP * b.rng.randf_range(-0.02, 0.05))
+	var apex := Vector3(0, 0.08, 0)
+	var inside := Vector3(0, -0.2, 0)
+	for i in sides:
+		var j := (i + 1) % sides
+		var c: Color = EMBER if b.rng.randf() < 0.5 else EMBER_DARK
+		b.tri(rim[i], rim[j], mid[j], c, inside)
+		b.tri(rim[i], mid[j], mid[i], EMBER_DARK, inside)
+		b.tri(mid[i], mid[j], apex, EMBER, inside)
+	# Flame tongues.
+	for i in 5:
+		var a := TAU * i / 5.0 + b.rng.randf_range(-0.4, 0.4)
+		var at := Vector3(cos(a), 0, sin(a)) * r * (0.1 if i == 0 else b.rng.randf_range(0.2, 0.45))
+		var height := b.rng.randf_range(0.3, 0.45) if i > 0 else 0.6
+		var lean := Vector3(b.rng.randf_range(-0.08, 0.08), 0, b.rng.randf_range(-0.08, 0.08))
+		b.cone(at, at + lean + Vector3.UP * height, b.rng.randf_range(0.1, 0.17), 4,
+				FLAME_LIGHT if i == 0 else FLAME, b.rng.randf() * TAU)
+	return b.to_mesh()
+
+
+# --- Stone ---------------------------------------------------------------------
+
+## An iron fire bowl on a stone pedestal; the fire is `brazier_fire`.
+static func _brazier(b: MeshBuilder, size: Vector3) -> void:
+	var r := minf(size.x, size.z) / 2.0
+	var h := size.y
+	var turn := PI / 8.0
+	_prism(b, -BURY, 0.22, r, r * 0.94, 8, STONE, turn)
+	_prism(b, 0.22, 0.3, r * 0.8, r * 0.76, 8, STONE_DARK, turn)
+	var bowl := h - 0.34
+	_prism(b, 0.3, bowl, r * 0.5, r * 0.44, 8, STONE, turn)
+	_prism(b, bowl - 0.08, bowl, r * 0.62, r * 0.62, 8, STONE_DARK, turn)
+	# The bowl flares out; its inside shows above the coals.
+	_band(b, bowl, h - 0.07, r * 0.55, r * 0.95, 8, IRON, turn, false)
+	_band(b, bowl + 0.12, h - 0.07, r * 0.73, r * 0.95, 8, IRON_DARK, turn, true)
+	_band(b, h - 0.08, h, r * 0.95, r, 8, IRON_DARK, turn, false)
+	_band(b, h - 0.08, h, r * 0.93, r * 0.98, 8, IRON_DARK, turn, true)
+	# Four iron brackets from the column to the bowl.
+	for i in 4:
+		var dir := Vector3(cos(TAU * i / 4.0 + PI / 4.0), 0, sin(TAU * i / 4.0 + PI / 4.0))
+		var low := dir * r * 0.44 + Vector3.UP * (bowl - 0.25)
+		var high := dir * r * 0.85 + Vector3.UP * (h - 0.12)
+		_beam(b, low, high, Vector3(0.05, 0.05, 0.0), IRON)
+
+
+## A tall rough monolith, tapering to a slanted crown, a little lean, moss on top.
+static func _standing_stone(b: MeshBuilder, size: Vector3) -> void:
+	var rng := b.rng
+	var h := size.y
+	var sides := 6
+	var shape := []
+	for i in sides:
+		var a := TAU * i / sides + rng.randf_range(-0.2, 0.2)
+		shape.append(Vector2(cos(a) * size.x / 2.0, sin(a) * size.z * 0.38) * rng.randf_range(0.75, 1.0))
+	var lean := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 0.06
+	var levels := [-BURY, h * 0.3, h * 0.6, h * 0.82]
+	var scales := [1.0, rng.randf_range(0.85, 1.0), rng.randf_range(0.7, 0.88), rng.randf_range(0.5, 0.7)]
+	var rings: Array[PackedVector3Array] = []
+	for k in levels.size():
+		var ring := PackedVector3Array()
+		for p: Vector2 in shape:
+			var y: float = levels[k] + (rng.randf_range(-0.1, 0.1) if k > 0 else 0.0)
+			var s: float = scales[k] * rng.randf_range(0.88, 1.08)
+			ring.append(Vector3(p.x * s + lean.x * y, y, p.y * s + lean.y * y))
+		rings.append(ring)
+	# The crown slopes down from one side.
+	var high_side := rng.randf() * TAU
+	var crown := PackedVector3Array()
+	for p: Vector2 in shape:
+		var drop := 0.12 + 0.3 * (0.5 - 0.5 * cos(atan2(p.y, p.x) - high_side))
+		var y := h - drop
+		crown.append(Vector3(p.x * 0.42 + lean.x * y, y, p.y * 0.42 + lean.y * y))
+	rings.append(crown)
+	var inside := Vector3(lean.x * h / 2.0, h / 2.0, lean.y * h / 2.0)
+	var colors := [STONE_DARK, STONE, STONE_LIGHT, STONE, MOSS]
+	for k in rings.size() - 1:
+		for i in sides:
+			var j := (i + 1) % sides
+			var c: Color = colors[k]
+			if k == rings.size() - 2 and rng.randf() < 0.4:
+				c = MOSS
+			b.quad(rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i], c, inside)
+	var top := Vector3(lean.x * h, h, lean.y * h)
+	for i in sides:
+		b.tri(crown[i], crown[(i + 1) % sides], top, MOSS if i % 2 == 0 else STONE_LIGHT, inside)
+
+
+## Courses of stone blocks, the top ones bitten away somewhere along it,
+## moss on some tops, and a few blocks fallen beside it.
+static func _ruin_wall(b: MeshBuilder, size: Vector3) -> void:
+	var rng := b.rng
+	var length := size.x
+	var h := size.y
+	var depth := size.z
+	var courses := maxi(1, int(ceil(h / 0.45)))
+	var course := h / courses
+	b.block(Vector3(0, -BURY / 2.0, 0), Vector3(length + 0.12, BURY, depth + 0.12), STONE_DARK)
+	var bite := rng.randf_range(-length / 2.0, length / 2.0)
+	var bite_width := rng.randf_range(0.45, 0.7) * length
+	var stones := [STONE, STONE_LIGHT, STONE_DARK, STONE]
+	# The bite reaches `bitten` courses down from the top (never the bottom
+	# course), narrower each course: a V-shaped break.
+	var bitten := mini(3, courses - 1)
+	# A mortar core behind the joints of the courses that always stand.
+	if courses - bitten > 0:
+		var core := (courses - bitten) * course
+		b.block(Vector3(0, core / 2.0, 0), Vector3(length - 0.1, core, depth - 0.14), STONE_DARK)
+	for k in courses:
+		var y0 := k * course
+		var x := -length / 2.0
+		var first := true
+		while x < length / 2.0 - 0.01:
+			var w := rng.randf_range(0.6, 1.1)
+			if first and k % 2 == 1:
+				w *= 0.5
+			first = false
+			var x1 := minf(x + w, length / 2.0)
+			if length / 2.0 - x1 < 0.3:
+				x1 = length / 2.0
+			var middle := (x + x1) / 2.0
+			var from_bite := absf(middle - bite) / (bite_width / 2.0)
+			var from_top := courses - 1 - k
+			var gone := from_top < bitten and from_bite < 1.0 - from_top * 0.3
+			if from_top == 0 and rng.randf() < 0.2:
+				gone = true
+			if not gone:
+				var d := depth + rng.randf_range(-0.08, 0.02)
+				var at := Vector3(middle, y0 + course / 2.0, rng.randf_range(-0.03, 0.03))
+				b.block(at, Vector3(x1 - x - 0.02, course - 0.02, d), stones[rng.randi() % stones.size()])
+				var topmost := from_top == 0 or (from_top <= bitten and from_bite < 1.0 - (from_top - 1) * 0.3)
+				if topmost and rng.randf() < 0.45:
+					b.block(at + Vector3.UP * (course / 2.0), Vector3(x1 - x - 0.1, 0.04, d - 0.06), MOSS)
+			x = x1
+	# Fallen blocks on the ground beside it.
+	for i in 2 + rng.randi() % 3:
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var at := Vector3(rng.randf_range(-0.45, 0.45) * length, 0.12,
+				side * (depth / 2.0 + rng.randf_range(0.25, 0.45)))
+		var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3))
+		b.box(at, basis, Vector3(rng.randf_range(0.45, 0.8), 0.36, rng.randf_range(0.35, 0.5)),
+				stones[rng.randi() % stones.size()])
+
+
+## A square plinth, a moulding and column drums, the last one broken off at a
+## slant; odd seeds have a drum lying beside it.
+static func _ruin_pillar(b: MeshBuilder, size: Vector3, seed_value: int) -> void:
+	var rng := b.rng
+	var h := size.y
+	var half := minf(size.x, size.z) / 2.0
+	b.block(Vector3(0, (0.4 - BURY) / 2.0, 0), Vector3(size.x, 0.4 + BURY, size.z), STONE_DARK)
+	_prism(b, 0.4, 0.55, half * 0.9, half * 0.8, 8, STONE, PI / 8.0)
+	var r := half * 0.72
+	var y := 0.55
+	var turn := PI / 8.0
+	while y < h - 0.9:
+		var top := minf(y + rng.randf_range(0.55, 0.8), h - 0.5)
+		turn += rng.randf_range(-0.1, 0.1)
+		_prism(b, y, top, r * rng.randf_range(0.97, 1.0), r * rng.randf_range(0.95, 0.99), 8,
+				STONE if rng.randf() < 0.6 else STONE_LIGHT, turn)
+		y = top
+	# The broken drum: its top slopes from h down to ~0.4 m below.
+	var low := PackedVector3Array()
+	var high := PackedVector3Array()
+	var high_side := rng.randf() * TAU
+	for i in 8:
+		var a := turn + TAU * i / 8.0
+		var dir := Vector3(cos(a), 0, sin(a))
+		low.append(dir * r * 0.97 + Vector3.UP * y)
+		var drop := 0.4 * (0.5 - 0.5 * cos(a - high_side)) + rng.randf_range(0.0, 0.06)
+		high.append(dir * r * 0.95 + Vector3.UP * (h - drop))
+	var inside := Vector3.UP * (y + 0.1)
+	for i in 8:
+		var j := (i + 1) % 8
+		b.quad(low[i], low[j], high[j], high[i], STONE, inside)
+	var centre := Vector3.UP * (h - 0.2)
+	for i in 8:
+		b.tri(high[i], high[(i + 1) % 8], centre, MOSS if i % 3 == 0 else STONE_LIGHT, inside)
+	if seed_value % 2 != 0:
+		var a := rng.randf() * TAU
+		var dir := Vector3(cos(a), 0, sin(a))
+		var along := Vector3(-dir.z, 0, dir.x)
+		var at := dir * (half + 0.55) + Vector3.UP * (r * 0.9)
+		var spin := rng.randf() * TAU
+		b.cylinder(at - along * 0.33, at + along * 0.33, r * 0.95, r * 0.95, 8, STONE_LIGHT, spin)
+		for end in [-0.33, 0.33]:
+			var face: Vector3 = at + along * end
+			_fan(b, b._ring(face, along, r * 0.95, 8, spin), face, STONE, at)
+
+
+# --- Wood ----------------------------------------------------------------------
+
+## A plank crate in a frame of edge beams, with a diagonal brace on each side.
+static func _crate(b: MeshBuilder, at: Vector3, size: Vector3) -> void:
+	var rng := b.rng
+	var wood: Color = WOODS[rng.randi() % WOODS.size()]
+	var t := 0.08
+	var s := size
+	b.block(at + Vector3.UP * s.y / 2.0, s - Vector3(0.06, 0.06, 0.06), wood)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			b.block(at + Vector3(sx * (s.x - t) / 2.0, s.y / 2.0, sz * (s.z - t) / 2.0), Vector3(t, s.y, t), WOOD_DARK)
+	for y in [t / 2.0, s.y - t / 2.0]:
+		for sz in [-1.0, 1.0]:
+			b.block(at + Vector3(0, y, sz * (s.z - t) / 2.0), Vector3(s.x - 2.0 * t, t, t), WOOD_DARK)
+		for sx in [-1.0, 1.0]:
+			b.block(at + Vector3(sx * (s.x - t) / 2.0, y, 0), Vector3(t, t, s.z - 2.0 * t), WOOD_DARK)
+	# Braces across the four sides.
+	for face in 4:
+		var normal: Vector3 = [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT][face]
+		var across := Vector3.UP.cross(normal)
+		var width := absf(across.dot(s)) - 2.0 * t
+		var height := s.y - 2.0 * t
+		var reach := absf(normal.dot(s)) / 2.0 - 0.03 + 0.012
+		var diagonal := (across * width + Vector3.UP * height).normalized()
+		var basis := Basis(diagonal, normal.cross(diagonal), normal)
+		b.box(at + Vector3.UP * s.y / 2.0 + normal * reach, basis,
+				Vector3(sqrt(width * width + height * height), t * 0.8, 0.024), WOOD_DARK)
+
+
+## Bulging staves, iron hoops and a lid set a little down.
+static func _barrel(b: MeshBuilder, at: Vector3, size: Vector3) -> void:
+	var rng := b.rng
+	var wood: Color = WOODS[rng.randi() % WOODS.size()]
+	var r := minf(size.x, size.z) / 2.0
+	var h := size.y
+	var sides := 12
+	var turn := rng.randf() * TAU
+	var heights := [0.0, 0.22, 0.5, 0.78, 1.0]
+	var widths := [0.84, 0.96, 1.0, 0.96, 0.84]
+	for k in heights.size() - 1:
+		_band(b, at.y + h * heights[k], at.y + h * heights[k + 1], r * widths[k], r * widths[k + 1], sides,
+				wood, turn, false, at)
+	_band(b, at.y + h - 0.05, at.y + h, r * 0.82, r * 0.84, sides, WOOD_DARK, turn, true, at)
+	var lid := PackedVector3Array()
+	for i in sides:
+		var a := turn + TAU * i / sides
+		lid.append(at + Vector3(cos(a) * r * 0.83, h - 0.05, sin(a) * r * 0.83))
+	_fan(b, lid, at + Vector3.UP * (h - 0.05), WOOD_DARK, at + Vector3.UP * h * 0.5)
+	for f in [0.12, 0.36, 0.64, 0.88]:
+		var y: float = h * f
+		var w := r * _barrel_width(f, heights, widths) + 0.015
+		_band(b, at.y + y - 0.035, at.y + y + 0.035, w, w, sides, IRON, turn, false, at)
+
+
+static func _barrel_width(f: float, heights: Array, widths: Array) -> float:
+	for k in heights.size() - 1:
+		if f <= heights[k + 1]:
+			var t := (f - float(heights[k])) / (float(heights[k + 1]) - float(heights[k]))
+			return lerpf(widths[k], widths[k + 1], t)
+	return widths[-1]
+
+
+## Posts about every 1.8 m along X with pointed tops, two rails between them.
+static func _fence(b: MeshBuilder, size: Vector3) -> void:
+	var rng := b.rng
+	var length := size.x
+	var h := size.y
+	var posts := maxi(2, int(ceil(length / 1.8)) + 1)
+	var post := 0.14
+	var xs: Array[float] = []
+	for i in posts:
+		xs.append(-length / 2.0 + post / 2.0 + (length - post) * i / float(posts - 1))
+	for x in xs:
+		var top := h - 0.12 - rng.randf_range(0.0, 0.08)
+		var bottom := -BURY
+		b.block(Vector3(x, (top + bottom) / 2.0, 0), Vector3(post, top - bottom, post), WEATHERED)
+		var corners := [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]
+		var tip := Vector3(x, top + 0.12, 0)
+		for k in 4:
+			var a: Vector3 = Vector3(x, top, 0) + corners[k] * post / 2.0
+			var c: Vector3 = Vector3(x, top, 0) + corners[(k + 1) % 4] * post / 2.0
+			b.tri(a, c, tip, WEATHERED, Vector3(x, top - 0.05, 0))
+	for i in posts - 1:
+		for f in [0.35, 0.75]:
+			var y: float = h * f + rng.randf_range(-0.03, 0.03)
+			var from := Vector3(xs[i] - 0.03, y, 0)
+			var to := Vector3(xs[i + 1] + 0.03, y + rng.randf_range(-0.05, 0.05), 0)
+			_beam(b, from, to, Vector3(0.1, 0.07, 0.0), WOODS[rng.randi() % WOODS.size()])
+
+
+## A market stall: four posts, a counter with a planked front, a striped cloth
+## awning sloping toward the front (−Z) past it, goods on the counter and
+## crates at the back. The cloth colour comes from the seed.
+static func _stall(b: MeshBuilder, size: Vector3, seed_value: int) -> void:
+	var rng := b.rng
+	var w := size.x
+	var d := size.z
+	var h := size.y
+	var post := 0.12
+	var front_top := h - 0.5
+	var wood: Color = WOODS[rng.randi() % WOODS.size()]
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var top := front_top if sz < 0.0 else h
+			b.block(Vector3(sx * (w - post) / 2.0, (top - BURY) / 2.0, sz * (d - post) / 2.0),
+					Vector3(post, top + BURY, post), WOOD_DARK)
+	# The counter: a top board over a planked front.
+	var counter := 0.95
+	var depth := minf(0.75, d * 0.5)
+	b.block(Vector3(0, counter, -d / 2.0 + depth / 2.0), Vector3(w - 0.06, 0.07, depth), wood)
+	b.block(Vector3(0, counter / 2.0, -d / 2.0 + 0.08), Vector3(w - 2.0 * post, counter - 0.04, 0.05), wood)
+	var planks := maxi(2, int(round(w / 0.4)))
+	for i in range(1, planks):
+		var x := -w / 2.0 + post + (w - 2.0 * post) * i / float(planks)
+		b.block(Vector3(x, counter / 2.0, -d / 2.0 + 0.05), Vector3(0.025, counter - 0.08, 0.012), WOOD_DARK)
+	# The awning: stripes of cloth from the back posts' tops to past the front.
+	var cloth: Color = CLOTHS[rng.randi() % CLOTHS.size()]
+	var back := Vector3(0, h + 0.02, d / 2.0 + 0.04)
+	var front := Vector3(0, front_top - 0.18, -d / 2.0 - 0.45)
+	var slope := (front - back).normalized()
+	var basis := Basis(Vector3.RIGHT, slope.cross(Vector3.RIGHT), slope)
+	var length := (front - back).length()
+	var stripes := maxi(3, int(round(w / 0.45)))
+	var stripe := (w + 0.2) / stripes
+	for i in stripes:
+		var x := -(w + 0.2) / 2.0 + stripe * (i + 0.5)
+		var c: Color = cloth if i % 2 == 0 else CREAM
+		b.box((back + front) / 2.0 + Vector3(x, 0, 0), basis, Vector3(stripe, 0.03, length), c)
+		# A hanging flap along the front edge.
+		b.box(front + Vector3(x, -0.13, 0), Basis.IDENTITY, Vector3(stripe - 0.02, 0.24, 0.02), c)
+	# Goods along the counter: baskets of fruit or jars.
+	var spots := maxi(2, int(w / 0.8))
+	for i in spots:
+		var x := -w / 2.0 + w * (i + 0.5) / float(spots) + rng.randf_range(-0.08, 0.08)
+		var at := Vector3(x, counter + 0.035, -d / 2.0 + depth / 2.0 + rng.randf_range(-0.08, 0.08))
+		if rng.randf() < 0.6:
+			_band(b, at.y, at.y + 0.14, 0.16, 0.2, 8, WOODS[2], 0.0, false, at)
+			_band(b, at.y + 0.02, at.y + 0.14, 0.15, 0.19, 8, WOOD_DARK, 0.0, true, at)
+			_fan(b, _circle(at + Vector3.UP * 0.02, 0.17, 8), at + Vector3.UP * 0.02, WOOD_DARK, at - Vector3.UP)
+			var fruit: Color = GOODS[rng.randi() % GOODS.size()]
+			for k in 5:
+				var a := TAU * k / 5.0
+				_gem(b, at + Vector3(cos(a) * 0.09, 0.16 + (0.04 if k % 2 == 0 else 0.0), sin(a) * 0.09), 0.065, fruit)
+		else:
+			var jar: Color = [Color(0.45, 0.22, 0.12), Color(0.5, 0.42, 0.3)][rng.randi() % 2]
+			_band(b, at.y, at.y + 0.18, 0.08, 0.12, 6, jar, 0.0, false, at)
+			_band(b, at.y + 0.18, at.y + 0.3, 0.12, 0.05, 6, jar, 0.0, false, at)
+			_fan(b, _circle(at + Vector3.UP * 0.3, 0.05, 6), at + Vector3.UP * 0.3, jar, at)
+	# Crates at the back.
+	_crate(b, Vector3(-w / 4.0, 0, d / 2.0 - 0.35), Vector3(0.6, 0.55, 0.5))
+	_crate(b, Vector3(w / 5.0, 0, d / 2.0 - 0.32), Vector3(0.5, 0.45, 0.45))
+
+
+# --- Helpers -------------------------------------------------------------------
+
+## An upright n-sided prism from y0 (radius r0) to y1 (r1) on the Y axis, top capped.
+static func _prism(b: MeshBuilder, y0: float, y1: float, r0: float, r1: float, sides: int,
+		color: Color, turn: float) -> void:
+	_band(b, y0, y1, r0, r1, sides, color, turn, false)
+	_fan(b, _circle(Vector3.UP * y1, r1, sides, turn), Vector3.UP * y1, color, Vector3.UP * (y0 + y1) / 2.0)
+
+
+## The side of an upright n-sided frustum around `at`'s axis, facing out (or
+## in, for the inside of a bowl or a barrel's rim).
+static func _band(b: MeshBuilder, y0: float, y1: float, r0: float, r1: float, sides: int,
+		color: Color, turn: float, facing_in: bool, at := Vector3.ZERO) -> void:
+	var low := _circle(Vector3(at.x, y0, at.z), r0, sides, turn)
+	var high := _circle(Vector3(at.x, y1, at.z), r1, sides, turn)
+	for i in sides:
+		var j := (i + 1) % sides
+		var mid := (low[i] + high[j]) / 2.0
+		var axis := Vector3(at.x, mid.y, at.z)
+		var inside := axis + (mid - axis) * 3.0 if facing_in else axis
+		b.quad(low[i], low[j], high[j], high[i], color, inside)
+
+
+static func _circle(centre: Vector3, r: float, sides: int, turn := 0.0) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in sides:
+		var a := turn + TAU * i / sides
+		out.append(centre + Vector3(cos(a) * r, 0, sin(a) * r))
+	return out
+
+
+## Triangles from each edge of `ring` to `centre`, facing away from `inside`.
+static func _fan(b: MeshBuilder, ring: PackedVector3Array, centre: Vector3, color: Color,
+		inside: Vector3) -> void:
+	for i in ring.size():
+		b.tri(ring[i], ring[(i + 1) % ring.size()], centre, color, inside)
+
+
+## A square beam from `from` to `to`, `thickness.x` wide (horizontal) and `.y` tall.
+static func _beam(b: MeshBuilder, from: Vector3, to: Vector3, thickness: Vector3, color: Color) -> void:
+	var along := (to - from).normalized()
+	var side := along.cross(Vector3.UP)
+	if side.length_squared() < 0.0001:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var up := side.cross(along)
+	b.box((from + to) / 2.0, Basis(side, up, along), Vector3(thickness.x, thickness.y, (to - from).length()), color)
+
+
+## A little octahedron (fruit, a cabbage).
+static func _gem(b: MeshBuilder, at: Vector3, r: float, color: Color) -> void:
+	var points := [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]
+	var top := at + Vector3.UP * r
+	var bottom := at - Vector3.UP * r * 0.8
+	for i in 4:
+		var p: Vector3 = at + points[i] * r
+		var q: Vector3 = at + points[(i + 1) % 4] * r
+		b.tri(p, q, top, color, at)
+		b.tri(p, q, bottom, color, at)

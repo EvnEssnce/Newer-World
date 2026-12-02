@@ -16,7 +16,7 @@ extends Node3D
 ##   respawn at the one nearest where they fell. Each needs level ground at
 ##   least SPAWN_CLEARANCE m around it (players appear in a ring there): on a
 ##   Terrain, a flat of radius SPAWN_CLEARANCE + 1.5 cells or more.
-## - Props: buildings, walls, braziers (BlockoutBuilding, Palisade...).
+## - Props: houses, the palisade, smaller props (BlockoutBuilding, Palisade, MapProp).
 ## With a Terrain child, every marker in those groups and every direct child
 ## of Props is put on the ground when the map loads (their y in the scene
 ## doesn't matter; a prop with metadata/keep_y = true keeps its own).

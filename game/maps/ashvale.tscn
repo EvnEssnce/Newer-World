@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://game/maps/decor.gd" id="3_decor"]
 [ext_resource type="Script" path="res://game/maps/blockout_building.gd" id="4_building"]
 [ext_resource type="Script" path="res://game/maps/palisade.gd" id="5_palisade"]
+[ext_resource type="Script" path="res://game/maps/map_prop.gd" id="6_prop"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 ground_bottom_color = Color(0.5, 0.53, 0.56, 1)
@@ -263,134 +264,242 @@ roof_color = Color(0.5, 0.32, 0.22, 1)
 metadata/clearance = 7.0
 
 [node name="TownBrazier" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 0, 0, 105)
+kind = "brazier"
 size = Vector3(1.2, 1, 1.2)
-roof_height = 0.0
-door = false
-glow = true
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 7.0
 
 [node name="WestShrineBrazier" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -115, 0, 5)
+kind = "brazier"
 size = Vector3(1.2, 1, 1.2)
-roof_height = 0.0
-door = false
-glow = true
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 7.0
 
 [node name="NorthShrineBrazier" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 25, 0, -85)
+kind = "brazier"
 size = Vector3(1.2, 1, 1.2)
-roof_height = 0.0
-door = false
-glow = true
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 7.0
 
 [node name="EastShrineBrazier" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 120, 0, 45)
+kind = "brazier"
 size = Vector3(1.2, 1, 1.2)
-roof_height = 0.0
-door = false
-glow = true
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 7.0
 
 [node name="SeerStone1" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -67.21, 0, -43.5)
+kind = "standing_stone"
 size = Vector3(0.9, 3.2, 0.9)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 2.0
 
 [node name="SeerStone2" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, 0.5, -75.0, 0, -39.0)
+kind = "standing_stone"
 size = Vector3(0.9, 2.4, 0.9)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 2.0
 
 [node name="SeerStone3" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(-0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, -0.5, -82.79, 0, -43.5)
+kind = "standing_stone"
 size = Vector3(0.9, 3.2, 0.9)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 2.0
 
 [node name="SeerStone4" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(-1.0, 0, 0, 0, 1, 0, 0, 0, -1.0, -82.79, 0, -52.5)
+kind = "standing_stone"
 size = Vector3(0.9, 2.4, 0.9)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 2.0
 
 [node name="SeerStone5" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(-0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, -0.5, -75.0, 0, -57.0)
+kind = "standing_stone"
 size = Vector3(0.9, 3.2, 0.9)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 2.0
 
 [node name="SeerStone6" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, -67.21, 0, -52.5)
+kind = "standing_stone"
 size = Vector3(0.9, 2.4, 0.9)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 2.0
 
 [node name="RuinWall1" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 117, 0, -66)
+kind = "ruin_wall"
 size = Vector3(6, 2.4, 0.8)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 3.0
 
 [node name="RuinWall2" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 129, 0, -78)
+kind = "ruin_wall"
 size = Vector3(5, 1.6, 0.8)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 3.0
 
 [node name="RuinPillar1" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 118, 0, -78)
+kind = "ruin_pillar"
 size = Vector3(1, 3.4, 1)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 3.0
 
 [node name="RuinPillar2" type="StaticBody3D" parent="Props"]
-script = ExtResource("4_building")
+script = ExtResource("6_prop")
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 130, 0, -67)
+kind = "ruin_pillar"
 size = Vector3(1, 2.2, 1)
-roof_height = 0.0
-door = false
-wall_color = Color(0.56, 0.55, 0.53, 1)
 metadata/clearance = 3.0
+
+[node name="StallWest" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -6, 0, 112)
+kind = "stall"
+size = Vector3(3, 2.6, 1.6)
+metadata/clearance = 2.0
+
+[node name="StallEast" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 6, 0, 112)
+kind = "stall"
+size = Vector3(3, 2.6, 1.6)
+metadata/clearance = 2.0
+
+[node name="StallWestCrate" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -8.4, 0, 110.6)
+kind = "crate"
+size = Vector3(0.8, 0.7, 0.8)
+metadata/clearance = 1.5
+
+[node name="StallWestBarrel" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -3.9, 0, 111.3)
+kind = "barrel"
+size = Vector3(0.7, 1, 0.7)
+metadata/clearance = 1.5
+
+[node name="StallEastBarrel1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 8.4, 0, 110.9)
+kind = "barrel"
+size = Vector3(0.7, 1, 0.7)
+metadata/clearance = 1.5
+
+[node name="StallEastBarrel2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 9.15, 0, 111.5)
+kind = "barrel"
+size = Vector3(0.7, 1, 0.7)
+metadata/clearance = 1.5
+
+[node name="StallEastCrate" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 3.9, 0, 111)
+kind = "crate"
+size = Vector3(0.7, 0.6, 0.7)
+metadata/clearance = 1.5
+
+[node name="ForgeCrate1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 13.2, 0, 97.8)
+kind = "crate"
+size = Vector3(1, 0.9, 0.9)
+metadata/clearance = 1.5
+
+[node name="ForgeCrate2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 13.3, 0, 99.1)
+kind = "crate"
+size = Vector3(0.8, 0.7, 0.8)
+metadata/clearance = 1.5
+
+[node name="ForgeBarrel" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 12.4, 0, 92)
+kind = "barrel"
+size = Vector3(0.75, 1.05, 0.75)
+metadata/clearance = 1.5
+
+[node name="WestGateCrate" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, -27, 0, 100.6)
+kind = "crate"
+size = Vector3(0.9, 0.8, 0.9)
+metadata/clearance = 1.5
+
+[node name="WestGateBarrel" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -25.9, 0, 100.4)
+kind = "barrel"
+size = Vector3(0.7, 1, 0.7)
+metadata/clearance = 1.5
+
+[node name="EastGateBarrel" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 27, 0, 109.5)
+kind = "barrel"
+size = Vector3(0.7, 1, 0.7)
+metadata/clearance = 1.5
+
+[node name="EastGateCrate" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.906308, 0, 0.422618, 0, 1, 0, -0.422618, 0, 0.906308, 27.95, 0, 110.3)
+kind = "crate"
+size = Vector3(0.9, 0.8, 0.9)
+metadata/clearance = 1.5
+
+[node name="NorthGateCrate" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 3.4, 0, 74)
+kind = "crate"
+size = Vector3(0.9, 0.8, 0.9)
+metadata/clearance = 1.5
+
+[node name="NorthGateBarrel" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 4.3, 0, 74.9)
+kind = "barrel"
+size = Vector3(0.7, 1, 0.7)
+metadata/clearance = 1.5
+
+[node name="PenNorth" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -12.5, 0, 116)
+kind = "fence"
+size = Vector3(5, 1.1, 0.16)
+metadata/clearance = 1.5
+
+[node name="PenSouth" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -12.5, 0, 121)
+kind = "fence"
+size = Vector3(5, 1.1, 0.16)
+metadata/clearance = 1.5
+
+[node name="PenWest" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -15, 0, 118.5)
+kind = "fence"
+size = Vector3(4.6, 1.1, 0.16)
+metadata/clearance = 1.5
+
+[node name="PenEast" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10, 0, 117.5)
+kind = "fence"
+size = Vector3(2.6, 1.1, 0.16)
+metadata/clearance = 1.5
 
 [node name="EnemySpawns" type="Node3D" parent="."]
 

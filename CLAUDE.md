@@ -61,8 +61,11 @@ game/
                      models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
                      flat-shaded tris/quads/boxes with a colour each, for models built in
                      code), building_meshes.gd (BuildingMeshes: the town houses; unit
-                     tested), blockout_building.gd (a box collider; with a roof drawn as a
-                     BuildingMeshes house, otherwise placeholder boxes), palisade.gd
+                     tested), blockout_building.gd (a box collider drawn as a
+                     BuildingMeshes house), prop_meshes.gd (PropMeshes: braziers and
+                     their fire, standing stones, ruin walls/pillars, crates, barrels,
+                     fences, stalls; unit tested) + map_prop.gd (MapProp: a box collider
+                     + the model of `kind`), palisade.gd
                      (Palisade: the town wall and its gatehouses, colliders + one
                      procedural mesh; openings/gate colliders unit tested; @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
@@ -1219,7 +1222,7 @@ charges are cross-class).
   groups: `EnemySpawns`, `GatherNodes`, `Stations` (ids = indices: add new ones last),
   `PlayerSpawns` (a new arrival appears around the first; a respawn around the one
   nearest where they fell; each on level ground ≥ `GameMap.SPAWN_CLEARANCE` m around, a
-  test checks Ashvale's) and `Props` (buildings, palisade, braziers).
+  test checks Ashvale's) and `Props` (houses, palisade, MapProps).
 - **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise,
   `Hills` markers (y = height, `metadata/radius`), edge mountains (`edge_start`,
   `edge_height`) and `Flats` markers (level areas: town, camps, spawn shrines;
@@ -1251,6 +1254,13 @@ charges are cross-class).
   sides, trim a few cm proud, door and step on −Z, ridge along X); `wall_color` /
   `roof_color` from the scene; shutter colour and chimney from `style_seed()` (its
   position). `BuildingMeshes.wall_layout` picks door/window/brace per ~2 m bay.
+- **Props** (session 75, `MapProp` + `PropMeshes`): every smaller prop under `Props`
+  is a `MapProp`: `kind` (brazier, standing_stone, ruin_wall, ruin_pillar, crate,
+  barrel, fence, stall) and `size`, the box it collides as (origin at its base, front
+  −Z); the model stands in that box, reaching `PropMeshes.BURY` m below it for slopes
+  and at most `OUTSIDE` m past its sides (awnings, fallen blocks), seeded by position.
+  A brazier adds its fire (unshaded vertex colours, a flicker in `_process`) and an
+  OmniLight. Give small ones `metadata/clearance` ~1.5 (decor keep-out).
 - **Palisade** (session 74): wall segments (box colliders between corners rounded to
   1/4096) are left out where `in_gate`; each run of left-out segments
   (`Palisade.openings`) gets a gatehouse with **colliders** for its two posts and two

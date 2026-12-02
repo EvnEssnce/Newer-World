@@ -218,8 +218,10 @@ tested and playtested). Each sub-item is roughly one session with one testable g
          (`BuildingMeshes`: timber frame, shuttered windows, door and step, shingle
          roof, chimney). **Built (session 74): the palisade and its gates** (sharpened
          stakes, inner rails; gatehouses with posts, lintel, plank roof and two door
-         leaves open into the town). Next, in order: props (crates, barrels, fences,
-         braziers, the Seer stones and ruin walls, stalls), water.
+         leaves open into the town). **Built (session 75): props** (`PropMeshes` and
+         `MapProp`: braziers with fire, standing stones, ruin walls and pillars,
+         crates, barrels, fences, market stalls; new stalls, crates, barrels and a pen
+         in town). Next: water.
          More stations in town when more station kinds exist.
       3. Later (developer, session 65): a **minimap** to find your way around the
          zone, with enemies and resources on it. Maybe a larger view radius
@@ -274,6 +276,17 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Session 75 (props):** the plaza brazier and the three shrine braziers are an iron
+bowl on a stone pedestal with flickering flames; the Seer circle's six stones are rough
+leaning monoliths; the north-east ruins are block walls with V-shaped breaks and fallen
+blocks, and drum pillars broken off at a slant. **New in town:** two market stalls
+south of the brazier (striped awnings, goods, crates at the back), crates and barrels
+by the stalls, the Forge (east of it) and inside each gate, and a fenced pen between
+the two south-west houses (opening on its east side). Every prop collides as a box: walk
+around and between them, check nothing snags you on the plaza, the roads or the Forge,
+and that the old props still block where they did (same boxes). Ruin walls collide to
+their full height where the top is broken (the bite is drawn, not collided).
 
 **Session 74 (palisade and gates):** the town wall is sharpened stakes of uneven
 height with two rails along the inside; the east, west and north gaps each have a
@@ -506,7 +519,11 @@ Maps (session 64):
   out ~1 s late. Tiled baking (rebake only the tiles a wall touches) if it matters.
 - Interest management: enemies and players appear at 60 m, which an open map shows
   more than the walled test map did (the fog starts at 90 m).
-- Blockout props (braziers, Seer stones, ruin walls); no water, no ambient sounds;
+- Ruin walls collide as full-height boxes where their broken tops are drawn lower (up
+  to ~1.2 m of invisible wall). The smoke test's gathering check failed once in
+  session 75 (the bot's one gather cancelled, so nothing to craft; the test map has no
+  props); the rerun passed.
+- No water, no ambient sounds;
   roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
   before). The gates are always open (no closing doors).
 - The palisade's gaps are whole wall segments, so its gates aren't all `gate_width`
@@ -653,6 +670,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 72 (merge) | 2026-12-01 | Developer: merge the player model with the map art (sessions 71, 73 and 74; 74's palisade work was committed on main first). Only CLAUDE.md and PROGRESS.md overlapped; the maps never read the player's model, and its capsule and movement are unchanged, so the gates' 2 m clear way still holds. **Fix found in an Ashvale screenshot run:** ZoneSystem's prewarm drew the Ember Double before its `CharacterModel` was in the tree (a script error once per windowed client start); `show_pick` now waits for `_ready`. 985 tests; smoke default and `-Party` pass first time, 0 corrections; an Ashvale screenshot run shows the rigged player in the new town with no errors and 0 corrections |
 | 73 | 2026-11-30 | Art 5.2 continued: **procedural town houses**. `MeshBuilder` (`game/maps/mesh_builder.gd`: the flat-shaded triangle/quad/box builder, moved out of `DecorMeshes`, whose models are unchanged) and `BuildingMeshes` (`game/maps/building_meshes.gd`: plinth, plaster body on the collider box's sides, corner posts, sill/rail/top plate, studs per bay, chevron braces, windows with mullion, sill and shutters, plank door with frame and step, gabled roof of stepped shingle rows with gable/eave overhangs and a ridge cap, gables with a king post, chimney; `wall_layout` decides door/window/brace per bay, symmetric, door centred). `BlockoutBuilding` draws a house with it when `roof_height` > 0 (seeded by position: shutter colour, chimney); pillars, braziers and ruin walls stay boxes for the props session. Found while checking: vertex colours are linear in Godot, so the scene's sRGB wall/roof colours are converted (`srgb_to_linear`). 951 tests (6 new: layouts, fits its box, walls cover the collider, seeded, winding); smoke default and `-Party` pass first time, 0 corrections; checked in the preview scene (four houses, a back corner, the town from above). Needs the hand check in §4 |
 | 74 | 2026-11-30 | Art 5.2 continued: **the palisade and gates** (`palisade.gd`, rewritten visuals). One procedural mesh: sharpened 6-sided stakes (height, lean, radius and shade varied; lighter cut points), two log rails along the inside; a gatehouse per gap: 8-sided posts, a lintel and lower beam, a pitched plank roof on short posts with a ridge, and two door leaves open 90° into the town (planks, battens, a Z-brace, iron straps). `MeshBuilder.cylinder`/`cone` added. Colliders: the wall segments unchanged, plus per gate two post boxes and two leaf boxes (`Palisade.gate_colliders`; frame from `gate_frame`, square by construction from the rounded corners). `Palisade.corners`/`segment_count`/`openings` (the gaps as built). 953 tests (2 new: openings match the left-out segments, the east gate wraps; gates' frame is square and leaves a 2 m clear way either side of the middle); smoke default and `-Party` pass first time, 0 corrections; an Ashvale bot run: no errors, 1 correction at join (as before). Checked in the preview scene (east, north and west gates, the wall from inside, the town from above). Needs the hand check in §4 |
+| 75 | 2026-12-02 | Main (with the player model merged) pushed. Art 5.2 continued: **props**. `PropMeshes` (`game/maps/prop_meshes.gd`: brazier (stone pedestal, flared iron bowl, brackets) plus `brazier_fire` (coals and flame tongues, unshaded), standing stone (rough tapered monolith, lean, slanted mossy crown), ruin wall (stone courses with a V-shaped break, mortar core, moss, fallen blocks), ruin pillar (plinth, drums, broken slanted top, a fallen drum on odd seeds), crate (edge frame, braces), barrel (bulging staves, hoops, sunken lid), fence (pointed posts, rails), market stall (posts, planked counter, striped awning, baskets and jars, crates)) and `MapProp` (`game/maps/map_prop.gd`: a box collider of `size` + the model of `kind`, seeded by position; braziers flicker and keep their light). The 14 old placeholder props in Ashvale are MapProps with the same boxes; new in town: 2 stalls, 14 crates and barrels (by the stalls, the Forge and the three gates) and a 4-fence pen. `BlockoutBuilding` is houses only now (its placeholder pillars and glow are gone). 993 tests (8 new: every kind fits its box, buries for slopes, seeds, fence posts, the fire); smoke default passes on the second run (the first failed gathering/crafting: one gather cancelled, test map unchanged), `-Party` passes first time, 0 corrections; an Ashvale screenshot run: no errors, 0 corrections, nav bake 0.58 s. Checked in the preview scene (plaza, a stall, the brazier, the Forge yard, the pen, the Seer circle, the ruins); stone darkened and the ruin breaks deepened once. Needs the hand check in §4 |
 
 ---
 
