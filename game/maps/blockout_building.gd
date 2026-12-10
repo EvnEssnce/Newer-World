@@ -1,7 +1,8 @@
 @tool
 class_name BlockoutBuilding
 extends StaticBody3D
-## A building: a box that collides (layer 1, `size`), drawn as a house by
+## A building: a box that collides (layer 1, `size`; a house with a door also
+## an invisible ramp over its front step, BuildingMeshes.step_ramp), drawn as a house by
 ## BuildingMeshes (timber frame, windows, door, gabled roof, chimney; `door`
 ## false leaves the door out); with no roof, a plain box. Its origin is the
 ## middle of its base; the front (door) faces -Z. Put it under the map's Props
@@ -54,6 +55,14 @@ func rebuild() -> void:
 	collision.position = Vector3.UP * size.y / 2.0
 	_add(collision)
 	if roof_height > 0.0:
+		if door:
+			# An invisible ramp over the front step: walk up onto it, not through it.
+			var ramp := CollisionShape3D.new()
+			ramp.name = "StepRamp"
+			var wedge := ConvexPolygonShape3D.new()
+			wedge.points = BuildingMeshes.step_ramp(size)
+			ramp.shape = wedge
+			_add(ramp)
 		# A house: the procedural model (BuildingMeshes), visual only.
 		var house := BuildingMeshes.house(size, roof_height, door, wall_color, roof_color, style_seed())
 		var material := StandardMaterial3D.new()

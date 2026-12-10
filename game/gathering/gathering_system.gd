@@ -128,6 +128,27 @@ func _build_nodes() -> void:
 			push_error("Gathering: marker %s has unknown kind '%s'" % [marker.name, kind])
 			continue
 		nodes.append(GatherNode.new(nodes.size(), kind, (marker as Marker3D).global_position, params.charges))
+	_build_colliders()
+
+
+## Every node kind with a collider (data/gathering.cfg collider_radius) blocks
+## as a hex prism on layer 1 (players, enemies, projectiles, aiming, and the
+## enemies' navmesh, baked after this), on the server and every client: the
+## same shapes everywhere for prediction. Always there, depleted or not.
+func _build_colliders() -> void:
+	var body: StaticBody3D = null
+	for node in nodes:
+		var collider := GatherNodeParams.get_kind(node.kind).collider_at(node.position)
+		if collider.is_empty():
+			continue
+		if body == null:
+			body = StaticBody3D.new()
+			body.name = "Colliders"
+			add_child(body)
+		var shape := CollisionShape3D.new()
+		shape.shape = collider[0]
+		shape.position = collider[1]
+		body.add_child(shape)
 
 
 func _physics_process(_delta: float) -> void:

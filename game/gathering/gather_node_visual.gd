@@ -2,7 +2,8 @@ class_name GatherNodeVisual
 extends Node3D
 ## Client look of a gathering node, built in code (low poly): "ore" a grey rock
 ## with glinting copper veins, "wood" a pine, "fiber" a thistle bush. Depleted:
-## rubble, a stump, a dry tuft. Not collidable (players walk through it).
+## rubble, a stump, a dry tuft. Visual only: ore and wood nodes collide as
+## GatheringSystem's hex prisms (data/gathering.cfg collider_radius), fiber not.
 ## The pine has to stand out among the map's decor pines (MapDecor, plain
 ## green cones you can't chop): a gold-tipped yellow-green canopy, glowing amber
 ## resin on the trunk and motes of light drifting up around it.

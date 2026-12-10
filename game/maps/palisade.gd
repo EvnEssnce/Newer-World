@@ -2,7 +2,8 @@
 class_name Palisade
 extends StaticBody3D
 ## A ring of sharpened log stakes around a town, with a gatehouse at each gap:
-## box colliders (layer 1) along a circle; at each gate two big posts and two
+## box colliders (layer 1, WALL_COLLIDER_HEIGHT tall: invisible above the
+## stakes) along a circle; at each gate two big posts and two
 ## plank door leaves swung open into the town (colliders too), under a lintel
 ## with a little plank roof. Drawn as one procedural mesh (MeshBuilder): stakes
 ## of varying height with lighter cut points, two rails along the inside.
@@ -30,6 +31,12 @@ const GATE_POST_HEIGHT := 5.2
 ## Door leaves: thickness and height, m.
 const LEAF_THICKNESS := 0.16
 const LEAF_HEIGHT := 3.0
+## Wall segments collide this high (m), well over the ~3.2 m stakes drawn:
+## an invisible top so no jump or launch (a Vault peaks ~3.6 m) clears the
+## wall. Gate openings stay open.
+const WALL_COLLIDER_HEIGHT := 6.0
+## Wall segment colliders' thickness, m.
+const WALL_THICKNESS := 0.6
 ## Underside of the lintel, m (well above any jump).
 const LINTEL_HEIGHT := 4.4
 ## Stakes: spacing and radius, m.
@@ -98,6 +105,17 @@ func openings() -> Array[Vector2i]:
 	return out
 
 
+## The collider of the wall segment from corner `a` to corner `c`: [size,
+## Transform3D], WALL_COLLIDER_HEIGHT tall from the ground (y 0) up.
+static func wall_collider(a: Vector3, c: Vector3) -> Array:
+	var along := c - a
+	var length := along.length()
+	var x_axis := along / length
+	var z_axis := x_axis.cross(Vector3.UP)  # into the town
+	return [Vector3(length, WALL_COLLIDER_HEIGHT, WALL_THICKNESS),
+			Transform3D(Basis(x_axis, Vector3.UP, z_axis), (a + c) / 2.0 + Vector3.UP * WALL_COLLIDER_HEIGHT / 2.0)]
+
+
 ## A gate's colliders between wall ends `left` and `right` (corners on the
 ## ring): [size, Transform3D] for each post and each open leaf. Axes: x across
 ## the opening, z into the town.
@@ -151,8 +169,8 @@ func rebuild() -> void:
 		var length := along.length()
 		var x_axis := along / length
 		var z_axis := x_axis.cross(Vector3.UP)  # into the town
-		_collider(Vector3(length, height, 0.6),
-				Transform3D(Basis(x_axis, Vector3.UP, z_axis), (a + c) / 2.0 + Vector3.UP * height / 2.0))
+		var wall := wall_collider(a, c)
+		_collider(wall[0], wall[1])
 		var steps := maxi(1, roundi(length / STAKE_SPACING))
 		for k in steps:
 			_stake(b, a + along * (k + 0.5) / steps)

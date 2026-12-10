@@ -219,6 +219,45 @@ func test_real_gathering_data_is_consistent() -> void:
 		assert_eq(kind.validate(db), PackedStringArray(), kind.id)
 	for id in ["ore", "wood", "fiber"]:
 		assert_true(GatherNodeParams.get_kind(id) != null, id)
+	# Ore and wood block (you walk around them), fiber is walk-through.
+	assert_true(GatherNodeParams.get_kind("ore").has_collider(), "ore collides")
+	assert_true(GatherNodeParams.get_kind("wood").has_collider(), "wood collides")
+	assert_false(GatherNodeParams.get_kind("fiber").has_collider(), "fiber doesn't")
+
+
+func test_node_collider_is_a_buried_hex_prism() -> void:
+	assert_true(params.collider_at(Vector3(1, 2, 3)).is_empty(), "no collider by default")
+	params.collider_radius = 0.8
+	params.collider_height = 1.2
+	var collider := params.collider_at(Vector3(1, 2, 3))
+	var shape: ConvexPolygonShape3D = collider[0]
+	var centre: Vector3 = collider[1]
+	var low := INF
+	var high := -INF
+	var widest := 0.0
+	for p in shape.points:
+		low = minf(low, centre.y + p.y)
+		high = maxf(high, centre.y + p.y)
+		widest = maxf(widest, Vector2(p.x, p.z).length())
+	assert_almost(low, 2.0 - GatherNodeParams.COLLIDER_BURY, 0.0001, "buried a little")
+	assert_almost(high, 2.0 + 1.2, 0.0001, "collider_height above the ground")
+	assert_almost(widest, 0.8, 0.0001)
+	assert_eq(Vector2(centre.x, centre.z), Vector2(1, 3), "upright on the node")
+
+
+func test_validate_wants_room_to_stand_in_reach() -> void:
+	var db := ItemDatabase.new()
+	var ore := ItemDatabase.ItemDef.new()
+	ore.id = "ore_chunk"
+	ore.slot = "resource"
+	db.items["ore_chunk"] = ore
+	params.collider_height = 1.0
+	params.collider_radius = 1.0  # + 0.4 body + 0.5 room = 1.9 <= 2.5
+	assert_eq(params.validate(db), PackedStringArray())
+	params.collider_radius = 1.8
+	assert_eq(params.validate(db).size(), 1, "reach can't get past the collider")
+	params.collider_radius = -1.0
+	assert_eq(params.validate(db).size(), 1, "negative size")
 
 
 # --- F ---

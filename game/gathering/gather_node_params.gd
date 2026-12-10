@@ -27,6 +27,32 @@ var respawn_ticks := 3600
 ## Meters (horizontal) from its center it can be gathered from.
 var reach := 2.5
 var visual := ""
+## Its collider (an upright hex prism, MapDecor.hex_prism): center-to-corner
+## radius and height above the ground, m. Radius 0 = walk-through.
+var collider_radius := 0.0
+var collider_height := 0.0
+
+## Meters a node's collider reaches below its marker (slopes).
+const COLLIDER_BURY := 0.3
+## Meters of reach a player needs outside the collider and its own body to
+## gather comfortably (validate checks reach >= collider + body + this).
+const STANDING_ROOM := 0.5
+
+
+## Whether it blocks movement and projectiles (layer 1, like the decor).
+func has_collider() -> bool:
+	return collider_radius > 0.0 and collider_height > 0.0
+
+
+## The collider for a node at `at` (its marker, on the ground): [shape,
+## centre], COLLIDER_BURY below the ground to collider_height above it.
+## Empty when it has none. Positions and sizes only (no rotation), so
+## every machine builds the same.
+func collider_at(at: Vector3) -> Array:
+	if not has_collider():
+		return []
+	var tall := collider_height + COLLIDER_BURY
+	return [MapDecor.hex_prism(collider_radius, tall), at + Vector3.UP * (tall / 2.0 - COLLIDER_BURY)]
 
 
 ## Ticks one gather takes with a tradeskill time multiplier (at least 1).
@@ -51,6 +77,11 @@ func validate(db: ItemDatabase) -> PackedStringArray:
 		problems.append("node '%s' needs 1 <= yield_min <= yield_max" % id)
 	if charges < 1 or gather_ticks < 1 or reach <= 0.0:
 		problems.append("node '%s' needs charges, gather_time and range above 0" % id)
+	if collider_radius < 0.0 or collider_height < 0.0:
+		problems.append("node '%s' needs collider_radius and collider_height >= 0" % id)
+	elif has_collider() and collider_radius + Player.BODY_RADIUS + STANDING_ROOM > reach:
+		problems.append("node '%s': range %.2f m leaves no room to stand outside its %.2f m collider"
+				% [id, reach, collider_radius])
 	if tradeskill.is_empty():
 		problems.append("node '%s' has no tradeskill" % id)
 	return problems
@@ -100,4 +131,6 @@ static func _load() -> void:
 		p.respawn_ticks = maxi(1, roundi(float(Tuning.get_value("gathering", section, "respawn_time")) * tps))
 		p.reach = Tuning.get_value("gathering", section, "range")
 		p.visual = Tuning.get_optional("gathering", section, "visual", p.id)
+		p.collider_radius = float(Tuning.get_optional("gathering", section, "collider_radius", 0.0))
+		p.collider_height = float(Tuning.get_optional("gathering", section, "collider_height", 0.0))
 		_kinds[p.id] = p

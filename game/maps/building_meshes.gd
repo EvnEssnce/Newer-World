@@ -33,6 +33,13 @@ const PROUD := 0.06
 const BAY_WIDTH := 2.0
 ## Narrowest bay that gets a window, m.
 const WINDOW_MIN_BAY := 1.3
+## The stone step in front of the door: how far it comes out from the wall
+## and how much wider than the door it is, m.
+const STEP_DEPTH := 0.7
+const STEP_EXTRA_WIDTH := 0.5
+## Meters in front of the step where its invisible ramp (step_ramp) meets
+## the ground: a gentler slope (about 23°) than over the step alone (33°).
+const STEP_RAMP_LEAD := 0.35
 
 const TIMBER := Color(0.22, 0.14, 0.09)
 const STONE := Color(0.42, 0.41, 0.39)
@@ -65,6 +72,42 @@ static func wall_layout(length: float, has_door: bool) -> Array[int]:
 		else:
 			out.append(Bay.PLAIN)
 	return out
+
+
+## The door's width (m) in a bay `bay` m wide.
+static func door_width(bay: float) -> float:
+	return minf(1.1, bay - 0.4)
+
+
+## The front door's width (m) on a house of `size`: the middle bay of the
+## −Z wall.
+static func front_door_width(size: Vector3) -> float:
+	return door_width(size.x / wall_layout(size.x, true).size())
+
+
+## The invisible ramp over the front step (BlockoutBuilding collides with it,
+## since the body can't climb a step's edge): a wedge as wide as the step,
+## from the ground STEP_RAMP_LEAD m in front of the step up to FLOOR at the
+## wall, its bottom PLINTH_BURY under the ground. Points for a
+## ConvexPolygonShape3D, in the house's frame; rounded to 1/64 m so every
+## machine builds the same one.
+static func step_ramp(size: Vector3) -> PackedVector3Array:
+	var half := _q((front_door_width(size) + STEP_EXTRA_WIDTH) / 2.0)
+	var wall := _q(-size.z / 2.0)
+	var foot := _q(-size.z / 2.0 - STEP_DEPTH - STEP_RAMP_LEAD)
+	var top := _q(FLOOR)
+	var bottom := _q(-PLINTH_BURY)
+	var out := PackedVector3Array()
+	for x: float in [-half, half]:
+		out.append(Vector3(x, top, wall))
+		out.append(Vector3(x, bottom, wall))
+		out.append(Vector3(x, 0.0, foot))
+		out.append(Vector3(x, bottom, foot))
+	return out
+
+
+static func _q(v: float) -> float:
+	return roundf(v * 64.0) / 64.0
 
 
 ## Whether a house of this size and seed has a chimney.
@@ -179,7 +222,7 @@ static func _window(b: MeshBuilder, centre: Vector3, frame: Basis, bay: float, r
 
 static func _door(b: MeshBuilder, centre: Vector3, frame: Basis, bay: float, h: float,
 		normal: Vector3) -> void:
-	var width := minf(1.1, bay - 0.4)
+	var width := door_width(bay)
 	var top := FLOOR + minf(2.05, h - FLOOR - 0.45)
 	var a := frame.x
 	# Planks, alternately shaded, set slightly in front of the plaster.
@@ -196,8 +239,8 @@ static func _door(b: MeshBuilder, centre: Vector3, frame: Basis, bay: float, h: 
 	b.box(centre + Vector3.UP * (top + 0.08), frame, Vector3(width + 0.36, 0.16, 2.0 * PROUD + 0.04), TIMBER)
 	# A stone step out front, up to the floor.
 	b.color_jitter = 0.08
-	b.box(centre + normal * 0.35 + Vector3.UP * (FLOOR - PLINTH_BURY) / 2.0, frame,
-			Vector3(width + 0.5, FLOOR + PLINTH_BURY, 0.7), STONE)
+	b.box(centre + normal * STEP_DEPTH / 2.0 + Vector3.UP * (FLOOR - PLINTH_BURY) / 2.0, frame,
+			Vector3(width + STEP_EXTRA_WIDTH, FLOOR + PLINTH_BURY, STEP_DEPTH), STONE)
 	b.color_jitter = 0.04
 
 

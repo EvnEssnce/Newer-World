@@ -41,9 +41,16 @@ extends StaticBody3D
 ## Meters from the centre where the edge mountains start, and their height.
 @export var edge_start := 165.0
 @export var edge_height := 40.0
-## Meters: height of the invisible walls on the map's edge (0 = none).
+## Meters: top of the invisible walls on the map's edge above the terrain's
+## origin (0 = no walls). Raised when needed so the top stays at least
+## EDGE_WALL_ABOVE m over the highest ground along the edge (edge_wall_span).
 @export var boundary_wall_height := 80.0
 @export_tool_button("Rebuild") var _rebuild_button := rebuild
+
+## Meters the edge walls reach at least above the highest ground along the
+## edge (a Vault launch peaks ~3.6 m), and below the lowest (no gap under them).
+const EDGE_WALL_ABOVE := 6.0
+const EDGE_WALL_BELOW := 2.0
 
 var _shape: TerrainShape
 var _built: Array[Node] = []
@@ -135,16 +142,28 @@ func rebuild() -> void:
 	_add(mesh)
 	if boundary_wall_height > 0.0:
 		var half := size / 2.0
+		var span := edge_wall_span()
+		var tall := span.y - span.x
 		for side: Vector3 in [Vector3(half + 0.5, 0, 0), Vector3(-half - 0.5, 0, 0),
 				Vector3(0, 0, half + 0.5), Vector3(0, 0, -half - 0.5)]:
 			var wall := CollisionShape3D.new()
 			wall.name = "EdgeWall"
 			var box := BoxShape3D.new()
-			box.size = Vector3(1.0, boundary_wall_height, size + 2.0) if side.x != 0.0 \
-					else Vector3(size + 2.0, boundary_wall_height, 1.0)
+			box.size = Vector3(1.0, tall, size + 2.0) if side.x != 0.0 \
+					else Vector3(size + 2.0, tall, 1.0)
 			wall.shape = box
-			wall.position = side + Vector3.UP * boundary_wall_height / 2.0
+			wall.position = side + Vector3.UP * (span.x + span.y) / 2.0
 			_add(wall)
+
+
+## The edge walls' bottom and top (x, y; m above the terrain's origin): from
+## EDGE_WALL_BELOW under the lowest ground along the edge (0 at most) up to
+## boundary_wall_height, or EDGE_WALL_ABOVE over the highest edge ground if
+## that's higher. Quantized heights only, so every machine gets the same.
+func edge_wall_span() -> Vector2:
+	var edge := shape().edge_height_range()
+	return Vector2(minf(0.0, edge.x - EDGE_WALL_BELOW),
+			maxf(boundary_wall_height, edge.y + EDGE_WALL_ABOVE))
 
 
 func _add(node: Node) -> void:

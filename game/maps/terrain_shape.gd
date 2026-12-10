@@ -250,6 +250,21 @@ func shore_distance(x: float, z: float) -> float:
 	return best
 
 
+## The lowest and highest vertex (x, y) of the outer `rings` rows of the grid
+## on every side (after build()): the ground along the map's edge walls.
+func edge_height_range(rings: int = 2) -> Vector2:
+	var low := INF
+	var high := -INF
+	for iz in _count:
+		for ix in _count:
+			if mini(mini(ix, iz), mini(_count - 1 - ix, _count - 1 - iz)) >= rings:
+				continue
+			var h := _heights[iz * _count + ix]
+			low = minf(low, h)
+			high = maxf(high, h)
+	return Vector2(low, high)
+
+
 ## A flat's height (after build()).
 func flat_height(index: int) -> float:
 	return _levels[index]

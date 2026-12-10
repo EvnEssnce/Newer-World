@@ -50,6 +50,43 @@ func test_house_fits_its_box() -> void:
 	assert_true(low.z < -size.z / 2.0 - 0.6, "the step out front")
 
 
+func test_step_ramp_climbs_over_the_drawn_step() -> void:
+	for size: Vector3 in [Vector3(7.0, 3.5, 5.5), Vector3(6.0, 3.2, 5.0), Vector3(9.0, 4.0, 6.0)]:
+		var ramp := BuildingMeshes.step_ramp(size)
+		assert_eq(ramp.size(), 8)
+		var low := Vector3.INF
+		var high := -Vector3.INF
+		for p in ramp:
+			low = low.min(p)
+			high = high.max(p)
+			for v: float in [p.x, p.y, p.z]:
+				assert_eq(v * 64.0, roundf(v * 64.0), "1/64 m steps, the same everywhere")
+		var tag := str(size)
+		assert_almost(high.z, -size.z / 2.0, 0.01, "against the front wall " + tag)
+		assert_almost(high.y, BuildingMeshes.FLOOR, 0.01, "up to the floor " + tag)
+		assert_almost(low.y, -BuildingMeshes.PLINTH_BURY, 0.01, "buried " + tag)
+		assert_almost(high.x, -low.x, 0.0001, "centred on the door " + tag)
+		var step_half := (BuildingMeshes.front_door_width(size) + BuildingMeshes.STEP_EXTRA_WIDTH) / 2.0
+		assert_almost(high.x, step_half, 0.01, "as wide as the step " + tag)
+		var step_front := -size.z / 2.0 - BuildingMeshes.STEP_DEPTH
+		assert_true(low.z < step_front, "starts in front of the step " + tag)
+		# The top face: ground level at the foot, the floor at the wall, walkable.
+		var run := -size.z / 2.0 - low.z
+		var slope := rad_to_deg(atan2(BuildingMeshes.FLOOR, run))
+		assert_true(slope < 30.0, "%.1f° is walkable (floor_max_angle 45°) %s" % [slope, tag])
+		for p in ramp:
+			if is_equal_approx(p.z, low.z):
+				assert_true(p.y <= 0.0, "the foot meets the ground " + tag)
+	# The drawn step sits under the ramp: its vertices out front reach the step's front.
+	var size := Vector3(7.0, 3.5, 5.5)
+	var verts := _vertices(BuildingMeshes.house(size, 2.0, true, Color(0.6, 0.5, 0.4), Color(0.4, 0.2, 0.2), 3))
+	var front := 0.0
+	for p in verts:
+		if p.y < BuildingMeshes.FLOOR + 0.01:
+			front = minf(front, p.z)
+	assert_almost(front, -size.z / 2.0 - BuildingMeshes.STEP_DEPTH, 0.001, "the step is STEP_DEPTH deep")
+
+
 func test_house_walls_cover_the_collider() -> void:
 	# Something is drawn on each side of the box at mid height (no invisible walls).
 	var size := Vector3(6.0, 3.2, 5.0)

@@ -74,6 +74,29 @@ func test_edge_mountains_rise() -> void:
 	assert_true(s.surface_height(58, 30) > s.surface_height(30, 30) + 8.0)
 
 
+func test_edge_height_range_reads_the_outer_rows() -> void:
+	var s := _shape()
+	var edge := s.edge_height_range()
+	var n := s.cells()
+	for i in n + 1:
+		for h: float in [s.vertex_height(i, 0), s.vertex_height(0, i), s.vertex_height(i, n), s.vertex_height(n, i)]:
+			assert_true(h >= edge.x and h <= edge.y)
+	assert_true(edge.y > s.surface_height(0, 0) + 8.0, "the mountains are in it")
+
+
+func test_ashvale_edge_walls_stand_well_over_the_edge_ground() -> void:
+	var map := GameMap.instantiate_map("ashvale")
+	var terrain := map.get_node("Terrain") as Terrain
+	var edge := terrain.shape().edge_height_range()
+	var span := terrain.edge_wall_span()
+	assert_true(span.y >= edge.y + Terrain.EDGE_WALL_ABOVE, "top %.1f over the highest edge ground %.1f" % [span.y, edge.y])
+	assert_true(span.x < edge.x, "no gap under the walls")
+	# A taller boundary_wall_height still wins.
+	terrain.boundary_wall_height = edge.y + 50.0
+	assert_eq(terrain.edge_wall_span().y, edge.y + 50.0)
+	map.free()
+
+
 func test_the_same_fields_build_the_same_ground() -> void:
 	assert_eq(_shape().faces(), _shape().faces())
 
@@ -173,6 +196,21 @@ func test_palisade_gates_leave_a_clear_way_through() -> void:
 		for k in [2, 3]:
 			var leaf: Transform3D = parts[k][1]
 			assert_true((leaf.origin - centre).dot(frame.z) > 1.0, "leaf swung inward")
+	palisade.free()
+
+
+func test_palisade_walls_collide_6_m_up_whatever_is_drawn() -> void:
+	var palisade := Palisade.new()
+	var ring := palisade.corners()
+	var wall := Palisade.wall_collider(ring[0], ring[1])
+	var size: Vector3 = wall[0]
+	var at: Transform3D = wall[1]
+	assert_almost(at.origin.y - size.y / 2.0, 0.0, 0.0001, "from the ground")
+	assert_true(at.origin.y + size.y / 2.0 >= 6.0, "6 m up (a Vault peaks ~3.6 m)")
+	assert_true(Palisade.WALL_COLLIDER_HEIGHT > palisade.height + 2.0, "invisible above the stakes")
+	assert_almost(size.x, (ring[1] - ring[0]).length(), 0.0001, "corner to corner")
+	assert_almost(((ring[0] + ring[1]) / 2.0 - at.origin * Vector3(1, 0, 1)).length(), 0.0, 0.0001)
+	assert_almost(at.basis.x.dot(Vector3.UP), 0.0, 0.0001, "upright")
 	palisade.free()
 
 
