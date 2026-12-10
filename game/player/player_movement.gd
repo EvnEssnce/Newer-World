@@ -75,6 +75,10 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 		vertical = self_launch
 	elif on_floor and buttons & PlayerState.BUTTON_JUMP and can_jump:
 		vertical = params.jump_velocity
+	elif state.try_air_jump(on_floor, params):
+		# Second Wind: a fresh jump press in the air (walked off a ledge counts
+		# too) sets the speed like a jump from the ground.
+		vertical = params.jump_velocity * params.air_jump_velocity_multiplier
 	elif not on_floor:
 		var gravity := params.gravity
 		if vertical < 0.0:

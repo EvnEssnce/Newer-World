@@ -77,6 +77,14 @@ var dodge_dir := Vector2.ZERO
 var dodge_buffer := 0
 ## Dodges started since last on the floor.
 var air_dodges_used := 0
+## Jumps made in the air since last on the floor (Second Wind's double jump).
+var air_jumps_used := 0
+## The jump button was held on the last step: an air jump needs a fresh press
+## (jump is sent on every tick it's held), not the ground jump's held button.
+var jump_held := false
+## This step's jump bit is a fresh press (held now, not on the last step). Set
+## by step() before anything reads it; not synced (recomputed every step).
+var jump_pressed := false
 ## ATTACK_* of the current attack.
 var attack_type := ATTACK_NONE
 ## Ticks since the current attack started, or -1 when not attacking.
@@ -156,8 +164,9 @@ var equip_left := 0
 ## Bit per weapon slot: with that weapon out, light and heavy attacks don't
 ## slow walking (the Longbow's Skirmisher capstone, "free_draw").
 var free_move_mask := 0
-## Bit 0: rolls have a second charge (Second Wind); bit 1 + i: the Wing ability at
-## pool index i does (Second Step: Ashstep).
+## Bit 1 + i: the Wing ability at pool index i has a second charge (Second
+## Step: Ashstep). Bit 0 is unused (it was rolls, before Second Wind became a
+## double jump).
 var charge_mask := 0
 ## Which of those spare charges are ready now (same bits). A spare lets the thing
 ## be used again while its cooldown runs; it comes back when the cooldown is 0.
@@ -168,6 +177,9 @@ var spare_charges := 0
 var bonus_move_pm := 0
 var bonus_dodge_cut_pm := 0
 var bonus_ember_cut_pm := 0
+## Jumps allowed in the air before landing (the Ranger's Second Wind: 1; set by
+## the server: set_air_jumps).
+var air_jumps := 0
 ## The player's decoy (Ember Double) is out: set by the server as it's placed
 ## and ends (set_decoy_active, a server event). Abilities with needs_decoy
 ## (Shadow Swap) can only start while it's true.
@@ -255,6 +267,9 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 		delta: float, aim_pitch := 0.0) -> void:
 	if on_floor:
 		air_dodges_used = 0
+		air_jumps_used = 0
+	jump_pressed = buttons & BUTTON_JUMP != 0 and not jump_held
+	jump_held = buttons & BUTTON_JUMP != 0
 	for i in cooldowns.size():
 		if cooldowns[i] > 0:
 			cooldowns[i] -= 1
@@ -619,6 +634,7 @@ func reset_for_class_change(params: PlayerParams) -> void:
 	dodge_cooldown = 0
 	dodge_buffer = 0
 	air_dodges_used = 0
+	air_jumps_used = 0
 	rebirth_cooldown = 0
 	rebirth_charges = 0
 	spare_charges = 0
@@ -879,7 +895,7 @@ func _handle_swap_input(buttons: int, params: PlayerParams) -> void:
 ## (except during recovery, which the dodge cancels).
 func can_dodge(on_floor: bool, params: PlayerParams) -> bool:
 	return (can_act() and can_move(params) and dodge_tick < 0
-			and (dodge_cooldown == 0 or has_spare_charge(0))
+			and dodge_cooldown == 0
 			and swap_tick < 0 and equip_left == 0
 			and stamina >= dodge_cost(params)
 			and (on_floor or air_dodges_used < params.max_air_dodges)
@@ -900,7 +916,7 @@ func _dodge_can_cancel(params: PlayerParams) -> bool:
 	return is_attack_recovering(params)
 
 
-## True if spare charge `bit` (0 = roll, 1 + i = Wing pool index i) is ready.
+## True if spare charge `bit` (1 + i = Wing pool index i) is ready.
 func has_spare_charge(bit: int) -> bool:
 	return spare_charges & (1 << bit) != 0
 
@@ -925,13 +941,39 @@ func set_charge_mask(mask: int) -> void:
 	server_events += 1
 
 
+## Server: how many jumps the build allows in the air (Second Wind); a server
+## event when it changes.
+func set_air_jumps(count: int) -> void:
+	if count == air_jumps:
+		return
+	air_jumps = count
+	server_events += 1
+
+
+## True if this step's jump press would be a jump in the air: off the floor, a
+## fresh press (jump_pressed: not still held from the ground jump), an air jump
+## left, and free to jump as on the ground (not dodging or attacking, not
+## rooted, staggered, stunned, forced, dead or busy with gear/gathering).
+func can_air_jump(on_floor: bool, params: PlayerParams) -> bool:
+	return (not on_floor and jump_pressed and air_jumps_used < air_jumps
+			and can_act() and can_move(params) and equip_left == 0
+			and not is_dodging() and not is_attacking())
+
+
+## PlayerMovement, after step(): uses an air jump if can_air_jump. True if it
+## did (the caller sets the vertical speed).
+func try_air_jump(on_floor: bool, params: PlayerParams) -> bool:
+	if not can_air_jump(on_floor, params):
+		return false
+	air_jumps_used += 1
+	return true
+
+
 ## Every step: a thing with a second charge gets its spare back once its own
-## cooldown is 0 (rolls: and not rolling).
+## cooldown is 0.
 func _refill_charges() -> void:
 	if charge_mask == 0:
 		return
-	if charge_mask & 1 and dodge_cooldown == 0 and dodge_tick < 0:
-		spare_charges |= 1
 	for i in wing_cooldowns.size():
 		var bit := 1 << (1 + i)
 		if charge_mask & bit and wing_cooldowns[i] == 0:
@@ -1045,8 +1087,6 @@ func _handle_dodge_input(move: Vector2, buttons: int, on_floor: bool, params: Pl
 	queued_attack = ATTACK_NONE
 	dodge_tick = 0
 	dodge_buffer = 0
-	if dodge_cooldown > 0:
-		spare_charges &= ~1  # the second roll charge
 	stamina -= dodge_cost(params)
 	stamina_regen_wait = params.stamina_regen_delay_ticks
 	if not on_floor:
@@ -1514,15 +1554,16 @@ static func from_array(data: Array) -> PlayerState:
 ## [combat_ticks, rebirth_left, rebirth_cooldown, rebirth_charges, Z slot,
 ## C slot, equip_left, free_move_mask, charge_mask, spare_charges,
 ## decoy_active (0/1), beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
-## bonus_ember_cut_pm, then Wing cooldowns by pool index, without trailing
-## zeros].
-const PACKED_WING_HEADER := 15
+## bonus_ember_cut_pm, air_jumps, air_jumps_used, jump_held (0/1), then Wing
+## cooldowns by pool index, without trailing zeros].
+const PACKED_WING_HEADER := 18
 
 
 func _pack_ember_wings() -> PackedInt32Array:
 	var packed := PackedInt32Array([combat_ticks, rebirth_left, rebirth_cooldown, rebirth_charges,
 			wing_slots[0], wing_slots[1], equip_left, free_move_mask, charge_mask, spare_charges,
-			1 if decoy_active else 0, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm, bonus_ember_cut_pm])
+			1 if decoy_active else 0, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm, bonus_ember_cut_pm,
+			air_jumps, air_jumps_used, 1 if jump_held else 0])
 	var last := wing_cooldowns.size() - 1
 	while last >= 0 and wing_cooldowns[last] == 0:
 		last -= 1
@@ -1546,6 +1587,9 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 	bonus_move_pm = packed[12]
 	bonus_dodge_cut_pm = packed[13]
 	bonus_ember_cut_pm = packed[14]
+	air_jumps = packed[15]
+	air_jumps_used = packed[16]
+	jump_held = packed[17] != 0
 	wing_cooldowns.fill(0)
 	for i in mini(packed.size() - PACKED_WING_HEADER, wing_cooldowns.size()):
 		wing_cooldowns[i] = packed[PACKED_WING_HEADER + i]
@@ -1555,7 +1599,7 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 ## but what only the owner needs (to predict and for its HUD: stamina, buffers,
 ## held presses, ability slots and cooldowns, Ember, Rebirth cooldown and
 ## charges, attack speed carry, the push's velocity, gear equip time, build
-## flags (free movement, roll/Wing charges), the decoy flag, the magazine and a
+## flags (free movement, Wing charges, air jumps), the held jump button, the decoy flag, the magazine and a
 ## short throw's count) is left at its default,
 ## which costs a byte or two in NetCodec, and keeps them private. Everything
 ## drawing reads stays: attack and ability timeline, dodge, block, swap,
@@ -1593,6 +1637,8 @@ func view_array() -> Array:
 	view.bonus_move_pm = 0
 	view.bonus_dodge_cut_pm = 0
 	view.bonus_ember_cut_pm = 0
+	view.air_jumps = 0
+	view.jump_held = false
 	view._fill_ammo()
 	view.attack_ammo = 0
 	return view.to_array()
@@ -1633,6 +1679,8 @@ func matches(other: PlayerState) -> bool:
 			and charge_mask == other.charge_mask and spare_charges == other.spare_charges
 			and bonus_move_pm == other.bonus_move_pm and bonus_dodge_cut_pm == other.bonus_dodge_cut_pm
 			and bonus_ember_cut_pm == other.bonus_ember_cut_pm
+			and air_jumps == other.air_jumps and air_jumps_used == other.air_jumps_used
+			and jump_held == other.jump_held
 			and swap_buffer == other.swap_buffer
 			and ability == other.ability
 			and queued_ability_slot == other.queued_ability_slot

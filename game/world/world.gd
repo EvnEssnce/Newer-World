@@ -3062,6 +3062,11 @@ func _bot_input() -> Array:
 				else gathering.bot_move(_local_player, phase, cycle)
 		if gather_move != null:
 			move = gather_move
+		# With an air jump (Ranger: Second Wind) a double jump first: jump, let
+		# go, jump again near the top; down well before the swap below.
+		if _local_player.state.air_jumps > 0 and (
+				(phase >= 6.05 and phase < 6.1) or (phase >= 6.2 and phase < 6.25)):
+			buttons |= PlayerState.BUTTON_JUMP
 		if crossed.call(6.95):
 			buttons |= PlayerState.BUTTON_SWAP
 			_bot_swaps_before = _local_player.swaps
@@ -3835,8 +3840,8 @@ func print_summary() -> void:
 				multiplayer.get_unique_id(), _snapshots_received, _local_player.corrections,
 				_local_player.dodges, _local_player.air_dodges, _local_player.attacks, _hits_landed,
 				_local_player.abilities_used, _local_player.swaps])
-		print("SUMMARY client=%d party_members=%d" % [
-				multiplayer.get_unique_id(), party.member_count()])
+		print("SUMMARY client=%d party_members=%d air_jumps=%d" % [
+				multiplayer.get_unique_id(), party.member_count(), _local_player.air_jumps])
 	var seen := _departed_seen.duplicate()
 	for player: Player in _players.get_children():
 		if not player.is_local:
