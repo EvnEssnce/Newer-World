@@ -153,6 +153,8 @@ var level_bonus_healing := 0.0
 ## Counted once per real simulation step (not on replays); for the smoke test.
 var dodges := 0
 var air_dodges := 0
+## Air jumps (Second Wind) made.
+var air_jumps := 0
 ## Light and heavy attacks started.
 var attacks := 0
 var abilities_used := 0
@@ -262,6 +264,10 @@ var _rebirth_fire: MeshInstance3D
 var _rebirth_mesh: CylinderMesh
 ## Drawn rebirthing last frame (the burst ring starts when it ends).
 var _was_rebirthing := false
+## Air jumps (Second Wind) in the drawn state last frame, and when the wing flap
+## of the newest started (Time msec; -1 = none showing).
+var _drawn_air_jumps := 0
+var _flap_start_msec := -1
 const REBIRTH_BURST_COLOR := Color(1.0, 0.5, 0.12, 1.0)
 ## Seconds the burst ring takes to reach its radius.
 const REBIRTH_BURST_RING_TIME := 0.3
@@ -407,6 +413,7 @@ func _simulate(move: Vector2, buttons: int, aim_yaw: float, aim_pitch: float, de
 	last_buttons = buttons
 	var was_on_floor := is_on_floor()
 	var was_equipping := state.is_equipping()
+	var air_jumps_before := state.air_jumps_used
 	var before := global_position
 	PlayerMovement.step(self, state, move, buttons, aim_yaw, params, delta, aim_pitch)
 	if multiplayer.is_server():
@@ -420,6 +427,8 @@ func _simulate(move: Vector2, buttons: int, aim_yaw: float, aim_pitch: float, de
 			dodged.emit(self)
 		if not was_on_floor:
 			air_dodges += 1
+	if state.air_jumps_used > air_jumps_before:
+		air_jumps += 1
 	var server := multiplayer.is_server()
 	if state.attack_tick == 0:
 		if state.is_using_ability():
@@ -1596,9 +1605,20 @@ func _build_phoenix_visuals() -> void:
 
 ## Wings spread during a Wing ability (out over the windup, folded back over the
 ## recovery) and while rebirthing; a fire column rises under a rebirthing body.
+## An air jump (Second Wind) flaps them once: out and back over
+## animations.cfg [jump] air_jump_flap s.
 func _show_phoenix(view: PlayerState, attack: AttackParams, attack_tick: float) -> void:
 	if _wing_pivots.is_empty():
 		return
+	if view.air_jumps_used > _drawn_air_jumps:
+		_flap_start_msec = Time.get_ticks_msec()
+	_drawn_air_jumps = view.air_jumps_used
+	var flap := -1.0
+	if _flap_start_msec >= 0:
+		flap = (Time.get_ticks_msec() - _flap_start_msec) / 1000.0 / maxf(
+				Tuning.get_value("animations", "jump", "air_jump_flap"), 0.01)
+		if flap >= 1.0:
+			_flap_start_msec = -1
 	var rebirth := view.rebirth_progress(params)
 	var wing_angle := WING_FOLDED
 	var wings_out := false
@@ -1609,6 +1629,9 @@ func _show_phoenix(view: PlayerState, attack: AttackParams, attack_tick: float) 
 		wings_out = true
 		wing_angle = _phase_pose(attack, attack_tick, Vector2(WING_FOLDED, 0.0),
 				Vector2(WING_SPREAD, 0.0), Vector2(WING_SPREAD, 0.0)).x
+	elif flap >= 0.0 and flap < 1.0:
+		wings_out = true
+		wing_angle = lerpf(WING_FOLDED, WING_SPREAD, sin(flap * PI))
 	for i in _wing_pivots.size():
 		var side := -1.0 if i == 0 else 1.0
 		_wing_pivots[i].visible = wings_out

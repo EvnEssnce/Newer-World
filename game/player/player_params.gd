@@ -10,6 +10,8 @@ var ground_acceleration := 0.0
 var ground_deceleration := 0.0
 var air_acceleration := 0.0
 var jump_velocity := 0.0
+## An air jump's upward speed as a fraction of jump_velocity (Second Wind).
+var air_jump_velocity_multiplier := 1.0
 var gravity := 0.0
 ## Radians per second.
 var turn_speed := 0.0
@@ -135,6 +137,7 @@ static func from_tuning() -> PlayerParams:
 	p.ground_deceleration = Tuning.get_value("movement", "player", "ground_deceleration")
 	p.air_acceleration = Tuning.get_value("movement", "player", "air_acceleration")
 	p.jump_velocity = Tuning.get_value("movement", "player", "jump_velocity")
+	p.air_jump_velocity_multiplier = Tuning.get_value("movement", "player", "air_jump_velocity_multiplier")
 	p.gravity = Tuning.get_value("movement", "player", "gravity")
 	p.turn_speed = deg_to_rad(Tuning.get_value("movement", "player", "turn_speed"))
 

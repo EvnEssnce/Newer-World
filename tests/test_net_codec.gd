@@ -135,6 +135,9 @@ func _busy_state() -> PlayerState:
 	s.free_move_mask = 2
 	s.charge_mask = 3
 	s.spare_charges = 1
+	s.air_jumps = 1
+	s.air_jumps_used = 1
+	s.jump_held = true
 	return s
 
 
@@ -196,6 +199,8 @@ func test_view_hides_the_owners_numbers() -> void:
 	assert_eq(view.free_move_mask, 0)
 	assert_eq(view.charge_mask, 0)
 	assert_eq(view.spare_charges, 0)
+	assert_eq(view.air_jumps, 0)
+	assert_false(view.jump_held)
 	# Arrays keep their sizes, so code indexing them still works.
 	assert_eq(view.cooldowns.size(), PlayerState.WEAPON_SLOTS * WeaponParams.MAX_ABILITIES)
 
