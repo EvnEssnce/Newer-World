@@ -36,7 +36,9 @@ extends Node3D
 ## so a small difference in the return path is harmless.
 
 const EVENT_TURN := 0  # otherwise an event's type is a Projectile.END_* reason
-## The server changed its course (Ricochet, Seeker Spark): position + velocity.
+## The server changed its course (Ricochet, Seeker Spark): position + velocity
+## (+ whether it was a bounce). Clients draw a homing correction gliding onto
+## the new path (smooth_redirect, network.cfg [client] redirect_*); bounces snap.
 const EVENT_REDIRECT := 5
 ## Homing: a redirect is sent once it has turned this much (radians) since the
 ## last one, so clients' copies stay close.
@@ -101,6 +103,9 @@ class Flying:
 	var events: Array[Array] = []
 	var end_age := -1
 	var end_position := Vector3.ZERO
+	## Drawn offset after a server course correction (a homing redirect): the
+	## look glides onto the corrected path; the flight itself is exact.
+	var smoothing: CorrectionSmoothing
 
 
 func _physics_process(delta: float) -> void:
@@ -222,6 +227,7 @@ static func spread_offset(i: int, count: int, spread: float) -> float:
 func server_step(delta: float) -> void:
 	for proj: Projectile in _active.duplicate():
 		var was_returning := proj.returning
+		var bounces_before := proj.bounces_left
 		if proj.params.homing_turn > 0.0 and not proj.returning:
 			_home(proj, delta)
 		proj.step(delta, _return_target(proj.owner_id, proj))
@@ -231,7 +237,7 @@ func server_step(delta: float) -> void:
 		if proj.redirected and proj.ended == Projectile.END_NONE:
 			proj.redirected = false
 			proj.turned_since_sync = 0.0
-			_send_redirect(proj)
+			_send_redirect(proj, proj.bounces_left != bounces_before)
 		if proj.ended != Projectile.END_NONE:
 			if proj.attack and not proj.attack.zone_on_impact.is_empty():
 				world.zones.server_spawn(proj.attack.zone_on_impact, proj.owner_id, proj.position,
@@ -539,10 +545,12 @@ func _statuses_of(target: Node3D) -> StatusEffects:
 	return (target as Player).state.statuses if target is Player else (target as Enemy).statuses
 
 
-func _send_redirect(proj: Projectile) -> void:
+## `bounce`: a Ricochet bounce (clients snap to it) rather than a homing turn
+## (clients glide onto it).
+func _send_redirect(proj: Projectile, bounce: bool) -> void:
 	_redirects += 1
 	for peer_id in world._connected_player_ids():
-		_receive_redirect.rpc_id(peer_id, proj.id, proj.age, proj.position, proj.velocity)
+		_receive_redirect.rpc_id(peer_id, proj.id, proj.age, proj.position, proj.velocity, bounce)
 
 
 ## The thrower's on-hit statuses (Bloodlust's bleed) for a damaging hit: taken
@@ -621,10 +629,11 @@ func _receive_spawn(id: int, kind: String, owner_id: int, origin: Vector3, veloc
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_redirect(id: int, age: int, position_: Vector3, velocity: Vector3) -> void:
+func _receive_redirect(id: int, age: int, position_: Vector3, velocity: Vector3,
+		bounce: bool) -> void:
 	var f: Flying = _by_id.get(id)
 	if f:
-		f.events.append([age, EVENT_REDIRECT, position_, velocity])
+		f.events.append([age, EVENT_REDIRECT, position_, velocity, bounce])
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -638,6 +647,9 @@ func _add_flying(p: ProjectileParams, from: Vector3, velocity: Vector3, owner_id
 	var f := Flying.new()
 	f.flight = Projectile.new(p, from, velocity)
 	f.flight.owner_id = owner_id
+	f.smoothing = CorrectionSmoothing.new(
+			Tuning.get_value("network", "client", "redirect_smoothing"),
+			Tuning.get_value("network", "client", "redirect_snap_distance"))
 	f.visual = ProjectileVisual.new()
 	f.visual.setup(p)
 	f.visual.visible = false
@@ -674,6 +686,7 @@ func _apply_events(f: Flying, delta: float) -> void:
 		var age: int = event[0]
 		if event[1] == EVENT_REDIRECT:
 			# A bounce or homing turn: rewind to it and fly the difference again.
+			var was_at := f.flight.position
 			var since := f.flight.age - age
 			f.flight.age = age
 			f.flight.position = event[2]
@@ -682,6 +695,7 @@ func _apply_events(f: Flying, delta: float) -> void:
 			f.flight.ended = Projectile.END_NONE
 			for i in since:
 				f.flight.step(delta, _return_target(f.flight.owner_id, f.flight))
+			smooth_redirect(f.smoothing, f.flight.position - was_at, event[4])
 			continue
 		if event[1] != EVENT_TURN:
 			f.end_age = age
@@ -698,6 +712,17 @@ func _apply_events(f: Flying, delta: float) -> void:
 			f.flight.step(delta, _return_target(f.flight.owner_id, f.flight))
 
 
+## A server redirect moved a client copy's position by `jump`: a homing turn's
+## small correction is drawn gliding onto the new path (the look stays where
+## it was and catches up; a jump over the snap distance snaps); a bounce is a
+## real sharp turn, so it snaps (gliding would cut the corner). Pure.
+static func smooth_redirect(smoothing: CorrectionSmoothing, jump: Vector3, bounce: bool) -> void:
+	if bounce:
+		smoothing.offset = Vector3.ZERO
+	else:
+		smoothing.add_jump(jump)
+
+
 func _remove(f: Flying) -> void:
 	_flying.erase(f)
 	if _by_id.get(f.flight.id) == f:
@@ -705,7 +730,7 @@ func _remove(f: Flying) -> void:
 	f.visual.queue_free()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if multiplayer.is_server():
 		return
 	if _prewarm_frames != 0:
@@ -715,6 +740,7 @@ func _process(_delta: float) -> void:
 	for f in _flying:
 		var flight := f.flight
 		var fraction := Engine.get_physics_interpolation_fraction()
+		var offset := f.smoothing.step(delta)
 		if not f.local_clock:
 			var exact := render_tick - f.spawn_tick
 			if render_tick < 0.0 or exact < 0.0:
@@ -722,7 +748,8 @@ func _process(_delta: float) -> void:
 				continue
 			fraction = clampf(exact - (flight.age - 1), 0.0, 1.0)
 		f.visual.visible = true
-		f.visual.show_at(flight.prev_position.lerp(flight.position, fraction), flight.velocity)
+		f.visual.show_at(flight.prev_position.lerp(flight.position, fraction) + offset,
+				flight.velocity)
 		if flight.params.visual == ProjectileParams.VISUAL_AXE:
 			axe_throwers[flight.owner_id] = true
 	# A thrown axe leaves its thrower's hand until it's caught or ends.

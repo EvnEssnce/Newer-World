@@ -301,3 +301,37 @@ func test_homing_turns_at_most_its_rate() -> void:
 		proj.steer_toward(Vector3(10, 0, 0), 0.1)
 	assert_almost(proj.velocity.normalized().x, 1.0, 0.001, "lined up, then holds")
 
+
+# --- Client copies: drawing a server redirect (ProjectileSystem.smooth_redirect) ---
+
+func test_homing_redirect_glides_onto_the_new_path() -> void:
+	var smoothing := CorrectionSmoothing.new(0.1, 1.0)
+	# The server's course moved the copy 0.2 m sideways: drawn where it was at first.
+	ProjectileSystem.smooth_redirect(smoothing, Vector3(0.2, 0.0, 0.0), false)
+	assert_eq(smoothing.offset, Vector3(-0.2, 0.0, 0.0))
+	var left := smoothing.step(0.05).length()
+	assert_true(left > 0.0 and left < 0.2, "partly caught up after 0.05 s (%.3f)" % left)
+	for i in 20:
+		smoothing.step(0.0167)
+	assert_eq(smoothing.offset, Vector3.ZERO, "on the server's path by the end")
+
+
+func test_redirects_in_a_row_add_up() -> void:
+	var smoothing := CorrectionSmoothing.new(0.1, 1.0)
+	ProjectileSystem.smooth_redirect(smoothing, Vector3(0.1, 0.0, 0.0), false)
+	ProjectileSystem.smooth_redirect(smoothing, Vector3(0.1, 0.0, 0.0), false)
+	assert_almost(smoothing.offset.x, -0.2)
+
+
+func test_a_big_redirect_snaps() -> void:
+	var smoothing := CorrectionSmoothing.new(0.1, 1.0)
+	ProjectileSystem.smooth_redirect(smoothing, Vector3(0.0, 0.0, 1.5), false)
+	assert_eq(smoothing.offset, Vector3.ZERO, "over the snap distance")
+
+
+func test_a_bounce_snaps_and_drops_any_glide() -> void:
+	var smoothing := CorrectionSmoothing.new(0.1, 1.0)
+	ProjectileSystem.smooth_redirect(smoothing, Vector3(0.2, 0.0, 0.0), false)
+	ProjectileSystem.smooth_redirect(smoothing, Vector3(0.3, 0.0, 0.0), true)
+	assert_eq(smoothing.offset, Vector3.ZERO, "a bounce is a real sharp turn: no corner cut")
+
