@@ -905,6 +905,16 @@ func has_spare_charge(bit: int) -> bool:
 	return spare_charges & (1 << bit) != 0
 
 
+## The Wing ability at pool index `index`'s charges for the HUD: x = how many it
+## has (2 with a second charge, else 0: no indicator), y = how many are ready
+## (its own, once its cooldown is 0, plus the spare).
+func wing_charges(index: int) -> Vector2i:
+	if index < 0 or charge_mask & (1 << (1 + index)) == 0:
+		return Vector2i.ZERO
+	var ready := (1 if wing_cooldown_left(index) == 0 else 0) + (1 if has_spare_charge(1 + index) else 0)
+	return Vector2i(2, ready)
+
+
 ## Server: which things have a second charge (charge_mask bits); a server event
 ## when it changes. Spares for things that lost theirs go too.
 func set_charge_mask(mask: int) -> void:

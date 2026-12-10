@@ -27,6 +27,9 @@ const PAD_RIM := Color(0.2, 0.16, 0.05)
 const BLOSSOMS := [Color(0.85, 0.75, 0.8), Color(0.9, 0.45, 0.6), Color(0.95, 0.85, 0.5)]
 ## Meters a lily pad floats above the still surface (over the shader's waves).
 const PAD_LIFT := 0.05
+## A lily pad's radius (m), seeded between these (session 77: 75% of 0.3-0.6).
+const PAD_RADIUS_MIN := 0.225
+const PAD_RADIUS_MAX := 0.45
 ## Reed clumps per meter of radius, lily pads per meter of radius.
 const REEDS_PER_METER := 2.2
 const PADS_PER_METER := 0.7
@@ -199,7 +202,7 @@ static func _reed_clump(b: MeshBuilder, base: Vector3) -> void:
 ## A flat round leaf with a notch cut in it, sometimes a bud on it.
 static func _lily_pad(b: MeshBuilder, at: Vector3) -> void:
 	var rng := b.rng
-	var radius := rng.randf_range(0.3, 0.6)
+	var radius := rng.randf_range(PAD_RADIUS_MIN, PAD_RADIUS_MAX)
 	var sides := 9
 	var turn := rng.randf_range(0.0, TAU)
 	var color: Color = PADS[rng.randi() % PADS.size()]
@@ -213,5 +216,5 @@ static func _lily_pad(b: MeshBuilder, at: Vector3) -> void:
 		b.tri(at, p0, p1, color if i % 3 else color.lerp(PAD_RIM, 0.25), below)
 	if rng.randf() < 0.3:
 		var blossom: Color = BLOSSOMS[rng.randi() % BLOSSOMS.size()]
-		var bud := at + Vector3(rng.randf_range(-0.1, 0.1), 0.0, rng.randf_range(-0.1, 0.1))
-		b.cone(bud, bud + Vector3.UP * 0.16, 0.09, 5, blossom, turn)
+		var bud := at + Vector3(rng.randf_range(-0.075, 0.075), 0.0, rng.randf_range(-0.075, 0.075))
+		b.cone(bud, bud + Vector3.UP * 0.12, 0.07, 5, blossom, turn)

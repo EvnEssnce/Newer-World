@@ -33,6 +33,10 @@ const BED_DARK := Color(0.16, 0.17, 0.1)
 const SAND := Color(0.42, 0.37, 0.25)
 const SAND_DARK := Color(0.37, 0.33, 0.22)
 const DAMP_GRASS := Color(0.3, 0.36, 0.2)
+## Every grass colour (meadow, grassy slopes, damp banks) is multiplied by
+## this (linear): 0.76 linear ≈ 0.88 on screen (sRGB), i.e. ~12% darker
+## (session 77). Roads, flats, rock, sand and beds keep theirs.
+const GRASS_SHADE := 0.76
 
 ## Meters along each side.
 var size := 400.0
@@ -369,7 +373,8 @@ func triangle_color(c: Vector3, normal: Vector3) -> Color:
 	var grass := Color(0.36, 0.52, 0.3).lerp(Color(0.42, 0.56, 0.31), _variation(c))
 	if normal.y < 0.9:
 		grass = grass.lerp(Color(0.45, 0.44, 0.38), 0.4)
-	return grass.lerp(DAMP_GRASS, damp)
+	grass = grass.lerp(DAMP_GRASS, damp)
+	return Color(grass.r * GRASS_SHADE, grass.g * GRASS_SHADE, grass.b * GRASS_SHADE)
 
 
 func _variation(c: Vector3) -> float:

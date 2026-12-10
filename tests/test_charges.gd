@@ -77,3 +77,17 @@ func test_charges_survive_the_snapshot_round_trip() -> void:
 	assert_eq(copy.charge_mask, 5)
 	assert_eq(copy.spare_charges, 4)
 	assert_true(copy.matches(state))
+
+
+func test_wing_charges_for_the_hud() -> void:
+	state.wing_cooldowns = PackedInt32Array([0, 0])
+	assert_eq(state.wing_charges(1), Vector2i.ZERO, "no second charge: no pips")
+	state.charge_mask = 1 << 2  # pool index 1
+	state.spare_charges = 1 << 2
+	assert_eq(state.wing_charges(1), Vector2i(2, 2), "both ready")
+	state.wing_cooldowns[1] = 30
+	assert_eq(state.wing_charges(1), Vector2i(2, 1), "the spare, while the cooldown runs")
+	state.spare_charges = 0
+	assert_eq(state.wing_charges(1), Vector2i(2, 0), "both used")
+	assert_eq(state.wing_charges(0), Vector2i.ZERO, "index 0 has none")
+	assert_eq(state.wing_charges(-1), Vector2i.ZERO, "an empty slot")

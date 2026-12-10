@@ -80,7 +80,7 @@ static func draw_enemy(ci: CanvasItem, at: Vector2, size: float, dummy: bool) ->
 
 
 ## A gather node of `visual` (ore, wood, fiber): ore a cut stone, wood a
-## little pine, fiber a three-leaf sprig; dimmed while depleted.
+## little pine, fiber a tuft of three thin blades; dimmed while depleted.
 static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, available: bool) -> void:
 	var color: Color = NODE_COLORS.get(visual, Color(0.8, 0.8, 0.8))
 	var alpha := 1.0 if available else DEPLETED_ALPHA
@@ -98,11 +98,17 @@ static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, 
 			_outlined(ci, tree, color, outline)
 			ci.draw_line(at + Vector2(0, r * 0.7), at + Vector2(0, r * 1.1), outline, 2.0)
 		"fiber":
-			for angle: float in [-PI / 2.0, PI / 6.0, 5.0 * PI / 6.0]:
-				var leaf := at + Vector2(cos(angle), sin(angle)) * r * 0.5
-				ci.draw_circle(leaf, r * 0.5 + 1.0, outline)
-			for angle: float in [-PI / 2.0, PI / 6.0, 5.0 * PI / 6.0]:
-				ci.draw_circle(at + Vector2(cos(angle), sin(angle)) * r * 0.5, r * 0.5, color)
+			# A tuft: three thin pointed blades fanning up from one base, tied.
+			var base := at + Vector2(0, r * 0.95)
+			for lean: float in [-0.6, 0.6, 0.0]:  # the middle blade drawn on top
+				var up := Vector2(sin(lean), -cos(lean))
+				var length := r * (2.05 if lean == 0.0 else 1.75)
+				var side := up.orthogonal() * r * 0.3
+				var blade := PackedVector2Array([base, base + up * length * 0.45 + side,
+						base + up * length, base + up * length * 0.45 - side])
+				_outlined(ci, blade, color, outline)
+			ci.draw_line(base + Vector2(-r * 0.35, -r * 0.3), base + Vector2(r * 0.35, -r * 0.3),
+					outline, 1.6)
 		_:  # ore and anything else: a cut stone
 			var stone := PackedVector2Array([at + Vector2(-r * 0.5, -r), at + Vector2(r * 0.5, -r),
 					at + Vector2(r, 0), at + Vector2(r * 0.5, r), at + Vector2(-r * 0.5, r),

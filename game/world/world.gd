@@ -1181,15 +1181,10 @@ func _after_armor(damage: float, attacker_id: int, target: Player) -> float:
 	return through
 
 
-## Maelstrom ("ability_range"): the ability in use with its hitbox range times
-## the weapon tree's multiplier for it (Vortex reaches twice as far). Only the
-## server tests hits, so nothing to predict; F3 still draws the base range.
+## Maelstrom ("ability_range"): the ability in use with its tree's range
+## (Player.with_range_upgrade, which F3 draws too). Only the server tests hits.
 func _with_range_upgrade(player: Player, attack: AttackParams) -> AttackParams:
-	var ability := attack as AbilityParams
-	if ability == null or player.build == null or player.state.is_using_wing():
-		return attack
-	var factor := player.build.range_multiplier(player.state.weapon_id(), ability.id)
-	return attack if is_equal_approx(factor, 1.0) else attack.range_copy(attack.hitbox_range * factor)
+	return Player.with_range_upgrade(player.build, player.state, attack)
 
 
 ## The Warden capstone ("hook_stagger"): a hit from a player whose weapon tree
@@ -3656,8 +3651,9 @@ func _update_hud() -> void:
 	if _hud == null:
 		return
 	var lines := PackedStringArray([
-		"Peer %d   Players: %d   Ping: %d ms" % [
-				multiplayer.get_unique_id(), _players.get_child_count(), Net.get_ping_ms()],
+		"Peer %d   Players: %d   Ping: %d ms   FPS: %d" % [
+				multiplayer.get_unique_id(), _players.get_child_count(), Net.get_ping_ms(),
+				roundi(Engine.get_frames_per_second())],
 		"Snapshots: %d   Prediction corrections: %d" % [
 				_snapshots_received, _local_player.corrections if _local_player else 0],
 		"Hits landed: %d   Hits taken: %d   F3: hitboxes %s" % [
@@ -3723,8 +3719,9 @@ func _update_wing_hud() -> void:
 			_hud.set_wing(slot, "", 0.0, 0.0, 0.0, false)
 			continue
 		var left := state.wing_cooldown_left(index)
+		var charges := state.wing_charges(index)
 		_hud.set_wing(slot, wing.display_name, left / float(maxi(1, wing.cooldown_ticks)), left / tps,
-				state.ember_cost_of(wing), state.can_afford(wing))
+				state.ember_cost_of(wing), state.can_afford(wing), charges.x, charges.y)
 	var rebirth := ""
 	if state.is_rebirthing():
 		rebirth = "Rebirthing..."

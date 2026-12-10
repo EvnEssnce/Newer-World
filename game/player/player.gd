@@ -926,13 +926,9 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	var lift := ability.leap_lift(attack_tick) if ability else 0.0
 	_model.rotation.y = yaw + spin
 	_model.position = _draw_offset + Vector3.UP * lift
-	_roll_pivot.position.y = BODY_HEIGHT / 2.0
-	_roll_pivot.rotation.x = 0.0
 	_animate_body(view, attack, attack_tick, dodge_progress,
 			PlayerAnimation.facing_velocity(Vector2(drawn_velocity.x, drawn_velocity.z), yaw),
 			drawn_velocity.y)
-	_show_crouch(_tripwire_crouch(attack, ability_id, attack_tick)
-			if not view.dead and dodge_progress < 0.0 else 0.0)
 
 	var model := view.weapon(params).model
 	var axes := model == "dual_axes"
@@ -1079,11 +1075,31 @@ func _beam_line(view: PlayerState, attack: AttackParams, yaw: float) -> Array:
 	return [to_model * origin, (to_model.basis * direction).normalized(), attack.hitbox_range]
 
 
+## Maelstrom ("ability_range" nodes): the ability in use with its hitbox range
+## times the weapon tree's multiplier for it (Vortex reaches 7 m instead of
+## 3.5). The one rule: the server's hit test (World._with_range_upgrade) and
+## the local player's F3 hitbox. No build (a remote player on a client) or a
+## Wing ability = the attack unchanged.
+static func with_range_upgrade(char_build: CharacterBuild, view: PlayerState,
+		attack: AttackParams) -> AttackParams:
+	var ability := attack as AbilityParams
+	if ability == null or char_build == null or view.is_using_wing():
+		return attack
+	var factor := char_build.range_multiplier(view.weapon_id(), ability.id)
+	return attack if is_equal_approx(factor, 1.0) else attack.range_copy(attack.hitbox_range * factor)
+
+
 func _show_hitbox(attack: AttackParams, attack_tick: float, beam_line: Array) -> void:
 	_hitbox_debug.visible = (show_hitboxes and attack != null
 			and attack.shape != AttackParams.SHAPE_NONE)
 	if not _hitbox_debug.visible:
 		return
+	# The local player's own build is known here (World/Builds); others' aren't,
+	# so their F3 shows the base range.
+	if is_local:
+		var builds := get_node_or_null("/root/Main/World/Builds") as BuildService
+		if builds:
+			attack = with_range_upgrade(builds.local_build, state, attack)
 	_hitbox_debug.basis = Basis.IDENTITY
 	if attack.aimed_beam:
 		# The beam's capsule, drawn as a box along its line.
@@ -1394,60 +1410,6 @@ func _show_ranger(model: String, attack: AttackParams, attack_tick: float, lower
 		var pitches := _axe_pitches(attack, PlayerState.ATTACK_LIGHT, "", attack_tick)
 		_wrap_right.rotation.x = lerpf(pitches.x, WEAPON_LOWERED, lowered)
 		_wrap_left.rotation.x = lerpf(pitches.y, WEAPON_LOWERED, lowered)
-
-
-# Tripwire (Crossbow): a crouch while setting the trap at your feet. The body
-# squashes down to CROUCH_SQUASH of its height (feet stay on the ground) and
-# leans forward, and a left arm reaches down to the ground ahead, fully down at
-# the placement tick (`zone_tick`), back up over the recovery. Drawn from the
-# attack timeline like the other poses, so remote players crouch too.
-const CROUCH_SQUASH := 0.72
-## Radians the body leans forward at the bottom of the crouch.
-const CROUCH_LEAN := 0.5
-## The reaching arm: shoulder (on the roll pivot), length (m), and how far it
-## swings forward from hanging straight down (radians, on top of the lean).
-const REACH_SHOULDER := Vector3(-0.36, 0.42, -0.05)
-const REACH_ARM_LENGTH := 1.0
-const REACH_PITCH := 1.1
-
-var _reach_arm: Node3D
-var _body_mesh: Node3D
-
-
-## 0 (standing) .. 1 (crouched, hand on the ground) while placing a Tripwire:
-## down over the windup to the placement tick, held through the active ticks,
-## up again over the rest.
-static func _tripwire_crouch(attack: AttackParams, ability_id: String, tick: float) -> float:
-	if ability_id != "tripwire" or attack == null or tick < 0.0:
-		return 0.0
-	var down := float(maxi(attack.zone_tick, 1))
-	var hold_end := down + attack.active_ticks
-	var end := float(attack.recovery_start_tick() + attack.recovery_ticks)
-	var amount := 0.0
-	if tick < down:
-		amount = tick / down
-	elif tick < hold_end:
-		amount = 1.0
-	else:
-		amount = 1.0 - (tick - hold_end) / maxf(end - hold_end, 1.0)
-	return smoothstep(0.0, 1.0, clampf(amount, 0.0, 1.0))
-
-
-func _show_crouch(crouch: float) -> void:
-	if _body_mesh == null:
-		_body_mesh = _character
-		_reach_arm = _weapon_pivot(REACH_SHOULDER, [[Vector3(0.12, REACH_ARM_LENGTH, 0.12),
-				Vector3(0.0, -REACH_ARM_LENGTH / 2.0, 0.0), _material]])
-	var squash := lerpf(1.0, CROUCH_SQUASH, crouch)
-	_body_mesh.scale = Vector3(1.0, squash, 1.0)
-	# The model squashes toward its feet, so it rises as much as the pivot drops.
-	_character.position.y = -BODY_HEIGHT / 2.0 * squash
-	_reach_arm.visible = crouch > 0.02
-	if crouch <= 0.0:
-		return
-	_roll_pivot.position.y -= BODY_HEIGHT / 2.0 * (1.0 - squash)
-	_roll_pivot.rotation.x = -CROUCH_LEAN * crouch
-	_reach_arm.rotation.x = REACH_PITCH * crouch
 
 
 # --- Juggernaut: Halberd and Greataxe models (placeholder, client) ---

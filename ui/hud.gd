@@ -17,6 +17,9 @@ const SLOT_COLOR := Color(0.08, 0.09, 0.12, 0.8)
 const SLOT_BORDER := Color(0.85, 0.7, 0.35, 0.9)
 const EMPTY_BORDER := Color(0.4, 0.4, 0.45, 0.6)
 const COOLDOWN_COLOR := Color(0.0, 0.0, 0.0, 0.6)
+## Charge pips on a Wing slot (bottom right): size, and the colour of a used one.
+const CHARGE_PIP_SIZE := Vector2(9, 9)
+const CHARGE_EMPTY := Color(0.3, 0.3, 0.33, 0.9)
 ## Status chips: bottom edge colour.
 const BUFF_BORDER := Color(0.4, 0.85, 0.45)
 const DEBUFF_BORDER := Color(0.9, 0.3, 0.3)
@@ -38,6 +41,9 @@ var _wing_names: Array[Label] = []
 var _wing_overlays: Array[ColorRect] = []
 var _wing_timers: Array[Label] = []
 var _wing_costs: Array[Label] = []
+## Per Wing slot: one pip per charge (Second Step's two Ashsteps), lit while
+## that use is ready; hidden for abilities without a second charge.
+var _wing_pips: Array[HBoxContainer] = []
 var _ember_bar: ProgressBar
 var _ember_marker: ColorRect
 var _ember_label: Label
@@ -293,11 +299,15 @@ func set_ability(slot: int, ability_name: String, cooldown_fraction: float,
 
 ## One Wing slot (0 = Z, 1 = C): name ("" = empty), cooldown left as a fraction
 ## and in seconds, Ember cost, and whether there's enough Ember for it.
+## charges > 0 (an ability with a second charge): that many pips, the first
+## charges_ready of them lit; a spare charge makes it usable while its cooldown runs.
 func set_wing(slot: int, ability_name: String, cooldown_fraction: float, seconds_left: float,
-		cost: float, affordable: bool) -> void:
+		cost: float, affordable: bool, charges := 0, charges_ready := 0) -> void:
 	_wing_names[slot].text = ability_name if not ability_name.is_empty() else "(empty)"
 	_wing_names[slot].modulate.a = 1.0 if not ability_name.is_empty() else 0.45
-	var ready := not ability_name.is_empty() and cooldown_fraction <= 0.0 and affordable
+	var usable := cooldown_fraction <= 0.0 or charges_ready > 0
+	var ready := not ability_name.is_empty() and usable and affordable
+	_set_charge_pips(_wing_pips[slot], charges, charges_ready)
 	var style := _wing_panels[slot].get_theme_stylebox("panel") as StyleBoxFlat
 	style.border_color = WING_BORDER if ready else EMPTY_BORDER
 	_wing_overlays[slot].visible = cooldown_fraction > 0.0
@@ -308,6 +318,20 @@ func set_wing(slot: int, ability_name: String, cooldown_fraction: float, seconds
 	_wing_costs[slot].text = "%d" % roundi(cost)
 	_wing_costs[slot].add_theme_color_override("font_color",
 			EMBER_FILL if affordable else UNAFFORDABLE_COLOR)
+
+
+## Shows `count` charge pips (0 hides the row), the first `lit` of them lit.
+func _set_charge_pips(row: HBoxContainer, count: int, lit: int) -> void:
+	row.visible = count > 0
+	while row.get_child_count() < count:
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = CHARGE_PIP_SIZE
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(pip)
+	for i in row.get_child_count():
+		var pip := row.get_child(i) as ColorRect
+		pip.visible = i < count
+		pip.color = EMBER_FILL if i < lit else CHARGE_EMPTY
 
 
 ## The Ember bar: value out of cap, with a marker at the Rebirth threshold, and
@@ -504,7 +528,19 @@ func _build_wing_bar() -> void:
 		cost.add_theme_color_override("font_outline_color", Color.BLACK)
 		cost.add_theme_constant_override("outline_size", 3)
 		panel.add_child(cost)
+		var pips := HBoxContainer.new()
+		pips.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		pips.offset_left = -40.0
+		pips.offset_right = -6.0
+		pips.offset_top = -6.0 - CHARGE_PIP_SIZE.y
+		pips.offset_bottom = -6.0
+		pips.alignment = BoxContainer.ALIGNMENT_END
+		pips.add_theme_constant_override("separation", 3)
+		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pips.visible = false
+		panel.add_child(pips)
 		bar.add_child(panel)
+		_wing_pips.append(pips)
 		_wing_panels.append(panel)
 		_wing_names.append(parts[1])
 		_wing_overlays.append(parts[2])
