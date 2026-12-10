@@ -70,7 +70,7 @@ housing, no large-scale open-world events. PvE is the main focus; PvP is minor.
 | 3. Gathering and crafting | **Done** (sessions 45–48: built, playtested, two rounds of feedback; on main since session 52) |
 | 4. Second weapon and weapon swap | **Done**, and far past it: six classes, 15 weapons, Wings, statuses, forced movement, projectiles, zones, parties, enemy threat (sessions 11–37) |
 | 5. Persistence | **Done** (session 49: the database module; 50: accounts and character select; 51: saving; hand checked and on main since session 52) |
-| 6. One zone, then playtest with real people | Playtests with friends done (item 1); Ashvale blockout approved; procedural trees and rocks (session 71); the rest is items 5.2 (art) and 6 |
+| 6. One zone, then playtest with real people | Playtests with friends done (item 1); Ashvale blockout approved; procedural trees and rocks (71), houses (73), palisade (74), props (75), water and the minimap (76); the rest is items 5.2 (art) and 6 |
 
 All six classes are built and have had a hand playtest; four rounds of playtest feedback
 (sessions 26, 41, 41, 42) are built and approved. Gathering, tradeskills, refining and
@@ -221,13 +221,16 @@ tested and playtested). Each sub-item is roughly one session with one testable g
          leaves open into the town). **Built (session 75): props** (`PropMeshes` and
          `MapProp`: braziers with fire, standing stones, ruin walls and pillars,
          crates, barrels, fences, market stalls; new stalls, crates, barrels and a pen
-         in town). Next: water.
-         More stations in town when more station kinds exist.
-      3. Later (developer, session 65): a **minimap** to find your way around the
-         zone, with enemies and resources on it. Maybe a larger view radius
-         (`network.cfg [interest]` 60/70 → 80/100; check snapshot size with
-         `-Bots 6`). Distances and difficulty get retuned once quests and larger
-         objectives exist.
+         in town). **Built (session 76): water** (`MapWater`, `WaterMeshes`,
+         `water.gdshader`: four ponds carved into the terrain, wadeable, reeds and lily
+         pads). Next: the developer's pick (streams need a finer mesh or a ford/bridge
+         design). More stations in town when more station kinds exist.
+      3. **Built (session 76): the minimap** (bottom right, turns with the camera) and a
+         full map on M (camps with GS, nodes, stations, shrines; `ui/minimap.gd`,
+         `map_panel.gd`, `MapImage`, `data/minimap.cfg`). **Larger view radius measured,
+         not changed** (`network.cfg [interest]`): 6 bots on Ashvale max 1125 bytes at
+         60/70, 1201 at 80/100 (limit 1360, ~160 bytes spare); developer decides.
+         Distances and difficulty get retuned once quests and larger objectives exist.
 6. **Art pass basics:** a CC0 character with Mixamo idle/run/roll/attack animations in
    place of the capsule (the developer downloads the packs; Mixamo needs an Adobe
    login). Then the Milestone 6 playtest with real people.
@@ -237,6 +240,9 @@ tested and playtested). Each sub-item is roughly one session with one testable g
    (thrust, uppercut, throw, shield bash), per-weapon clips (spear and dual-wield
    blocks, bow, staff, two-handers), attacking while moving (the upper-body overlay),
    enemies, then original art.
+   **Session 76 (no new clips):** attacking while moving (legs walk/run, the swing on the
+   upper body) and a placeholder airborne leap pose. Next: the downloads listed in
+   `design/animations.md` (jump start/loop/land, ability clips, per-weapon sets).
 
 **Network headroom.** **Done (session 63): interest management**: each client's
 snapshots carry only the players and enemies within 60 m of it (kept to 70 m), plus
@@ -276,6 +282,33 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Session 76 (water, by an agent):** at Mirror Lake (−32, −16) wade in and across: the
+water should read waist-deep and the camera never go under it; look at the shoreline
+and sand ring from eye level, the ripples, and whether anything hitches the first time
+a pond comes into view. Pull an enemy through a pond at (76, −80), (128, −128) or
+(−108, 132) and check it paths straight through. Check the banks on uphill sides look
+natural rather than cut, the reeds and lily pads are in scale beside the character,
+and the frame rate near the lake (transparent water filling the screen).
+
+**Session 76 (minimap and full map, by an agent):** walk Ashvale with the bottom-right
+minimap. Does turning with the camera read well, or is north-up better
+(`data/minimap.cfg [minimap] rotate`)? Is 70 m and its size right? Are icons readable on
+grass, forest and snow, and is a depleted node clearly dimmed? Open M: are camp names
+with GS, the Forge and shrines useful? M/Esc close it; I/K/P/the Forge panel close it
+and opening it closes them. Check the map picture under Forward+ on Windows (only the
+Compatibility renderer was checked here; brightness constants at the top of
+`ui/map_image.gd`; ponds use `map_shallow`/`map_deep` in `water.gdshader`). Then decide
+on the 80/100 view radius (§3 5.2.3).
+
+**Session 76 (attacking on the move, by an agent):** swing while walking or running
+(W, S, A/D): the legs keep walking the way you move while the arms swing. Check the chest
+faces the aim, the weapon passes the crosshair on the hit, starting or stopping
+mid-swing blends without a pop, and speeds around 0.5–0.8 m/s don't flicker
+(`[attack_moving]` in `data/animations.cfg`). Dashing abilities (Shield Charge, Lunge,
+Crashing Leap) should still swing the whole body. Jump or fall off a ledge: after
+0.12 s in the air the body holds a running leap and blends out on landing (`[air]`);
+say whether it's good enough until a real jump clip arrives.
 
 **Session 75 (props):** the plaza brazier and the three shrine braziers are an iron
 bowl on a stone pedestal with flickering flames; the Seer circle's six stones are rough
@@ -354,7 +387,8 @@ remote players, the veiled fade and 0 corrections are all good. Not merged yet.
     `[guard_moves]`;
   - whether the strafes hold the guard with the block overlay on top;
   - how the switch looks while turning the camera with A or D held.
-- **Need new Mixamo clips (the developer approves each download):**
+- **Need new Mixamo clips (the developer approves each download; exact list, settings
+  and file names in `design/animations.md`, session 76):**
   - A jump (none today).
   - Ability clips, since every ability plays the heavy swing: a thrust, an uppercut
     slash, a throw and a shield bash. These felt mismatched: Shield Charge, Diving Strike,
@@ -557,9 +591,21 @@ Testing:
   is real. Untested on Linux and with `-Bots 6` (duel pairs come from each bot's nearest
   player and may not match up). "An enemy was moved by force" can be met by the
   training-dummy push, not only a Husk.
-- Linux only: two bots quitting at the same instant sometimes print `party_members=0`;
+- Linux only: two bots quitting at the same instant print `party_members=0` for one of
+  them (session 76: in 3 of 4 `-Party` runs on 4 cores, on the unchanged base commit too;
+  the party formed, the other bot's disconnect dissolved it before the summary);
   `-Bots 6` on 4 cores needs the server to quit later (seconds + 8) or late clients miss
   their summaries.
+
+Water and maps (session 76):
+- No streams (the 4 m terrain grid is too coarse for a channel); the sand ring and deep
+  tint follow the grid's triangles (zig-zag edges); no wading splash, slowdown or
+  swimming; drops or zones landing in a pond sit on the bed.
+- Minimap: the picture is taken once at load; the loot prompt/feed draw over the full
+  map; at 720p a long loot feed can reach the minimap; enemies are all one red (fighting
+  you or not); no zoom keys.
+- Air pose: a held run stride, the same rising and falling; spinning abilities walk the
+  legs while they spin; back-to-back swings of the same clip jump from end to start.
 
 Housekeeping:
 - Placeholder swing/flash/damage-number constants live in `player.gd` (to be replaced
@@ -671,6 +717,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 73 | 2026-11-30 | Art 5.2 continued: **procedural town houses**. `MeshBuilder` (`game/maps/mesh_builder.gd`: the flat-shaded triangle/quad/box builder, moved out of `DecorMeshes`, whose models are unchanged) and `BuildingMeshes` (`game/maps/building_meshes.gd`: plinth, plaster body on the collider box's sides, corner posts, sill/rail/top plate, studs per bay, chevron braces, windows with mullion, sill and shutters, plank door with frame and step, gabled roof of stepped shingle rows with gable/eave overhangs and a ridge cap, gables with a king post, chimney; `wall_layout` decides door/window/brace per bay, symmetric, door centred). `BlockoutBuilding` draws a house with it when `roof_height` > 0 (seeded by position: shutter colour, chimney); pillars, braziers and ruin walls stay boxes for the props session. Found while checking: vertex colours are linear in Godot, so the scene's sRGB wall/roof colours are converted (`srgb_to_linear`). 951 tests (6 new: layouts, fits its box, walls cover the collider, seeded, winding); smoke default and `-Party` pass first time, 0 corrections; checked in the preview scene (four houses, a back corner, the town from above). Needs the hand check in §4 |
 | 74 | 2026-11-30 | Art 5.2 continued: **the palisade and gates** (`palisade.gd`, rewritten visuals). One procedural mesh: sharpened 6-sided stakes (height, lean, radius and shade varied; lighter cut points), two log rails along the inside; a gatehouse per gap: 8-sided posts, a lintel and lower beam, a pitched plank roof on short posts with a ridge, and two door leaves open 90° into the town (planks, battens, a Z-brace, iron straps). `MeshBuilder.cylinder`/`cone` added. Colliders: the wall segments unchanged, plus per gate two post boxes and two leaf boxes (`Palisade.gate_colliders`; frame from `gate_frame`, square by construction from the rounded corners). `Palisade.corners`/`segment_count`/`openings` (the gaps as built). 953 tests (2 new: openings match the left-out segments, the east gate wraps; gates' frame is square and leaves a 2 m clear way either side of the middle); smoke default and `-Party` pass first time, 0 corrections; an Ashvale bot run: no errors, 1 correction at join (as before). Checked in the preview scene (east, north and west gates, the wall from inside, the town from above). Needs the hand check in §4 |
 | 75 | 2026-12-02 | Main (with the player model merged) pushed. Art 5.2 continued: **props**. `PropMeshes` (`game/maps/prop_meshes.gd`: brazier (stone pedestal, flared iron bowl, brackets) plus `brazier_fire` (coals and flame tongues, unshaded), standing stone (rough tapered monolith, lean, slanted mossy crown), ruin wall (stone courses with a V-shaped break, mortar core, moss, fallen blocks), ruin pillar (plinth, drums, broken slanted top, a fallen drum on odd seeds), crate (edge frame, braces), barrel (bulging staves, hoops, sunken lid), fence (pointed posts, rails), market stall (posts, planked counter, striped awning, baskets and jars, crates)) and `MapProp` (`game/maps/map_prop.gd`: a box collider of `size` + the model of `kind`, seeded by position; braziers flicker and keep their light). The 14 old placeholder props in Ashvale are MapProps with the same boxes; new in town: 2 stalls, 14 crates and barrels (by the stalls, the Forge and the three gates) and a 4-fence pen. `BlockoutBuilding` is houses only now (its placeholder pillars and glow are gone). 993 tests (8 new: every kind fits its box, buries for slopes, seeds, fence posts, the fire); smoke default passes on the second run (the first failed gathering/crafting: one gather cancelled, test map unchanged), `-Party` passes first time, 0 corrections; an Ashvale screenshot run: no errors, 0 corrections, nav bake 0.58 s. Checked in the preview scene (plaza, a stall, the brazier, the Forge yard, the pen, the Seer circle, the ruins); stone darkened and the ruin breaks deepened once. Needs the hand check in §4 |
+| 76 | 2026-12-10 | Three parallel agents (worktrees), merged on `claude/hopeful-goldberg-ipyzo6`. **Water** (5.2): `Terrain/Waters` markers carve pond beds in `TerrainShape` (levelled to the lowest ground around, 0.5 m bank to a wobbling shoreline, wadeable bed ≤ 1.2 m; still 1/64 m heights), bed/sand/damp-bank colours, decor kept out; `MapWater` + `WaterMeshes` + `water.gdshader` (visual only: depth-tinted faceted surface, three crossing ripples, sky reflection, reeds, cattails, lily pads, shader prewarm); Ashvale: Mirror Lake (−32, −16) and ponds east, north-east, south-west. **Minimap** (5.2.3): bottom-right round minimap turning with the camera, full map on M (overlay, legend, camps with GS, view cone and radius ring) over one orthographic render (`MapImage`), `MinimapMath` (pure), `data/minimap.cfg`, `--map-panel`; interest 80/100 measured (Ashvale 6 bots: 1201 vs 1125 bytes), not changed. **Attacking on the move** (6, no new clips): swings over walking/running legs via the upper-body overlay (chest anchored to the whole-body facing, crossfades, hysteresis `[attack_moving]`; dashes stay whole-body), an airborne leap pose (`[air]`), `design/animations.md` (the Mixamo download list). After merging: the water shader draws map blue under the minimap's orthographic camera (ponds were black holes on the map). Linux with PowerShell 7: 1028 tests (35 new); smoke default passes, 0 corrections; `-Party` passes everything but the known `party_members=0` quit timing (3 runs; base commit too); Ashvale bot with the full map open: 0 corrections, no errors. Needs the three hand checks in §4 |
 
 ---
 
