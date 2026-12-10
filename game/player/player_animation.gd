@@ -9,6 +9,9 @@ extends RefCounted
 ## recovery (ticks from the weapon file) map onto the clip's own swing, marked
 ## by data/animations.cfg, so a tuning edit to an attack keeps the swing on its
 ## hit window. Rolls follow the dodge's progress the same way.
+##
+## Moving while attacking (or blocking, or in the air), the legs play their own
+## clip and the swing (or guard) plays on the upper body (`upper`).
 
 const IDLE := "idle"
 const WALK := "walk"
@@ -30,10 +33,15 @@ const RUN_RIGHT := "run_strafe_right"
 ## Every clip, by the name it has in the shared library (and its file name
 ## in assets/animations/mixamo/).
 const CLIPS: Array[String] = [IDLE, WALK, RUN, ROLL, LIGHT, HEAVY, BLOCK, STAGGER, DEATH,
-		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
+		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT, AIR]
 ## Clips that loop (the rest play once and hold their last frame).
 const LOOPED: Array[String] = [IDLE, WALK, RUN, BLOCK,
 		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
+## Airborne (a jump or a fall): the run clip's stride held as a leap (no jump
+## clip yet). Its own name so changing to or from it crossfades.
+const AIR := "air"
+## Clips made from another clip's file (name -> the file's clip name).
+const SOURCES := {AIR: RUN}
 ## The guard's leg clips: [walk, run] for back, left and right.
 const GUARD_CLIPS := {"back": [WALK_BACK, RUN_BACK], "left": [WALK_LEFT, RUN_LEFT],
 		"right": [WALK_RIGHT, RUN_RIGHT]}
@@ -45,9 +53,18 @@ var clip := IDLE
 var seek := false
 var time := 0.0
 var speed := 1.0
-## A looped clip the upper body plays over `clip` ("" = none): the guard while
-## walking or running with block held.
+## A clip the upper body plays over `clip` ("" = none): the guard (looped)
+## while walking or running with block held, or the attack's swing (seeked)
+## while attacking on the move.
 var upper := ""
+## True: the upper body shows exactly `upper_time` (s into `upper`), and the
+## chest keeps the clip's own turn whatever the legs' hips do (a swing).
+## False: `upper` loops on.
+var upper_seek := false
+var upper_time := 0.0
+## True when the attack plays over walking (or airborne) legs (pass it back to the next
+## frame's pick: the switch back to the whole-body swing has hysteresis).
+var attack_on_move := false
 
 
 ## data/animations.cfg plus each clip's length (seconds, read from the clip).
@@ -72,6 +89,20 @@ class Timing:
 	var roll_span := Vector2(0.0, 1.0)
 	## Seconds to blend out of a roll into the next clip.
 	var roll_blend_out := 0.25
+	## Attacking on the move: the legs walk or run under the swing from this
+	## ground speed (m/s), and go back to the whole-body swing below
+	## `attack_move_below` (lower: no flicker around one threshold).
+	var attack_move_from := 0.8
+	var attack_move_below := 0.5
+	## Seconds the swing eases onto or off the upper body.
+	var upper_blend := 0.15
+	## Airborne: seconds off the ground before the leap pose shows (steps and
+	## bumps stay on the legs' clip), the part of its clip it plays (start x,
+	## end y, s) over `air_play` s and then holds, and the landing's blend (s).
+	var air_after := 0.12
+	var air_span := Vector2(0.2, 0.3)
+	var air_play := 0.5
+	var land_blend := 0.15
 	## Playback speed of the stagger clip from the moment a stagger starts.
 	var stagger_speed := 1.0
 	## Playback speed of the death clip (it stands a moment before falling).
@@ -114,6 +145,14 @@ static func tuned() -> Timing:
 				Tuning.get_value("animations", "attack_light", "hit_end"))
 		_tuned.heavy_hit = Vector2(Tuning.get_value("animations", "attack_heavy", "hit_start"),
 				Tuning.get_value("animations", "attack_heavy", "hit_end"))
+		_tuned.attack_move_from = Tuning.get_value("animations", "attack_moving", "move_from")
+		_tuned.attack_move_below = Tuning.get_value("animations", "attack_moving", "move_below")
+		_tuned.upper_blend = Tuning.get_value("animations", "attack_moving", "upper_blend")
+		_tuned.air_after = Tuning.get_value("animations", "air", "after")
+		_tuned.air_span = Vector2(Tuning.get_value("animations", "air", "start"),
+				Tuning.get_value("animations", "air", "end"))
+		_tuned.air_play = Tuning.get_value("animations", "air", "play_time")
+		_tuned.land_blend = Tuning.get_value("animations", "air", "land_blend")
 		_tuned.roll_span = Vector2(Tuning.get_value("animations", "roll", "start"),
 				Tuning.get_value("animations", "roll", "end"))
 		_tuned.roll_blend_out = Tuning.get_value("animations", "roll", "blend_out")
@@ -127,12 +166,15 @@ static func tuned() -> Timing:
 ## attacking; progress -1 when not rolling); `ground_velocity` the horizontal
 ## velocity (m/s) relative to the drawn facing: x to its right, y ahead;
 ## `dead_time` / `stagger_time` seconds since the drawn death / stagger began;
-## `rise` 0..1 as a Rebirth stands the body back up.
+## `rise` 0..1 as a Rebirth stands the body back up; `attack_on_move` the
+## previous frame's pick's; `air_time` seconds since the drawn body left the
+## ground (PlayerState.on_floor; negative on the ground).
 static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		dodge_progress: float, ground_velocity: Vector2, dead_time: float, stagger_time: float,
-		rise: float, t: Timing) -> PlayerAnimation:
+		rise: float, t: Timing, attack_on_move := false, air_time := -1.0) -> PlayerAnimation:
 	var a := PlayerAnimation.new()
 	var ground_speed := ground_velocity.length()
+	var airborne := air_time >= t.air_after
 	if view.dead:
 		a.clip = DEATH
 		a.seek = true
@@ -149,31 +191,77 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.time = minf(stagger_time * t.stagger_speed, t.length(STAGGER))
 	elif attack != null and attack_tick >= 0.0:
 		var light := view.attack_type == PlayerState.ATTACK_LIGHT
-		a.clip = LIGHT if light else HEAVY
-		a.seek = true
-		a.time = attack_time(attack, attack_tick, t.light_hit if light else t.heavy_hit,
-				t.length(a.clip))
+		var swing := LIGHT if light else HEAVY
+		var time := attack_time(attack, attack_tick, t.light_hit if light else t.heavy_hit,
+				t.length(swing))
+		if swings_on_the_move(attack, ground_speed, attack_on_move, airborne, t):
+			# The legs walk or run (the way the body moves: it faces the aim
+			# while attacking), or leap in the air, and the swing plays on the
+			# upper body.
+			if airborne:
+				a._air_legs(air_time, t)
+			else:
+				a._move_legs(ground_velocity, true, t)
+			a.upper = swing
+			a.upper_seek = true
+			a.upper_time = time
+			a.attack_on_move = true
+		else:
+			a.clip = swing
+			a.seek = true
+			a.time = time
+	elif airborne:
+		a._air_legs(air_time, t)
+		if view.blocking:
+			a.upper = BLOCK
 	elif view.blocking and ground_speed < t.idle_below:
 		a.clip = BLOCK
-	elif ground_speed < t.idle_below:
-		a.clip = IDLE
-	elif ground_speed < t.run_from:
-		a.clip = WALK
-		a.speed = clampf(ground_speed / t.walk_clip_speed, t.min_play_speed, t.max_play_speed)
-	else:
-		a.clip = RUN
-		a.speed = clampf(ground_speed / t.run_clip_speed, t.min_play_speed, t.max_play_speed)
-	if view.blocking and a.clip in [WALK, RUN]:
+	elif view.blocking:
 		# The legs walk the way the body moves (it faces the aim); the arms
 		# keep the guard up.
-		var side := guard_direction(ground_velocity, t)
-		if side != "":
-			var running := a.clip == RUN
-			a.clip = GUARD_CLIPS[side][1 if running else 0]
-			a.speed = clampf(ground_speed / t.guard_speeds.get(a.clip, 1.0),
-					t.min_play_speed, t.max_play_speed)
+		a._move_legs(ground_velocity, true, t)
 		a.upper = BLOCK
+	elif ground_speed < t.idle_below:
+		a.clip = IDLE
+	else:
+		a._move_legs(ground_velocity, false, t)
 	return a
+
+
+## Whether an attack plays over walking legs at `ground_speed` (m/s):
+## from attack_move_from, and down to attack_move_below once it does
+## (`before`); or over the leap pose while `airborne`. Never an ability that
+## moves its user (a dash, a leap, a teleport): the whole body plays the swing
+## through it.
+static func swings_on_the_move(attack: AttackParams, ground_speed: float, before: bool,
+		airborne: bool, t: Timing) -> bool:
+	var ability := attack as AbilityParams
+	if ability and ability.moves_user():
+		return false
+	return airborne or ground_speed >= (t.attack_move_below if before else t.attack_move_from)
+
+
+## The leap pose, `air_time` s after leaving the ground.
+func _air_legs(air_time: float, t: Timing) -> void:
+	clip = AIR
+	seek = true
+	time = lerpf(t.air_span.x, t.air_span.y,
+			clampf((air_time - t.air_after) / maxf(t.air_play, 0.001), 0.0, 1.0))
+
+
+## The legs' clip and play speed for moving at `velocity` (relative to the
+## facing): walk or run by speed; `facing_aim` (blocking, attacking: the body
+## faces the aim, not where it goes) picks the backward or sideways clips.
+func _move_legs(velocity: Vector2, facing_aim: bool, t: Timing) -> void:
+	var ground_speed := velocity.length()
+	var running := ground_speed >= t.run_from
+	clip = RUN if running else WALK
+	var foot_speed := t.run_clip_speed if running else t.walk_clip_speed
+	var side := guard_direction(velocity, t) if facing_aim else ""
+	if side != "":
+		clip = GUARD_CLIPS[side][1 if running else 0]
+		foot_speed = t.guard_speeds.get(clip, 1.0)
+	speed = clampf(ground_speed / foot_speed, t.min_play_speed, t.max_play_speed)
 
 
 ## A world horizontal velocity (X, Z) relative to a body facing `yaw` (models
@@ -197,8 +285,11 @@ static func guard_direction(velocity: Vector2, t: Timing) -> String:
 
 ## Seconds to crossfade from the clip `from` into this pick's.
 func blend_from(from: String, t: Timing) -> float:
-	return t.roll_blend_out if from == ROLL and clip != ROLL else t.blend
-
+	if from == ROLL and clip != ROLL:
+		return t.roll_blend_out
+	if from == AIR and clip != AIR:
+		return t.land_blend
+	return t.blend
 
 ## The ticks (from the attack's start) its strike covers: the first hit
 ## window's start to the last's end; for an attack without a hitbox, the tick
