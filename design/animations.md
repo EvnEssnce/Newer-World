@@ -1,11 +1,14 @@
 # Player animations: the Mixamo clips to download next (build order 6)
 
 The player model plays Mixamo clips from `assets/animations/mixamo/<clip>.fbx` (see
-CLAUDE.md "Player model"). Today's 15 are sword-and-shield ones; every ability plays
-the heavy swing, the air pose is a held frame of the run, and the spear, dual weapons,
-two-handers, bow and staffs borrow the sword-and-shield swings and guard. The clips
-below would fill those gaps. The developer approves each download (Mixamo needs an
+CLAUDE.md "Player model"). The developer approves each download (Mixamo needs an
 Adobe login).
+
+**Have (24):** idle, walk, run, roll, attack_light, attack_heavy, block, stagger,
+death; the guard's legs: walk_back, strafe_left/right, run_back,
+run_strafe_left/right; round 3 (2026-12-02): jump, jump_running, leap_attack,
+cross_slash, thrust_two_hand, thrust_slash, throw, block_spear, block_dual. Which
+ability plays which is `[ability_moves]` in `data/animations.cfg`.
 
 ## Download settings (every clip)
 
@@ -19,45 +22,45 @@ Adobe login).
   ground) are measured afterwards and go in `data/animations.cfg`.
 - Save as the file name given below (lower case, the code's clip name).
 
-The names are Mixamo search terms with the clip to pick; Mixamo renames and reorders
-its library now and then, so take the closest match and say which one in the session
-log.
+The names are Mixamo search terms; Mixamo renames and reorders its library now and
+then, so take the closest match and say which one in the session log. The search
+terms for the session 77 rows are guesses: check what Mixamo has first.
 
-## 1. Jump (replaces the held run frame, `[air]`)
-
-| File | Mixamo search / clip | Notes |
-| --- | --- | --- |
-| `jump_start.fbx` | "Sword And Shield Jump" (or "Jumping Up") | In Place. Played from the jump press to the top of the arc. |
-| `jump_loop.fbx` | "Falling Idle" | Looped while airborne past `[air] after`. |
-| `jump_land.fbx` | "Falling To Landing" (or "Sword And Shield Land") | Played once on touching down, over the legs' clip. |
-
-The jump's height comes from the sim, so the clips' hips height has to be pinned too
-(a `_pin_hips` variant that also holds y), since Mixamo's jumps lift the hips themselves.
-
-## 2. Ability clips (each ability names its clip in its weapon file later)
+## 1. Abilities
 
 | File | Mixamo search / clip | For |
 | --- | --- | --- |
-| `ability_thrust.fbx` | "Stabbing" or "Sword And Shield Slash" (the forward thrust one) | Lunge, Skewer, Perforate, Javelin's wind-up, Finishing Thrust |
-| `ability_uppercut.fbx` | "Sword And Shield Slash" (the rising one) or "Standing Melee Attack Backhand" | Rising Cut, Opening Strike |
-| `ability_throw.fbx` | "Throw" (one-handed overhand) | Javelin Cast, Boomerang Axe, Throwing Knives, Firebolts |
-| `ability_bash.fbx` | "Sword And Shield Kick" or "Shield Bash" | Shield Charge, Riposte's counter, Shield Wall |
-| `ability_spin.fbx` | "Standing Melee Attack 360 High" | Whirlwind Edge, Vortex, Talon Spin (replaces the code's spin of the whole model) |
-| `ability_slam.fbx` | "Great Sword Jump Attack" or "Standing Melee Attack Downward" | Crashing Leap, Diving Strike, Meteor Drop, Seismic Slam |
+| `shield_bash.fbx` | "Sword And Shield Kick" or "Shield Bash" | Shield Charge's hit, Riposte's counter, Shield Wall |
+| `spin_attack.fbx` | "Standing Melee Attack 360 High" | Whirlwind Edge, Vortex, Talon Spin (played whole-body even on the move: session 77) |
+| `stab_one_hand.fbx` | a right-handed one-handed stab (the torch stab was left-handed; a mirrored one would do) | Riposte's counter, Perforate's thrusts |
+| `vault.fbx` | "Jump Over" / a pole vault, if Mixamo has one (session 77: the spear planted near vertical, propelled up) | Vault |
+| `kneel.fbx` | "Kneeling" / "Kneel Down" (session 77: Tripwire's placing, instead of the old code-built arm) | Tripwire |
+
+## 2. Gathering (session 77)
+
+| File | Mixamo search / clip | For |
+| --- | --- | --- |
+| `gather_chop.fbx` | "Chopping" / "Axe Chop" | Windbent Pine (wood) |
+| `gather_mine.fbx` | "Mining" | Rustvein Deposit (ore) |
+| `gather_pick.fbx` | "Picking Up" / "Gathering" / "Plant" | Thistlebrush (fiber) |
+
+Looped while the gather lock runs, with the tool built in code; others need a synced
+gather kind to see it (PROGRESS.md §4).
 
 ## 3. Per-weapon sets
 
 Each set: idle, light, heavy, block (same seeking markers as `[attack_light]` /
-`[attack_heavy]`). Prefix = the weapon's `model` id.
+`[attack_heavy]`). Prefix = the weapon's `model` id. The spear and dual guards are
+done (`block_spear`, `block_dual`); their idle/light/heavy still borrow the sword's.
 
 | Files | Mixamo pack / search | For |
 | --- | --- | --- |
-| `spear_idle`, `spear_light`, `spear_heavy`, `spear_block` | "Standing Melee" set ("Standing Melee Attack Horizontal", "... Downward"), a two-handed "Block" with the shaft held level | Spear, Halberd, Longstaff |
-| `dual_idle`, `dual_light`, `dual_heavy`, `dual_block` | "Standing Melee Combo Attack", a crossed-arms "Block" | Dual Axes, Dual Talons, Dual Shortstaffs |
+| `spear_idle`, `spear_light`, `spear_heavy` | "Standing Melee" set ("Standing Melee Attack Horizontal", "... Downward") | Spear, Halberd, Longstaff |
+| `dual_idle`, `dual_light`, `dual_heavy` | "Standing Melee Combo Attack" | Dual Axes, Dual Talons, Dual Shortstaffs |
 | `greataxe_idle`, `greataxe_light`, `greataxe_heavy`, `greataxe_block` | "Great Sword" pack ("Great Sword Idle", "Great Sword Slash", "Great Sword High Spin Attack", "Great Sword Blocking") | Greataxe, War Hammer, Halberd heavies |
 | `bow_idle`, `bow_draw`, `bow_release`, `bow_aim_walk` | "Pro Longbow" pack ("Standing Draw Arrow", "Standing Aim Recoil", "Standing Aim Walk Forward") | Longbow, Crossbow (draw = the windup, release = the shot) |
 | `staff_idle`, `staff_cast`, `staff_cast_heavy`, `staff_channel` | "Pro Magic" pack ("Standing 1H Magic Attack 01", "Standing 2H Magic Attack 01", "Standing 2H Cast Spell 01") | Great Staff, Gauntlet, Firebolts' wraps, Mage beams |
 
-Strafes and back walks/runs for the non-sword sets aren't needed at first: the legs'
+Strafes and back walks/runs for these sets aren't needed at first: the legs'
 guard-move clips already play under any upper-body clip (the overlay), so only the
 arms change per weapon.

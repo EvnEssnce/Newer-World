@@ -102,7 +102,9 @@ game/
   combat/forced_motion.gd    A push/launch in progress (players: in PlayerState; enemies);
                              pushed_into_wall (Tempest Wings). Unit tested.
   combat/heavy_counter.gd    Counts heavies once each (War Hammer Earthshaker). Unit tested.
-  combat/hit_feedback.gd     Floating combat text over whoever was hit (client).
+  combat/hit_feedback.gd     Floating combat text over whoever was hit (client); combat_text_layout.gd
+                             (CombatTextLayout: a free slot per new label, pure, unit tested;
+                             combat.cfg [combat_text]).
   combat/aim_ray.gd          AimRay: the crosshair's line from position, aim yaw/pitch and
                              camera.cfg (shoulder offset); `cast` finds the aim point. Pure math,
                              unit tested. `World.aim_point(player)` (server, during the physics step).
@@ -621,9 +623,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   removed), and late events rewind it to the event and re-fly the difference. Nothing
   about projectiles touches the thrower's predicted sim beyond the attack timeline, so they
   cause no corrections. **Server-steered** kinds (`bounces`: Ricochet, `homing_turn`:
-  Seeker Spark) send `_receive_redirect(id, age, position, velocity)` (event type
+  Seeker Spark) send `_receive_redirect(id, age, position, velocity, bounce)` (event type
   `EVENT_REDIRECT` 5) when the server changes their course (each bounce; homing every
-  `HOMING_SYNC_ANGLE` of turn); clients rewind their copy to it like a TURN.
+  `HOMING_SYNC_ANGLE` of turn); clients rewind their copy to it like a TURN, and draw
+  it gliding onto the new path (`CorrectionSmoothing`, `ProjectileSystem.smooth_redirect`,
+  network.cfg `[client] redirect_smoothing`); bounces and jumps over
+  `redirect_snap_distance` snap.
   **Embedded knives** (session 41): light/heavy knives (`embeds="embedded_knife"`) that
   damage a target stay in it (`EmbeddedKnives`, server; the `embedded_knife` status shows
   the count; at most 8 per thrower, 10 s; missed knives just drop). Recall
@@ -1286,7 +1291,11 @@ charges are cross-class).
   `metadata/radius`/`blend`/`ground`, height = the ground's own at the centre unless
   `metadata/fixed_height`), `Waters` markers (ponds, see "Water"), plus `Roads`
   (colour only). One flat-shaded mesh and one
-  `ConcavePolygonShape3D` from the same triangles; invisible walls on the edge.
+  `ConcavePolygonShape3D` from the same triangles; invisible walls on the edge (top at
+  least 6 m over the highest edge ground, `TerrainShape.edge_height_range`).
+  **Gather nodes collide** (session 78): ore and wood are hex prisms on layer 1
+  (`gathering.cfg` `collider_radius`/`collider_height`; 0 = none: fiber), built by
+  `GatheringSystem` on every machine before the navmesh bakes, depleted or not.
   **Same on every machine:** no trig in heights, every vertex height a multiple of 1/64
   m, decor seeded with positions/sizes only (hex prism colliders, no rotation), the
   palisade's corners rounded to 1/4096: prediction depends on identical collision.
@@ -1312,7 +1321,8 @@ charges are cross-class).
   > 0 is drawn as a timber-frame house on its collider box (walls exactly on the box's
   sides, trim a few cm proud, door and step on −Z, ridge along X); `wall_color` /
   `roof_color` from the scene; shutter colour and chimney from `style_seed()` (its
-  position). `BuildingMeshes.wall_layout` picks door/window/brace per ~2 m bay.
+  position). `BuildingMeshes.wall_layout` picks door/window/brace per ~2 m bay. The
+  front step has an invisible ramp collider (`BuildingMeshes.step_ramp`, 1/64 m).
 - **Props** (session 75, `MapProp` + `PropMeshes`): every smaller prop under `Props`
   is a `MapProp`: `kind` (brazier, standing_stone, ruin_wall, ruin_pillar, crate,
   barrel, fence, stall) and `size`, the box it collides as (origin at its base, front
@@ -1321,7 +1331,7 @@ charges are cross-class).
   A brazier adds its fire (unshaded vertex colours, a flicker in `_process`) and an
   OmniLight. Give small ones `metadata/clearance` ~1.5 (decor keep-out).
 - **Palisade** (session 74): wall segments (box colliders between corners rounded to
-  1/4096) are left out where `in_gate`; each run of left-out segments
+  1/4096, `WALL_COLLIDER_HEIGHT` 6 m tall over the ~3.2 m stakes: never vaulted over) are left out where `in_gate`; each run of left-out segments
   (`Palisade.openings`) gets a gatehouse with **colliders** for its two posts and two
   leaves (open 90° into the town; `gate_colliders`, built in `gate_frame`, square by
   construction, from the rounded corners with + − × ÷ and sqrt only, so every machine

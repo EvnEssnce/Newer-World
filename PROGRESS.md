@@ -93,17 +93,17 @@ list with each fix is §4 "Playtest feedback to build (session 77)". Order, one 
 each, a hand check after each. **First, a short hand check of player model round 3**
 (merged after the playtest: §4 "Still open"), since it may already fix Lunge and Shield
 Charge.
-1. **Collision:** gather node colliders (pines, ore), the house steps' ramps, the
+1. **Built (session 78), needs its hand check (§4):** **Collision:** gather node colliders (pines, ore), the house steps' ramps, the
    palisade's 6 m colliders, the map edge walls' height.
 2. **Camera:** the drop under the map from under water; stop at the water surface.
-3. **Small fixes:** FPS on the HUD, Tripwire's leftover arm, lily pads, grass, F3 Vortex
+3. **Built (session 78), needs its hand check (§4):** **Small fixes:** FPS on the HUD, Tripwire's leftover arm, lily pads, grass, F3 Vortex
    at 7 m, spare-charge pips, bigger gathering icons.
-4. **Combat text** (no overlaps, 20% smaller) and **Seeker Spark** smoothing.
+4. **Built (session 78), needs its hand check (§4):** **Combat text** (no overlaps, 20% smaller) and **Seeker Spark** smoothing.
 5. **Attacks on the move:** spinning clips whole-body, hips following the light,
    Shield Charge's running legs (if round 3 didn't fix it), the guard diagonals' blend.
 6. **Second Wind double jump** (Ranger Wings).
 7. **Vault as a real launch** (needs 1's palisade colliders).
-Then the Mixamo downloads (thrust for Lunge, vault, kneel, gathering clips; the
+Then the Mixamo downloads (`design/animations.md`: shield bash, spin, vault, kneel, gathering clips; the
 developer approves each), gathering animations, and back to item 5.2 / 6 below. The
 "Later" part of that list waits.
 
@@ -317,6 +317,23 @@ Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spar
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
 
+**Session 78 (feedback items 1, 3, 4; built by three agents, not yet hand checked):**
+- **Collision:** walk around and gather from every side of ore and wood nodes (the ore
+  prism is round-ish, the rock isn't); arrows now stop at them; Husks/Thornlings path
+  around them; walk up a house's front step (feet sink a little at its front edge);
+  jump or roll at the palisade (an invisible 6 m wall above the 3.2 m stakes).
+- **Small fixes:** FPS beside ping; Tripwire plays the heavy swing with no extra arm;
+  lily pads 75% size at Mirror Lake; grass ~12% darker (sunlit meadows); F3 with
+  Maelstrom on a Greataxe: Vortex's circle 7 m; Second Step: two lit pips on the Wing
+  slot, one after the first Ashstep, none, then both back (and the pips not crowding
+  long names); bigger node icons on both maps, fiber a tuft of blades.
+- **Combat text:** Frenzy/Perforate/bleeds on a Husk and the dummy: numbers never stack
+  (wide "Guard broken! -123" lines may touch sideways: `[combat_text] slot_spacing_x`);
+  size 0.004 at range (`pixel_size`).
+- **Seeker Spark:** at moving targets, yours and another player's: a smooth curve that
+  lands on the target (`network.cfg [client] redirect_smoothing` if floaty); Ricochet
+  still bounces sharply. Never exercised by the bots (`redirects=0`).
+
 Still open:
 - **Player model round 3** (nine Mixamo clips, 2026-12-02, merged into this branch in
   session 77 after the playtest; markers in `data/animations.cfg`): standing and
@@ -348,10 +365,10 @@ Each with what the developer said and the fix agreed on the call.
   in Mirror Lake) it sometimes drops below the terrain, at random. Find out why (the
   camera's `SpringArm3D` against the lake bed's trimesh?) and fix. Also stop the camera
   at the water surface; no underwater look for now.
-- **Gather nodes have no collision:** you walk through Windbent Pines. Give the pines and
+- **Built (session 78).** **Gather nodes have no collision:** you walk through Windbent Pines. Give the pines and
   Rustvein Deposits hex-prism colliders like the decor's (enemies' navmesh too);
   Thistlebrush stays walk-through.
-- **Tripwire's extra arm:** placing it shows the capsule-era crouch, a code-built arm
+- **Built (session 78).** **Tripwire's extra arm:** placing it shows the capsule-era crouch, a code-built arm
   (`Player._reach_arm`, `_show_crouch`) and a squash. Remove it (the ability plays the
   normal swing until a kneel clip exists); check for other leftover code poses.
 
@@ -374,14 +391,14 @@ Each with what the developer said and the fix agreed on the call.
   about 3.6 m (two 1.8 m characters), the same 5 m forward/back; i-frames on its first
   part; the spear planted near vertical (a clip or a code pose). Never over the town
   palisade: give the palisade 6 m invisible colliders (stakes drawn as now; they're
-  3.2 m) and check the map edge walls' height. Other walls about that high can be cleared.
+  3.2 m) and check the map edge walls' height (both built in session 78). Other walls about that high can be cleared.
 - **Second Wind (Ranger Wings capstone) becomes a double jump:** as high as the first,
   free, once per time in the air (an air-jump count in `PlayerState`, reset on landing,
   like `air_dodges`), a wing flap. Today it only skips the roll's 0.3 s cooldown once.
 - **Renewal Pulse doesn't heal you from outside it:** done in session 77
   (`data/zones.cfg` `owner_heal` 0).
 
-**UI**
+**UI** (all built in session 78)
 - FPS on the HUD debug line, next to ping (`World._update_hud`).
 - Floating combat text: numbers over one target mustn't overlap (nudge a new one into a
   free spot, `hit_feedback.gd`), and all of it about 20% smaller.
@@ -393,7 +410,7 @@ Each with what the developer said and the fix agreed on the call.
 - Seeker Spark's flight isn't smooth: ease the client copy onto each server redirect
   over a few frames instead of snapping.
 
-**Art tuning**
+**Art tuning** (all built in session 78)
 - Lily pads about 75% of their size (reeds stay).
 - Grass 10–15% darker (`TerrainShape`; roads, sand and snow unchanged; the map follows).
 - House front steps: you walk through them. A thin ramp collider (a box would stop you:
@@ -736,6 +753,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 76 | 2026-12-10 | Three parallel agents (worktrees), merged on `claude/hopeful-goldberg-ipyzo6`. **Water** (5.2): `Terrain/Waters` markers carve pond beds in `TerrainShape` (levelled to the lowest ground around, 0.5 m bank to a wobbling shoreline, wadeable bed ≤ 1.2 m; still 1/64 m heights), bed/sand/damp-bank colours, decor kept out; `MapWater` + `WaterMeshes` + `water.gdshader` (visual only: depth-tinted faceted surface, three crossing ripples, sky reflection, reeds, cattails, lily pads, shader prewarm); Ashvale: Mirror Lake (−32, −16) and ponds east, north-east, south-west. **Minimap** (5.2.3): bottom-right round minimap turning with the camera, full map on M (overlay, legend, camps with GS, view cone and radius ring) over one orthographic render (`MapImage`), `MinimapMath` (pure), `data/minimap.cfg`, `--map-panel`; interest 80/100 measured (Ashvale 6 bots: 1201 vs 1125 bytes), not changed. **Attacking on the move** (6, no new clips): swings over walking/running legs via the upper-body overlay (chest anchored to the whole-body facing, crossfades, hysteresis `[attack_moving]`; dashes stay whole-body), an airborne leap pose (`[air]`), `design/animations.md` (the Mixamo download list). After merging: the water shader draws map blue under the minimap's orthographic camera (ponds were black holes on the map). Linux with PowerShell 7: 1028 tests (35 new); smoke default passes, 0 corrections; `-Party` passes everything but the known `party_members=0` quit timing (3 runs; base commit too); Ashvale bot with the full map open: 0 corrections, no errors. Needs the three hand checks in §4 |
 | 77 | 2026-12-10 | Developer's hand playtest of sessions 71–76 and the older open list, by voice, on `claude/hopeful-goldberg-ipyzo6`. Nearly everything passed (§4 lists it); still open: enemies through the gates, Kindle Life, guard moves. Feedback written into §4 "Playtest feedback to build": camera under the map from under water, gather nodes without collision, Tripwire's leftover arm, the heavy's spine twist on the move, Shield Charge/Lunge/guard diagonals, Vault as a real 3.6 m launch (palisade colliders to 6 m), Second Wind as a double jump, FPS, combat text overlap/size, charge pips, icons, lily pads, grass, steps. Changed: Renewal Pulse no longer heals its caster from outside (`zones.cfg` `owner_heal` 0). Temporary test tunings (Seer/Husk leash, Halberd stagger, `full_points`) were reverted. No code changed, no tests run |
 | 77 (merge) | 2026-12-10 | Found unmerged and local-only: player model round 3 (`claude/mixamo-character-0d8df1`, 72 cont. 3); pushed, then merged into `claude/hopeful-goldberg-ipyzo6` (conflicts with session 76's attacking on the move). `PlayerAnimation.pick` takes both: the attack's move (light, heavy or an ability's `[move_<id>]`) plays whole-body standing and on the upper body moving or in the air (anchored, hysteresis as before); round 3's jump clips are the legs in the air (session 76's `air` leap pose, `SOURCES` and `[air]` removed; `land_blend` moved to `[jump]`); weapon guards held still on the upper body too (`upper_time` >= 0 shows that time, -1 loops; `upper_seek` = anchored swing). 1039 tests (merged attack-on-the-move/jump tests, 1 new: an ability's move on the move); smoke default passes, `-Party` passes on the second run (the first failed only the known `party_members=0` quit timing), 0 corrections. Needs round 3's hand check (§4) |
+| 78 | 2026-12-10 | Feedback items 1, 3 and 4 by three parallel agents (worktrees; they started from `05a3b9e` and were rebased onto this branch), fast-forwarded onto `claude/hopeful-goldberg-ipyzo6`. **Collision:** ore and wood nodes are hex prisms on layer 1 on every machine, before the navmesh bakes (`gathering.cfg` `collider_radius`/`collider_height`; `GatherNodeParams.validate` keeps room to stand within range); house steps get a 1/64 m-rounded ramp (`BuildingMeshes.step_ramp`); palisade colliders 6 m (`Palisade.WALL_COLLIDER_HEIGHT`); edge walls reach 6 m over the highest edge ground (`TerrainShape.edge_height_range`). **Small fixes:** FPS on the HUD; Tripwire's crouch, squash and code arm removed (plays the heavy); lily pads 75%; grass × `GRASS_SHADE` 0.76 (linear); F3 uses the server's range rule (`Player.with_range_upgrade`); Wing slot charge pips (`PlayerState.wing_charges`); node icons 13/14 px, fiber a tuft. **Combat text:** `CombatTextLayout` (pure) places a new label in the first free of 7 slots over its target, `pixel_size` 0.004 (`combat.cfg [combat_text]`). **Seeker Spark:** `_receive_redirect` has a 5th `bounce` argument; client copies draw with a `CorrectionSmoothing` offset onto each redirect (bounces and jumps over `redirect_snap_distance` snap; `network.cfg [client] redirect_smoothing`). 1057 tests (18 new); smoke default passes, 0 corrections; `-Party` passes, 1 correction on one client (the known occasional one). One agent saw two smoke runs fail loot/gear ("nothing picked up") once each, reruns passing; not seen on the merge. Needs the hand checks in §4 |
 
 ---
 
