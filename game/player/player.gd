@@ -288,6 +288,10 @@ const MARKER_RADIUS := 0.75
 ## _show_* functions still set are overwritten by the grips (_hold_weapons)
 ## until per-weapon clips replace them.
 var _character: CharacterModel
+## The last drawn frame's attack played over walking legs (PlayerAnimation.pick).
+var _attack_on_move := false
+## When the drawn body left the ground (ms, Time.get_ticks_msec; -1 on the ground).
+var _air_since := -1
 var _joint_material: StandardMaterial3D
 var _right_hand: Node3D
 var _left_hand: Node3D
@@ -903,7 +907,7 @@ func set_axe_thrown(thrown: bool) -> void:
 	_axe_thrown = thrown
 
 
-## Applies facing, the body's animation (PlayerAnimation: idle/walk/run, roll,
+## Applies facing, the body's animation (PlayerAnimation: idle/walk/run, jump, roll,
 ## attack, block, stagger, death), weapon model and swing, hitbox and color.
 ## Client only. view supplies the discrete state (attack type, ability, weapon,
 ## dead, staggered, i-frames, parry); yaw, dodge_progress and attack_tick may
@@ -1015,11 +1019,16 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	if staggered and not _drawn_staggered:
 		_stagger_since = now
 	_drawn_staggered = staggered
+	if view.on_floor:
+		_air_since = -1
+	elif _air_since < 0:
+		_air_since = now
 	var timing := PlayerAnimation.tuned()
 	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
-			timing)
-	_character.show_pick(pick, pick.blend_from(_character.clip, timing))
+			timing, _attack_on_move, (now - _air_since) / 1000.0 if _air_since >= 0 else -1.0)
+	_attack_on_move = pick.attack_on_move
+	_character.show_pick(pick, pick.blend_from(_character.clip, timing), timing.upper_blend)
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
 	_right_hand.visible = not view.dead

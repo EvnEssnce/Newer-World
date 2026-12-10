@@ -77,7 +77,8 @@ game/
                      `_build_hammer_model`/`_show_hammer`).
   player/character_model.gd  CharacterModel: the rigged body (client; see "Player model").
   player/player_animation.gd PlayerAnimation: which clip and where in it, from the drawn
-                             state (data/animations.cfg). Pure, unit tested.
+                             state (data/animations.cfg): legs vs upper-body overlay,
+                             the leap pose. Pure, unit tested.
   player/player_movement.gd  Shared deterministic sim step: PlayerState + physics.
   player/player_state.gd     Stamina, dodge, attacks, abilities, cooldowns, weapon swap,
                              stagger, death, facing, Wing abilities, Ember, Rebirth.
@@ -252,9 +253,11 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      world (which map the server runs),
                      saving (periodic and after-change save delays), progression
                      (character/mastery level caps and XP curves, tree points per level),
-                     animations (locomotion speeds, clip markers) (.cfg).
+                     animations (locomotion speeds, clip markers, attacking on the
+                     move, the airborne pose) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
+                     animations.md: the Mixamo clips to download next (build order 6).
 assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_bot/y_bot.fbx
                      (Mixamo's Y Bot, a placeholder: names, art and UI must be original),
                      animations/mixamo/<clip>.fbx (idle, walk, run, roll, attack_light,
@@ -617,23 +620,38 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the Y Bot, swaps its AnimationPlayer's libraries for one shared library built once
   from the clip FBXs (`CharacterModel.library()`: each file's `mixamo_com` take; the
   one-shot clips' hips pinned horizontally, `_pin_hips`, since Mixamo's attacks step
-  2.6 m and its death falls 1.2 m back) and runs it in manual callback mode.
+  2.6 m and its death falls 1.2 m back) and runs it in manual callback mode. A clip
+  may be another file's under its own name (`PlayerAnimation.SOURCES`: `air` is the
+  run), so switching to it crossfades.
 - **Which clip:** `Player._animate_body` → `PlayerAnimation.pick` from the drawn state
   (predicted for the local player, interpolated for others; ground speed from velocity
   or the two snapshots), in this order: death (seeked; a Rebirth plays it backwards as
   the body rises; it ends before the clip's stutter step, and blends out over
   `[roll] blend_out`, `PlayerAnimation.blend_from`) > stagger or forced movement >
-  light/heavy attack (abilities and Wings use the heavy) > block standing still >
-  idle/walk/run by speed (play rate = speed / the clip's own foot speed). **Attacks are
-  seeked:** windup → clip 0..`hit_start`, the hit windows (or the projectile/zone tick)
+  light/heavy attack (abilities and Wings use the heavy) > airborne > block standing
+  still > idle/walk/run by speed (play rate = speed / the clip's own foot speed).
+  **Attacks are seeked:** windup → clip 0..`hit_start`, the hit windows (or the projectile/zone tick)
   → `hit_start..hit_end`, recovery → the rest (`PlayerAnimation.attack_time`), so
   retuning an attack keeps the swing on its hit window. **Upper-body overlay**
   (`PlayerAnimation.upper`): blocking while walking or running plays the walk/run on the
   legs and the block clip's rotations on `mixamorig_Spine1` and every bone under it
   (`CharacterModel._show_upper`, after the AnimationPlayer's advance; eased in and out
-  over the blend). Attacking while moving can use the same overlay later. **Guard
-  moves:** while blocking, the body faces the aim, so the legs play the walk/run (or a
-  backward/sideways clip) by the drawn velocity relative to the facing
+  over the blend; a new overlay clip crossfades from the one showing). **Attacking on
+  the move** (`PlayerAnimation.swings_on_the_move`, `[attack_moving]`): from
+  `move_from` m/s (back to the whole body below `move_below`: hysteresis, the last
+  pick's `attack_on_move` goes back in via `Player._attack_on_move`) the legs walk/run
+  the guard-move way (the body faces the aim while attacking) and the swing is the
+  overlay, seeked by the same rule (`upper_seek`/`upper_time`), eased over
+  `upper_blend`. A seeked overlay is **anchored**: Spine1 turns so the chest faces as
+  in the whole-body clip whatever the legs' hips do (`CharacterModel._upper_pose`;
+  Mixamo's swings turn the hips and the chest back). Abilities that move their user
+  (`AbilityParams.moves_user`: dashes, leaps, teleports) always swing the whole body.
+  Standing still stays whole-body. **Airborne** (`PlayerState.on_floor` false for
+  `[air] after` s, `Player._air_since`; not rolling/staggered): no jump clip, so the
+  `air` clip (the run's stride, `start..end` over `play_time`, then held) on the whole
+  body, or as the legs under a swing or guard; landing blends over `land_blend`.
+  **Guard moves:** while blocking, the body faces the aim, so the legs play the walk/run
+  (or a backward/sideways clip) by the drawn velocity relative to the facing
   (`PlayerAnimation.facing_velocity`, `guard_direction`; `[guard_moves]` in
   animations.cfg: diagonals keep forward/back, each clip's measured foot speed). Not
   without block: the body turns toward where it moves, and a strafe would flash while

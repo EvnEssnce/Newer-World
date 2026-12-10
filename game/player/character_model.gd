@@ -19,8 +19,8 @@ const LEFT_HAND := "mixamorig_LeftHand"
 const UPPER_SPINE := "mixamorig_Spine2"
 const HIPS := "mixamorig_Hips"
 ## The upper body (this bone and everything under it: chest, head, arms) can
-## play another clip over the legs' one (PlayerAnimation.upper: blocking while
-## walking).
+## play another clip over the legs' one (PlayerAnimation.upper: blocking or
+## attacking while walking).
 const UPPER_ROOT := "mixamorig_Spine1"
 
 static var _library: AnimationLibrary
@@ -35,14 +35,26 @@ var clip := ""
 var _last_usec := 0
 var _right_hand := -1
 var _left_hand := -1
-## The upper-body clip: its name, seconds into it, and how much of it shows
-## (0..1, eased in and out over the blend time).
+## The upper-body clip: its name, seconds into it, whether it's seeked (a
+## swing: its chest keeps the clip's own turn) and how much of it shows (0..1,
+## eased in and out over the blend time).
 var _upper_clip := ""
 var _upper_time := 0.0
+var _upper_seek := false
 var _upper_weight := 0.0
+## The upper-body clip being crossfaded out of (another clip replaced it while
+## it showed): name, time (frozen), seeked, and the crossfade's progress (1 = done).
+var _from_clip := ""
+var _from_time := 0.0
+var _from_seek := false
+var _switch := 1.0
 ## [bone index, rotation track index] of each upper-body bone, per clip.
 var _upper_tracks: Dictionary[String, Array] = {}
 var _upper_bones: PackedInt32Array
+## The upper body's root bone and its ancestors (the hips first).
+var _upper_root := -1
+var _upper_root_parents: PackedInt32Array
+var _parent_tracks: Dictionary[String, PackedInt32Array] = {}
 
 
 ## Loads the model and builds the clip library (once; a client does it as its
@@ -59,9 +71,10 @@ static func library() -> AnimationLibrary:
 	if _library == null:
 		_library = AnimationLibrary.new()
 		for clip in PlayerAnimation.CLIPS:
-			var root := (load(CLIP_DIR + clip + ".fbx") as PackedScene).instantiate()
-			var source := root.find_child("AnimationPlayer") as AnimationPlayer
-			var anim := source.get_animation(MIXAMO_TAKE).duplicate() as Animation
+			var source: String = PlayerAnimation.SOURCES.get(clip, clip)
+			var root := (load(CLIP_DIR + source + ".fbx") as PackedScene).instantiate()
+			var player := root.find_child("AnimationPlayer") as AnimationPlayer
+			var anim := player.get_animation(MIXAMO_TAKE).duplicate() as Animation
 			var looped := clip in PlayerAnimation.LOOPED
 			anim.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 			if not looped:
@@ -104,13 +117,17 @@ func _ready() -> void:
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_right_hand = skeleton.find_bone(RIGHT_HAND)
 	_left_hand = skeleton.find_bone(LEFT_HAND)
-	var upper_root := skeleton.find_bone(UPPER_ROOT)
+	_upper_root = skeleton.find_bone(UPPER_ROOT)
 	for bone in skeleton.get_bone_count():
 		var at := bone
-		while at >= 0 and at != upper_root:
+		while at >= 0 and at != _upper_root:
 			at = skeleton.get_bone_parent(at)
-		if at == upper_root:
+		if at == _upper_root:
 			_upper_bones.append(bone)
+	var parent := skeleton.get_bone_parent(_upper_root)
+	while parent >= 0:
+		_upper_root_parents.insert(0, parent)
+		parent = skeleton.get_bone_parent(parent)
 	_player.play(PlayerAnimation.IDLE)
 	_player.seek(0.0, true)
 	clip = PlayerAnimation.IDLE
@@ -123,10 +140,11 @@ func set_materials(body: Material, joints: Material) -> void:
 		mesh.material_override = joints if mesh.name.contains("Joints") else body
 
 
-## Shows one frame of `pick`, crossfading `blend` seconds into a new clip.
+## Shows one frame of `pick`, crossfading `blend` seconds into a new clip, and
+## easing an upper-body swing (pick.upper_seek) in or out over `upper_blend`.
 ## Nothing before the model is in the tree (ZoneSystem's prewarm draws an Ember
 ## Double before adding it).
-func show_pick(pick: PlayerAnimation, blend: float) -> void:
+func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void:
 	if _player == null:
 		return
 	var now := Time.get_ticks_usec()
@@ -143,26 +161,85 @@ func show_pick(pick: PlayerAnimation, blend: float) -> void:
 	else:
 		_player.speed_scale = pick.speed
 	_player.advance(delta)
-	_show_upper(pick.upper, delta, blend)
+	var swing := pick.upper_seek or (pick.upper == "" and _upper_seek)
+	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
 
 
-## Lays `upper` (looped, from where it was) over the upper body's bones, eased in
-## and out over `blend` s ("" = none: eases out).
-func _show_upper(upper: String, delta: float, blend: float) -> void:
-	_upper_weight = move_toward(_upper_weight, 1.0 if upper != "" else 0.0,
-			delta / maxf(blend, 0.001))
+## Lays pick.upper over the upper body's bones (looped from where it was, or
+## at pick.upper_time when seeked), eased in and out over `blend` s ("" =
+## none: eases out); a new clip crossfades from the one showing.
+func _show_upper(pick: PlayerAnimation, delta: float, blend: float) -> void:
+	var step := delta / maxf(blend, 0.001)
+	var upper := pick.upper
+	var showing := _upper_weight > 0.0 and _upper_clip != ""
+	_upper_weight = move_toward(_upper_weight, 1.0 if upper != "" else 0.0, step)
+	_switch = move_toward(_switch, 1.0, step)
 	if upper != "":
-		_upper_time = _upper_time + delta if upper == _upper_clip else 0.0
-		_upper_clip = upper
+		if upper != _upper_clip or pick.upper_seek != _upper_seek:
+			if showing:
+				_from_clip = _upper_clip
+				_from_time = _upper_time
+				_from_seek = _upper_seek
+				_switch = 0.0
+			else:
+				_switch = 1.0
+			_upper_clip = upper
+			_upper_seek = pick.upper_seek
+			_upper_time = 0.0
+		elif not pick.upper_seek:
+			_upper_time += delta
+		if pick.upper_seek:
+			_upper_time = pick.upper_time
 	if _upper_weight <= 0.0 or _upper_clip == "":
 		return
-	var anim := library().get_animation(_upper_clip)
-	var time := fposmod(_upper_time, anim.length) if anim.length > 0.0 else 0.0
-	for pair: Array in _tracks_of(_upper_clip, anim):
-		var bone: int = pair[0]
-		var pose := anim.rotation_track_interpolate(pair[1], time)
+	var poses := _upper_pose(_upper_clip, _upper_time, _upper_seek)
+	if _switch < 1.0:
+		var from := _upper_pose(_from_clip, _from_time, _from_seek)
+		for bone: int in poses:
+			if from.has(bone):
+				poses[bone] = (from[bone] as Quaternion).slerp(poses[bone], _switch)
+	for bone: int in poses:
 		skeleton.set_bone_pose_rotation(bone,
-				skeleton.get_bone_pose_rotation(bone).slerp(pose, _upper_weight))
+				skeleton.get_bone_pose_rotation(bone).slerp(poses[bone], _upper_weight))
+
+
+## Each upper-body bone's local rotation in `clip_name` at `time` s (looped
+## unless `anchored`). Anchored (a swing): the upper body's root turns so the
+## chest faces the way it does in the whole-body clip, whatever the legs' hips
+## are doing (Mixamo's swings turn the hips and the chest back against them).
+func _upper_pose(clip_name: String, time: float, anchored: bool) -> Dictionary:
+	var anim := library().get_animation(clip_name)
+	if anchored:
+		time = clampf(time, 0.0, anim.length)
+	elif anim.length > 0.0:
+		time = fposmod(time, anim.length)
+	var poses := {}
+	for pair: Array in _tracks_of(clip_name, anim):
+		poses[pair[0]] = anim.rotation_track_interpolate(pair[1], time)
+	if anchored and poses.has(_upper_root):
+		var base := Quaternion.IDENTITY
+		var in_clip := Quaternion.IDENTITY
+		var parent_tracks := _parent_tracks_of(clip_name, anim)
+		for i in _upper_root_parents.size():
+			var bone := _upper_root_parents[i]
+			base *= skeleton.get_bone_pose_rotation(bone)
+			var track := parent_tracks[i]
+			in_clip *= (anim.rotation_track_interpolate(track, time) if track >= 0
+					else skeleton.get_bone_rest(bone).basis.get_rotation_quaternion())
+		poses[_upper_root] = (base.inverse() * in_clip * poses[_upper_root]).normalized()
+	return poses
+
+
+## The rotation track (-1: none) of each of the upper body's root's ancestors
+## in a clip.
+func _parent_tracks_of(clip_name: String, anim: Animation) -> PackedInt32Array:
+	if not _parent_tracks.has(clip_name):
+		var tracks := PackedInt32Array()
+		for bone in _upper_root_parents:
+			tracks.append(anim.find_track(NodePath("Skeleton3D:" + skeleton.get_bone_name(bone)),
+					Animation.TYPE_ROTATION_3D))
+		_parent_tracks[clip_name] = tracks
+	return _parent_tracks[clip_name]
 
 
 func _tracks_of(clip_name: String, anim: Animation) -> Array:

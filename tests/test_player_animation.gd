@@ -21,6 +21,11 @@ func before_each() -> void:
 	timing.stagger_speed = 1.0
 	timing.forward_within = 50.0
 	timing.back_beyond = 130.0
+	timing.attack_move_from = 0.8
+	timing.attack_move_below = 0.5
+	timing.air_after = 0.1
+	timing.air_span = Vector2(0.2, 0.4)
+	timing.air_play = 0.5
 	for clip in [PlayerAnimation.WALK_BACK, PlayerAnimation.WALK_LEFT, PlayerAnimation.WALK_RIGHT]:
 		timing.guard_speeds[clip] = 1.0
 	for clip in [PlayerAnimation.RUN_BACK, PlayerAnimation.RUN_LEFT, PlayerAnimation.RUN_RIGHT]:
@@ -90,7 +95,7 @@ func test_block_while_moving_walks_under_the_guard() -> void:
 func test_no_overlay_without_block() -> void:
 	assert_eq(_pick(null, -1.0, -1.0, 6.0).upper, "")
 	view.blocking = true
-	assert_eq(_pick(swing, 3.0, -1.0, 6.0).upper, "", "attacking drops it")
+	assert_true(_pick(swing, 3.0, -1.0, 6.0).upper != PlayerAnimation.BLOCK, "attacking drops it")
 	assert_eq(_pick(null, -1.0, 0.5, 6.0).upper, "", "rolling drops it")
 
 
@@ -208,7 +213,7 @@ func test_every_clip_is_listed_once() -> void:
 func test_every_clip_and_the_model_are_in_the_project() -> void:
 	assert_true(ResourceLoader.exists(CharacterModel.MODEL_PATH), CharacterModel.MODEL_PATH)
 	for clip in PlayerAnimation.CLIPS:
-		var path := CharacterModel.CLIP_DIR + clip + ".fbx"
+		var path: String = CharacterModel.CLIP_DIR + PlayerAnimation.SOURCES.get(clip, clip) + ".fbx"
 		assert_true(ResourceLoader.exists(path), path)
 
 
@@ -278,3 +283,126 @@ func test_facing_velocity_turns_world_velocity_into_the_facing() -> void:
 	var right := PlayerAnimation.facing_velocity(Vector2(0.0, -1.0), PI / 2.0)
 	assert_almost(right.x, 1.0, 0.0001)
 	assert_almost(right.y, 0.0, 0.0001)
+
+
+## Attacking on `velocity` (x right, y ahead of the facing).
+func _attacking(velocity: Vector2, tick: float, before := false, air_time := -1.0,
+		attack: AttackParams = swing) -> PlayerAnimation:
+	return PlayerAnimation.pick(view, attack, tick, -1.0, velocity, 0.0, 0.0, 0.0, timing,
+			before, air_time)
+
+
+func test_attacking_standing_still_swings_the_whole_body() -> void:
+	view.attack_type = PlayerState.ATTACK_LIGHT
+	var a := _attacking(Vector2(0.0, 0.3), 12.0)
+	assert_eq(a.clip, PlayerAnimation.LIGHT)
+	assert_true(a.seek)
+	assert_almost(a.time, 0.5, 0.001)
+	assert_eq(a.upper, "", "no overlay")
+	assert_false(a.attack_on_move)
+
+
+func test_attacking_on_the_move_swings_over_walking_legs() -> void:
+	view.attack_type = PlayerState.ATTACK_LIGHT
+	var a := _attacking(Vector2(0.0, 1.2), 12.0)
+	assert_eq(a.clip, PlayerAnimation.WALK, "the legs walk")
+	assert_false(a.seek, "the legs' clip runs on")
+	assert_almost(a.speed, 0.8, 0.001, "at the ground speed")
+	assert_eq(a.upper, PlayerAnimation.LIGHT, "the arms swing")
+	assert_true(a.upper_seek)
+	assert_almost(a.upper_time, 0.5, 0.001, "seeked like the whole-body swing: mid hit window")
+	assert_true(a.attack_on_move)
+	assert_eq(_attacking(Vector2(0.0, 3.0), 12.0).clip, PlayerAnimation.RUN, "or run")
+
+
+func test_a_moving_heavy_keeps_the_seeking_rule() -> void:
+	view.attack_type = PlayerState.ATTACK_HEAVY
+	assert_almost(_attacking(Vector2(0.0, 1.0), 5.0).upper_time, 0.5, 0.001, "mid windup")
+	assert_almost(_attacking(Vector2(0.0, 1.0), 10.0).upper_time, 1.0, 0.001, "hit start")
+	assert_almost(_attacking(Vector2(0.0, 1.0), 14.0).upper_time, 1.2, 0.001, "hit end")
+	assert_almost(_attacking(Vector2(0.0, 1.0), 30.0).upper_time, 2.0, 0.001, "the end")
+	assert_eq(_attacking(Vector2(0.0, 1.0), 5.0).upper, PlayerAnimation.HEAVY)
+
+
+func test_moving_attacks_step_the_legs_the_way_they_go() -> void:
+	# The body faces the aim while attacking, like a guard.
+	view.attack_type = PlayerState.ATTACK_LIGHT
+	assert_eq(_attacking(Vector2(0.0, -1.0), 3.0).clip, PlayerAnimation.WALK_BACK)
+	assert_eq(_attacking(Vector2(-1.0, 0.0), 3.0).clip, PlayerAnimation.WALK_LEFT)
+	assert_eq(_attacking(Vector2(3.0, 0.0), 3.0).clip, PlayerAnimation.RUN_RIGHT)
+	assert_almost(_attacking(Vector2(0.0, -1.5), 3.0).speed, 1.5, 0.001, "its own foot speed")
+
+
+func test_the_switch_back_to_the_whole_body_has_hysteresis() -> void:
+	view.attack_type = PlayerState.ATTACK_LIGHT
+	var speed := Vector2(0.0, 0.6)  # between move_below and move_from
+	assert_eq(_attacking(speed, 3.0).clip, PlayerAnimation.LIGHT, "not yet on the legs")
+	assert_eq(_attacking(speed, 3.0, true).clip, PlayerAnimation.WALK, "stays on the legs")
+	assert_eq(_attacking(Vector2(0.0, 0.4), 3.0, true).clip, PlayerAnimation.LIGHT,
+			"back to the whole body below move_below")
+	assert_eq(_attacking(Vector2(0.0, 0.8), 3.0).clip, PlayerAnimation.WALK, "from move_from")
+
+
+func test_abilities_that_move_their_user_swing_the_whole_body() -> void:
+	view.attack_type = PlayerState.ATTACK_ABILITY
+	var dash := AbilityParams.new()
+	dash.windup_ticks = 10
+	dash.active_ticks = 4
+	dash.recovery_ticks = 16
+	dash.dash_speed = 8.0
+	var a := _attacking(Vector2(0.0, 8.0), 12.0, true, -1.0, dash)
+	assert_eq(a.clip, PlayerAnimation.HEAVY)
+	assert_eq(a.upper, "")
+	assert_false(a.attack_on_move)
+	dash.dash_speed = 0.0
+	dash.teleport_distance = 6.0
+	assert_eq(_attacking(Vector2(0.0, 2.0), 12.0, false, -1.0, dash).clip, PlayerAnimation.HEAVY,
+			"a teleport")
+	dash.teleport_distance = 0.0
+	assert_eq(_attacking(Vector2(0.0, 2.0), 12.0, false, -1.0, dash).upper, PlayerAnimation.HEAVY,
+			"an ability that stays put moves like any swing")
+
+
+func test_airborne_shows_the_leap_pose_after_a_moment() -> void:
+	assert_eq(_jumping(Vector2(0.0, 6.0), 0.05).clip, PlayerAnimation.RUN, "a bump: still running")
+	var a := _jumping(Vector2(0.0, 6.0), 0.1)
+	assert_eq(a.clip, PlayerAnimation.AIR)
+	assert_true(a.seek)
+	assert_almost(a.time, 0.2, 0.001, "starts at the span's start")
+	assert_almost(_jumping(Vector2.ZERO, 0.35).time, 0.3, 0.001, "halfway through play_time")
+	assert_almost(_jumping(Vector2.ZERO, 3.0).time, 0.4, 0.001, "then holds")
+	assert_eq(_jumping(Vector2.ZERO, -1.0).clip, PlayerAnimation.IDLE, "on the ground")
+
+
+func test_airborne_guard_and_swing_go_over_the_leap() -> void:
+	view.blocking = true
+	var guard := _jumping(Vector2.ZERO, 0.3)
+	assert_eq(guard.clip, PlayerAnimation.AIR)
+	assert_eq(guard.upper, PlayerAnimation.BLOCK)
+	view.blocking = false
+	view.attack_type = PlayerState.ATTACK_HEAVY
+	var swing_pick := _attacking(Vector2.ZERO, 10.0, false, 0.3)
+	assert_eq(swing_pick.clip, PlayerAnimation.AIR, "even without moving")
+	assert_eq(swing_pick.upper, PlayerAnimation.HEAVY)
+	assert_almost(swing_pick.upper_time, 1.0, 0.001)
+
+
+func test_a_roll_or_stagger_in_the_air_beats_the_leap() -> void:
+	assert_eq(PlayerAnimation.pick(view, null, -1.0, 0.5, Vector2.ZERO, 0.0, 0.0, 0.0, timing,
+			false, 1.0).clip, PlayerAnimation.ROLL)
+	view.stagger_ticks = 5
+	assert_eq(_jumping(Vector2.ZERO, 1.0).clip, PlayerAnimation.STAGGER)
+
+
+func test_landing_blends_out_of_the_leap() -> void:
+	timing.blend = 0.1
+	timing.land_blend = 0.25
+	assert_almost(_jumping(Vector2.ZERO, -1.0).blend_from(PlayerAnimation.AIR, timing), 0.25)
+	assert_almost(_jumping(Vector2.ZERO, 1.0).blend_from(PlayerAnimation.AIR, timing), 0.1,
+			0.0001, "still in the air")
+
+
+## Moving at `velocity` with nothing else going on, `air_time` s off the ground.
+func _jumping(velocity: Vector2, air_time: float) -> PlayerAnimation:
+	return PlayerAnimation.pick(view, null, -1.0, -1.0, velocity, 0.0, 0.0, 0.0, timing, false,
+			air_time)
