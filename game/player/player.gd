@@ -239,6 +239,13 @@ var _reconciled_seq := 0
 var _camera_pivot: Node3D
 var _camera_pivot_height := 0.0
 var _spring_arm: SpringArm3D
+var _camera: Camera3D
+## camera.cfg [clearance]: meters the camera stays over the ground and water.
+var _ground_clearance := 0.0
+var _water_clearance := 0.0
+## The map's Terrain (null on a map without one), found on the first frame.
+var _camera_terrain: Terrain
+var _camera_terrain_looked := false
 ## Glides the drawn model and camera after a correction (null until the camera exists).
 var _smoothing: CorrectionSmoothing
 ## Where the model is drawn relative to the body (the smoothing; zero for others).
@@ -403,6 +410,8 @@ func _process(delta: float) -> void:
 		if _smoothing:
 			_draw_offset = _smoothing.step(delta)
 			_camera_pivot.position = Vector3(0.0, _camera_pivot_height, 0.0) + _draw_offset
+		if _camera:
+			_place_camera()
 		_show(state, state.yaw, state.dodge_progress(params), state.attack_tick, velocity)
 
 
@@ -786,9 +795,39 @@ func _setup_camera() -> void:
 	_spring_arm.margin = 0.2
 	_spring_arm.rotation.x = deg_to_rad(Tuning.get_value("camera", "camera", "start_pitch"))
 	_camera_pivot.add_child(_spring_arm)
-	var camera := Camera3D.new()
-	_spring_arm.add_child(camera)
-	camera.make_current()
+	_camera = Camera3D.new()
+	_spring_arm.add_child(_camera)
+	_camera.make_current()
+	_ground_clearance = Tuning.get_value("camera", "clearance", "ground")
+	_water_clearance = Tuning.get_value("camera", "clearance", "water")
+
+
+## Every frame, after the pivot moved: the camera at the spring arm's length
+## (walls, houses, props: its cast on layer 1 at the last physics tick),
+## pulled in further to stay out of the terrain and water (CameraClamp).
+## The arm alone let the camera under the ground: its cast (the camera's
+## near-plane pyramid against the terrain's trimesh) left the camera touching
+## the ground, so the near plane cut through it, and now and then missed the
+## terrain entirely and went to full length under it (a probe on Mirror Lake's
+## shore: 8% of upward looks); and it only runs on physics ticks, so turning
+## the camera between ticks swung it at the old length. Drawing only.
+func _place_camera() -> void:
+	var length := _spring_arm.get_hit_length()
+	if not _camera_terrain_looked:
+		_camera_terrain_looked = true
+		var world := get_node_or_null("/root/Main/World")
+		var map: GameMap = world.get("map") if world else null
+		_camera_terrain = map.terrain if map else null
+	if is_instance_valid(_camera_terrain):
+		var shape := _camera_terrain.shape()
+		var offset := _camera_terrain.global_position.y
+		var ground := _ground_clearance
+		var water := _water_clearance
+		length = CameraClamp.arm_length(_spring_arm.global_position,
+				_spring_arm.global_basis.z.normalized(), length,
+				func(x: float, z: float) -> float:
+					return CameraClamp.floor_on(shape, offset, x, z, ground, water))
+	_camera.position = Vector3(0.0, 0.0, length)
 
 
 func _modal_ui_open() -> bool:
