@@ -24,6 +24,8 @@ const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"toggle_inventory": [KEY_I],
 	# Tradeskills panel (TradeskillSystem).
 	&"toggle_tradeskills": [KEY_P],
+	# The full map (MapPanel; the minimap is always on).
+	&"toggle_map": [KEY_M],
 	&"toggle_hitboxes": [KEY_F3],
 	# The keybinds list on the HUD (KeybindsPanel).
 	&"toggle_keybinds": [KEY_F1],

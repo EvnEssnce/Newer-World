@@ -1,0 +1,130 @@
+class_name MinimapMath
+extends RefCounted
+## The maths behind the minimap and the full map (M), kept apart from drawing
+## so it can be unit tested: world <-> map transforms, the map turning with the
+## camera, icons pinned to the rim, the square the map image covers, and camp
+## marks from the enemy spawn markers. Pure.
+##
+## World points are Vector2(x, z). Map offsets are pixels from the map's
+## centre, x right and y down, so with no turn north (-Z) is up and east (+X)
+## right. A turn of `yaw` (a camera yaw: Godot's rotation.y, 0 = looking north,
+## positive = turned left) puts what that camera looks at straight up.
+
+
+## The map offset (pixels from the map's centre) of world point `xz`, on a map
+## centred on world point `centre`, turned by `yaw` (0 = north up), at `scale`
+## pixels per meter.
+static func to_map(xz: Vector2, centre: Vector2, yaw: float, scale: float) -> Vector2:
+	return ((xz - centre) * scale).rotated(yaw)
+
+
+## The world point under map offset `offset` (the inverse of to_map).
+static func to_world(offset: Vector2, centre: Vector2, yaw: float, scale: float) -> Vector2:
+	return offset.rotated(-yaw) / scale + centre
+
+
+## to_map as a Transform2D from world (x, z) to the canvas, with the map's
+## centre at canvas point `origin` (for draw_set_transform_matrix).
+static func world_to_canvas(centre: Vector2, yaw: float, scale: float, origin: Vector2) -> Transform2D:
+	return Transform2D(yaw, Vector2(scale, scale), 0.0, origin - (centre * scale).rotated(yaw))
+
+
+## The unit direction on the map of a body facing `facing_yaw` (PlayerState.yaw:
+## forward is (-sin, -cos) in x, z) on a map turned by `map_yaw`.
+static func heading(facing_yaw: float, map_yaw: float) -> Vector2:
+	return Vector2(-sin(facing_yaw), -cos(facing_yaw)).rotated(map_yaw)
+
+
+## True if `offset` is within `radius` pixels of the centre.
+static func inside(offset: Vector2, radius: float) -> bool:
+	return offset.length_squared() <= radius * radius
+
+
+## `offset` if it's within `radius` of the centre, else the point on that
+## circle in its direction (an icon pinned to the rim).
+static func clamp_to_radius(offset: Vector2, radius: float) -> Vector2:
+	var length := offset.length()
+	if length <= radius or length <= 0.0:
+		return offset
+	return offset * (radius / length)
+
+
+## Like clamp_to_radius for a rectangle `rect` (the full map's area).
+static func clamp_to_rect(point: Vector2, rect: Rect2) -> Vector2:
+	return point.clamp(rect.position, rect.end)
+
+
+## The square of world (x, z) a map image covers: `bounds` made square around
+## its centre (its longer side) and grown by `margin` meters on every side.
+static func image_square(bounds: Rect2, margin: float) -> Rect2:
+	var side := maxf(bounds.size.x, bounds.size.y) + margin * 2.0
+	var centre := bounds.get_center()
+	return Rect2(centre - Vector2(side, side) / 2.0, Vector2(side, side))
+
+
+## World point `xz` as a texture coordinate (0..1 across `square`).
+static func uv(xz: Vector2, square: Rect2) -> Vector2:
+	return (xz - square.position) / square.size
+
+
+## Pixels per meter that fit `square` (world) into a box of `box` pixels.
+static func fit_scale(square: Rect2, box: Vector2) -> float:
+	return minf(box.x / square.size.x, box.y / square.size.y)
+
+
+## Points around a circle of `radius` at `centre` (a polygon of `sides` sides,
+## first point straight up).
+static func circle_points(centre: Vector2, radius: float, sides: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in sides:
+		out.append(centre + Vector2(0.0, -radius).rotated(TAU * i / sides))
+	return out
+
+
+## Camp marks from the enemy spawn markers. `spawns`: Dictionaries {pos
+## (Vector2 x, z), kind, camp (String, "" = none), gear_score (int)}. Markers
+## with the same camp are one mark; markers without one join the first mark of
+## their kind (and no camp) whose first marker is within `merge` meters, else
+## start one. Returns, in order of each mark's first marker: {pos (the
+## markers' average), kind, count, gs_min, gs_max}.
+static func group_camps(spawns: Array, merge: float) -> Array[Dictionary]:
+	var marks: Array[Dictionary] = []
+	var firsts: Array[Vector2] = []
+	var sums: Array[Vector2] = []
+	for spawn: Dictionary in spawns:
+		var pos: Vector2 = spawn["pos"]
+		var kind := String(spawn["kind"])
+		var camp := String(spawn.get("camp", ""))
+		var gs := int(spawn.get("gear_score", 0))
+		var found := -1
+		for i in marks.size():
+			var mark := marks[i]
+			if not camp.is_empty():
+				if mark["camp"] == camp:
+					found = i
+					break
+			elif String(mark["camp"]).is_empty() and mark["kind"] == kind \
+					and firsts[i].distance_to(pos) <= merge:
+				found = i
+				break
+		if found < 0:
+			marks.append({"kind": kind, "camp": camp, "count": 0, "gs_min": gs, "gs_max": gs})
+			firsts.append(pos)
+			sums.append(Vector2.ZERO)
+			found = marks.size() - 1
+		var m := marks[found]
+		m["count"] = int(m["count"]) + 1
+		m["gs_min"] = mini(int(m["gs_min"]), gs)
+		m["gs_max"] = maxi(int(m["gs_max"]), gs)
+		sums[found] += pos
+	for i in marks.size():
+		marks[i]["pos"] = sums[i] / float(marks[i]["count"])
+		marks[i].erase("camp")
+	return marks
+
+
+## "GS 140" or "GS 140-145" for a camp mark.
+static func gear_score_text(mark: Dictionary) -> String:
+	var low := int(mark["gs_min"])
+	var high := int(mark["gs_max"])
+	return "GS %d" % low if low == high else "GS %d-%d" % [low, high]

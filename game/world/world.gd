@@ -412,6 +412,8 @@ func _ready() -> void:
 		_hud.setup_equipment(loot)
 		_hud.setup_progression(progression)
 		_hud.setup_points(_builds)
+		# The minimap and the full map (M); --map-panel opens the full map, for screenshots.
+		_hud.setup_minimap(self, LaunchArgs.has_flag("map-panel"))
 		_mastery_panel = MasteryPanel.new()
 		_hud.add_child(_mastery_panel)
 		_mastery_panel.setup(_builds)

@@ -25,6 +25,7 @@ const ENTRIES: Array[Array] = [
 	["Inventory", [&"toggle_inventory"]],
 	["Mastery trees", [&"toggle_mastery"]],
 	["Tradeskills", [&"toggle_tradeskills"]],
+	["Map", [&"toggle_map"]],
 	["Party invite / join / decline", [&"party_invite", &"party_accept", &"party_decline"]],
 	["Party leave / kick", [&"party_leave", &"party_kick"]],
 	["Hitboxes", [&"toggle_hitboxes"]],
