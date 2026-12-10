@@ -16,6 +16,15 @@ extends StaticBody3D
 ##   an earlier flat wins where two overlap (its colour, and it's levelled last).
 ## - Roads/<Node3D>/<Marker3D>...: a road through its markers in order
 ##   (colour only); metadata/width on the road node (m, default 4).
+## - Waters/<Marker3D>: a pond or lake: its bed is carved into the ground
+##   (MapWater draws the surface); metadata/radius (m, the shoreline on
+##   average, default 10), metadata/depth (m of water at the deepest, default
+##   1: wadeable, there's no swimming), metadata/bank (m of shore, default 4),
+##   metadata/blend (m of slope to the natural ground, default 8),
+##   metadata/wobble (how far the shoreline wanders, a fraction of the
+##   radius, default 0.2). Its level is the lowest ground at its centre and
+##   around its bank, or position.y with metadata/fixed_height = true. Keep it
+##   off flats, roads and markers.
 ##
 ## Markers under the map's EnemySpawns, GatherNodes, Stations and PlayerSpawns
 ## are snapped onto this ground when the map loads (GameMap).
@@ -74,6 +83,12 @@ func make_shape() -> TerrainShape:
 				float(marker.get_meta("radius", 10.0)), float(marker.get_meta("blend", 8.0)),
 				TerrainShape.quantize(marker.position.y) if marker.get_meta("fixed_height", false) else NAN,
 				String(marker.get_meta("ground", "grass"))])
+	for marker in _markers("Waters"):
+		s.waters.append([Vector2(marker.position.x, marker.position.z),
+				float(marker.get_meta("radius", 10.0)), float(marker.get_meta("depth", 1.0)),
+				float(marker.get_meta("bank", 4.0)), float(marker.get_meta("blend", 8.0)),
+				TerrainShape.quantize(marker.position.y) if marker.get_meta("fixed_height", false) else NAN,
+				float(marker.get_meta("wobble", 0.2))])
 	var roads := get_node_or_null("Roads")
 	if roads:
 		for road: Node in roads.get_children():

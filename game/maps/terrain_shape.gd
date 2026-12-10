@@ -2,8 +2,9 @@
 class_name TerrainShape
 extends RefCounted
 ## A map's ground: a square height grid built from rolling noise, hand-placed
-## hills, mountains along the edge and flattened areas (town, camps, spawn
-## points), plus the colours of its low-poly triangles. Pure maths (Terrain
+## hills, mountains along the edge, flattened areas (town, camps, spawn
+## points) and the beds of ponds and lakes, plus the colours of its low-poly
+## triangles. Pure maths (Terrain
 ## turns it into a mesh and a collision shape), the same on every machine:
 ## no sin/cos/exp (library functions can differ by platform), and every
 ## vertex height is rounded to 1/64 m, so a server and its clients build the
@@ -15,6 +16,23 @@ extends RefCounted
 
 ## Vertex heights are multiples of this (meters).
 const QUANTUM := 1.0 / 64.0
+## Meters a water's surface lies below the level ground around it (its bank
+## rises this much from the shoreline over `bank` m). A multiple of QUANTUM.
+const WATER_DROP := 0.5
+## A water's bed reaches its full depth this fraction of its radius in from
+## the shoreline (a gentle, walkable slope).
+const WATER_SHELF := 0.5
+## Meters between the bumps of a shoreline's wobble (roughly).
+const SHORE_WAVELENGTH := 18.0
+
+## A water's ground colours (linear, like every vertex colour): its muddy
+## bed (seen through the water), sand along the waterline, and the grass of
+## its bank pulled toward a damp olive.
+const BED := Color(0.2, 0.2, 0.12)
+const BED_DARK := Color(0.16, 0.17, 0.1)
+const SAND := Color(0.42, 0.37, 0.25)
+const SAND_DARK := Color(0.37, 0.33, 0.22)
+const DAMP_GRASS := Color(0.3, 0.36, 0.2)
 
 ## Meters along each side.
 var size := 400.0
@@ -37,12 +55,26 @@ var hills: Array = []
 var flats: Array = []
 ## Roads (colour only): [PackedVector2Array points, width (m)].
 var roads: Array = []
+## Ponds and lakes: [Vector2 centre, radius (m: the shoreline, on average),
+## depth (m of water at the deepest), bank (m of shore between the water and
+## the level ground around it), blend (m of slope from there to the natural
+## ground), level (m: that level ground's height; NAN = the lowest of the
+## ground at its centre and 8 points around its bank (its reach + bank),
+## before any water: it sits low, so the ground past it rarely dips below it),
+## wobble (fraction: how far the shoreline wanders in and out)]. The ground is
+## levelled out to radius + bank, the bed carved below it; the water surface
+## (visual only, MapWater) is at water_surface(i). Keep them off flats, roads
+## and markers (a test checks Ashvale's).
+var waters: Array = []
 
 var _noise: FastNoiseLite
 var _detail: FastNoiseLite
+var _shore: FastNoiseLite
 var _heights := PackedFloat32Array()
 ## Each flat's height (an automatic one worked out), by index.
 var _levels := PackedFloat32Array()
+## Each water's level ground height (the surface is WATER_DROP below), by index.
+var _water_levels := PackedFloat32Array()
 var _count := 0
 
 
@@ -64,6 +96,10 @@ func build() -> void:
 	_detail.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_detail.seed = noise_seed + 7
 	_detail.frequency = 1.0 / 23.0
+	_shore = FastNoiseLite.new()
+	_shore.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_shore.seed = noise_seed + 29
+	_shore.frequency = 1.0 / SHORE_WAVELENGTH
 	_count = cells() + 1
 	_levels.clear()
 	for flat: Array in flats:
@@ -72,6 +108,13 @@ func build() -> void:
 			var centre: Vector2 = flat[0]
 			level = _unflattened(centre.x, centre.y)
 		_levels.append(quantize(level))
+	_water_levels.clear()
+	for water: Array in waters:
+		var level := float(water[5])
+		if is_nan(level):
+			var rim := float(water[1]) * (1.0 + float(water[6])) + float(water[3])
+			level = _lowest_around(water[0], rim)
+		_water_levels.append(quantize(level))
 	_heights.resize(_count * _count)
 	for iz in _count:
 		for ix in _count:
@@ -102,8 +145,15 @@ static func smooth(t: float) -> float:
 
 
 ## The height function before rounding: noise, hills, edge mountains, then
-## the flats pulled level over it.
+## the flats pulled level over it, then the waters' beds.
 func raw_height(x: float, z: float) -> float:
+	var h := _flattened(x, z)
+	for i in waters.size():
+		h = _water_bed(i, x, z, h)
+	return h
+
+
+func _flattened(x: float, z: float) -> float:
 	var h := _unflattened(x, z)
 	# Last to first: an earlier flat is levelled last, so it wins an overlap.
 	for i in range(flats.size() - 1, -1, -1):
@@ -112,6 +162,88 @@ func raw_height(x: float, z: float) -> float:
 		var w := 1.0 - smooth((d - float(flat[1])) / maxf(float(flat[2]), 0.01))
 		h = lerpf(h, _levels[i], w)
 	return h
+
+
+## Water i over ground `h` at (x, z): levelled out to its bank (blending back
+## to `h` over `blend` m), the bank falling WATER_DROP to the shoreline, then
+## the bed down to `depth` below the surface. Polynomials only (no smooth step
+## at the shoreline: the ground keeps a slope through the waterline, so the
+## shore is a clean line, not a wide strip at water level).
+func _water_bed(i: int, x: float, z: float, h: float) -> float:
+	var water: Array = waters[i]
+	var e := shore_offset(i, x, z)
+	var bank := maxf(float(water[3]), 0.01)
+	var blend := maxf(float(water[4]), 0.01)
+	if e >= bank + blend:
+		return h
+	var level := _water_levels[i]
+	if e >= bank:
+		return lerpf(h, level, 1.0 - smooth((e - bank) / blend))
+	if e >= 0.0:
+		var u := 1.0 - e / bank
+		return level - WATER_DROP * u * u
+	var v := 1.0 - minf(-e / maxf(float(water[1]) * WATER_SHELF, 0.01), 1.0)
+	return level - WATER_DROP - float(water[2]) * (1.0 - v * v)
+
+
+## The lowest ground (flats applied, no water) of `centre` and 8 points
+## `radius` m around it.
+func _lowest_around(centre: Vector2, radius: float) -> float:
+	const DIAGONAL := 0.7071067811865476
+	var lowest := _flattened(centre.x, centre.y)
+	for dir: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
+			Vector2(DIAGONAL, DIAGONAL), Vector2(-DIAGONAL, DIAGONAL),
+			Vector2(DIAGONAL, -DIAGONAL), Vector2(-DIAGONAL, -DIAGONAL)]:
+		var p := centre + dir * radius
+		lowest = minf(lowest, _flattened(p.x, p.y))
+	return lowest
+
+
+## Meters from water i's shoreline at (x, z) (negative = in the water).
+## The shoreline is `radius` from the centre, wobbled in and out by a noise
+## of the point (after build()).
+func shore_offset(i: int, x: float, z: float) -> float:
+	var water: Array = waters[i]
+	var d: float = (Vector2(x, z) - water[0]).length()
+	var wobble := clampf(_shore.get_noise_2d(x, z), -1.0, 1.0) * float(water[6])
+	return d - float(water[1]) * (1.0 + wobble)
+
+
+## Water i's surface height (m; visual only: nothing collides with it).
+func water_surface(i: int) -> float:
+	return _water_levels[i] - WATER_DROP
+
+
+## Water i's level ground height around it.
+func water_level(i: int) -> float:
+	return _water_levels[i]
+
+
+## The farthest water i's shoreline gets from its centre (m).
+func water_reach(i: int) -> float:
+	return float(waters[i][1]) * (1.0 + float(waters[i][6]))
+
+
+## The water whose shoreline is nearest (x, z), if (x, z) is within its
+## bank + blend (the ground it shapes); else -1.
+func water_index(x: float, z: float) -> int:
+	var best := -1
+	var best_offset := INF
+	for i in waters.size():
+		var e := shore_offset(i, x, z)
+		if e < float(waters[i][3]) + float(waters[i][4]) and e < best_offset:
+			best = i
+			best_offset = e
+	return best
+
+
+## Meters from (x, z) to the nearest shoreline (negative = in the water).
+## INF without waters.
+func shore_distance(x: float, z: float) -> float:
+	var best := INF
+	for i in waters.size():
+		best = minf(best, shore_offset(i, x, z))
+	return best
 
 
 ## A flat's height (after build()).
@@ -209,10 +341,20 @@ func road_distance(x: float, z: float) -> float:
 	return best
 
 
-## The colour of a triangle centred on `c` with face normal `normal`: rock on
-## steep slopes and high up, dirt on roads and dirt flats, paving on stone
-## flats, else grass with a little variation.
+## The colour of a triangle centred on `c` with face normal `normal`: a
+## water's muddy bed, wet shore and sandy bank, rock on steep slopes and high
+## up, dirt on roads and dirt flats, paving on stone flats, else grass with a
+## little variation.
 func triangle_color(c: Vector3, normal: Vector3) -> Color:
+	var water := water_index(c.x, c.z)
+	var damp := 0.0
+	if water >= 0 and shore_offset(water, c.x, c.z) < float(waters[water][3]):
+		var surface := water_surface(water)
+		if c.y < surface - 0.3:
+			return BED.lerp(BED_DARK, _variation(c))
+		if c.y < surface + 0.2:
+			return SAND.lerp(SAND_DARK, _variation(c))
+		damp = 0.35
 	var flat := flat_at(c.x, c.z)
 	if flat >= 0:
 		match String(flats[flat][4]):
@@ -227,7 +369,7 @@ func triangle_color(c: Vector3, normal: Vector3) -> Color:
 	var grass := Color(0.36, 0.52, 0.3).lerp(Color(0.42, 0.56, 0.31), _variation(c))
 	if normal.y < 0.9:
 		grass = grass.lerp(Color(0.45, 0.44, 0.38), 0.4)
-	return grass
+	return grass.lerp(DAMP_GRASS, damp)
 
 
 func _variation(c: Vector3) -> float:

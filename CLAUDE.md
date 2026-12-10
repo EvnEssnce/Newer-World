@@ -55,7 +55,11 @@ game/
                      data/world.cfg names; marker groups, snapping, spawn points),
                      test_map.tscn (60 x 60 m, the smoke test's), ashvale.tscn (the zone,
                      400 x 400 m blockout), terrain.gd + terrain_shape.gd (TerrainShape:
-                     heights, the exact collision surface, colours; pure, unit tested),
+                     heights, the exact collision surface, colours, water beds; pure,
+                     unit tested), water.gd (MapWater: the ponds' surfaces and plants,
+                     visual only; prewarms water.gdshader) + water_meshes.gd
+                     (WaterMeshes: surface over the ground below the water, depth tint,
+                     reeds and lily pads; unit tested),
                      decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested),
                      decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
                      models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
@@ -1227,17 +1231,19 @@ charges are cross-class).
   `Hills` markers (y = height, `metadata/radius`), edge mountains (`edge_start`,
   `edge_height`) and `Flats` markers (level areas: town, camps, spawn shrines;
   `metadata/radius`/`blend`/`ground`, height = the ground's own at the centre unless
-  `metadata/fixed_height`), plus `Roads` (colour only). One flat-shaded mesh and one
+  `metadata/fixed_height`), `Waters` markers (ponds, see "Water"), plus `Roads`
+  (colour only). One flat-shaded mesh and one
   `ConcavePolygonShape3D` from the same triangles; invisible walls on the edge.
   **Same on every machine:** no trig in heights, every vertex height a multiple of 1/64
   m, decor seeded with positions/sizes only (hex prism colliders, no rotation), the
   palisade's corners rounded to 1/4096: prediction depends on identical collision.
   `GameMap` snaps every marker and `Props` child onto the ground at load (their y in the
   scene is ignored; `metadata/keep_y` keeps a prop's). `@tool`: the editor shows the
-  terrain, decor, buildings and palisade; press Rebuild on Terrain/Decor after moving a
-  marker.
+  terrain, decor, water, buildings and palisade; press Rebuild on Terrain, then
+  Decor and Water, after moving a marker.
 - **Decor** (`MapDecor`, `DecorScatter`): ~520 trees (forests from noise, denser around
-  wood nodes) and ~160 rocks, kept off roads, flats, markers and props
+  wood nodes) and ~160 rocks, kept off roads, flats, waters (to `water_margin` past the
+  bank), markers and props
   (`metadata/clearance`); trunks and rocks collide (hex prisms: a `CylinderShape3D`
   parses into hundreds of navmesh triangles). Drawn with one MultiMesh per model
   (session 71, `DecorMeshes`): 3 pines, 2 broadleaf, 1 autumn (`tree_variant`: pines
@@ -1267,6 +1273,27 @@ charges are cross-class).
   leaves (open 90° into the town; `gate_colliders`, built in `gate_frame`, square by
   construction, from the rounded corners with + − × ÷ and sqrt only, so every machine
   builds the same). Everything else (stakes, rails, lintel, roof) is one visual mesh.
+- **Water** (session 76): `Terrain/Waters` markers (`metadata/radius` = the shoreline on
+  average, `depth` of water at the deepest (≤ 1.3 m: wadeable, no swimming), `bank`,
+  `blend`, `wobble`; `fixed_height` as for flats). `TerrainShape._water_bed` levels the
+  ground out to radius + bank (level = the lowest ground at the centre and 8 points
+  around the bank, so it sits low), the bank falls `WATER_DROP` (0.5 m) to the
+  shoreline, the bed sinks to `depth` over `WATER_SHELF` × radius (polynomials, no
+  smooth step at the waterline: a clean shoreline); the shoreline wobbles by a seeded
+  noise of the point (`shore_offset`). Heights are quantized like the rest, so
+  collision stays identical. Ground colours: muddy `BED` under water, `SAND` along the
+  waterline, damp grass on the bank. **The surface is visual only** (`MapWater`, a
+  `Water` node beside `Decor`): `WaterMeshes.surface` puts a flat triangle at
+  `water_surface(i)` over every ground triangle near it that dips below (each split in
+  four), coloured by the depth under each corner (foamy and clear at the shore, dark
+  and opaque in the middle); `water.gdshader` ripples it (three crossing sine waves)
+  and shades it flat (normals from `dFdx`/`dFdy`, a little fresnel); reeds with
+  cattails along the shoreline and lily pads (some with a bud), seeded. No collider:
+  players and enemies wade, enemies path over the beds (layer 1 ground). On a client
+  `MapWater` draws one invisible triangle in front of the camera for 3 frames
+  (prewarm). A test keeps Ashvale's waters off markers, props, flats and roads,
+  walkable (< 40°) and never drawn over a dry hollow past the bank (a pond on a slope
+  needs a wider `blend`).
 - **Ashvale** (session 64, blockout, `ashvale.tscn`; north = −Z gets harder): town at
   (0, 105) (palisade r 34 with east/west/north gates, 6 houses, the Forge at (9, 95),
   the training dummy at (−13, 95), a spawn brazier on the plaza); spawn shrines west
@@ -1275,7 +1302,9 @@ charges are cross-class).
   in a stone circle (−75, −48, GS 150) and ×2 at ruins (123, −72, GS 155); Cragmaws ×1 on
   the north ridge (12, −130, GS 180) and ×2 in a hollow (−116, −121, GS 185); 21 enemies;
   31 gather nodes (10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
-  and on hills; session 69 added the last 9). Roads from the town's gates to the shrines and camps. The
+  and on hills; session 69 added the last 9); 4 waters (session 76): Mirror Lake
+  (−32, −16, r 16) in the middle, ponds east (76, −80), under the north-east
+  mountains (128, −128) and south-west (−108, 132). Roads from the town's gates to the shrines and camps. The
   enemies' navmesh takes ~1.1 s to bake here (startup, and in the background for each
   enemy-blocking wall).
 - To redo the overview image: load the map under an orthographic camera at y 200,

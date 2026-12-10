@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://game/maps/blockout_building.gd" id="4_building"]
 [ext_resource type="Script" path="res://game/maps/palisade.gd" id="5_palisade"]
 [ext_resource type="Script" path="res://game/maps/map_prop.gd" id="6_prop"]
+[ext_resource type="Script" path="res://game/maps/water.gd" id="7_water"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 ground_bottom_color = Color(0.5, 0.53, 0.56, 1)
@@ -143,6 +144,40 @@ metadata/radius = 11.0
 metadata/blend = 10.0
 metadata/ground = "dirt"
 
+[node name="Waters" type="Node3D" parent="Terrain"]
+
+[node name="MirrorLake" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -32, 0, -16)
+metadata/radius = 16.0
+metadata/depth = 1.2
+metadata/bank = 4.0
+metadata/blend = 12.0
+metadata/wobble = 0.2
+
+[node name="EastPond" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 76, 0, -80)
+metadata/radius = 10.0
+metadata/depth = 1.0
+metadata/bank = 4.0
+metadata/blend = 14.0
+metadata/wobble = 0.25
+
+[node name="NorthTarn" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 128, 0, -128)
+metadata/radius = 11.0
+metadata/depth = 1.0
+metadata/bank = 4.0
+metadata/blend = 14.0
+metadata/wobble = 0.25
+
+[node name="WillowPond" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -108, 0, 132)
+metadata/radius = 11.0
+metadata/depth = 1.0
+metadata/bank = 4.0
+metadata/blend = 14.0
+metadata/wobble = 0.25
+
 [node name="Roads" type="Node3D" parent="Terrain"]
 
 [node name="NorthRoad" type="Node3D" parent="Terrain/Roads"]
@@ -207,6 +242,9 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 120, 0, -70)
 
 [node name="Decor" type="StaticBody3D" parent="."]
 script = ExtResource("3_decor")
+
+[node name="Water" type="Node3D" parent="."]
+script = ExtResource("7_water")
 
 [node name="Props" type="Node3D" parent="."]
 

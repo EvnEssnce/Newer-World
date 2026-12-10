@@ -22,6 +22,8 @@ var keep_out: Array[Vector3] = []
 var road_margin := 2.0
 ## Flats are kept clear out to radius + blend × this.
 var flat_margin := 0.5
+## Meters kept clear past a water's bank (its shoreline + bank).
+var water_margin := 1.5
 ## Steepest ground (the surface normal's y must be at least this).
 var min_normal_y := 0.8
 ## Meters between two placed things (times the larger one's scale).
@@ -66,6 +68,9 @@ func allowed(shape: TerrainShape, x: float, z: float, scale: float,
 	var p := Vector2(x, z)
 	for flat: Array in shape.flats:
 		if (p - (flat[0] as Vector2)).length() < float(flat[1]) + float(flat[2]) * flat_margin:
+			return false
+	for i in shape.waters.size():
+		if shape.shore_offset(i, x, z) < float(shape.waters[i][3]) + water_margin:
 			return false
 	for circle in keep_out:
 		if (p - Vector2(circle.x, circle.y)).length() < circle.z:

@@ -7,8 +7,8 @@ extends StaticBody3D
 ## model; trunks and rocks collide as hex prisms (layer 1: players, enemies
 ## and projectiles stop at them; the enemies' navmesh goes around them).
 ## Built on every machine when the map loads; kept off roads, flats (town,
-## camps, spawn points), the map's markers and its props (metadata/clearance,
-## meters, default 5).
+## camps, spawn points), waters and their banks, the map's markers and its
+## props (metadata/clearance, meters, default 5).
 
 @export var terrain_path := NodePath("../Terrain")
 @export var seed_value := 11
