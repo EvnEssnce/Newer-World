@@ -71,14 +71,13 @@ static func library() -> AnimationLibrary:
 	if _library == null:
 		_library = AnimationLibrary.new()
 		for clip in PlayerAnimation.CLIPS:
-			var source: String = PlayerAnimation.SOURCES.get(clip, clip)
-			var root := (load(CLIP_DIR + source + ".fbx") as PackedScene).instantiate()
+			var root := (load(CLIP_DIR + clip + ".fbx") as PackedScene).instantiate()
 			var player := root.find_child("AnimationPlayer") as AnimationPlayer
 			var anim := player.get_animation(MIXAMO_TAKE).duplicate() as Animation
 			var looped := clip in PlayerAnimation.LOOPED
 			anim.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 			if not looped:
-				_pin_hips(anim)
+				_pin_hips(anim, clip in PlayerAnimation.HIPS_CAPPED)
 			_library.add_animation(clip, anim)
 			root.free()
 	var timing := PlayerAnimation.tuned()
@@ -89,15 +88,17 @@ static func library() -> AnimationLibrary:
 
 ## Keeps a one-shot clip's hips over where they start (height still moves):
 ## Mixamo's attacks step forward (2.6 m for the light one) and its death falls
-## 1.2 m back, while the body has to stay on the player's capsule.
-static func _pin_hips(anim: Animation) -> void:
+## 1.2 m back, while the body has to stay on the player's capsule. `cap`: they
+## never rise above where they start either (jumps: the sim lifts the body).
+static func _pin_hips(anim: Animation, cap: bool) -> void:
 	var track := anim.find_track(NodePath("Skeleton3D:" + HIPS), Animation.TYPE_POSITION_3D)
 	if track < 0 or anim.track_get_key_count(track) == 0:
 		return
 	var start: Vector3 = anim.track_get_key_value(track, 0)
 	for key in anim.track_get_key_count(track):
 		var at: Vector3 = anim.track_get_key_value(track, key)
-		anim.track_set_key_value(track, key, Vector3(start.x, at.y, start.z))
+		anim.track_set_key_value(track, key,
+				Vector3(start.x, minf(at.y, start.y) if cap else at.y, start.z))
 
 
 func _ready() -> void:
@@ -166,7 +167,8 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 
 
 ## Lays pick.upper over the upper body's bones (looped from where it was, or
-## at pick.upper_time when seeked), eased in and out over `blend` s ("" =
+## at pick.upper_time when that is >= 0: a swing, or a weapon's own guard held
+## still), eased in and out over `blend` s ("" =
 ## none: eases out); a new clip crossfades from the one showing.
 func _show_upper(pick: PlayerAnimation, delta: float, blend: float) -> void:
 	var step := delta / maxf(blend, 0.001)
@@ -186,9 +188,9 @@ func _show_upper(pick: PlayerAnimation, delta: float, blend: float) -> void:
 			_upper_clip = upper
 			_upper_seek = pick.upper_seek
 			_upper_time = 0.0
-		elif not pick.upper_seek:
+		elif pick.upper_time < 0.0:
 			_upper_time += delta
-		if pick.upper_seek:
+		if pick.upper_time >= 0.0:
 			_upper_time = pick.upper_time
 	if _upper_weight <= 0.0 or _upper_clip == "":
 		return
@@ -286,6 +288,28 @@ static func grip(kind: Grip, right: bool) -> Transform3D:
 			return Transform3D(Basis(-s * z, s * x, -y), GRIP_FIST)
 		_:  # SHIELD: its face out from the back of the hand, its top toward the thumb
 			return Transform3D(Basis(s * y, s * x, -z), GRIP_SHIELD)
+
+
+## How much the clip showing holds one long weapon in both hands (0..1: 1 for
+## a PlayerAnimation.TWO_HANDED clip, or the upper body's overlay weight while
+## it plays one).
+func two_hand_weight() -> float:
+	if clip in PlayerAnimation.TWO_HANDED:
+		return 1.0
+	return _upper_weight if _upper_clip in PlayerAnimation.TWO_HANDED else 0.0
+
+
+## A right-hand grip turned so the weapon points at `left` (the left hand's
+## position in the right hand's frame), its top kept as near the grip's as it
+## can be. Pure.
+static func two_hand_aim(right_grip: Transform3D, left: Vector3) -> Transform3D:
+	var along := left - right_grip.origin
+	if along.length() < 0.01:
+		return right_grip
+	var up := right_grip.basis.y
+	if absf(along.normalized().dot(up)) > 0.99:
+		up = right_grip.basis.z
+	return Transform3D(Basis.looking_at(along, up), right_grip.origin)
 
 
 ## A hand bone's frame in the parent's space (m, unscaled): carried weapons

@@ -90,7 +90,9 @@ tested and playtested). Each sub-item is roughly one session with one testable g
 
 **Next up (developer, session 77): build the playtest feedback before new items.** The
 list with each fix is §4 "Playtest feedback to build (session 77)". Order, one session
-each, a hand check after each:
+each, a hand check after each. **First, a short hand check of player model round 3**
+(merged after the playtest: §4 "Still open"), since it may already fix Lunge and Shield
+Charge.
 1. **Collision:** gather node colliders (pines, ore), the house steps' ramps, the
    palisade's 6 m colliders, the map edge walls' height.
 2. **Camera:** the drop under the map from under water; stop at the water surface.
@@ -98,7 +100,7 @@ each, a hand check after each:
    at 7 m, spare-charge pips, bigger gathering icons.
 4. **Combat text** (no overlaps, 20% smaller) and **Seeker Spark** smoothing.
 5. **Attacks on the move:** spinning clips whole-body, hips following the light,
-   Shield Charge's running legs, the guard diagonals' blend.
+   Shield Charge's running legs (if round 3 didn't fix it), the guard diagonals' blend.
 6. **Second Wind double jump** (Ranger Wings).
 7. **Vault as a real launch** (needs 1's palisade colliders).
 Then the Mixamo downloads (thrust for Lunge, vault, kneel, gathering clips; the
@@ -253,13 +255,13 @@ developer approves each), gathering animations, and back to item 5.2 / 6 below. 
    login). Then the Milestone 6 playtest with real people.
    **Started (session 72; hand checked and merged into main 2026-12-01):** Mixamo's Y
    Bot (a placeholder: original art later) with 15 Mixamo clips replaces the player
-   capsule; drawing only (CLAUDE.md "Player model"). Next: a jump, ability clips
-   (thrust, uppercut, throw, shield bash), per-weapon clips (spear and dual-wield
-   blocks, bow, staff, two-handers), attacking while moving (the upper-body overlay),
-   enemies, then original art.
-   **Session 76 (no new clips):** attacking while moving (legs walk/run, the swing on the
-   upper body) and a placeholder airborne leap pose. Next: the downloads listed in
-   `design/animations.md` (jump start/loop/land, ability clips, per-weapon sets).
+   capsule; drawing only (CLAUDE.md "Player model"). Round 3 (session 72, 2026-12-02,
+   needs its hand check in §4) adds jumps, ability moves (thrust, rising slash, cross
+   slash, throw, leap) and the spear and dual-wield guards: 24 clips. Session 76 added
+   attacking while moving (legs walk/run, the move on the upper body); session 77 merged
+   round 3 into it (jump clips replace 76's placeholder leap pose; ability moves and
+   weapon guards also play on the move and in the air). Next: the session 77 feedback,
+   a shield bash, per-weapon clips (bow, staff, two-handers), enemies, then original art.
 
 **Network headroom.** **Done (session 63): interest management**: each client's
 snapshots carry only the players and enemies within 60 m of it (kept to 70 m), plus
@@ -316,6 +318,18 @@ homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback t
 below.
 
 Still open:
+- **Player model round 3** (nine Mixamo clips, 2026-12-02, merged into this branch in
+  session 77 after the playtest; markers in `data/animations.cfg`): standing and
+  running jumps (legs tuck at the top, reach for the ground coming down; walking off a
+  ledge shows it after `[jump] air_delay`), Lunge and Skewer a two-handed thrust (the
+  spear from the right hand through the left), Rising Cut a rising slash, Opening
+  Strike a cross slash, Javelin Cast and Boomerang Axe an overarm throw, Crashing Leap,
+  Diving Strike and Meteor Drop arms overhead then a slam, Riposte and Shield Charge
+  the shield guard (Shield Charge: on running legs), the spear's guard (shaft level,
+  held still) and the dual weapons' (crossed X). Since the merge these moves and
+  guards also play on the upper body while moving and in the air, over the jump clip
+  (which replaced session 76's leap pose). Left as they were: the Riposte counter
+  plays the light, Perforate the heavy.
 - Enemies chasing you into town through the gates (skipped: Husks leash at 25 m, so raise
   `leash_range` in `data/enemy_husk.cfg` for the run, as the water test did for Seers).
 - Kindle Life (Paladin Wings: needs a dead party member, `-NoBot` and a party).
@@ -347,9 +361,11 @@ Each with what the developer said and the fix agreed on the call.
   `[attack_moving]`). Light: the pelvis is too still; let the hips take 30–50% of the
   swing's turn.
 - **Shield Charge slides:** run the legs at the dash's speed with the block clip on the
-  upper body; a shield bash clip later.
+  upper body; a shield bash clip later. Round 3 (merged after the playtest) already
+  does this (`[ability_moves]` "guard"): check it first.
 - **Lunge plays the heavy's spin-slam:** should be a dash with a full-extension spear
-  thrust. Needs the thrust clip (download list); no stopgap decided.
+  thrust. Round 3 (merged after the playtest) gives it the two-handed thrust: check it
+  first.
 - **Guard diagonals glide** (W+A/W+D very visible, S+A/S+D less): blend the forward/back
   clip with the strafe by the movement angle instead of the 50°/130° cut-offs.
 
@@ -390,10 +406,11 @@ Each with what the developer said and the fix agreed on the call.
 - Gathering animations: chopping (axe), mining (pickaxe), picking/shearing (sickle) clips,
   the tools built in code, and a synced gather kind so others see it.
 - Diving Strike landing: a dust kick-up (art polish).
-- Mixamo downloads (`design/animations.md`; the developer approves each): a jump, ability
-  clips (thrust, uppercut, throw, shield bash), per-weapon sets (spear and dual blocks,
-  two-handers, bow, staffs), and new from this playtest: a vault, a kneel (Tripwire),
-  chopping, mining, picking.
+- Mixamo downloads (`design/animations.md`; the developer approves each; round 3
+  already brought jumps, a thrust, rising and cross slashes, a throw, a leap attack and
+  the spear and dual guards): a shield bash, per-weapon sets (two-handers, bow,
+  staffs), and new from this playtest: a vault, a kneel (Tripwire), chopping, mining,
+  picking.
 - Kept as they are: water chest-high at its deepest, minimap rotating by default, view
   radius 60/70 m until a multiplayer playtest gives a reason (5.2.3).
 
@@ -706,11 +723,19 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 72 (cont.) | 2026-12-01 | Developer's first hand playtest (Fighter, §4), then round 1 of its fixes, the ones that need no downloads. **Weapons in the hands:** each pivot follows its hand bone's whole frame (`CharacterModel.hand_transform`) at a grip per kind (`CharacterModel.grip`: hilt, fist, bow, shield; measured from the hand's finger bones); the code-made swing poses are overwritten (`Player._hold_weapons`). **Roll:** ends at 1.72 s, before the clip's stutter step (measured from the feet), and blends out over 0.25 s (`[roll] blend_out`). **Block while moving:** an upper-body overlay (`PlayerAnimation.upper`, `CharacterModel._show_upper`: the block clip on Spine1 and above, eased in and out). **Ember Double:** the character model. 965 tests (8 new: grips, block overlay, roll blend); smoke default passes, `-Party` passes on the second run (the first failed only the known `party_members=0` quit timing), 0 corrections; screenshot duels show the sword, shield, spear, axes, talons and knives in the hands. Round 2 (new clips) waits for the developer's download list |
 | 72 (cont. 2) | 2026-12-01 | Round 1 hand checked: good, but blocking sideways or backward still walked forward. **Guard moves:** six Mixamo sword-and-shield clips (backward walk and run, left/right strafe walk and run, In Place; the developer approved them and signed in to Mixamo) in `assets/animations/mixamo/`. While blocking, the legs pick one by the drawn velocity relative to the facing (`PlayerAnimation.facing_velocity`, `guard_direction`: forward within 50°, back beyond 130°, so W+D/S+D keep forward/back), each played at its measured foot speed (`[guard_moves]` in animations.cfg); the block overlay stays on top. `Player._show` now passes the drawn ground velocity (local: velocity; remote: snapshot step), not its speed. 971 tests (6 new); smoke default and `-Party` pass, 0 corrections. Hand checked the same day: everything looks good |
 | 72 (merge) | 2026-12-01 | Developer: merge the player model with the map art (sessions 71, 73 and 74; 74's palisade work was committed on main first). Only CLAUDE.md and PROGRESS.md overlapped; the maps never read the player's model, and its capsule and movement are unchanged, so the gates' 2 m clear way still holds. **Fix found in an Ashvale screenshot run:** ZoneSystem's prewarm drew the Ember Double before its `CharacterModel` was in the tree (a script error once per windowed client start); `show_pick` now waits for `_ready`. 985 tests; smoke default and `-Party` pass first time, 0 corrections; an Ashvale screenshot run shows the rigged player in the new town with no errors and 0 corrections |
+| 72 (cont. 3) | 2026-12-02 | Round 3, the developer's list:
+• **Downloads:** nine Mixamo clips the developer approved: jump, running jump, the sword-and-shield jump attack and cross slash, bayonet stab, thrust-and-slash, throw, rifle block, chest block. A tenth, the torch stab, was measured as left-handed and dropped. Markers were measured from hand paths and feet.
+• **Moves:** `PlayerAnimation.Move` is a clip with start, hit and end marks, so one clip can hold two moves (thrust-and-slash). `[ability_moves]` maps ability ids to `[move_<id>]` sections, `"guard"` (Riposte, Shield Charge) or the light swing (Riposte counter). Unlisted abilities keep the heavy swing.
+• **Jumps:** shown while off the floor (at once when rising; after `air_delay` when falling), seeked by vertical speed. The hips of the jump and leap clips are capped at their start height (`HIPS_CAPPED`).
+• **Weapon guards:** `[weapon_blocks]` gives the spear and dual weapons their own guard clip, held still at `hold` (also on the upper body while moving: `upper_time`). In `TWO_HANDED` clips the spear points from the right hand through the left (`CharacterModel.two_hand_aim`).
+• **Code:** `Tuning.get_keys`.
+• **Checks:** 996 tests (11 new); smoke default and `-Party` pass, 0 corrections. A pose sheet (a throwaway scene in build/) was checked by eye, which is how the hold times were picked. Needs the hand check in §4 |
 | 73 | 2026-11-30 | Art 5.2 continued: **procedural town houses**. `MeshBuilder` (`game/maps/mesh_builder.gd`: the flat-shaded triangle/quad/box builder, moved out of `DecorMeshes`, whose models are unchanged) and `BuildingMeshes` (`game/maps/building_meshes.gd`: plinth, plaster body on the collider box's sides, corner posts, sill/rail/top plate, studs per bay, chevron braces, windows with mullion, sill and shutters, plank door with frame and step, gabled roof of stepped shingle rows with gable/eave overhangs and a ridge cap, gables with a king post, chimney; `wall_layout` decides door/window/brace per bay, symmetric, door centred). `BlockoutBuilding` draws a house with it when `roof_height` > 0 (seeded by position: shutter colour, chimney); pillars, braziers and ruin walls stay boxes for the props session. Found while checking: vertex colours are linear in Godot, so the scene's sRGB wall/roof colours are converted (`srgb_to_linear`). 951 tests (6 new: layouts, fits its box, walls cover the collider, seeded, winding); smoke default and `-Party` pass first time, 0 corrections; checked in the preview scene (four houses, a back corner, the town from above). Needs the hand check in §4 |
 | 74 | 2026-11-30 | Art 5.2 continued: **the palisade and gates** (`palisade.gd`, rewritten visuals). One procedural mesh: sharpened 6-sided stakes (height, lean, radius and shade varied; lighter cut points), two log rails along the inside; a gatehouse per gap: 8-sided posts, a lintel and lower beam, a pitched plank roof on short posts with a ridge, and two door leaves open 90° into the town (planks, battens, a Z-brace, iron straps). `MeshBuilder.cylinder`/`cone` added. Colliders: the wall segments unchanged, plus per gate two post boxes and two leaf boxes (`Palisade.gate_colliders`; frame from `gate_frame`, square by construction from the rounded corners). `Palisade.corners`/`segment_count`/`openings` (the gaps as built). 953 tests (2 new: openings match the left-out segments, the east gate wraps; gates' frame is square and leaves a 2 m clear way either side of the middle); smoke default and `-Party` pass first time, 0 corrections; an Ashvale bot run: no errors, 1 correction at join (as before). Checked in the preview scene (east, north and west gates, the wall from inside, the town from above). Needs the hand check in §4 |
 | 75 | 2026-12-02 | Main (with the player model merged) pushed. Art 5.2 continued: **props**. `PropMeshes` (`game/maps/prop_meshes.gd`: brazier (stone pedestal, flared iron bowl, brackets) plus `brazier_fire` (coals and flame tongues, unshaded), standing stone (rough tapered monolith, lean, slanted mossy crown), ruin wall (stone courses with a V-shaped break, mortar core, moss, fallen blocks), ruin pillar (plinth, drums, broken slanted top, a fallen drum on odd seeds), crate (edge frame, braces), barrel (bulging staves, hoops, sunken lid), fence (pointed posts, rails), market stall (posts, planked counter, striped awning, baskets and jars, crates)) and `MapProp` (`game/maps/map_prop.gd`: a box collider of `size` + the model of `kind`, seeded by position; braziers flicker and keep their light). The 14 old placeholder props in Ashvale are MapProps with the same boxes; new in town: 2 stalls, 14 crates and barrels (by the stalls, the Forge and the three gates) and a 4-fence pen. `BlockoutBuilding` is houses only now (its placeholder pillars and glow are gone). 993 tests (8 new: every kind fits its box, buries for slopes, seeds, fence posts, the fire); smoke default passes on the second run (the first failed gathering/crafting: one gather cancelled, test map unchanged), `-Party` passes first time, 0 corrections; an Ashvale screenshot run: no errors, 0 corrections, nav bake 0.58 s. Checked in the preview scene (plaza, a stall, the brazier, the Forge yard, the pen, the Seer circle, the ruins); stone darkened and the ruin breaks deepened once. Needs the hand check in §4 |
 | 76 | 2026-12-10 | Three parallel agents (worktrees), merged on `claude/hopeful-goldberg-ipyzo6`. **Water** (5.2): `Terrain/Waters` markers carve pond beds in `TerrainShape` (levelled to the lowest ground around, 0.5 m bank to a wobbling shoreline, wadeable bed ≤ 1.2 m; still 1/64 m heights), bed/sand/damp-bank colours, decor kept out; `MapWater` + `WaterMeshes` + `water.gdshader` (visual only: depth-tinted faceted surface, three crossing ripples, sky reflection, reeds, cattails, lily pads, shader prewarm); Ashvale: Mirror Lake (−32, −16) and ponds east, north-east, south-west. **Minimap** (5.2.3): bottom-right round minimap turning with the camera, full map on M (overlay, legend, camps with GS, view cone and radius ring) over one orthographic render (`MapImage`), `MinimapMath` (pure), `data/minimap.cfg`, `--map-panel`; interest 80/100 measured (Ashvale 6 bots: 1201 vs 1125 bytes), not changed. **Attacking on the move** (6, no new clips): swings over walking/running legs via the upper-body overlay (chest anchored to the whole-body facing, crossfades, hysteresis `[attack_moving]`; dashes stay whole-body), an airborne leap pose (`[air]`), `design/animations.md` (the Mixamo download list). After merging: the water shader draws map blue under the minimap's orthographic camera (ponds were black holes on the map). Linux with PowerShell 7: 1028 tests (35 new); smoke default passes, 0 corrections; `-Party` passes everything but the known `party_members=0` quit timing (3 runs; base commit too); Ashvale bot with the full map open: 0 corrections, no errors. Needs the three hand checks in §4 |
 | 77 | 2026-12-10 | Developer's hand playtest of sessions 71–76 and the older open list, by voice, on `claude/hopeful-goldberg-ipyzo6`. Nearly everything passed (§4 lists it); still open: enemies through the gates, Kindle Life, guard moves. Feedback written into §4 "Playtest feedback to build": camera under the map from under water, gather nodes without collision, Tripwire's leftover arm, the heavy's spine twist on the move, Shield Charge/Lunge/guard diagonals, Vault as a real 3.6 m launch (palisade colliders to 6 m), Second Wind as a double jump, FPS, combat text overlap/size, charge pips, icons, lily pads, grass, steps. Changed: Renewal Pulse no longer heals its caster from outside (`zones.cfg` `owner_heal` 0). Temporary test tunings (Seer/Husk leash, Halberd stagger, `full_points`) were reverted. No code changed, no tests run |
+| 77 (merge) | 2026-12-10 | Found unmerged and local-only: player model round 3 (`claude/mixamo-character-0d8df1`, 72 cont. 3); pushed, then merged into `claude/hopeful-goldberg-ipyzo6` (conflicts with session 76's attacking on the move). `PlayerAnimation.pick` takes both: the attack's move (light, heavy or an ability's `[move_<id>]`) plays whole-body standing and on the upper body moving or in the air (anchored, hysteresis as before); round 3's jump clips are the legs in the air (session 76's `air` leap pose, `SOURCES` and `[air]` removed; `land_blend` moved to `[jump]`); weapon guards held still on the upper body too (`upper_time` >= 0 shows that time, -1 loops; `upper_seek` = anchored swing). 1039 tests (merged attack-on-the-move/jump tests, 1 new: an ability's move on the move); smoke default passes, `-Party` passes on the second run (the first failed only the known `party_members=0` quit timing), 0 corrections. Needs round 3's hand check (§4) |
 
 ---
 

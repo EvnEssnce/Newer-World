@@ -290,8 +290,6 @@ const MARKER_RADIUS := 0.75
 var _character: CharacterModel
 ## The last drawn frame's attack played over walking legs (PlayerAnimation.pick).
 var _attack_on_move := false
-## When the drawn body left the ground (ms, Time.get_ticks_msec; -1 on the ground).
-var _air_since := -1
 var _joint_material: StandardMaterial3D
 var _right_hand: Node3D
 var _left_hand: Node3D
@@ -302,6 +300,10 @@ var _dead_since := 0
 var _stagger_since := 0
 var _drawn_dead := false
 var _drawn_staggered := false
+## When the drawn body left the floor (ms; client): a fall shows the jump clip
+## after [jump] air_delay.
+var _air_since := 0
+var _drawn_on_floor := true
 
 @onready var _model: Node3D = $Model
 @onready var _roll_pivot: Node3D = $Model/RollPivot
@@ -395,8 +397,7 @@ func _process(delta: float) -> void:
 		if _smoothing:
 			_draw_offset = _smoothing.step(delta)
 			_camera_pivot.position = Vector3(0.0, _camera_pivot_height, 0.0) + _draw_offset
-		_show(state, state.yaw, state.dodge_progress(params), state.attack_tick,
-				Vector2(velocity.x, velocity.z))
+		_show(state, state.yaw, state.dodge_progress(params), state.attack_tick, velocity)
 
 
 func _simulate(move: Vector2, buttons: int, aim_yaw: float, aim_pitch: float, delta: float) -> void:
@@ -830,12 +831,12 @@ func interpolate(render_time: float) -> void:
 	var yaw := from_state.yaw
 	var dodge_progress := from_state.dodge_progress(params)
 	var attack_tick := float(from_state.attack_tick)
-	var ground_velocity := Vector2.ZERO
+	var drawn_velocity := Vector3.ZERO
 	if _snapshots.size() >= 2 and render_time > from[0]:
 		var to: Array = _snapshots[1]
 		var to_state: PlayerState = to[2]
 		var step: Vector3 = to[1] - from[1]
-		ground_velocity = Vector2(step.x, step.z) / maxf(to[0] - from[0], 0.001)
+		drawn_velocity = step / maxf(to[0] - from[0], 0.001)
 		var weight: float = (render_time - from[0]) / (to[0] - from[0])
 		new_pos = from[1].lerp(to[1], weight)
 		var teleport_ago := to_state.ticks_since_teleport(from_state, params)
@@ -853,7 +854,7 @@ func interpolate(render_time: float) -> void:
 	global_position = new_pos
 	view_state = from_state
 	_set_status_text(from_state.statuses.summary(params.statuses))
-	_show(from_state, yaw, dodge_progress, attack_tick, ground_velocity)
+	_show(from_state, yaw, dodge_progress, attack_tick, drawn_velocity)
 
 
 # --- Client feedback ---
@@ -911,10 +912,10 @@ func set_axe_thrown(thrown: bool) -> void:
 ## attack, block, stagger, death), weapon model and swing, hitbox and color.
 ## Client only. view supplies the discrete state (attack type, ability, weapon,
 ## dead, staggered, i-frames, parry); yaw, dodge_progress and attack_tick may
-## be interpolated, and attack_tick is -1 when not attacking; ground_velocity is
-## the drawn horizontal velocity (m/s, world X and Z).
+## be interpolated, and attack_tick is -1 when not attacking; drawn_velocity is
+## the drawn velocity (m/s, world).
 func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: float,
-		ground_velocity: Vector2) -> void:
+		drawn_velocity: Vector3) -> void:
 	var attack := view.attack_params(params) if attack_tick >= 0.0 else null
 	var ability := attack as AbilityParams
 	var ability_id := ability.id if ability else ""
@@ -928,7 +929,8 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_roll_pivot.position.y = BODY_HEIGHT / 2.0
 	_roll_pivot.rotation.x = 0.0
 	_animate_body(view, attack, attack_tick, dodge_progress,
-			PlayerAnimation.facing_velocity(ground_velocity, yaw))
+			PlayerAnimation.facing_velocity(Vector2(drawn_velocity.x, drawn_velocity.z), yaw),
+			drawn_velocity.y)
 	_show_crouch(_tripwire_crouch(attack, ability_id, attack_tick)
 			if not view.dead and dodge_progress < 0.0 else 0.0)
 
@@ -1010,8 +1012,11 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 ## The rigged body's clip for this frame (PlayerAnimation) and the hands'
 ## followers. Weapons are hidden while dead (the body lies, they'd stand).
 func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
-		dodge_progress: float, ground_velocity: Vector2) -> void:
+		dodge_progress: float, ground_velocity: Vector2, vertical_speed: float) -> void:
 	var now := Time.get_ticks_msec()
+	if not view.on_floor and _drawn_on_floor:
+		_air_since = now
+	_drawn_on_floor = view.on_floor
 	if view.dead and not _drawn_dead:
 		_dead_since = now
 	_drawn_dead = view.dead
@@ -1019,14 +1024,11 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	if staggered and not _drawn_staggered:
 		_stagger_since = now
 	_drawn_staggered = staggered
-	if view.on_floor:
-		_air_since = -1
-	elif _air_since < 0:
-		_air_since = now
 	var timing := PlayerAnimation.tuned()
 	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
+			vertical_speed, -1.0 if view.on_floor else (now - _air_since) / 1000.0,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
-			timing, _attack_on_move, (now - _air_since) / 1000.0 if _air_since >= 0 else -1.0)
+			timing, _attack_on_move)
 	_attack_on_move = pick.attack_on_move
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing), timing.upper_blend)
 	_right_hand.transform = _character.hand_transform(true)
@@ -1036,10 +1038,18 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 
 
 ## Puts every carried weapon back at its grip in its hand (after the _show_*
-## functions' code-made poses).
+## functions' code-made poses). In a clip that holds one long weapon in both
+## hands (PlayerAnimation.TWO_HANDED: the spear's thrust and guard), the spear
+## points from the right hand through the left instead.
 func _hold_weapons() -> void:
 	for pivot in _grips:
 		pivot.transform = _grips[pivot]
+	var both := _character.two_hand_weight()
+	if both > 0.0 and _spear_pivot.visible:
+		var grip := _grips[_spear_pivot]
+		var aimed := CharacterModel.two_hand_aim(grip,
+				_right_hand.transform.affine_inverse() * _left_hand.transform.origin)
+		_spear_pivot.transform = Transform3D(grip.basis.slerp(aimed.basis, both), grip.origin)
 
 
 ## Where a beam attack is drawn, in model space: [start, unit direction, length
