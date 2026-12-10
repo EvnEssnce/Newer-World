@@ -88,6 +88,23 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
+**Next up (developer, session 77): build the playtest feedback before new items.** The
+list with each fix is §4 "Playtest feedback to build (session 77)". Order, one session
+each, a hand check after each:
+1. **Collision:** gather node colliders (pines, ore), the house steps' ramps, the
+   palisade's 6 m colliders, the map edge walls' height.
+2. **Camera:** the drop under the map from under water; stop at the water surface.
+3. **Small fixes:** FPS on the HUD, Tripwire's leftover arm, lily pads, grass, F3 Vortex
+   at 7 m, spare-charge pips, bigger gathering icons.
+4. **Combat text** (no overlaps, 20% smaller) and **Seeker Spark** smoothing.
+5. **Attacks on the move:** spinning clips whole-body, hips following the light,
+   Shield Charge's running legs, the guard diagonals' blend.
+6. **Second Wind double jump** (Ranger Wings).
+7. **Vault as a real launch** (needs 1's palisade colliders).
+Then the Mixamo downloads (thrust for Lunge, vault, kneel, gathering clips; the
+developer approves each), gathering animations, and back to item 5.2 / 6 below. The
+"Later" part of that list waits.
+
 1. **Done: playtest with real people** (developer, session 71: both playtests' feedback
    is built and tested; the session 43 checklist below is covered).
    - **Developer's setup** (`HOSTING.md`): install Tailscale, share the PC with a
@@ -283,127 +300,102 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
-**Session 76 (water, by an agent):** at Mirror Lake (−32, −16) wade in and across: the
-water should read waist-deep and the camera never go under it; look at the shoreline
-and sand ring from eye level, the ripples, and whether anything hitches the first time
-a pond comes into view. Pull an enemy through a pond at (76, −80), (128, −128) or
-(−108, 132) and check it paths straight through. Check the banks on uphill sides look
-natural rather than cut, the reeds and lily pads are in scale beside the character,
-and the frame rate near the lake (transparent water filling the screen).
+**Session 77 (developer's hand playtest, 2026-12-10, branch `claude/hopeful-goldberg-ipyzo6`):**
+passed: water (banks, reeds, frame rate, enemies wade through: tested with the Seers'
+leash raised for the run), minimap and full map (turning with the camera, 70 m range and
+size, dimmed depleted nodes, labels, colours and brightness, M/Esc and I/K/P closing it),
+attacking on the move (starting/stopping mid-swing, chest faces the aim, the airborne leap
+pose, Crashing Leap, Diving Strike), the props in town, the gate colliders, the houses'
+walls, trees and rocks (collision and colours), F1 keybinds, deleting a character, a
+blocked name, the class bonus line (all six classes), progression pacing (8 Husks per
+level, start points), Sapping Pulse (heal, number and rings), Mending Beam healing you
+(confirmed in an earlier playtest with friends), Plumage Flash on an Updraft Ranger, and
+the never-reported list: Breaker, Headsman's Verdict (512 vs 341: × 1.5), Maelstrom,
+Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spark's
+homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
+below.
 
-**Session 76 (minimap and full map, by an agent):** walk Ashvale with the bottom-right
-minimap. Does turning with the camera read well, or is north-up better
-(`data/minimap.cfg [minimap] rotate`)? Is 70 m and its size right? Are icons readable on
-grass, forest and snow, and is a depleted node clearly dimmed? Open M: are camp names
-with GS, the Forge and shrines useful? M/Esc close it; I/K/P/the Forge panel close it
-and opening it closes them. Check the map picture under Forward+ on Windows (only the
-Compatibility renderer was checked here; brightness constants at the top of
-`ui/map_image.gd`; ponds use `map_shallow`/`map_deep` in `water.gdshader`). Then decide
-on the 80/100 view radius (§3 5.2.3).
+Still open:
+- Enemies chasing you into town through the gates (skipped: Husks leash at 25 m, so raise
+  `leash_range` in `data/enemy_husk.cfg` for the run, as the water test did for Seers).
+- Kindle Life (Paladin Wings: needs a dead party member, `-NoBot` and a party).
+- Guard moves: feet sliding, the strafes holding the guard, the switch while turning the
+  camera with A/D held (the diagonal glide is already in the list below).
+- Slow walking (0.5–0.8 m/s): keys only pass through it, covered by the start/stop check;
+  look again if analog input arrives.
+- Optional: the props outside town (Seer circle stones, north-east ruins, shrine braziers).
 
-**Session 76 (attacking on the move, by an agent):** swing while walking or running
-(W, S, A/D): the legs keep walking the way you move while the arms swing. Check the chest
-faces the aim, the weapon passes the crosshair on the hit, starting or stopping
-mid-swing blends without a pop, and speeds around 0.5–0.8 m/s don't flicker
-(`[attack_moving]` in `data/animations.cfg`). Dashing abilities (Shield Charge, Lunge,
-Crashing Leap) should still swing the whole body. Jump or fall off a ledge: after
-0.12 s in the air the body holds a running leap and blends out on landing (`[air]`);
-say whether it's good enough until a real jump clip arrives.
+### Playtest feedback to build (session 77)
 
-**Session 75 (props):** the plaza brazier and the three shrine braziers are an iron
-bowl on a stone pedestal with flickering flames; the Seer circle's six stones are rough
-leaning monoliths; the north-east ruins are block walls with V-shaped breaks and fallen
-blocks, and drum pillars broken off at a slant. **New in town:** two market stalls
-south of the brazier (striped awnings, goods, crates at the back), crates and barrels
-by the stalls, the Forge (east of it) and inside each gate, and a fenced pen between
-the two south-west houses (opening on its east side). Every prop collides as a box: walk
-around and between them, check nothing snags you on the plaza, the roads or the Forge,
-and that the old props still block where they did (same boxes). Ruin walls collide to
-their full height where the top is broken (the bite is drawn, not collided).
+Each with what the developer said and the fix agreed on the call.
 
-**Session 74 (palisade and gates):** the town wall is sharpened stakes of uneven
-height with two rails along the inside; the east, west and north gaps each have a
-gatehouse: two big posts, a lintel with a small plank roof, and two plank door leaves
-swung open into the town. **New colliders:** the two gate posts and the two open
-leaves of each gate block you (the way through stays clear: ≥ 2 m either side of the
-middle; about 4.9 m wide at the east gate, 7.9 m at the west and north). Walk through
-each gate and along the leaves; check enemies chasing you into town still path
-through the gates.
+**Bugs**
+- **Camera under the map:** while the camera is under the water (looking up at the sky
+  in Mirror Lake) it sometimes drops below the terrain, at random. Find out why (the
+  camera's `SpringArm3D` against the lake bed's trimesh?) and fix. Also stop the camera
+  at the water surface; no underwater look for now.
+- **Gather nodes have no collision:** you walk through Windbent Pines. Give the pines and
+  Rustvein Deposits hex-prism colliders like the decor's (enemies' navmesh too);
+  Thistlebrush stays walk-through.
+- **Tripwire's extra arm:** placing it shows the capsule-era crouch, a code-built arm
+  (`Player._reach_arm`, `_show_crouch`) and a squash. Remove it (the ability plays the
+  normal swing until a kneel clip exists); check for other leftover code poses.
 
-**Session 73 (town houses):** the six houses in Ashvale's town: a stone plinth,
-plastered walls in a dark timber frame with chevron braces, shuttered windows (shutter
-colour and chimney vary by house), a plank door with a stone step on the −Z side, a
-stepped shingle roof. Walk around them: you should bump into the walls where they're
-drawn (the collider is the old box), and the step is walk-through. Each house's wall
-and roof colour are still its `wall_color`/`roof_color` in `ashvale.tscn`.
+**Animation**
+- **Heavy on the move twists the spine 360°** (the spin plays on Spine1 and up over
+  walking legs): clips that spin play whole-body, like dashes (a per-clip setting in
+  `[attack_moving]`). Light: the pelvis is too still; let the hips take 30–50% of the
+  swing's turn.
+- **Shield Charge slides:** run the legs at the dash's speed with the block clip on the
+  upper body; a shield bash clip later.
+- **Lunge plays the heavy's spin-slam:** should be a dash with a full-extension spear
+  thrust. Needs the thrust clip (download list); no stopgap decided.
+- **Guard diagonals glide** (W+A/W+D very visible, S+A/S+D less): blend the forward/back
+  clip with the strafe by the movement angle instead of the 50°/130° cut-offs.
 
-**Session 71 (trees and rocks on Ashvale):** walk the forests north and south of town:
-pines (three shapes) dominate the north, broadleaf trees and some orange autumn ones
-the south; rocks come in four shapes (boulder, flat slab, tall angular stone, a boulder
-with two small stones), most with mossy tops. Check that trunks and rocks still stop
-you where they look solid (the colliders didn't change; the two small stones beside a
-boulder are walk-through), and whether the colours suit. Colours are the constants at
-the top of `game/maps/decor_meshes.gd`; the north/south mix is `tree_variant`.
+**Design changes**
+- **Vault clears obstacles:** a real launch in the sim (like knockback launches), peak
+  about 3.6 m (two 1.8 m characters), the same 5 m forward/back; i-frames on its first
+  part; the spear planted near vertical (a clip or a code pose). Never over the town
+  palisade: give the palisade 6 m invisible colliders (stakes drawn as now; they're
+  3.2 m) and check the map edge walls' height. Other walls about that high can be cleared.
+- **Second Wind (Ranger Wings capstone) becomes a double jump:** as high as the first,
+  free, once per time in the air (an air-jump count in `PlayerState`, reset on landing,
+  like `air_dodges`), a wing flap. Today it only skips the roll's 0.3 s cooldown once.
+- **Renewal Pulse doesn't heal you from outside it:** done in session 77
+  (`data/zones.cfg` `owner_heal` 0).
 
-**Progression (sessions 57–58):** the core loop was confirmed in session 67 (feed lines, XP
-bar, a level-up point in K, the level kept on rejoin). Still open: whether 8 Husks per
-level and the start points feel right (turn `data/testing.cfg [progression]
-full_points` on to compare). Also: the keybinds list
-(bottom left, F1 hides it); deleting a character (two clicks); a blocked name refused.
-**Session 60:** the K Wings tab's class bonus line (turn on `full_points` and play a
-level 21+ character, or trust the feed line); Mending Beam healing you while it heals an
-ally, Renewal Pulse healing you from outside; Sapping Pulse, then a light or heavy on a
-sapped Husk: a bigger number and a green heal (a session 70 screenshot run saw one
-mark heal on the server, `mark_heals=1`; not yet checked by hand).
+**UI**
+- FPS on the HUD debug line, next to ping (`World._update_hud`).
+- Floating combat text: numbers over one target mustn't overlap (nudge a new one into a
+  free spot, `hit_feedback.gd`), and all of it about 20% smaller.
+- A spare-charge indicator on Wing slots ("2" or pips while a spare is ready: Second
+  Step's second Ashstep, any extra charge).
+- Bigger gathering icons on the minimap and full map (fiber reads only by its colour;
+  redraw it if still unclear).
+- F3 draws Vortex at 7 m when Maelstrom is learned (the server already uses 7 m).
+- Seeker Spark's flight isn't smooth: ease the client copy onto each server redirect
+  over a few frames instead of snapping.
 
-**Session 68 (playtest feedback):** the rest was confirmed in session 70; still open:
-Plumage Flash blinding a Ranger hovering on Updraft when you look up at them (and still
-hitting on the ground when you look ahead).
+**Art tuning**
+- Lily pads about 75% of their size (reeds stay).
+- Grass 10–15% darker (`TerrainShape`; roads, sand and snow unchanged; the map follows).
+- House front steps: you walk through them. A thin ramp collider (a box would stop you:
+  the body can't climb a step).
 
-**Session 70 (Sapping Pulse visuals):** casting it draws a sap-green ring on the
-ground out to its 4 m reach; a sapped enemy (or player) has a green ring of segments
-turning around its middle while the mark lasts, which pops outward when your light or
-heavy uses it up (and simply vanishes when the 6 s run out). Whether it reads well in
-a fight; the colours are `pulse_color` in `weapon_gauntlet.cfg` and `marker_color` in
-`status_effects.cfg [status_sapped]`.
-
-**Session 72 (rigged player model, branch `claude/mixamo-character-0d8df1`):** first
-hand playtest (2026-12-01, Fighter): idle, run, stagger, the red flash, death, Rebirth,
-remote players, the veiled fade and 0 corrections are all good. Not merged yet.
-- **Round 1 (no downloads), hand checked 2026-12-01:** weapons sit in the hands "much
-  better" (grip offsets are `CharacterModel.GRIP_*`; the bow, crossbow, staffs, gauntlet
-  and two-handers weren't singled out), the roll's stutter step is gone, the Ember
-  Double looks good, and blocking while walking forward looks good. The old code swing
-  poses (spear thrust, sword across for Riposte, a swap lowering the weapon) no longer
-  show: the clips swing the weapons.
-- **Round 2 (six Mixamo sword-and-shield clips, approved 2026-12-01): hand checked
-  2026-12-01, "everything looks good".**
-  While blocking, the legs should walk or run the way you move: S back, A/D sideways.
-  Diagonals deliberately keep the forward or back clip: W+D walks forward, S+D walks
-  back. The cut-offs are `[guard_moves] forward_within`/`back_beyond` in
-  `data/animations.cfg` (50° and 130°). Without block the legs always walk forward,
-  because the body turns toward where it moves. Things to look at:
-  - whether the feet slide; each clip's foot speed is measured and tunable in
-    `[guard_moves]`;
-  - whether the strafes hold the guard with the block overlay on top;
-  - how the switch looks while turning the camera with A or D held.
-- **Need new Mixamo clips (the developer approves each download; exact list, settings
-  and file names in `design/animations.md`, session 76):**
-  - A jump (none today).
-  - Ability clips, since every ability plays the heavy swing: a thrust, an uppercut
-    slash, a throw and a shield bash. These felt mismatched: Shield Charge, Diving Strike,
-    Riposte, Rising Cut, Opening Strike.
-  - Per-weapon sets. Today's clips are sword-and-shield. A spear blocks with its shaft
-    held level, and dual weapons block crossed in an X. Two-handers, bow and staffs
-    probably need their own idle, attack and block clips too.
-- Slow walking wasn't checked.
-
-**Never reported in a playtest** (spot-check when convenient; most need `-NoBot` or a
-capstone learned in K): the War Hammer's Breaker capstone breaking a real guard;
-Headsman's Verdict crits; Maelstrom's 7 m Vortex; Tempest Wings' wall stun (Gale Burst
-next to a crate); Pyre Heart drawing a Husk's aggro; Second Wind and Second Step (two
-rolls / Ashsteps); Ricochet; Seeker Spark (watch for kinks from course corrections);
-Tripwire and Smoke Bolt; Kindle Life; Mirror Aegis reflecting projectiles.
+**Later**
+- A player settings screen: minimap square/round and north-up (today `rotate` in
+  `data/minimap.cfg`, a developer switch), rebindable keys, the UI scale slider.
+- Zoom on the full map, icons growing with it.
+- Gathering animations: chopping (axe), mining (pickaxe), picking/shearing (sickle) clips,
+  the tools built in code, and a synced gather kind so others see it.
+- Diving Strike landing: a dust kick-up (art polish).
+- Mixamo downloads (`design/animations.md`; the developer approves each): a jump, ability
+  clips (thrust, uppercut, throw, shield bash), per-weapon sets (spear and dual blocks,
+  two-handers, bow, staffs), and new from this playtest: a vault, a kneel (Tripwire),
+  chopping, mining, picking.
+- Kept as they are: water chest-high at its deepest, minimap rotating by default, view
+  radius 60/70 m until a multiplayer playtest gives a reason (5.2.3).
 
 ### Decisions to confirm (defaults that were built)
 
@@ -718,6 +710,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 74 | 2026-11-30 | Art 5.2 continued: **the palisade and gates** (`palisade.gd`, rewritten visuals). One procedural mesh: sharpened 6-sided stakes (height, lean, radius and shade varied; lighter cut points), two log rails along the inside; a gatehouse per gap: 8-sided posts, a lintel and lower beam, a pitched plank roof on short posts with a ridge, and two door leaves open 90° into the town (planks, battens, a Z-brace, iron straps). `MeshBuilder.cylinder`/`cone` added. Colliders: the wall segments unchanged, plus per gate two post boxes and two leaf boxes (`Palisade.gate_colliders`; frame from `gate_frame`, square by construction from the rounded corners). `Palisade.corners`/`segment_count`/`openings` (the gaps as built). 953 tests (2 new: openings match the left-out segments, the east gate wraps; gates' frame is square and leaves a 2 m clear way either side of the middle); smoke default and `-Party` pass first time, 0 corrections; an Ashvale bot run: no errors, 1 correction at join (as before). Checked in the preview scene (east, north and west gates, the wall from inside, the town from above). Needs the hand check in §4 |
 | 75 | 2026-12-02 | Main (with the player model merged) pushed. Art 5.2 continued: **props**. `PropMeshes` (`game/maps/prop_meshes.gd`: brazier (stone pedestal, flared iron bowl, brackets) plus `brazier_fire` (coals and flame tongues, unshaded), standing stone (rough tapered monolith, lean, slanted mossy crown), ruin wall (stone courses with a V-shaped break, mortar core, moss, fallen blocks), ruin pillar (plinth, drums, broken slanted top, a fallen drum on odd seeds), crate (edge frame, braces), barrel (bulging staves, hoops, sunken lid), fence (pointed posts, rails), market stall (posts, planked counter, striped awning, baskets and jars, crates)) and `MapProp` (`game/maps/map_prop.gd`: a box collider of `size` + the model of `kind`, seeded by position; braziers flicker and keep their light). The 14 old placeholder props in Ashvale are MapProps with the same boxes; new in town: 2 stalls, 14 crates and barrels (by the stalls, the Forge and the three gates) and a 4-fence pen. `BlockoutBuilding` is houses only now (its placeholder pillars and glow are gone). 993 tests (8 new: every kind fits its box, buries for slopes, seeds, fence posts, the fire); smoke default passes on the second run (the first failed gathering/crafting: one gather cancelled, test map unchanged), `-Party` passes first time, 0 corrections; an Ashvale screenshot run: no errors, 0 corrections, nav bake 0.58 s. Checked in the preview scene (plaza, a stall, the brazier, the Forge yard, the pen, the Seer circle, the ruins); stone darkened and the ruin breaks deepened once. Needs the hand check in §4 |
 | 76 | 2026-12-10 | Three parallel agents (worktrees), merged on `claude/hopeful-goldberg-ipyzo6`. **Water** (5.2): `Terrain/Waters` markers carve pond beds in `TerrainShape` (levelled to the lowest ground around, 0.5 m bank to a wobbling shoreline, wadeable bed ≤ 1.2 m; still 1/64 m heights), bed/sand/damp-bank colours, decor kept out; `MapWater` + `WaterMeshes` + `water.gdshader` (visual only: depth-tinted faceted surface, three crossing ripples, sky reflection, reeds, cattails, lily pads, shader prewarm); Ashvale: Mirror Lake (−32, −16) and ponds east, north-east, south-west. **Minimap** (5.2.3): bottom-right round minimap turning with the camera, full map on M (overlay, legend, camps with GS, view cone and radius ring) over one orthographic render (`MapImage`), `MinimapMath` (pure), `data/minimap.cfg`, `--map-panel`; interest 80/100 measured (Ashvale 6 bots: 1201 vs 1125 bytes), not changed. **Attacking on the move** (6, no new clips): swings over walking/running legs via the upper-body overlay (chest anchored to the whole-body facing, crossfades, hysteresis `[attack_moving]`; dashes stay whole-body), an airborne leap pose (`[air]`), `design/animations.md` (the Mixamo download list). After merging: the water shader draws map blue under the minimap's orthographic camera (ponds were black holes on the map). Linux with PowerShell 7: 1028 tests (35 new); smoke default passes, 0 corrections; `-Party` passes everything but the known `party_members=0` quit timing (3 runs; base commit too); Ashvale bot with the full map open: 0 corrections, no errors. Needs the three hand checks in §4 |
+| 77 | 2026-12-10 | Developer's hand playtest of sessions 71–76 and the older open list, by voice, on `claude/hopeful-goldberg-ipyzo6`. Nearly everything passed (§4 lists it); still open: enemies through the gates, Kindle Life, guard moves. Feedback written into §4 "Playtest feedback to build": camera under the map from under water, gather nodes without collision, Tripwire's leftover arm, the heavy's spine twist on the move, Shield Charge/Lunge/guard diagonals, Vault as a real 3.6 m launch (palisade colliders to 6 m), Second Wind as a double jump, FPS, combat text overlap/size, charge pips, icons, lily pads, grass, steps. Changed: Renewal Pulse no longer heals its caster from outside (`zones.cfg` `owner_heal` 0). Temporary test tunings (Seer/Husk leash, Halberd stagger, `full_points`) were reverted. No code changed, no tests run |
 
 ---
 
