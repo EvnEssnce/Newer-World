@@ -1,0 +1,151 @@
+class_name MapIcons
+extends RefCounted
+## The symbols on the minimap and the full map (client), drawn in code on any
+## CanvasItem: small, outlined in dark so they read on grass, rock and snow.
+## `at` is the icon's centre in the canvas item's coordinates, `size` its
+## width in pixels.
+
+const OUTLINE := Color(0.05, 0.05, 0.07, 0.9)
+const YOU := Color(1.0, 0.86, 0.35)
+const PARTY := Color(0.35, 0.9, 0.75)
+const OTHER_PLAYER := Color(0.92, 0.94, 1.0)
+const ENEMY := Color(0.93, 0.25, 0.2)
+const DUMMY := Color(0.75, 0.68, 0.55)
+const DEAD := Color(0.45, 0.45, 0.48)
+const STATION := Color(0.95, 0.66, 0.3)
+const SHRINE := Color(1.0, 0.55, 0.2)
+const CAMP := Color(0.85, 0.3, 0.25)
+## Behind each gather node's symbol.
+const BADGE := Color(0.08, 0.08, 0.1, 0.6)
+## Gather node kinds' colours (by the node's visual: ore, wood, fiber).
+const NODE_COLORS := {
+	"ore": Color(0.86, 0.52, 0.32),
+	"wood": Color(0.72, 0.95, 0.35),
+	"fiber": Color(0.78, 0.6, 0.95),
+}
+## A depleted node: this much of its colour's alpha.
+const DEPLETED_ALPHA := 0.35
+
+
+## You: an arrowhead pointing along `direction` (a unit vector on the map).
+static func draw_you(ci: CanvasItem, at: Vector2, direction: Vector2, size: float) -> void:
+	var forward := direction * size * 0.55
+	var side := direction.orthogonal() * size * 0.4
+	var points := PackedVector2Array([at + forward, at - forward * 0.75 + side,
+			at - forward * 0.35, at - forward * 0.75 - side])
+	var outline := PackedVector2Array()
+	for point in points:
+		outline.append(at + (point - at) * 1.0 + (point - at).normalized() * 2.2)
+	ci.draw_colored_polygon(outline, OUTLINE)
+	ci.draw_colored_polygon(points, YOU)
+
+
+## A field of view: a faint wedge from `at` along `direction`, `half_angle`
+## radians either side, `length` pixels long.
+static func draw_view_cone(ci: CanvasItem, at: Vector2, direction: Vector2, half_angle: float,
+		length: float) -> void:
+	var points := PackedVector2Array([at])
+	var steps := 8
+	for i in steps + 1:
+		var angle := -half_angle + 2.0 * half_angle * i / steps
+		points.append(at + direction.rotated(angle) * length)
+	var colors := PackedColorArray([Color(YOU, 0.28)])
+	for i in steps + 1:
+		colors.append(Color(YOU, 0.0))
+	ci.draw_polygon(points, colors)
+
+
+## Another player: a round pip (party members get a ring).
+static func draw_player(ci: CanvasItem, at: Vector2, size: float, party: bool, dead: bool) -> void:
+	var color := DEAD if dead else (PARTY if party else OTHER_PLAYER)
+	ci.draw_circle(at, size * 0.5 + 1.2, OUTLINE)
+	ci.draw_circle(at, size * 0.5, color)
+	if party:
+		ci.draw_arc(at, size * 0.5 + 2.6, 0.0, TAU, 16, Color(PARTY, 0.85), 1.4, true)
+
+
+## An enemy: a small diamond (the training dummy a muted square).
+static func draw_enemy(ci: CanvasItem, at: Vector2, size: float, dummy: bool) -> void:
+	var r := size * 0.55
+	if dummy:
+		ci.draw_rect(Rect2(at - Vector2(r, r) * 0.8, Vector2(r, r) * 1.6), OUTLINE)
+		ci.draw_rect(Rect2(at - Vector2(r, r) * 0.55, Vector2(r, r) * 1.1), DUMMY)
+		return
+	var outer := PackedVector2Array([at + Vector2(0, -r - 1.3), at + Vector2(r + 1.3, 0),
+			at + Vector2(0, r + 1.3), at + Vector2(-r - 1.3, 0)])
+	ci.draw_colored_polygon(outer, OUTLINE)
+	var inner := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0),
+			at + Vector2(0, r), at + Vector2(-r, 0)])
+	ci.draw_colored_polygon(inner, ENEMY)
+
+
+## A gather node of `visual` (ore, wood, fiber): ore a cut stone, wood a
+## little pine, fiber a three-leaf sprig; dimmed while depleted.
+static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, available: bool) -> void:
+	var color: Color = NODE_COLORS.get(visual, Color(0.8, 0.8, 0.8))
+	var alpha := 1.0 if available else DEPLETED_ALPHA
+	if not available:
+		color = color.lerp(Color(0.6, 0.6, 0.6), 0.5)
+	color.a = alpha
+	var outline := Color(OUTLINE, OUTLINE.a * alpha)
+	var r := size * 0.5
+	# A dark badge behind the symbol so it reads on grass and forest alike.
+	ci.draw_circle(at, r + 2.5, Color(BADGE, BADGE.a * alpha))
+	match visual:
+		"wood":
+			var tree := PackedVector2Array([at + Vector2(0, -r * 1.15), at + Vector2(r * 0.95, r * 0.7),
+					at + Vector2(-r * 0.95, r * 0.7)])
+			_outlined(ci, tree, color, outline)
+			ci.draw_line(at + Vector2(0, r * 0.7), at + Vector2(0, r * 1.1), outline, 2.0)
+		"fiber":
+			for angle: float in [-PI / 2.0, PI / 6.0, 5.0 * PI / 6.0]:
+				var leaf := at + Vector2(cos(angle), sin(angle)) * r * 0.5
+				ci.draw_circle(leaf, r * 0.5 + 1.0, outline)
+			for angle: float in [-PI / 2.0, PI / 6.0, 5.0 * PI / 6.0]:
+				ci.draw_circle(at + Vector2(cos(angle), sin(angle)) * r * 0.5, r * 0.5, color)
+		_:  # ore and anything else: a cut stone
+			var stone := PackedVector2Array([at + Vector2(-r * 0.5, -r), at + Vector2(r * 0.5, -r),
+					at + Vector2(r, 0), at + Vector2(r * 0.5, r), at + Vector2(-r * 0.5, r),
+					at + Vector2(-r, 0)])
+			_outlined(ci, stone, color, outline)
+			ci.draw_line(at + Vector2(-r * 0.5, -r * 0.2), at + Vector2(r * 0.4, r * 0.3),
+					Color(color.lightened(0.45), alpha), 1.2)
+
+
+## A crafting station: an anvil.
+static func draw_station(ci: CanvasItem, at: Vector2, size: float) -> void:
+	var r := size * 0.5
+	ci.draw_circle(at, r + 2.5, OUTLINE)
+	ci.draw_circle(at, r + 1.2, Color(0.2, 0.15, 0.1, 0.95))
+	var anvil := PackedVector2Array([at + Vector2(-r * 0.85, -r * 0.45), at + Vector2(r * 0.85, -r * 0.45),
+			at + Vector2(r * 0.55, -r * 0.05), at + Vector2(r * 0.25, -r * 0.05),
+			at + Vector2(r * 0.45, r * 0.55), at + Vector2(-r * 0.45, r * 0.55),
+			at + Vector2(-r * 0.25, -r * 0.05), at + Vector2(-r * 0.6, -r * 0.05)])
+	ci.draw_colored_polygon(anvil, STATION)
+
+
+## A spawn shrine: a small flame.
+static func draw_shrine(ci: CanvasItem, at: Vector2, size: float) -> void:
+	var r := size * 0.5
+	var flame := PackedVector2Array([at + Vector2(0, -r * 1.2), at + Vector2(r * 0.55, -r * 0.1),
+			at + Vector2(r * 0.6, r * 0.45), at + Vector2(0, r * 0.85), at + Vector2(-r * 0.6, r * 0.45),
+			at + Vector2(-r * 0.55, -r * 0.1)])
+	_outlined(ci, flame, SHRINE, OUTLINE)
+	ci.draw_circle(at + Vector2(0, r * 0.3), r * 0.28, Color(1.0, 0.9, 0.5))
+
+
+## An enemy camp: a red ring with crossed ticks (where its enemies live).
+static func draw_camp(ci: CanvasItem, at: Vector2, size: float, alpha: float) -> void:
+	var r := size * 0.5
+	ci.draw_arc(at, r + 1.0, 0.0, TAU, 20, Color(OUTLINE, 0.8 * alpha), 3.5, true)
+	ci.draw_arc(at, r, 0.0, TAU, 20, Color(CAMP, alpha), 1.8, true)
+	var d := r * 0.5
+	ci.draw_line(at + Vector2(-d, -d), at + Vector2(d, d), Color(CAMP, alpha), 1.6, true)
+	ci.draw_line(at + Vector2(d, -d), at + Vector2(-d, d), Color(CAMP, alpha), 1.6, true)
+
+
+static func _outlined(ci: CanvasItem, points: PackedVector2Array, color: Color, outline: Color) -> void:
+	ci.draw_colored_polygon(points, color)
+	var loop := points.duplicate()
+	loop.append(points[0])
+	ci.draw_polyline(loop, outline, 1.4, true)

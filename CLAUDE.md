@@ -219,6 +219,17 @@ ui/                  connect_menu (client start screens: address, login/create a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
                      side under the gear box: pinned recipes' have/need),
                      keybinds_panel (F1: the key list, bottom left, from InputActions),
+                     minimap (bottom right, round, turns with the camera; party members and
+                     stations pinned to its rim) and map_panel (M: the whole map north up,
+                     camp/station names, view cone and view-radius ring, a legend; an
+                     overlay, not `modal_ui`: the mouse stays captured; opening it closes
+                     the mouse panels, one opening closes it), both over map_image
+                     (MapImage: the map rendered once straight down by an orthographic
+                     camera, then a texture; none headless) with map_source (MapSource: what
+                     this client has: players/enemies in view, nodes, stations, shrines,
+                     camp marks), map_icons (MapIcons: the symbols) and minimap_math
+                     (MinimapMath: transforms, rim pins, image square, camp grouping; pure,
+                     unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
                      equipment_summary (top-right gear box: average gear score, a drawn symbol
                      per equip slot tinted by rarity, gear stat totals from
                      `Equipment.Stats.summary_lines`; added by `Hud.setup_equipment(loot)`,
@@ -252,7 +263,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      world (which map the server runs),
                      saving (periodic and after-change save delays), progression
                      (character/mastery level caps and XP curves, tree points per level),
-                     animations (locomotion speeds, clip markers) (.cfg).
+                     animations (locomotion speeds, clip markers),
+                     minimap (minimap size/radius/turning, full map size, picture size) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
 assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_bot/y_bot.fbx
@@ -1278,6 +1290,20 @@ charges are cross-class).
   and on hills; session 69 added the last 9). Roads from the town's gates to the shrines and camps. The
   enemies' navmesh takes ~1.1 s to bake here (startup, and in the background for each
   enemy-blocking wall).
+- **Minimap and full map (M)** (build order 5.2.3, client only: never sends anything, no
+  `PlayerState`, not built on the server): `MapImage` renders `World/Map` once, 2
+  frames after it loads, from straight above (orthographic, square around every
+  `GeometryInstance3D` in the map + `[image] margin`, its own Environment: no fog,
+  flat sky light, a little darker than the game), so any map (and anything a later
+  map adds, e.g. water) is drawn with no per-map work; outer pixels cleared so past
+  the edge is blank. Icons come from what the client already has (`MapSource`):
+  players and enemies in its snapshots (interest radius; party members anywhere),
+  `GatheringSystem.nodes` (dimmed while depleted), `CraftingSystem.stations`,
+  `PlayerSpawns` (shrines) and camp marks grouped from `EnemySpawns` markers
+  (`MinimapMath.group_camps`: by `metadata/camp`, else same kind within
+  `[full_map] camp_merge` m; name from the kind, GS from the marker). Tuning:
+  `data/minimap.cfg`. Only checked under the Compatibility renderer (xvfb):
+  `MapImage`'s `AMBIENT_ENERGY`/`EXPOSURE`/`SATURATION` set the picture's light.
 - To redo the overview image: load the map under an orthographic camera at y 200,
   size 400 (session 64 did it with a throwaway scene; no tool yet). Session 71 checked
   decor the same way: a gitignored scene in `build/` that instances `ashvale.tscn`,
@@ -1292,7 +1318,8 @@ click = block, Q/E/R abilities, Z/C Wing abilities, X swap weapon, K mastery pan
 or Esc closes it), T/Y/N/L/Delete party (see below), F interact (pick up your loot in
 reach, else gather a node, else use a station: nearest the crosshair within each), P
 tradeskills, I
-inventory (I or Esc closes it), F3 hitboxes, F1 shows/hides the keybinds list (bottom
+inventory (I or Esc closes it), M full map (M or Esc closes it; the minimap is always
+on, bottom right), F3 hitboxes, F1 shows/hides the keybinds list (bottom
 left, `KeybindsPanel`: keys read from `InputActions`), Esc frees the mouse. Aimed area abilities
 (their zone lands at the crosshair) cast when their key is **released**; holding shows
 the marker; right click or Esc cancels (`AimHold`).
@@ -1529,7 +1556,7 @@ still swings at its ally when no Husk is near, which the server ignores; see
 `PartySystem._bot_step`), `--verbose` (log positions every 2 s, server logs hits and
 refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
-opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--tradeskills-panel` (the P panel), `--crafting-panel` (the nearest station's panel),
+opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step; for chasing lag),

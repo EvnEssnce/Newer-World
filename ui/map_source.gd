@@ -1,0 +1,99 @@
+class_name MapSource
+extends RefCounted
+## What the minimap and the full map (M) show, read from this client's World
+## (client only; nothing is sent or asked for). Fixed for the map: gather
+## nodes (their state comes from World/Gathering's copy), stations, spawn
+## shrines and the enemy camps from the map's EnemySpawns markers. Live: the
+## players and enemies this client has, i.e. those in its view radius
+## (interest management) plus party members anywhere.
+
+## The map's name ("Ashvale").
+var map_name := ""
+## World/Gathering's nodes (GatherNode: position, kind, is_available()).
+var nodes: Array[GatherNode] = []
+## Each node's look (ore, wood, fiber), by node index.
+var node_visuals := PackedStringArray()
+## [Vector2 x/z, name] per crafting station.
+var stations: Array[Array] = []
+## Where players appear (x, z).
+var shrines := PackedVector2Array()
+## Camp marks (MinimapMath.group_camps) plus "name" (the kind's) and "gs_text".
+var camps: Array[Dictionary] = []
+## Meters: the view radius (network.cfg [interest] enter_radius).
+var view_radius := 60.0
+
+var _world: World
+var _players: Node
+var _enemies: Node
+
+
+func setup(world: World) -> void:
+	_world = world
+	_players = world.get_node("Players")
+	_enemies = world.get_node("Enemies")
+	view_radius = float(Tuning.get_value("network", "interest", "enter_radius"))
+	map_name = GameMap.current_id().capitalize()
+	if world.gathering:
+		nodes = world.gathering.nodes
+		for node in nodes:
+			var params := GatherNodeParams.get_kind(node.kind)
+			node_visuals.append(params.visual if params else node.kind)
+	if world.crafting:
+		var defs := RecipeDefs.current()
+		for station in world.crafting.stations:
+			var def: RecipeDefs.StationDef = defs.stations.get(station.kind)
+			stations.append([xz(station.position), def.name if def else station.kind.capitalize()])
+	var map := world.map
+	if map == null:
+		return
+	for marker in map.markers("PlayerSpawns"):
+		shrines.append(xz(marker.global_position))
+	var spawns: Array = []
+	for marker in map.markers("EnemySpawns"):
+		var kind := String(marker.get_meta("kind", ""))
+		var params := EnemyParams.for_kind(kind)
+		if params == null or params.stationary:
+			continue  # the training dummy isn't a camp
+		spawns.append({"pos": xz(marker.global_position), "kind": kind,
+				"camp": String(marker.get_meta("camp", "")),
+				"gear_score": int(marker.get_meta("gear_score", params.gear_score))})
+	var merge := float(Tuning.get_value("minimap", "full_map", "camp_merge"))
+	camps = MinimapMath.group_camps(spawns, merge)
+	for camp in camps:
+		var params := EnemyParams.for_kind(camp["kind"])
+		camp["name"] = params.display_name
+		camp["gs_text"] = MinimapMath.gear_score_text(camp)
+
+
+static func xz(position: Vector3) -> Vector2:
+	return Vector2(position.x, position.z)
+
+
+## This client's own player, or null (not spawned yet).
+func local_player() -> Player:
+	for player: Player in _players.get_children():
+		if player.is_local:
+			return player
+	return null
+
+
+## Every other player this client has.
+func other_players() -> Array[Player]:
+	var out: Array[Player] = []
+	for player: Player in _players.get_children():
+		if not player.is_local:
+			out.append(player)
+	return out
+
+
+## Every enemy this client has.
+func enemies() -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	for enemy: Enemy in _enemies.get_children():
+		out.append(enemy)
+	return out
+
+
+## True if peer `peer` is in this client's party (World.are_allies).
+func in_party(local_peer: int, peer: int) -> bool:
+	return _world.are_allies(local_peer, peer)

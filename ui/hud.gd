@@ -52,6 +52,10 @@ var _equipment_summary: EquipmentSummary
 var _progression: ProgressionSystem
 ## The key list, bottom left (F1 hides it).
 var _keybinds: KeybindsPanel
+## The minimap (bottom right) and the full map (M), over one picture of the map
+## (setup_minimap; client only).
+var _minimap: Minimap
+var _map_panel: MapPanel
 var _xp_bar: ProgressBar
 var _xp_label: Label
 ## "2 unspent points (K): Spear 1, Wings 1" under the level label, hidden when
@@ -108,6 +112,27 @@ func setup_equipment(loot: LootSystem) -> void:
 	_equipment_summary = EquipmentSummary.new()
 	add_child(_equipment_summary)
 	_equipment_summary.setup(loot)
+
+
+## The minimap and the full map (M) for `world`'s map (World calls it).
+## `open_map`: open the full map at once (--map-panel, for screenshots).
+func setup_minimap(world: World, open_map: bool) -> void:
+	if world.map == null:
+		return
+	var image := MapImage.new()
+	image.name = "MapImage"
+	add_child(image)
+	image.setup(world.map)
+	var source := MapSource.new()
+	source.setup(world)
+	_minimap = Minimap.new()
+	_minimap.setup(source, image)
+	add_child(_minimap)
+	_map_panel = MapPanel.new()
+	_map_panel.setup(source, image, _minimap)
+	add_child(_map_panel)
+	if open_map:
+		_map_panel.set_open(true)
 
 
 ## The XP bar (client), filled from World/Progression's local copy each frame.
@@ -195,6 +220,8 @@ static func points_text(unspent: Dictionary, names: Dictionary) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_echo() and event.is_action_pressed(&"toggle_keybinds"):
 		_keybinds.visible = not _keybinds.visible
+	elif not event.is_echo() and event.is_action_pressed(&"toggle_map") and _map_panel:
+		_map_panel.toggle()
 
 
 func _process(_delta: float) -> void:
