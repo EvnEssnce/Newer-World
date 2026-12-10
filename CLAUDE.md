@@ -1317,7 +1317,8 @@ charges are cross-class).
   `water_surface(i)` over every ground triangle near it that dips below (each split in
   four), coloured by the depth under each corner (foamy and clear at the shore, dark
   and opaque in the middle); `water.gdshader` ripples it (three crossing sine waves)
-  and shades it flat (normals from `dFdx`/`dFdy`, a little fresnel); reeds with
+  and shades it flat (normals from `dFdx`/`dFdy`, a little fresnel; under an
+  orthographic camera, the minimap's picture, it draws `map_shallow`/`map_deep` blue); reeds with
   cattails along the shoreline and lily pads (some with a bud), seeded. No collider:
   players and enemies wade, enemies path over the beds (layer 1 ground). On a client
   `MapWater` draws one invisible triangle in front of the camera for 3 frames
