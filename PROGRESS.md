@@ -556,13 +556,13 @@ Gameplay:
 - Statuses only tick while a player's inputs arrive (keeps prediction exact; a lagging
   player's bleed pauses). Bloodlust survives a weapon swap.
 - Blocked hits never push; bodies pass through each other when knocked back.
-- Crashing Leap's height is cosmetic (can't reach ledges). F3 draws Vortex at its base
-  3.5 m even with Maelstrom. Hold the Line has no poke animation.
+- Crashing Leap's height is cosmetic (can't reach ledges). F3 shows other players'
+  ranges at their base (clients don't know others' builds). Hold the Line has no poke
+  animation.
 - Newly equipped weapons start with cooldowns at 0.
 - The greataxe model is mostly hidden behind the body from the follow camera.
 - A drop scattered next to a crate can land inside it (still picked up from beside it).
 - Holding Space keeps jumping (jump is sent as "held").
-- Gathering: nodes don't collide with anything.
 - Saving (session 51): a killed server (Ctrl+C, a crash) loses up to `[save] interval`
   (60 s); closing it normally or `--quit-after` saves everyone. Leaving mid-craft loses
   that batch's finished pieces (inputs kept). Health, Ember, cooldowns, position and
@@ -583,8 +583,7 @@ Maps (session 64):
   to ~1.2 m of invisible wall). The smoke test's gathering check failed once in
   session 75 (the bot's one gather cancelled, so nothing to craft; the test map has no
   props); the rerun passed.
-- No water, no ambient sounds;
-  roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
+- No ambient sounds; roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
   before). The gates are always open (no closing doors).
 - The palisade's gaps are whole wall segments, so its gates aren't all `gate_width`
   wide: on Ashvale the east one is 2 segments (~6 m between posts), west and north 3
@@ -630,8 +629,8 @@ Water and maps (session 76):
 - Minimap: the picture is taken once at load; the loot prompt/feed draw over the full
   map; at 720p a long loot feed can reach the minimap; enemies are all one red (fighting
   you or not); no zoom keys.
-- Air pose: a held run stride, the same rising and falling; spinning abilities walk the
-  legs while they spin; back-to-back swings of the same clip jump from end to start.
+- Spinning abilities walk the legs while they spin (feedback item 5); back-to-back
+  swings of the same clip jump from end to start.
 
 Housekeeping:
 - Placeholder swing/flash/damage-number constants live in `player.gd` (to be replaced

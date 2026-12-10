@@ -10,6 +10,21 @@ run_strafe_left/right; round 3 (2026-12-02): jump, jump_running, leap_attack,
 cross_slash, thrust_two_hand, thrust_slash, throw, block_spear, block_dual. Which
 ability plays which is `[ability_moves]` in `data/animations.cfg`.
 
+**Downloaded, not wired yet (8, session 78, 2026-12-10):** sections 1 and 2 below.
+Not in `data/animations.cfg` yet; markers still to measure. Mixamo's picks (none of
+these offered In Place; `_pin_hips` pins them):
+
+| File | Mixamo clip | Notes |
+| --- | --- | --- |
+| `shield_bash.fbx` | Sword And Shield Kick ("Sparta Kick") | Mixamo has no shield bash; a front kick behind the shield |
+| `spin_attack.fbx` | Standing Melee Attack 360 High (axe) | 96 frames |
+| `stab_one_hand.fbx` | Stabbing ("knife stab, rear hand, fore grip") | right hand, blade forward |
+| `vault.fbx` | Jumping Over Into Combat | no pole vault exists; the planted spear would be a code pose |
+| `kneel.fbx` | Plant A Plant (kneels, sets something in the ground) | Tripwire's placing |
+| `gather_chop.fbx` | Standing Melee Attack Horizontal (axe, right to left) | no chopping clip exists; loop the swing |
+| `gather_mine.fbx` | Standing Melee Attack Downward (axe) | no mining clip exists; an overhead pickaxe strike |
+| `gather_pick.fbx` | Pull Plant (kneels, pulls a plant up) | 143 frames |
+
 ## Download settings (every clip)
 
 - Character: leave Mixamo's default (Y Bot). The clips only carry the skeleton.
