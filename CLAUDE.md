@@ -47,6 +47,9 @@ core/
   interest.gd        Interest: which players/enemies each client's snapshots carry (radius with
                      hysteresis, always-visible ids). Pure, unit tested.
   correction_smoothing.gd  CorrectionSmoothing: the local player's drawn offset after a correction. Pure.
+  camera_clamp.gd    CameraClamp: how far the camera may sit along its arm so it stays above the
+                     terrain's exact heights and any water (camera.cfg [clearance]);
+                     `Player._place_camera` runs it every frame after the spring arm. Pure, unit tested.
   input_actions.gd   Key bindings, registered in code.
   aim_hold.gd        AimHold: aimed-zone abilities cast on key release (hold = marker). Pure.
 game/
@@ -584,9 +587,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `PackedInt32Array` (kept small for snapshot size): `[combat_ticks, rebirth_left,
   rebirth_cooldown, rebirth_charges, Z slot, C slot, equip_left, free_move_mask,
   charge_mask, spare_charges, decoy_active, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
-  bonus_ember_cut_pm (the level bonus, owner-only), Wing cooldowns by pool index without
-  trailing zeros]`
-  (`PACKED_WING_HEADER` = 15; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
+  bonus_ember_cut_pm (the level bonus, owner-only), air_jumps (owner-only), air_jumps_used,
+  jump_held (owner-only; Second Wind's double jump, session 78), Wing cooldowns by pool
+  index without trailing zeros]`
+  (`PACKED_WING_HEADER` = 18; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =
   ammo, a `PackedInt32Array` `[spent slot0, spent slot1, timer slot0, timer slot1,
   attack_ammo]` (Throwing Knives magazine; `attack_ammo` = knives a partial heavy took;

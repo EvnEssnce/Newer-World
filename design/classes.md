@@ -680,12 +680,17 @@ piercing_heavies= parting_shots= hunted_hits=` (no smoke check).
   **Updraft** `max_fall_speed` 0.4 m/s for 2.5 s: a hover, sinking slowly).
   Defaults Z Gust Roll, C Backdraft. Capstones: **Parting Gift** (`roll_empower`:
   `Player.dodged` (server) → `World._parting_shot` gives **Parting Shot**, +30%
-  damage dealt consumed by the next hit) and **Second Wind** (`extra_charge`, applies_to
-  roll: see "Charges" under Ranger).
+  damage dealt consumed by the next hit) and **Second Wind** (session 78: a double jump,
+  `effect="air_jump"`, `amount` = air jumps; `CharacterBuild.air_jumps` →
+  `PlayerState.set_air_jumps` (server event); `try_air_jump` in `PlayerMovement` on a
+  fresh jump press (the synced `jump_held`), as high as a ground jump × movement.cfg
+  `air_jump_velocity_multiplier`, once per time in the air, reset on landing; walking off
+  a ledge then jumping counts; blocked like a ground jump and while equip-locked; a wing
+  flap, `[jump] air_jump_flap`. It no longer gives a roll spare).
 - **Charges** (sim): a Wing-tree node `extra_charge` (`applies_to` "roll" or a Wing
   ability id) → `CharacterBuild.charge_mask` → `PlayerState.set_charge_mask` (server
   event, in `apply_to_state` like `free_draw`), synced with `spare_charges` in the packed
-  header. A spare lets a roll (bit 0) or that Wing ability (bit 1 + pool index) be used
+  header. A spare lets that Wing ability (bit 1 + pool index; bit 0, the roll, unused since session 78) be used
   again while its cooldown runs (a Wing spare doesn't restart the cooldown); it comes
   back when the cooldown is 0 (`_refill_charges` in `step`). Items: Ashwood Longbow, Iron Crossbow, Cinder Wraps,
   Galeborn Plumes.
