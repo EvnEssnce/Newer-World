@@ -159,6 +159,15 @@ var swap_buffer := 0
 ## node (start_gather): walking only meanwhile; 0 = not busy.
 ## Like a swap: you can walk, but not attack, block, dodge, swap or use abilities.
 var equip_left := 0
+## Which gathering clip the body plays while equip_left runs a gather
+## (GATHER_ANIMS index; 0 = none: equipping gear, crafting, idle). Set by the
+## server with start_gather, cleared when the lock ends (in step(), on both
+## sides) or is cancelled. Drawing only, but synced to everyone (others see
+## the gather): index 20 of the packed header.
+var gather_anim := 0
+
+## gather_anim values by name (data/gathering.cfg `animation`): index 0 is none.
+const GATHER_ANIMS: Array[String] = ["", "chop", "mine", "pick"]
 
 # Build flags the server puts into the sim (CharacterBuild.apply_to_state)
 ## Bit per weapon slot: with that weapon out, light and heavy attacks don't
@@ -325,6 +334,8 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 	# server can change the loadout right after it (Player.equip_finished).
 	if equip_left > 0:
 		equip_left -= 1
+		if equip_left == 0:
+			gather_anim = 0
 
 	beam_pitch = 0
 	if attack_tick >= 0 and attack_params(params).aimed_beam:
@@ -413,6 +424,7 @@ func kill() -> void:
 	swap_tick = -1
 	swap_buffer = 0
 	equip_left = 0
+	gather_anim = 0
 	stagger_ticks = 0
 	statuses.clear()
 	force.stop()
@@ -590,6 +602,7 @@ func start_equip(ticks: int) -> bool:
 	if dead or ticks <= 0 or not can_change_loadout():
 		return false
 	equip_left = ticks
+	gather_anim = 0
 	blocking = false
 	server_events += 1
 	return true
@@ -602,10 +615,22 @@ func is_equipping() -> bool:
 ## Server: starts gathering a node (GatheringSystem) for `ticks`: the same
 ## walk-only lock as equipping (equip_left; Player.equip_finished when it runs
 ## out), but also refused mid-roll, staggered or being moved. A server event.
-func start_gather(ticks: int) -> bool:
+## `anim` (a GATHER_ANIMS index; 0 for crafting) is the clip the body plays
+## meanwhile; `face_yaw` (not NAN) turns the body toward the node.
+func start_gather(ticks: int, anim := 0, face_yaw := NAN) -> bool:
 	if not can_act() or dodge_tick >= 0:
 		return false
-	return start_equip(ticks)
+	if not start_equip(ticks):
+		return false
+	gather_anim = anim if anim > 0 and anim < GATHER_ANIMS.size() else 0
+	if not is_nan(face_yaw):
+		yaw = face_yaw
+	return true
+
+
+## A GATHER_ANIMS index for a name ("" = none), or -1 if it isn't one.
+static func gather_anim_index(anim_name: String) -> int:
+	return GATHER_ANIMS.find(anim_name)
 
 
 ## Server: ends a gear change or gather early, without Player.equip_finished
@@ -613,6 +638,7 @@ func start_gather(ticks: int) -> bool:
 func cancel_equip() -> void:
 	if equip_left > 0:
 		equip_left = 0
+		gather_anim = 0
 		server_events += 1
 
 
@@ -1593,16 +1619,17 @@ static func from_array(data: Array) -> PlayerState:
 ## C slot, equip_left, free_move_mask, charge_mask, spare_charges,
 ## decoy_active (0/1), beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
 ## bonus_ember_cut_pm, air_jumps, air_jumps_used, jump_held (0/1),
-## gear_stamina_milli, gear_regen_pm, then Wing cooldowns by pool index,
-## without trailing zeros].
-const PACKED_WING_HEADER := 20
+## gear_stamina_milli, gear_regen_pm, gather_anim, then Wing cooldowns by
+## pool index, without trailing zeros].
+const PACKED_WING_HEADER := 21
 
 
 func _pack_ember_wings() -> PackedInt32Array:
 	var packed := PackedInt32Array([combat_ticks, rebirth_left, rebirth_cooldown, rebirth_charges,
 			wing_slots[0], wing_slots[1], equip_left, free_move_mask, charge_mask, spare_charges,
 			1 if decoy_active else 0, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm, bonus_ember_cut_pm,
-			air_jumps, air_jumps_used, 1 if jump_held else 0, gear_stamina_milli, gear_regen_pm])
+			air_jumps, air_jumps_used, 1 if jump_held else 0, gear_stamina_milli, gear_regen_pm,
+			gather_anim])
 	var last := wing_cooldowns.size() - 1
 	while last >= 0 and wing_cooldowns[last] == 0:
 		last -= 1
@@ -1631,6 +1658,7 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 	jump_held = packed[17] != 0
 	gear_stamina_milli = packed[18]
 	gear_regen_pm = packed[19]
+	gather_anim = packed[20]
 	wing_cooldowns.fill(0)
 	for i in mini(packed.size() - PACKED_WING_HEADER, wing_cooldowns.size()):
 		wing_cooldowns[i] = packed[PACKED_WING_HEADER + i]
@@ -1645,7 +1673,7 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 ## which costs a byte or two in NetCodec, and keeps them private. Everything
 ## drawing reads stays: attack and ability timeline, dodge, block, swap,
 ## stagger, death and Rebirth progress, forced-movement ticks, statuses, weapons
-## and Wing set, facing. A new field is sent unless it's added here.
+## and Wing set, facing, the gathering clip (gather_anim). A new field is sent unless it's added here.
 func view_array() -> Array:
 	var view := copy()
 	view.stamina = 0.0
@@ -1717,7 +1745,7 @@ func matches(other: PlayerState) -> bool:
 			and ammo_spent == other.ammo_spent and ammo_timer == other.ammo_timer
 			and attack_ammo == other.attack_ammo and decoy_active == other.decoy_active
 			and swap_tick == other.swap_tick
-			and equip_left == other.equip_left
+			and equip_left == other.equip_left and gather_anim == other.gather_anim
 			and free_move_mask == other.free_move_mask
 			and charge_mask == other.charge_mask and spare_charges == other.spare_charges
 			and bonus_move_pm == other.bonus_move_pm and bonus_dodge_cut_pm == other.bonus_dodge_cut_pm

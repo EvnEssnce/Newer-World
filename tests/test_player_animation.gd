@@ -658,3 +658,59 @@ func test_the_real_moves_are_consistent() -> void:
 		assert_true(t.block_holds.has(t.weapon_blocks[weapon_id]), weapon_id)
 	for clip in [PlayerAnimation.JUMP, PlayerAnimation.JUMP_RUNNING]:
 		assert_true(t.jump_spans[clip].x < t.jump_spans[clip].y, clip)
+
+
+# --- Gathering (PlayerState.gather_anim) ---
+
+func _gathering(anim: int, gather_time: float, speed := 0.0, air_time := -1.0) -> PlayerAnimation:
+	view.gather_anim = anim
+	timing.gather_loops[PlayerAnimation.GATHER_CHOP] = Vector3(0.0, 2.4, 1.2)
+	timing.gather_loops[PlayerAnimation.GATHER_MINE] = Vector3(0.0, 2.0, 1.0)
+	timing.gather_loops[PlayerAnimation.GATHER_PICK] = Vector3(0.3, 4.5, 2.0)
+	return PlayerAnimation.pick(view, null, -1.0, -1.0, Vector2(0.0, speed), 0.0, air_time,
+			0.0, 0.0, 0.0, timing, false, gather_time)
+
+
+func test_each_gather_kind_plays_its_clip() -> void:
+	assert_eq(_gathering(1, 0.5).clip, PlayerAnimation.GATHER_CHOP)
+	assert_eq(_gathering(2, 0.5).clip, PlayerAnimation.GATHER_MINE)
+	assert_eq(_gathering(3, 0.5).clip, PlayerAnimation.GATHER_PICK)
+	assert_eq(_gathering(0, 0.5).clip, PlayerAnimation.IDLE, "not gathering")
+	for anim_name in PlayerState.GATHER_ANIMS:
+		if not anim_name.is_empty():
+			assert_true(("gather_" + anim_name) in PlayerAnimation.CLIPS, anim_name)
+
+
+func test_a_gather_clip_loops_its_span_at_its_speed() -> void:
+	var a := _gathering(1, 0.5)
+	assert_true(a.seek)
+	assert_almost(a.time, 0.6)
+	assert_almost(_gathering(1, 2.5).time, 0.6, 0.0001, "one loop (2 s) later, the same pose")
+	assert_almost(_gathering(3, 0.0).time, 0.3, 0.0001, "starts at the span's start")
+	assert_almost(_gathering(3, 1.5).time, 3.3, 0.0001)
+	assert_almost(PlayerAnimation.gather_loop_time(9.0, Vector3(1.0, 1.0, 1.0)), 1.0, 0.0001,
+			"an empty span holds")
+
+
+func test_gathering_yields_to_death_stagger_moving_and_the_air() -> void:
+	view.stagger_ticks = 5
+	assert_eq(_gathering(1, 0.5).clip, PlayerAnimation.STAGGER)
+	view.stagger_ticks = 0
+	view.dead = true
+	assert_eq(_gathering(1, 0.5).clip, PlayerAnimation.DEATH)
+	view.dead = false
+	assert_eq(_gathering(1, 0.5, 1.0).clip, PlayerAnimation.WALK, "walking within range")
+	assert_eq(_gathering(1, 0.5, 0.0, 0.5).clip, PlayerAnimation.JUMP, "in the air")
+	timing.gather_loops.clear()
+	view.gather_anim = 1
+	assert_eq(PlayerAnimation.gather_clip(view, timing), "", "no tuning: nothing to play")
+
+
+func test_gather_clips_blend_in_and_out_slower() -> void:
+	timing.blend = 0.1
+	timing.gather_blend = 0.3
+	var gathering := _gathering(3, 0.5)
+	assert_almost(gathering.blend_from(PlayerAnimation.IDLE, timing), 0.3, 0.0001, "into it")
+	assert_almost(gathering.blend_from(PlayerAnimation.GATHER_PICK, timing), 0.1, 0.0001, "on it")
+	var standing := _gathering(0, 0.0)
+	assert_almost(standing.blend_from(PlayerAnimation.GATHER_PICK, timing), 0.3, 0.0001, "out")

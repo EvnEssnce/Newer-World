@@ -310,3 +310,82 @@ func test_gather_lock_is_a_server_event_and_refused_when_busy() -> void:
 	state.attack_tick = -1
 	state.dead = true
 	assert_false(state.start_gather(30), "defeated")
+
+
+# --- The gathering clip (PlayerState.gather_anim, synced to everyone) ---
+
+func test_gather_anim_is_set_by_the_gather_and_turns_to_the_node() -> void:
+	var state := PlayerState.new()
+	state.yaw = 0.0
+	assert_true(state.start_gather(30, 2, 1.25))
+	assert_eq(state.gather_anim, 2)
+	assert_almost(state.yaw, 1.25, 0.0001, "faces the node")
+	state.cancel_equip()
+	assert_true(state.start_gather(30), "crafting: no clip, no turn")
+	assert_eq(state.gather_anim, 0)
+	assert_almost(state.yaw, 1.25, 0.0001)
+	state.cancel_equip()
+	assert_true(state.start_gather(30, 99))
+	assert_eq(state.gather_anim, 0, "an unknown clip is none")
+
+
+func test_gather_anim_ends_with_the_lock_on_both_sides() -> void:
+	var p := PlayerParams.new()
+	var server := PlayerState.new()
+	server.start_gather(3, 1)
+	var client := server.copy()
+	for i in 2:
+		server.step(Vector2.ZERO, 0, 0.0, true, p, 1.0 / 60.0)
+		client.step(Vector2.ZERO, 0, 0.0, true, p, 1.0 / 60.0)
+	assert_eq(server.gather_anim, 1, "still gathering")
+	server.step(Vector2.ZERO, 0, 0.0, true, p, 1.0 / 60.0)
+	client.step(Vector2.ZERO, 0, 0.0, true, p, 1.0 / 60.0)
+	assert_eq(server.equip_left, 0)
+	assert_eq(server.gather_anim, 0, "cleared as the lock runs out")
+	assert_true(client.matches(server), "the predicted copy clears it the same tick")
+
+
+func test_gather_anim_cleared_by_cancel_death_and_gear() -> void:
+	var state := PlayerState.new()
+	state.start_gather(30, 3)
+	state.cancel_equip()
+	assert_eq(state.gather_anim, 0, "cancelled")
+	state.start_gather(30, 3)
+	state.kill()
+	assert_eq(state.gather_anim, 0, "defeated")
+	state.dead = false
+	state.start_equip(30)
+	assert_eq(state.gather_anim, 0, "a gear change plays nothing")
+
+
+func test_gather_anim_round_trips_and_others_see_it() -> void:
+	var state := PlayerState.new()
+	state.start_gather(30, 3)
+	var data := state.to_array()
+	assert_eq((data[34] as PackedInt32Array)[PlayerState.PACKED_WING_HEADER - 1], 3)
+	var copy := PlayerState.from_array(data)
+	assert_eq(copy.gather_anim, 3)
+	assert_true(copy.matches(state))
+	copy.gather_anim = 1
+	assert_false(copy.matches(state), "compared for reconciliation")
+	var view := PlayerState.from_array(state.view_array())
+	assert_eq(view.gather_anim, 3, "kept in the view others get")
+	assert_eq(view.equip_left, 0, "the lock's ticks stay private")
+
+
+func test_node_animation_names_are_checked() -> void:
+	assert_eq(PlayerState.gather_anim_index(""), 0)
+	assert_eq(PlayerState.gather_anim_index("chop"), 1)
+	assert_eq(PlayerState.gather_anim_index("dance"), -1)
+	params.animation = "mine"
+	assert_eq(params.gather_anim(), 2)
+	params.animation = "dance"
+	assert_eq(params.gather_anim(), 0)
+	var db := ItemDatabase.new()
+	var ore := ItemDatabase.ItemDef.new()
+	ore.id = params.resource
+	ore.slot = "resource"
+	db.items[ore.id] = ore
+	assert_eq(params.validate(db).size(), 1, "unknown animation")
+	params.animation = "pick"
+	assert_eq(params.validate(db), PackedStringArray())

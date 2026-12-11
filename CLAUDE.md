@@ -277,7 +277,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      saving (periodic and after-change save delays), progression
                      (character/mastery level caps and XP curves, tree points per level),
                      animations (locomotion speeds, clip markers, ability moves, weapon
-                     guards, jumps, attacking on the move),
+                     guards, jumps, attacking on the move, gathering loops),
                      minimap (minimap size/radius/turning, full map size, picture size) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
@@ -413,8 +413,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   snapshots): client → server `_request_gather(node_id)`; server → all
   `_receive_all_nodes(bytes)` on join and `_receive_node_state(id, available)` on change.
   The server checks alive, range + `[gather] range_tolerance`, node available, bag room,
-  then `PlayerState.start_gather(ticks)`: the **equip lock** (`equip_left`, walk-only, a
-  server event; no new synced field). Leaving range, losing health, stagger/stun/force,
+  then `PlayerState.start_gather(ticks, anim, face_yaw)`: the **equip lock** (`equip_left`,
+  walk-only, a server event), the body turned to the node (`yaw`) and `gather_anim`
+  (gathering.cfg `animation`: 1 chop, 2 mine, 3 pick; 0 for crafting and gear; synced to
+  everyone, cleared in `step()` as the lock runs out and by cancel/death). Leaving range, losing health, stagger/stun/force,
   death or the node running out cancels it (`cancel_equip`); the node keeps its charge.
   On finish: yield (+ `yield_bonus_hook`) into the bag as stacks (`LootSystem.give_resources`)
   and `gathered(peer, skill, kind, amount)`. **Tradeskills** (`World/Tradeskills`): wired in
@@ -596,9 +598,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   bonus_ember_cut_pm (the level bonus, owner-only), air_jumps (owner-only), air_jumps_used,
   jump_held (owner-only; the jump bit on the last step, updated every step: a ground jump needs a fresh press unless movement.cfg `[jump] repeat_while_held`, and so does Second Wind's double jump, session 78), gear_stamina_milli,
   gear_regen_pm (gear's max stamina in thousandths of a point and stamina regen in
-  thousandths, owner-only; `set_gear_stamina`), Wing cooldowns by pool
+  thousandths, owner-only; `set_gear_stamina`), gather_anim (the gathering clip,
+  `GATHER_ANIMS` index, kept in `view_array()`), Wing cooldowns by pool
   index without trailing zeros]`
-  (`PACKED_WING_HEADER` = 20; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
+  (`PACKED_WING_HEADER` = 21; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =
   ammo, a `PackedInt32Array` `[spent slot0, spent slot1, timer slot0, timer slot1,
   attack_ammo]` (Throwing Knives magazine; `attack_ammo` = knives a partial heavy took;
@@ -712,7 +715,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   move's start, less whole turns spread over the move (`CharacterModel._follow_swing`,
   `swing_turn`; `upper_span` = the move's span). A dashing guard ability (Shield
   Charge) runs its legs up to `dash_max_play_speed`.
-  Standing still stays whole-body. **In the air** the jump clip (above) is the legs
+  Standing still stays whole-body. **Gathering** (`PlayerState.gather_anim`, after
+  attacks, below death/roll/stagger, standing only: walking in range plays the walk):
+  `gather_<name>` loops `[gather_<name>]` start..end at `speed` from when the drawn
+  gather began (`PlayerAnimation.gather_loop_time`), crossfading `[gather] blend`; the
+  hands' weapons are hidden meanwhile (no tool models yet). **In the air** the jump clip (above) is the legs
   under any swing or guard, even standing still; landing blends out of it over
   `[jump] land_blend`. The overlay's `upper_time` >= 0 shows that time (a swing,
   anchored when `upper_seek`; a weapon guard's hold), -1 loops on.

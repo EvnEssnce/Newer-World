@@ -27,6 +27,9 @@ var respawn_ticks := 3600
 ## Meters (horizontal) from its center it can be gathered from.
 var reach := 2.5
 var visual := ""
+## The clip the gatherer's body plays (a PlayerState.GATHER_ANIMS name: "chop",
+## "mine", "pick"; "" = none).
+var animation := ""
 ## Its collider (an upright hex prism, MapDecor.hex_prism): center-to-corner
 ## radius and height above the ground, m. Radius 0 = walk-through.
 var collider_radius := 0.0
@@ -53,6 +56,11 @@ func collider_at(at: Vector3) -> Array:
 		return []
 	var tall := collider_height + COLLIDER_BURY
 	return [MapDecor.hex_prism(collider_radius, tall), at + Vector3.UP * (tall / 2.0 - COLLIDER_BURY)]
+
+
+## The gatherer's PlayerState.gather_anim (0 = none, also for an unknown name).
+func gather_anim() -> int:
+	return maxi(0, PlayerState.gather_anim_index(animation))
 
 
 ## Ticks one gather takes with a tradeskill time multiplier (at least 1).
@@ -84,6 +92,8 @@ func validate(db: ItemDatabase) -> PackedStringArray:
 				% [id, reach, collider_radius])
 	if tradeskill.is_empty():
 		problems.append("node '%s' has no tradeskill" % id)
+	if PlayerState.gather_anim_index(animation) < 0:
+		problems.append("node '%s' has unknown animation '%s'" % [id, animation])
 	return problems
 
 
@@ -131,6 +141,7 @@ static func _load() -> void:
 		p.respawn_ticks = maxi(1, roundi(float(Tuning.get_value("gathering", section, "respawn_time")) * tps))
 		p.reach = Tuning.get_value("gathering", section, "range")
 		p.visual = Tuning.get_optional("gathering", section, "visual", p.id)
+		p.animation = Tuning.get_optional("gathering", section, "animation", "")
 		p.collider_radius = float(Tuning.get_optional("gathering", section, "collider_radius", 0.0))
 		p.collider_height = float(Tuning.get_optional("gathering", section, "collider_height", 0.0))
 		_kinds[p.id] = p

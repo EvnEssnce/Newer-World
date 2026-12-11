@@ -46,6 +46,11 @@ const SPIN := "spin_attack"
 const STAB := "stab_one_hand"
 ## A crouch, a long dive through the air and a combat landing (Vault).
 const VAULT := "vault"
+## Gathering (PlayerState.gather_anim: "gather_" + its GATHER_ANIMS name):
+## an axe chop (wood), an overhead strike (ore), kneeling to pull a plant (fiber).
+const GATHER_CHOP := "gather_chop"
+const GATHER_MINE := "gather_mine"
+const GATHER_PICK := "gather_pick"
 ## Weapons' own guards ([weapon_blocks]).
 const BLOCK_SPEAR := "block_spear"
 const BLOCK_DUAL := "block_dual"
@@ -54,7 +59,7 @@ const BLOCK_DUAL := "block_dual"
 const CLIPS: Array[String] = [IDLE, WALK, RUN, ROLL, LIGHT, HEAVY, BLOCK, STAGGER, DEATH,
 		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT, JUMP, JUMP_RUNNING,
 		THRUST, THRUST_SLASH, CROSS_SLASH, THROW, LEAP, BLOCK_SPEAR, BLOCK_DUAL,
-		SPIN, STAB, VAULT]
+		SPIN, STAB, VAULT, GATHER_CHOP, GATHER_MINE, GATHER_PICK]
 ## Clips that loop (the rest play once and hold their last frame).
 const LOOPED: Array[String] = [IDLE, WALK, RUN, BLOCK,
 		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
@@ -202,6 +207,11 @@ class Timing:
 	var stagger_speed := 1.0
 	## Playback speed of the death clip (it stands a moment before falling).
 	var death_speed := 1.0
+	## Gathering clips by name: the part looped (x start, y end, s into the
+	## clip) and its play speed (z, times the clip's own).
+	var gather_loops: Dictionary[String, Vector3] = {}
+	## Seconds to crossfade into or out of a gathering clip.
+	var gather_blend := 0.3
 	## Clip name -> length in seconds.
 	var lengths: Dictionary[String, float] = {}
 
@@ -284,6 +294,13 @@ static func tuned() -> Timing:
 		_tuned.gravity = Tuning.get_value("movement", "player", "gravity")
 		_tuned.roll_span = Vector2(_value("roll", "start"), _value("roll", "end"))
 		_tuned.roll_blend_out = _value("roll", "blend_out")
+		for anim_name in PlayerState.GATHER_ANIMS:
+			if anim_name.is_empty():
+				continue
+			var section := "gather_" + anim_name
+			_tuned.gather_loops[section] = Vector3(_value(section, "start"), _value(section, "end"),
+					_value(section, "speed"))
+		_tuned.gather_blend = _value("gather", "blend")
 		_tuned.stagger_speed = _value("stagger", "speed")
 		_tuned.death_speed = _value("death", "speed")
 	return _tuned
@@ -301,11 +318,12 @@ static func _value(section: String, key: String) -> Variant:
 ## seconds since the drawn body left the floor (-1 on the floor);
 ## `dead_time` / `stagger_time` seconds since the drawn death / stagger began;
 ## `rise` 0..1 as a Rebirth stands the body back up; `attack_on_move` the
-## previous frame's pick's.
+## previous frame's pick's; `gather_time` seconds since the drawn gather
+## (view.gather_anim) began.
 static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		dodge_progress: float, ground_velocity: Vector2, vertical_speed: float, air_time: float,
 		dead_time: float, stagger_time: float, rise: float, t: Timing,
-		attack_on_move := false) -> PlayerAnimation:
+		attack_on_move := false, gather_time := 0.0) -> PlayerAnimation:
 	var a := PlayerAnimation.new()
 	var ground_speed := ground_velocity.length()
 	var airborne := air_time >= 0.0 and (air_time >= t.air_delay
@@ -353,6 +371,12 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 			a.clip = move.clip
 			a.seek = true
 			a.time = time
+	elif gather_clip(view, t) != "" and not airborne and ground_speed < t.idle_below:
+		# Gathering, standing at the node (walking within its range plays the
+		# walk; the lock goes on).
+		a.clip = gather_clip(view, t)
+		a.seek = true
+		a.time = gather_loop_time(gather_time, t.gather_loops[a.clip])
 	elif airborne:
 		a._jump_legs(ground_speed, vertical_speed, t)
 		if guarding:
@@ -520,8 +544,29 @@ static func is_stride(clip_name: String, t: Timing) -> bool:
 	return t.foot_phases.has(clip_name)
 
 
+## The gathering clip for view.gather_anim, or "" (none, or no [gather_*]
+## tuning for it).
+static func gather_clip(view: PlayerState, t: Timing) -> String:
+	if view.gather_anim <= 0 or view.gather_anim >= PlayerState.GATHER_ANIMS.size():
+		return ""
+	var clip_name := "gather_" + PlayerState.GATHER_ANIMS[view.gather_anim]
+	return clip_name if t.gather_loops.has(clip_name) else ""
+
+
+## Seconds into a gathering clip `elapsed` s after the gather began: from
+## loop.x, at loop.z times the clip's speed, wrapping back to loop.x at loop.y
+## (the chop and the strike loop for as long as the gather lasts). Pure.
+static func gather_loop_time(elapsed: float, loop: Vector3) -> float:
+	var span := loop.y - loop.x
+	if span <= 0.0:
+		return loop.x
+	return loop.x + fposmod(maxf(elapsed, 0.0) * loop.z, span)
+
+
 ## Seconds to crossfade from the clip `from` into this pick's.
 func blend_from(from: String, t: Timing) -> float:
+	if (clip != from) and (t.gather_loops.has(clip) or t.gather_loops.has(from)):
+		return t.gather_blend
 	if from == ROLL and clip != ROLL:
 		return t.roll_blend_out
 	if from in JUMPS and clip not in JUMPS:
