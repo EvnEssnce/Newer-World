@@ -662,7 +662,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `[attack_light]`/`[attack_heavy]`; an ability or Wing ability plays the move
   `[ability_moves]` names (`[move_<id>]` sections; two moves can share a clip),
   else the heavy; `"guard"` = no move, the guard as if blocking (Riposte, Shield
-  Charge's dash: running legs + the guard overlay). **Jumps** (`[jump]`,
+  Charge's dash: running legs + the guard overlay); `"none"` (`NO_MOVE`) = no swing at
+  all, the body as without the attack (Vault: the jump clip in the air; its spear points
+  down from the hand while rising, `Player._vault_plant`). **Jumps** (`[jump]`,
   `[jump_running]` from `run_from`): off the floor (`PlayerState.on_floor`, synced),
   shown at once when rising faster than half `jump_velocity`, else after `air_delay`
   (a step down shouldn't flash it); seeked by the drawn vertical speed (take-off →
@@ -855,7 +857,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `aim_full_pitch`/`aim_zero_pitch` shortens it as the camera looks up, to 0 m:
   Crashing Leap, the fraction stored as the length of `PlayerState.ability_dir`, so
   `to_array()` didn't change; cosmetic `leap_height` peaks at `leap_peak` of the dash,
-  `AbilityParams.leap_lift`), ability i-frames (`iframe_start`/`iframe_end`:
+  `AbilityParams.leap_lift`), a real launch (`launch_height` on `launch_time`, predicted:
+  Updraft; `launch_from_ground`: only from the floor and not rooted; `ends_on_landing`:
+  landing after it skips to the recovery, `AbilityParams.lands_into_recovery`, and the dash
+  lasts the flight at `dash_distance` / `AbilityParams.flight_time`, no `dash_end`: Vault,
+  a 3.6 m jump that clears 3 m walls, never the 6 m palisade), ability i-frames (`iframe_start`/`iframe_end`:
   Vault), `max_targets` (the server calls `end_active_window` once reached; everything the
   hitbox touches on that step is still hit, so Shield Charge stops at its first contact
   but hits the whole group there), on-hit statuses (one charge per hit window, given to

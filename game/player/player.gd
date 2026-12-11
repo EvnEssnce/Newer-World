@@ -116,6 +116,9 @@ const SPEAR_SWEEP_WOUND := Vector3(-0.45, -1.3, 0.0)
 const SPEAR_SWEEP_STRUCK := Vector3(-0.45, 1.3, 0.0)
 ## Vault: the tip planted on the ground in front.
 const SPEAR_PLANTED := Vector3(-0.9, 0.0, -0.2)
+## Vault's real launch: the spear points straight down from the hand while
+## the body rises at least this fast (m/s), letting go as the rise slows.
+const VAULT_PLANT_FULL_SPEED := 4.0
 ## Phoenix placeholder look: wing color, the Rebirth's fire, and the body's
 ## glow as it rises. Wings show during Wing abilities and Rebirth.
 const WING_COLOR := Color(1.0, 0.5, 0.12, 0.85)
@@ -1009,7 +1012,7 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_show_hammer(model == "war_hammer", attack, view.attack_type, ability_id, attack_tick, lowered)
 	_show_assassin(model, attack, view.attack_type, ability_id, attack_tick, lowered)
 	_show_ranger(model, attack, attack_tick, lowered)
-	_hold_weapons()
+	_hold_weapons(_vault_plant(attack, ability_id, attack_tick, drawn_velocity.y))
 
 	var line := _beam_line(view, attack, yaw)
 	_show_hitbox(attack, attack_tick, line)
@@ -1084,8 +1087,9 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 ## Puts every carried weapon back at its grip in its hand (after the _show_*
 ## functions' code-made poses). In a clip that holds one long weapon in both
 ## hands (PlayerAnimation.TWO_HANDED: the spear's thrust and guard), the spear
-## points from the right hand through the left instead.
-func _hold_weapons() -> void:
+## points from the right hand through the left instead. `plant` (0..1, Vault)
+## turns the spear to point straight down from the hand.
+func _hold_weapons(plant := 0.0) -> void:
 	for pivot in _grips:
 		pivot.transform = _grips[pivot]
 	var both := _character.two_hand_weight()
@@ -1094,6 +1098,21 @@ func _hold_weapons() -> void:
 		var aimed := CharacterModel.two_hand_aim(grip,
 				_right_hand.transform.affine_inverse() * _left_hand.transform.origin)
 		_spear_pivot.transform = Transform3D(grip.basis.slerp(aimed.basis, both), grip.origin)
+	if plant > 0.0 and _spear_pivot.visible:
+		var held := _spear_pivot.transform
+		var down := _right_hand.global_transform.basis.inverse() * Vector3.DOWN
+		var planted := CharacterModel.two_hand_aim(held, held.origin + down)
+		_spear_pivot.transform = Transform3D(held.basis.slerp(planted.basis, plant), held.origin)
+
+
+## How planted Vault's spear is (0..1): fully while the drawn body rises at
+## VAULT_PLANT_FULL_SPEED or faster, letting go toward the top (the windup and
+## recovery hold it as usual).
+static func _vault_plant(attack: AttackParams, ability_id: String, attack_tick: float,
+		vertical_speed: float) -> float:
+	if ability_id != "vault" or attack == null or attack_tick >= attack.recovery_start_tick():
+		return 0.0
+	return clampf(vertical_speed / VAULT_PLANT_FULL_SPEED, 0.0, 1.0)
 
 
 ## Where a beam attack is drawn, in model space: [start, unit direction, length

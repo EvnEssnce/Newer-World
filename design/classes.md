@@ -124,7 +124,7 @@ Reach and control. Fights at the end of its range and punishes enemies who close
 | Low Sweep | Wide low arc that knocks down. | FORCE |
 | Skewer | Pins the target in place (root) briefly. | STATUS |
 | Javelin Cast | Throws a conjured spear that slows on hit. | PROJ, STATUS |
-| Vault | Uses the spear to vault backward out of melee. | DASH |
+| Vault | Uses the spear to vault backward out of melee: a real 3.6 m jump that clears walls (session 79). | DASH |
 | Perforate | Rapid multi-thrust that stacks bleed. | STATUS |
 
 ### Dual Axes

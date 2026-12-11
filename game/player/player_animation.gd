@@ -67,6 +67,9 @@ const GUARD_CLIPS := {"back": [WALK_BACK, RUN_BACK], "left": [WALK_LEFT, RUN_LEF
 const LIGHT_MOVE := "light"
 const HEAVY_MOVE := "heavy"
 const GUARD_MOVE := "guard"
+## An ability's move that is no swing at all: the body plays what it would
+## without the attack (the jump in the air, idle or walking on the ground: Vault).
+const NO_MOVE := "none"
 
 ## The clip to show.
 var clip := IDLE
@@ -207,7 +210,7 @@ static func tuned() -> Timing:
 					_value(section, "end"))
 		for ability_id in Tuning.get_keys("animations", "ability_moves"):
 			var move_id: String = _value("ability_moves", ability_id)
-			if move_id != GUARD_MOVE and not _tuned.moves.has(move_id):
+			if move_id not in [GUARD_MOVE, NO_MOVE] and not _tuned.moves.has(move_id):
 				push_error("animations.cfg [ability_moves] %s: no move %s" % [ability_id, move_id])
 				continue
 			_tuned.ability_moves[ability_id] = move_id
@@ -258,7 +261,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		var move_id := move_of(view, attack, t)
 		if move_id == GUARD_MOVE:
 			guarding = true
-		else:
+		elif move_id != NO_MOVE:
 			move = t.moves.get(move_id, t.moves.get(HEAVY_MOVE))
 	var guard := guard_clip(view, t)
 	if view.dead:
@@ -350,7 +353,7 @@ func _move_legs(velocity: Vector2, facing_aim: bool, t: Timing) -> void:
 
 
 ## The move an attack plays: "light", "heavy", or an ability's from
-## [ability_moves] ("heavy" when it isn't listed; "guard" = the block).
+## [ability_moves] ("heavy" when it isn't listed; "guard" = the block; "none" = no move).
 static func move_of(view: PlayerState, attack: AttackParams, t: Timing) -> String:
 	if view.attack_type == PlayerState.ATTACK_LIGHT:
 		return LIGHT_MOVE

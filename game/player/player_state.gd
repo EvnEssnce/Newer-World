@@ -295,6 +295,11 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 	if attack_tick >= 0:
 		attack_tick += 1
 		_step_attack_speed(params)
+		# Vault (ends_on_landing): back on the floor after its launch, the
+		# flight is over: on to the recovery (on_floor is the last step's).
+		var landing := current_ability(params)
+		if landing and landing.lands_into_recovery(attack_tick, on_floor):
+			attack_tick = landing.recovery_start_tick()
 		if attack_tick >= attack_params(params).total_ticks():
 			_end_attack()
 	if stagger_ticks > 0:

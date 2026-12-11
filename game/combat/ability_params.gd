@@ -52,6 +52,13 @@ var leap_peak := 0.5
 ## is thrown upward fast enough to rise launch_height meters (Updraft). 0 = none.
 var launch_height := 0.0
 var launch_tick := 0
+## The launch needs the floor under the user and no root (Vault plants the
+## spear); in the air or rooted it stays on its path. Updraft launches anywhere.
+var launch_from_ground := false
+## With a launch: once in the air after launch_tick, landing skips straight
+## to the recovery (and ends the dash), so the ability lasts the flight
+## (Vault). Its active part is the longest flight it allows.
+var ends_on_landing := false
 ## Shadow Swap (server): as it starts, trade places with your decoy.
 var swap_places := false
 ## Can only start while the user's decoy (Ember Double) is out
@@ -106,6 +113,23 @@ func aim_reach(fraction: float) -> float:
 	return reach + dash_length
 
 
+## The upward speed (m/s) that rises `height` meters under `gravity` (m/s^2).
+static func launch_speed_for(height: float, gravity: float) -> float:
+	return sqrt(2.0 * gravity * maxf(0.0, height))
+
+
+## Seconds a launch to `height` meters takes to come back down to where it
+## started (up and down), under `gravity` (m/s^2).
+static func flight_time(height: float, gravity: float) -> float:
+	return 2.0 * launch_speed_for(height, gravity) / gravity
+
+
+## True on a tick where landing ends it (ends_on_landing, after its launch,
+## before its recovery).
+func lands_into_recovery(tick: int, on_floor: bool) -> bool:
+	return ends_on_landing and on_floor and tick > launch_tick and tick < recovery_start_tick()
+
+
 ## It moves its user: a dash or a teleport.
 func moves_user() -> bool:
 	return dash_speed > 0.0 or teleport_distance > 0.0
@@ -154,6 +178,11 @@ static func ability_from_tuning(file: String, ability_id: String, tps: float) ->
 	a.display_name = Tuning.get_value(file, section, "name")
 	a.cooldown_ticks = roundi(Tuning.get_value(file, section, "cooldown") * tps)
 	a.turn_speed = deg_to_rad(Tuning.get_value(file, section, "turn_speed"))
+	a.launch_height = Tuning.get_optional(file, section, "launch_height", 0.0)
+	a.launch_tick = roundi(float(Tuning.get_optional(file, section, "launch_time", 0.0)) * tps)
+	a.launch_from_ground = Tuning.get_optional(file, section, "launch_from_ground", false)
+	a.ends_on_landing = (a.launch_height > 0.0
+			and Tuning.get_optional(file, section, "ends_on_landing", false))
 	var dash_distance: float = Tuning.get_optional(file, section, "dash_distance", 0.0)
 	a.dash_length = dash_distance
 	if dash_distance > 0.0:
@@ -161,6 +190,12 @@ static func ability_from_tuning(file: String, ability_id: String, tps: float) ->
 		if Tuning.get_optional(file, section, "teleport", false):
 			a.teleport_distance = dash_distance
 			a.teleport_tick = a.dash_start_tick
+		elif a.ends_on_landing:
+			# Vault: the dash lasts the flight (until the landing ends the
+			# ability), at the speed that covers dash_distance over flat ground.
+			a.dash_end_tick = maxi(a.dash_start_tick + 1, a.recovery_start_tick())
+			var gravity: float = Tuning.get_value("movement", "player", "gravity")
+			a.dash_speed = dash_distance / flight_time(a.launch_height, gravity)
 		else:
 			a.dash_end_tick = maxi(a.dash_start_tick + 1,
 					roundi(Tuning.get_value(file, section, "dash_end") * tps))
@@ -176,8 +211,6 @@ static func ability_from_tuning(file: String, ability_id: String, tps: float) ->
 			a.aim_zero_pitch = deg_to_rad(Tuning.get_value(file, section, "aim_zero_pitch"))
 	a.leap_height = Tuning.get_optional(file, section, "leap_height", 0.0)
 	a.leap_peak = Tuning.get_optional(file, section, "leap_peak", 0.5)
-	a.launch_height = Tuning.get_optional(file, section, "launch_height", 0.0)
-	a.launch_tick = roundi(float(Tuning.get_optional(file, section, "launch_time", 0.0)) * tps)
 	a.swap_places = Tuning.get_optional(file, section, "swap_places", false)
 	a.needs_decoy = Tuning.get_optional(file, section, "needs_decoy", false)
 	a.channel_dodge = Tuning.get_optional(file, section, "channel_dodge", a.windows > 1)

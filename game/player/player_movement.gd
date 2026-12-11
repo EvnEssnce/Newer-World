@@ -68,7 +68,7 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 	var vertical := body.velocity.y
 	var can_jump := not state.is_dodging() and not state.is_attacking()
 	var launch := state.force.take_launch()
-	var self_launch := _self_launch_speed(state, params)
+	var self_launch := _self_launch_speed(state, params, on_floor and not rooted)
 	if launch > 0.0:
 		vertical = launch
 	elif self_launch > 0.0:
@@ -142,9 +142,12 @@ static func _horizontal_length(v: Vector3, up: Vector3) -> float:
 
 
 ## An ability that launches its user (launch_height, Updraft) on its
-## launch_tick: the upward speed that reaches that height; else 0.
-static func _self_launch_speed(state: PlayerState, params: PlayerParams) -> float:
+## launch_tick: the upward speed that reaches that height; else 0. A
+## launch_from_ground one (Vault) only from `grounded` (on the floor, not rooted).
+static func _self_launch_speed(state: PlayerState, params: PlayerParams, grounded: bool) -> float:
 	var ability := state.current_ability(params)
 	if ability == null or ability.launch_height <= 0.0 or state.attack_tick != ability.launch_tick:
 		return 0.0
-	return sqrt(2.0 * params.gravity * ability.launch_height)
+	if ability.launch_from_ground and not grounded:
+		return 0.0
+	return AbilityParams.launch_speed_for(ability.launch_height, params.gravity)

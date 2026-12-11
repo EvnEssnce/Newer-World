@@ -474,6 +474,16 @@ func test_a_guard_ability_shows_the_guard() -> void:
 	assert_eq(charging.upper, PlayerAnimation.BLOCK, "with the guard up")
 
 
+func test_a_none_move_plays_the_jump_or_the_ground() -> void:
+	timing.ability_moves["vault"] = PlayerAnimation.NO_MOVE
+	view.attack_type = PlayerState.ATTACK_ABILITY
+	var vault := _ability("vault")
+	assert_eq(_pick(vault, 3.0).clip, PlayerAnimation.IDLE, "on the ground: no swing")
+	var flying := _air(5.0, 0.0, 4.0, vault, 12.0)
+	assert_eq(flying.clip, PlayerAnimation.JUMP_RUNNING, "launched: the jump")
+	assert_eq(flying.upper, "", "nothing on the upper body")
+
+
 func test_a_jump_follows_the_vertical_speed() -> void:
 	var a := _air(5.0, 0.0)
 	assert_eq(a.clip, PlayerAnimation.JUMP, "a jump shows at once")
@@ -537,7 +547,7 @@ func test_the_real_moves_are_consistent() -> void:
 	var t := PlayerAnimation.tuned()
 	for ability_id in t.ability_moves:
 		var move_id := t.ability_moves[ability_id]
-		assert_true(move_id == PlayerAnimation.GUARD_MOVE or t.moves.has(move_id),
+		assert_true(move_id in [PlayerAnimation.GUARD_MOVE, PlayerAnimation.NO_MOVE] or t.moves.has(move_id),
 				"%s -> %s" % [ability_id, move_id])
 	for move_id in t.moves:
 		var move := t.moves[move_id]
