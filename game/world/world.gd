@@ -1134,10 +1134,12 @@ func _hold_the_line(player: Player) -> void:
 
 ## Server: tells every client a Hold the Line poke went out (once per holder
 ## and tick, however many it strikes; blocked, parried or evaded still pokes),
-## to the same recipients as hit events. Drawing only: the holder's stab
-## (Player.show_line_poke).
+## culled like hit events (clients that see the holder or are near it). Drawing
+## only: the holder's stab (Player.show_line_poke).
 func _send_line_poke(holder_id: int) -> void:
-	for peer_id in _connected_player_ids():
+	var holder := _player_by_id(holder_id)
+	var at := holder.global_position if holder else Vector3.ZERO
+	for peer_id in event_recipients([holder_id], at, 0.0, holder != null):
 		_receive_line_poke.rpc_id(peer_id, holder_id)
 
 
