@@ -104,6 +104,7 @@ Charge.
    had them, but sliding: now at the dash's speed), the guard diagonals' blend.
 6. **Built (session 78), needs its hand check (§4):** **Second Wind double jump** (Ranger Wings).
 7. **Built (session 79), needs its hand check (§4):** **Vault as a real launch** (needs 1's palisade colliders).
+(Session 80, scheduled: jump on a fresh press, stamina gear stats, the Seer cast-range fix and the `-Party` quit timing; hand checks in §4.)
 Then the Mixamo downloads (`design/animations.md`: shield bash, spin, vault, kneel, gathering clips; the
 developer approves each), gathering animations, and back to item 5.2 / 6 below. The
 "Later" part of that list waits.
@@ -273,8 +274,8 @@ other player), delta compression, or a cap on entities in view (§4, Known issue
 **Later / unscheduled**
 - **UI scale setting** (session 62, Mac feedback): a slider for the UI's size; on a
   Mac's high-DPI screen some fonts are too small today.
-- Stamina gear stats (Ferocity, Rage): make max stamina and stamina regen synced
-  `PlayerState` values, then switch the affixes back on (`slots` in `affixes.cfg`).
+- **Built (session 80), needs its hand check (§4):** stamina gear stats (Ferocity,
+  Rage) as synced `PlayerState` values, affixes back on.
 - Light attack combo chain (New World-style 3-hit string)?
 - Salvage, item levels beyond GS 140, perks with effects (not just stats).
 - A "Dedicated Server" export preset (`main.gd` already treats the feature tag like
@@ -317,6 +318,24 @@ the never-reported list: Breaker, Headsman's Verdict (512 vs 341: × 1.5), Maels
 Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spark's
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
+
+**Session 80 (scheduled run, branch `claude/scheduled-2026-12-11-1305`, built from main; not yet hand checked):**
+- **Jump needs a fresh press:** hold Space and land: no second jump; release and press
+  again: it jumps. Holding Space through a roll, an attack or a stun no longer jumps when
+  it ends (press again). Ranger with Second Wind: the double jump as before. Want the old
+  hold-to-hop back? `data/movement.cfg [jump] repeat_while_held=true`.
+- **Stamina gear (Ferocity, Rage):** the affixes roll again (Ferocity +max stamina on
+  chest/legs/Wing Enhancement, Rage +stamina regen on head/legs/Wing Enhancement; slots
+  chosen this session, since they never had any: say if you want others). Equip one: the
+  stamina bar's max grows, it fills faster, unequipping drops stamina to the new cap,
+  the gear box lists "+N max stamina" / "+N% stamina regen"; dodge and block with it on:
+  Corrections stay 0.
+- **Cinder Seers cast from range:** enemies now count a navmesh path as direct when its
+  points lie on a straight line (`data/navigation.cfg [paths] straight_tolerance` 0.25 m),
+  so a Seer starts throwing at ~13 m instead of walking into melee first (the cause of
+  the smoke flake). On Ashvale: Seers (stone circle, ruins) throw from range, stay at a
+  distance, and still don't cast through a wall, house or crate corner; Husks and
+  Thornlings may swing a little sooner. If Seers now feel too punishing, say so.
 
 **Session 79 (feedback item 5, attacks on the move; not yet hand checked):**
 - **Heavy on the move:** plays on the whole body now (`[attack_moving] whole_body`): no
@@ -601,7 +620,7 @@ Gameplay:
 - Newly equipped weapons start with cooldowns at 0.
 - The greataxe model is mostly hidden behind the body from the follow camera.
 - A drop scattered next to a crate can land inside it (still picked up from beside it).
-- Holding Space keeps jumping (jump is sent as "held").
+- (Fixed in session 80: holding Space no longer keeps jumping; `[jump] repeat_while_held`.)
 - Saving (session 51): a killed server (Ctrl+C, a crash) loses up to `[save] interval`
   (60 s); closing it normally or `--quit-after` saves everyone. Leaving mid-craft loses
   that batch's finished pieces (inputs kept). Health, Ember, cooldowns, position and
@@ -655,7 +674,8 @@ Testing:
   is real. Untested on Linux and with `-Bots 6` (duel pairs come from each bot's nearest
   player and may not match up). "An enemy was moved by force" can be met by the
   training-dummy push, not only a Husk.
-- Linux only: two bots quitting at the same instant print `party_members=0` for one of
+- (Session 80: the client now takes its party size 1 s before `--quit-after` ends,
+  so the following no longer fails `-Party`.) Linux only: two bots quitting at the same instant print `party_members=0` for one of
   them (session 76: in 3 of 4 `-Party` runs on 4 cores, on the unchanged base commit too;
   the party formed, the other bot's disconnect dissolved it before the summary);
   `-Bots 6` on 4 cores needs the server to quit later (seconds + 8) or late clients miss
@@ -796,6 +816,8 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 79 (item 5) | 2026-12-10 | Feedback item 5, **attacks on the move** (drawing only), on `claude/hopeful-goldberg-ipyzo6` (= main's head). Measured the clips headless (a throwaway scene in build/): the heavy turns the hips 360°, the light 420° (a pirouette), the others under 140°; every walk/run/strafe clip is one stride. **Whole-body clips:** `[attack_moving] whole_body` (the heavy) never plays on the upper body (`swings_on_the_move`). **Hips follow:** `CharacterModel._follow_swing` turns the hips by `hips_follow` (0.4) of the move's own hips turn since its start, less its whole turns spread over the move (`swing_turn`, pure; the clip's unwrapped hips yaw cached per clip), before the anchored chest (which still faces as in the clip). **Shield Charge:** a dashing guard ability's legs may play up to `dash_max_play_speed` (4.5). **Guard diagonals:** `PlayerAnimation.guard_mix` (four ways 90° apart, pure within `pure_within`, blended between) → `legs_blend`/`legs_weight`; `CharacterModel._show_legs_blend` slerps the second clip over the bones below Spine1 at the same point of the stride (`in_step`, `[foot_phases]`: the left foot's mid-swing, measured); a new legs clip also starts in step, and a diagonal's two clips trading places skip the crossfade. `forward_within`/`back_beyond`/`guard_direction` removed. 1084 tests (7 new, 1 rewritten); smoke default and `-Party` pass first time, 0 corrections; a pose sheet (light on walking legs with and without the hips following, six guard directions) checked by eye. Needs the hand check in §4 |
 | 79 (item 7) | 2026-12-10 | Feedback item 7 on its own branch `claude/vault-launch` (from `e4d9223`; item 5 was built at the same time in another session). **Vault is a real launch:** `launch_height` 3.6 (Updraft's self-launch) with `launch_from_ground` (only from the floor, not rooted; in the air it's only the dash) and `ends_on_landing` (back on the floor after the launch, `PlayerState.step` skips to the recovery: `AbilityParams.lands_into_recovery`; the dash then runs to the recovery start at `dash_distance` / the flat-ground flight time, `AbilityParams.flight_time`, ~4 m/s for 5 m); active 2.0 s is the longest flight; i-frames 0.05–0.45 s; `leap_height` gone. No new synced state. Animation: `[ability_moves] vault="none"` (`PlayerAnimation.NO_MOVE`: no swing, the jump clip in the air); the spear points straight down from the hand while rising (`Player._vault_plant`, `VAULT_PLANT_FULL_SPEED`). 1090 tests (12 new, `tests/test_vault.gd`: flat flight, peak, clears 3 m, not 6 m, root, air); smoke default passes, 0 corrections; `-Party` failed twice on known flakes (`party_members=0` at quit, "no Cinder Seer threw"), the third run passed, 0 corrections. The bots never vault: prediction is part of the hand check (§4) |
 | 79 (merge) | 2026-12-10 | Items 5 (`8587a8c`) and 7 (`2814686`) merged on `claude/vault-launch` (main checkout's `claude/hopeful-goldberg-ipyzo6` not touched: fast-forward it to this merge). Conflicts: `player_animation.gd` (both added a constant: `NO_MOVE` and `WAYS`, both kept) and these two log rows; the rest merged on its own. Vault's `"none"` move skips the swing before item 5's whole-body/on-the-move rules, so they don't meet. 1096 tests pass; smoke default passed (1 correction on one client: the known occasional one), a second run failed only on "no Cinder Seer threw" (the session 78 flake, getting common: both Seers die first), 0 corrections; `-Party` passed, 0 corrections |
+
+| 80 | 2026-12-11 | Scheduled run on `claude/scheduled-2026-12-11-1305` (from main `0f04a1c`; no unmerged branch had newer work), three agents in worktrees, merged. All of the session 77 feedback was already built and the next items need the developer (Mixamo clips approval, gathering animations, the settings screen), so this run took known issues and the Later list. **Jump needs a fresh press** (Known issue "holding Space keeps jumping"; `data/movement.cfg [jump] repeat_while_held=false`, uses the synced `jump_held`; no new state). **Stamina gear stats:** owner-only `gear_stamina_milli`/`gear_regen_pm` in the packed header (`PACKED_WING_HEADER` 20), set by the server from `Equipment.Stats` (`set_gear_stamina`, a server event), every stamina read through `max_stamina`/`stamina_regen_per_tick`/`stamina_fraction`; Ferocity and Rage back on (`affixes.cfg` slots chosen). **Seer flake fixed at its cause:** Godot's nav paths add points at polygon edges on straight lines (more since session 78's node colliders), so `EnemyPath.is_direct` stayed false and Seers walked into melee before casting; now direct when every point is within `[paths] straight_tolerance` of the line (Seer throws per run 2–5 → 6–14). **Smoke `-Party`:** the client takes its party size 1 s before `--quit-after` ends (`World.sample_summary_party`), ending the Linux `party_members=0` quit-timing failure. 1120 tests (24 new); smoke default ×2 and `-Party` ×2 pass on the final merge (0 corrections; one default run had 1), earlier `-Party` runs failed only on the quit timing; agents' `-Class ranger` runs passed (one failed on loot luck). Needs the hand checks in §4 |
 
 ---
 
