@@ -178,8 +178,8 @@ func _draw() -> void:
 			400.0, HORIZONTAL_ALIGNMENT_LEFT)
 	var hint := "%sWheel or %s / %s: zoom    %s or Esc: close" % [
 			"" if _zoom <= 1.0 else "%.1fx    " % _zoom,
-			KeybindsPanel.key_name(&"map_zoom_in"), KeybindsPanel.key_name(&"map_zoom_out"),
-			KeybindsPanel.key_name(&"toggle_map")]
+			InputActions.key_label(&"map_zoom_in"), InputActions.key_label(&"map_zoom_out"),
+			InputActions.key_label(&"toggle_map")]
 	_text(self, font, Vector2(outer.end.x - PADDING - 420.0, outer.position.y + PADDING + 16.0),
 			hint, 13, HINT_COLOR, 420.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_legend(font, Vector2(area.position.x, area.end.y + 8.0), area.size.x)

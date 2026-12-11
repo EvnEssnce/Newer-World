@@ -218,8 +218,9 @@ static func xp_line(xp: int, mastery: Dictionary) -> String:
 ## "Level 3" / "Spear mastery 4"; the line says which trees got points.
 static func level_up_line(weapon_id: String, _from_level: int, to_level: int) -> String:
 	if weapon_id.is_empty():
-		return "Level %d: Wing tree points (K)" % to_level
-	return "%s mastery %d: tree points (K)" % [weapon_name(weapon_id), to_level]
+		return "Level %d: Wing tree points (%s)" % [to_level, InputActions.key_label(&"toggle_mastery")]
+	return "%s mastery %d: tree points (%s)" % [weapon_name(weapon_id), to_level,
+			InputActions.key_label(&"toggle_mastery")]
 
 
 static func weapon_name(weapon_id: String) -> String:

@@ -35,6 +35,7 @@ const LOCKED_ALPHA := 0.55
 const PROGRESS_FILL := Color(0.95, 0.6, 0.3)
 
 var _system: CraftingSystem
+var _hint: Label
 var _title: Label
 ## The current craft's box: its name, bar and "3 / 5   1.4 s left".
 var _progress_box: PanelContainer
@@ -147,11 +148,10 @@ func _ready() -> void:
 	_list.add_theme_constant_override(&"separation", 6)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
-	var hint := _label("Stay at the station with this panel open while you craft. The materials are only taken when the bar fills; moving, getting hit or closing the panel cancels it and nothing is lost. F, Esc or X closes.",
-			12, HINT_COLOR)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = PANEL_WIDTH - 28.0
-	column.add_child(hint)
+	_hint = _label(_hint_text(), 12, HINT_COLOR)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.custom_minimum_size.x = PANEL_WIDTH - 28.0
+	column.add_child(_hint)
 	_result = CraftResultDialog.new()
 	_result.setup(_system.loot if _system else null)
 	add_child(_result)  # last: drawn over the panel
@@ -222,7 +222,13 @@ func show_progress(view: Array) -> void:
 
 ## Shows `station`'s recipes on tabs, grouped by tradeskill within a tab (in the
 ## Tradeskills panel's order).
+## The interact key as bound (InputActions); X is the panel's close button.
+static func _hint_text() -> String:
+	return "Stay at the station with this panel open while you craft. The materials are only taken when the bar fills; moving, getting hit or closing the panel cancels it and nothing is lost. %s, Esc or X closes." % InputActions.key_label(&"pickup")
+
+
 func open(station: RecipeDefs.StationDef, recipes: Array[RecipeDefs.Recipe]) -> void:
+	_hint.text = _hint_text()
 	_title.text = station.name
 	_recipes = recipes
 	_rebuild()

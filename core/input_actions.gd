@@ -1,6 +1,11 @@
 class_name InputActions
 ## Gameplay key bindings, registered in code so they live in one readable place
-## instead of the project.godot input map.
+## instead of the project.godot input map. KEY_BINDINGS are the defaults; the
+## player can rebind keys in the settings panel (O), saved as overrides in
+## PlayerSettings and applied here (`register`, `apply`). Hints that name a key
+## read it with `key_label(action)`. The rebinding rules (`merged`, `assign`)
+## are pure, unit tested (tests/test_key_bindings.gd). The mouse buttons
+## (attack, block) are fixed.
 
 const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"move_forward": [KEY_W, KEY_UP],
@@ -49,20 +54,237 @@ const MOUSE_BINDINGS: Dictionary[StringName, Array] = {
 }
 
 
-static func register() -> void:
-	for action: StringName in KEY_BINDINGS:
-		for key: Key in KEY_BINDINGS[action]:
-			var event := InputEventKey.new()
-			event.physical_keycode = key
-			_add(action, event)
+## Readable names for the Keys list in the settings panel (O), in its order.
+const ACTION_NAMES: Dictionary[StringName, String] = {
+	&"move_forward": "Move forward",
+	&"move_back": "Move back",
+	&"move_left": "Move left",
+	&"move_right": "Move right",
+	&"jump": "Jump",
+	&"dodge": "Dodge",
+	&"ability_1": "Ability 1",
+	&"ability_2": "Ability 2",
+	&"ability_3": "Ability 3",
+	&"wing_1": "Wing ability 1",
+	&"wing_2": "Wing ability 2",
+	&"swap_weapon": "Swap weapon",
+	&"pickup": "Interact (pick up, gather, use)",
+	&"toggle_inventory": "Inventory",
+	&"toggle_mastery": "Mastery trees",
+	&"toggle_tradeskills": "Tradeskills",
+	&"toggle_map": "Map",
+	&"map_zoom_in": "Map zoom in",
+	&"map_zoom_out": "Map zoom out",
+	&"toggle_settings": "Settings",
+	&"party_invite": "Party invite",
+	&"party_accept": "Party join",
+	&"party_decline": "Party decline",
+	&"party_leave": "Party leave",
+	&"party_kick": "Party kick",
+	&"toggle_hitboxes": "Hitboxes",
+	&"toggle_keybinds": "Keybinds list",
+}
+
+## Keys an action can never take: 1-9 (kept for consumables) and Esc (frees
+## the mouse and closes panels: Godot's ui_cancel).
+const RESERVED_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7,
+		KEY_8, KEY_9, KEY_ESCAPE]
+## Keys per action the settings panel offers (a primary and a second one).
+const MAX_KEYS := 2
+
+## Moves on every apply(): labels built from the bindings (HUD slots, the F1
+## list) rebuild when it changes.
+static var version := 0
+## The bindings in use (action -> physical keycodes), after the player's overrides.
+static var _current: Dictionary = {}
+
+
+## Adds every action to the InputMap: the mouse buttons and the keys, with
+## `overrides` (PlayerSettings.key_overrides, action -> keycodes) on top.
+static func register(overrides: Dictionary = {}) -> void:
 	for action: StringName in MOUSE_BINDINGS:
 		for button: MouseButton in MOUSE_BINDINGS[action]:
 			var event := InputEventMouseButton.new()
 			event.button_index = button
 			_add(action, event)
+	apply(merged(overrides))
+
+
+## Puts `bindings` (action -> keycodes) into the InputMap, replacing each
+## action's keys; its mouse buttons stay.
+static func apply(bindings: Dictionary) -> void:
+	for action: StringName in KEY_BINDINGS:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for event in InputMap.action_get_events(action):
+			if event is InputEventKey:
+				InputMap.action_erase_event(action, event)
+		for key: int in bindings.get(action, KEY_BINDINGS[action]):
+			var event := InputEventKey.new()
+			event.physical_keycode = key as Key
+			InputMap.action_add_event(action, event)
+	_current = bindings.duplicate(true)
+	version += 1
 
 
 static func _add(action: StringName, event: InputEvent) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
 	InputMap.action_add_event(action, event)
+
+
+## The bindings in use (the defaults before apply()).
+static func current() -> Dictionary:
+	return _current if not _current.is_empty() else defaults()
+
+
+## A copy of KEY_BINDINGS as action -> Array of ints.
+static func defaults() -> Dictionary:
+	var out := {}
+	for action: StringName in KEY_BINDINGS:
+		out[action] = Array(KEY_BINDINGS[action]).map(func(k: Variant) -> int: return int(k))
+	return out
+
+
+## The defaults with `overrides` (action name -> keycodes) on top. Unknown
+## actions, reserved keys, non-ints, repeats and keys past MAX_KEYS are
+## dropped; an override left empty keeps the default. A key an override took
+## leaves any default action that had it (one that would be left with no key
+## keeps it).
+static func merged(overrides: Dictionary) -> Dictionary:
+	var out := defaults()
+	var taken := {}
+	var overridden := {}
+	for name: Variant in overrides:
+		var action := StringName(str(name))
+		if not KEY_BINDINGS.has(action) or not overrides[name] is Array:
+			continue
+		var keys: Array = []
+		for key: Variant in overrides[name]:
+			if not (key is int or key is float):
+				continue
+			var k := int(key)
+			if k <= 0 or is_reserved(k) or keys.has(k) or taken.has(k) or keys.size() >= MAX_KEYS:
+				continue
+			keys.append(k)
+		if keys.is_empty():
+			continue
+		out[action] = keys
+		overridden[action] = true
+		for k: int in keys:
+			taken[k] = action
+	for action: StringName in out:
+		if overridden.has(action):
+			continue
+		var left: Array = (out[action] as Array).filter(func(k: int) -> bool: return not taken.has(k))
+		if not left.is_empty():
+			out[action] = left
+	return out
+
+
+## The actions whose keys differ from the defaults, action name (String) ->
+## keycodes: what PlayerSettings saves.
+static func overrides_of(bindings: Dictionary) -> Dictionary:
+	var out := {}
+	var base := defaults()
+	for action: StringName in base:
+		var keys: Array = bindings.get(action, base[action])
+		if keys != base[action]:
+			out[String(action)] = keys.duplicate()
+	return out
+
+
+static func is_reserved(key: int) -> bool:
+	return RESERVED_KEYS.has(key)
+
+
+## The action holding `key` in `bindings` (&"" if none).
+static func action_with(bindings: Dictionary, key: int) -> StringName:
+	for action: StringName in bindings:
+		if (bindings[action] as Array).has(key):
+			return action
+	return &""
+
+
+## Binds `key` as `action`'s key number `slot` (0 = primary, 1 = second).
+## Returns {"bindings": the new table (a copy; unchanged on an error),
+## "error": "" or why not, "swapped": the other action that gave the key up
+## (&"" if none)}. A key another action has is swapped: that action takes the
+## key `action` had in this slot, or loses it if there was none (refused when
+## it was that action's only key). A key the action has in its other slot
+## trades places with this one.
+static func assign(bindings: Dictionary, action: StringName, slot: int, key: int) -> Dictionary:
+	var result := {"bindings": bindings, "error": "", "swapped": &""}
+	if not bindings.has(action) or slot < 0 or slot >= MAX_KEYS:
+		result["error"] = "Unknown key slot."
+		return result
+	if key == KEY_ESCAPE:
+		result["error"] = "Esc is fixed: it frees the mouse and closes panels."
+		return result
+	if is_reserved(key):
+		result["error"] = "1-9 are kept for consumables."
+		return result
+	var out := bindings.duplicate(true)
+	var mine: Array = out[action]
+	slot = mini(slot, mine.size())  # a second key with no first one becomes the first
+	var old: int = mine[slot] if slot < mine.size() else 0
+	if old == key:
+		result["bindings"] = out
+		return result
+	var mine_at := mine.find(key)
+	if mine_at >= 0:  # the action's other slot: trade places
+		mine[mine_at] = old
+		mine[slot] = key
+		result["bindings"] = out
+		return result
+	var other := action_with(out, key)
+	if other != &"":
+		var theirs: Array = out[other]
+		var at := theirs.find(key)
+		if old != 0:
+			theirs[at] = old
+		elif theirs.size() > 1:
+			theirs.remove_at(at)
+		else:
+			result["error"] = "%s is %s's only key." % [key_text(key), ACTION_NAMES.get(other, String(other))]
+			return result
+		result["swapped"] = other
+	if slot < mine.size():
+		mine[slot] = key
+	else:
+		mine.append(key)
+	result["bindings"] = out
+	return result
+
+
+## Clears `action`'s second key (the first can't be cleared: every action keeps one).
+static func clear_second(bindings: Dictionary, action: StringName) -> Dictionary:
+	var out := bindings.duplicate(true)
+	if out.has(action) and (out[action] as Array).size() > 1:
+		(out[action] as Array).resize(1)
+	return out
+
+
+## An action's first key as shown ("Q", "Space", "Delete"; "?" if it has none),
+## from the bindings in use: every on-screen hint that names a key uses it.
+static func key_label(action: StringName) -> String:
+	var names := key_labels(action)
+	return names[0] if not names.is_empty() else "?"
+
+
+## Every key of an action, as shown.
+static func key_labels(action: StringName) -> PackedStringArray:
+	var names := PackedStringArray()
+	for key: int in current().get(action, []):
+		names.append(key_text(key))
+	return names
+
+
+## A physical keycode's name on this keyboard's layout (AZERTY's A for Q).
+static func key_text(key: int) -> String:
+	var shown := key
+	if DisplayServer.get_name() != "headless":
+		var layout := int(DisplayServer.keyboard_get_keycode_from_physical(key as Key))
+		if layout != 0:
+			shown = layout
+	return OS.get_keycode_string(shown as Key)

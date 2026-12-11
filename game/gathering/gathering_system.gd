@@ -334,7 +334,7 @@ func prompt_text(local: Player) -> String:
 	if node_id < 0:
 		return ""
 	var params := GatherNodeParams.get_kind(nodes[node_id].kind)
-	return "[F] %s %s" % [params.action, params.name]
+	return "[%s] %s %s" % [InputActions.key_label(&"pickup"), params.action, params.name]
 
 
 func request_gather(node_id: int) -> void:

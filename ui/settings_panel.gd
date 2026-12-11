@@ -1,13 +1,25 @@
 class_name SettingsPanel
 extends Control
-## The Settings panel (O, client only, built in code): the UI scale and whether
-## the minimap turns with the camera. Changes apply at once and are saved on
-## this machine (PlayerSettings, user://settings.cfg); nothing is sent. A
-## modal_ui panel like I and K: opening it closes them, and closing it
-## recaptures the mouse only if no other panel is open. Rebindable keys come
-## later (KeybindsPanel's list is where they'd be read from).
+## The Settings panel (O, client only, built in code). General tab: the UI
+## scale and whether the minimap turns with the camera. Keys tab: every
+## InputActions.KEY_BINDINGS action with its two keys; click one, press a key
+## (Esc cancels; right click clears a second key). A key another action has is
+## swapped (InputActions.assign); 1-9 and Esc are refused. Changes apply at
+## once (InputActions.apply) and are saved on this machine (PlayerSettings,
+## user://settings.cfg; keys as overrides only); nothing is sent. Defaults
+## resets the General tab, Reset keys the keys. A modal_ui panel like I and
+## K: opening it closes them, and closing it recaptures the mouse only if no
+## other panel is open.
 
-const PANEL_WIDTH := 460.0
+const PANEL_WIDTH := 560.0
+const KEY_BUTTON_WIDTH := 110.0
+const ERROR_COLOR := Color(1.0, 0.5, 0.45)
+## Rows that can't be rebound: [what it does, key].
+const FIXED_ROWS: Array[Array] = [
+	["Light attack (hold: heavy)", "LMB"],
+	["Block", "RMB"],
+	["Free the mouse, close panels", "Esc"],
+]
 const NAME_WIDTH := 170.0
 const HINT_COLOR := Color(0.75, 0.75, 0.8)
 const VALUE_COLOR := Color(1.0, 0.92, 0.7)
@@ -17,6 +29,13 @@ var _scale_slider: HSlider
 var _scale_label: Label
 var _rotate_box: CheckBox
 var _dragging := false
+var _hint: Label
+var _key_scroll: ScrollContainer
+## action -> [first key Button, second key Button].
+var _key_buttons: Dictionary = {}
+var _key_message: Label
+## [action, slot] while waiting for a key, else [].
+var _capturing: Array = []
 
 
 func _ready() -> void:
@@ -49,10 +68,22 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 10)
 	panel.add_child(column)
 	column.add_child(_label("Settings", 20, Color.WHITE))
+	var tabs := TabContainer.new()
+	tabs.focus_mode = Control.FOCUS_NONE
+	tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
+	tabs.tab_changed.connect(func(_tab: int) -> void: _cancel_capture())
+	column.add_child(tabs)
+	var general := VBoxContainer.new()
+	general.name = "General"
+	general.add_theme_constant_override(&"separation", 10)
+	tabs.add_child(general)
+	tabs.add_child(_build_keys_tab())
+	if LaunchArgs.get_value("settings-panel") == "keys":
+		tabs.current_tab = 1  # --settings-panel=keys, for screenshots
 
 	var scale_row := HBoxContainer.new()
 	scale_row.add_theme_constant_override(&"separation", 10)
-	column.add_child(scale_row)
+	general.add_child(scale_row)
 	var scale_name := _label("UI scale", 15, Color.WHITE)
 	scale_name.custom_minimum_size.x = NAME_WIDTH
 	scale_row.add_child(scale_name)
@@ -81,40 +112,206 @@ func _ready() -> void:
 	_rotate_box.add_theme_font_size_override(&"font_size", 15)
 	_rotate_box.focus_mode = Control.FOCUS_NONE
 	_rotate_box.toggled.connect(_on_rotate_toggled)
-	column.add_child(_rotate_box)
+	general.add_child(_rotate_box)
 
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
-	column.add_child(buttons)
+	general.add_child(buttons)
 	var reset := Button.new()
 	reset.text = "Defaults"
 	reset.focus_mode = Control.FOCUS_NONE
 	reset.pressed.connect(_reset)
 	buttons.add_child(reset)
 
-	var hint := _label("Saved on this computer only. %s or Esc closes." \
-			% KeybindsPanel.key_name(&"toggle_settings"), 12, HINT_COLOR)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = PANEL_WIDTH - 28.0
-	column.add_child(hint)
+	_hint = _label("", 12, HINT_COLOR)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.custom_minimum_size.x = PANEL_WIDTH - 28.0
+	column.add_child(_hint)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
 	_refresh()
+
+
+## The Keys tab: a scrolling list of every action's keys, a message line and
+## Reset keys.
+func _build_keys_tab() -> Control:
+	var keys := VBoxContainer.new()
+	keys.name = "Keys"
+	keys.add_theme_constant_override(&"separation", 8)
+	_key_scroll = ScrollContainer.new()
+	_key_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_key_scroll.focus_mode = Control.FOCUS_NONE
+	keys.add_child(_key_scroll)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override(&"h_separation", 8)
+	grid.add_theme_constant_override(&"v_separation", 3)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_key_scroll.add_child(grid)
+	for action: StringName in InputActions.ACTION_NAMES:
+		var name_label := _label(InputActions.ACTION_NAMES[action], 14, Color.WHITE)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(name_label)
+		var pair: Array[Button] = []
+		for slot in InputActions.MAX_KEYS:
+			var button := Button.new()
+			button.custom_minimum_size = Vector2(KEY_BUTTON_WIDTH, 26)
+			button.focus_mode = Control.FOCUS_NONE  # Space/Enter mustn't press it
+			button.add_theme_font_size_override(&"font_size", 14)
+			_style_key_button(button)
+			button.pressed.connect(_start_capture.bind(action, slot))
+			if slot > 0:
+				button.tooltip_text = "Right click clears it."
+				button.gui_input.connect(_on_second_key_input.bind(action))
+			grid.add_child(button)
+			pair.append(button)
+		_key_buttons[action] = pair
+	for row in FIXED_ROWS:
+		grid.add_child(_label(row[0], 14, HINT_COLOR))
+		var fixed := _label(row[1], 14, HINT_COLOR)
+		fixed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		grid.add_child(fixed)
+		grid.add_child(_label("(fixed)", 12, HINT_COLOR))
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override(&"separation", 10)
+	keys.add_child(bottom)
+	_key_message = _label("", 13, VALUE_COLOR)
+	_key_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_key_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bottom.add_child(_key_message)
+	var reset_keys := Button.new()
+	reset_keys.text = "Reset keys"
+	reset_keys.focus_mode = Control.FOCUS_NONE
+	reset_keys.pressed.connect(_reset_keys)
+	bottom.add_child(reset_keys)
+	return keys
+
+
+## A key cap look: the buttons read as text otherwise under the panel's dark.
+static func _style_key_button(button: Button) -> void:
+	for state: Array in [[&"normal", 0.16], [&"hover", 0.24], [&"pressed", 0.3]]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(state[1], state[1], state[1] + 0.03, 0.95)
+		box.border_color = Color(0.85, 0.75, 0.5, 0.55)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(3)
+		button.add_theme_stylebox_override(state[0], box)
+
+
+## The key list's height: what the (scaled) viewport leaves.
+func _fit() -> void:
+	var room := get_viewport_rect().size.y - 250.0
+	_key_scroll.custom_minimum_size = Vector2(PANEL_WIDTH - 40.0, clampf(room, 140.0, 620.0))
 
 
 func toggle() -> void:
 	visible = not visible
+	_cancel_capture()
 	if visible:
 		InventoryPanel.hide_other_modals(self)  # one mouse panel at a time
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_key_message.text = ""
 		_refresh()
 	elif not InventoryPanel.other_modal_open(self):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # back to the game
 
 
 ## Esc closes the panel like O (before Player's Esc handling frees the mouse).
+## While a key button waits, the next key press is the new key (Esc cancels)
+## and goes nowhere else.
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
+	if not visible:
+		return
+	if not _capturing.is_empty() and event is InputEventKey:
+		get_viewport().set_input_as_handled()
+		var key_event := event as InputEventKey
+		if not key_event.pressed or key_event.echo:
+			return
+		var key := int(key_event.physical_keycode)
+		if key == 0:
+			key = int(key_event.keycode)
+		if key == KEY_ESCAPE:
+			_cancel_capture()
+			_key_message.text = ""
+		else:
+			_bind(_capturing[0], _capturing[1], key)
+		return
+	if event.is_action_pressed(&"ui_cancel"):
 		toggle()
 		get_viewport().set_input_as_handled()
+
+
+func _start_capture(action: StringName, slot: int) -> void:
+	_cancel_capture()
+	_capturing = [action, slot]
+	(_key_buttons[action][slot] as Button).text = "Press a key"
+	_key_message.remove_theme_color_override(&"font_color")
+	_key_message.add_theme_color_override(&"font_color", VALUE_COLOR)
+	_key_message.text = "Press a key for %s (Esc cancels)." % InputActions.ACTION_NAMES[action]
+
+
+func _cancel_capture() -> void:
+	if _capturing.is_empty():
+		return
+	_capturing = []
+	_refresh_keys()
+
+
+func _bind(action: StringName, slot: int, key: int) -> void:
+	_capturing = []
+	var result := InputActions.assign(InputActions.current(), action, slot, key)
+	var error: String = result["error"]
+	if error.is_empty():
+		_use_bindings(result["bindings"])
+		var swapped: StringName = result["swapped"]
+		_show_message("%s: %s%s" % [InputActions.ACTION_NAMES[action], InputActions.key_text(key),
+				"" if swapped == &"" else "   (swapped with %s)" % InputActions.ACTION_NAMES[swapped]],
+				VALUE_COLOR)
+	else:
+		_show_message(error, ERROR_COLOR)
+	_refresh_keys()
+
+
+## Right click on a second key clears it.
+func _on_second_key_input(event: InputEvent, action: StringName) -> void:
+	if event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_RIGHT:
+		_cancel_capture()
+		_use_bindings(InputActions.clear_second(InputActions.current(), action))
+		_show_message("", VALUE_COLOR)
+		_refresh_keys()
+		accept_event()
+
+
+## Applies `bindings` to the InputMap and saves them as overrides.
+func _use_bindings(bindings: Dictionary) -> void:
+	InputActions.apply(bindings)
+	_settings.key_overrides = InputActions.overrides_of(bindings)
+	_settings.save()
+
+
+func _reset_keys() -> void:
+	_capturing = []
+	_use_bindings(InputActions.defaults())
+	_show_message("Keys reset to the defaults.", VALUE_COLOR)
+	_refresh_keys()
+
+
+func _show_message(text: String, color: Color) -> void:
+	_key_message.add_theme_color_override(&"font_color", color)
+	_key_message.text = text
+
+
+func _refresh_keys() -> void:
+	var bindings := InputActions.current()
+	for action: StringName in _key_buttons:
+		var keys: Array = bindings.get(action, [])
+		var pair: Array = _key_buttons[action]
+		for slot in pair.size():
+			(pair[slot] as Button).text = InputActions.key_text(keys[slot]) \
+					if slot < keys.size() else "-"
+	_hint.text = "Saved on this computer only. %s or Esc closes." \
+			% InputActions.key_label(&"toggle_settings")
 
 
 ## Shows the settings in use (the data defaults for untouched ones).
@@ -122,6 +319,7 @@ func _refresh() -> void:
 	_scale_slider.set_value_no_signal(_settings.tuned_ui_scale())
 	_scale_label.text = _percent(_scale_slider.value)
 	_rotate_box.set_pressed_no_signal(_settings.minimap_rotate_or(_data_rotate()))
+	_refresh_keys()
 
 
 func _on_scale_changed(value: float) -> void:
@@ -141,7 +339,8 @@ func _on_rotate_toggled(on: bool) -> void:
 	_settings.save()
 
 
-## Forgets both choices: the data defaults again.
+## Forgets the General tab's choices: the data defaults again (keys have
+## their own Reset keys).
 func _reset() -> void:
 	_settings.ui_scale = null
 	_settings.minimap_rotate = null

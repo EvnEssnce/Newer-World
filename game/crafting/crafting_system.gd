@@ -512,7 +512,7 @@ func prompt_text(local: Player) -> String:
 	if station_id < 0:
 		return ""
 	var kind := defs.get_station(stations[station_id].kind)
-	return "[F] %s %s" % [kind.action, kind.name]
+	return "[%s] %s %s" % [InputActions.key_label(&"pickup"), kind.action, kind.name]
 
 
 func panel_open() -> bool:

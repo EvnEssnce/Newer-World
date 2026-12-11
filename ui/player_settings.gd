@@ -1,8 +1,8 @@
 class_name PlayerSettings
 extends RefCounted
 ## One machine's player settings (client only, never sent anywhere), kept in
-## user://settings.cfg: the UI scale and whether the minimap turns with the
-## camera. A setting the player never touched is null and falls back to the
+## user://settings.cfg: the UI scale, whether the minimap turns with the
+## camera, and rebound keys. A setting the player never touched is null and falls back to the
 ## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate).
 ## `current()` is the one copy everything reads; the settings panel (O,
 ## SettingsPanel) changes and saves it. Pure apart from load/save and
@@ -14,6 +14,10 @@ const PATH := "user://settings.cfg"
 var ui_scale: Variant = null
 ## Whether the minimap turns with the camera, or null (data/minimap.cfg).
 var minimap_rotate: Variant = null
+## Rebound keys only: action name (String) -> physical keycodes (ints). Every
+## other action keeps InputActions.KEY_BINDINGS; InputActions.merged() drops
+## what's unknown or reserved.
+var key_overrides: Dictionary = {}
 
 static var _current: PlayerSettings
 
@@ -67,6 +71,8 @@ func save(path := PATH) -> void:
 		cfg.set_value("ui", "scale", float(ui_scale))
 	if minimap_rotate != null:
 		cfg.set_value("minimap", "rotate", bool(minimap_rotate))
+	for action: String in key_overrides:
+		cfg.set_value("keys", action, Array(key_overrides[action]))
 	cfg.save(path)
 
 
@@ -84,4 +90,11 @@ static func load_from(path := PATH) -> PlayerSettings:
 			if cfg.has_section_key("minimap", "rotate") else null
 	if rotate is bool:
 		settings.minimap_rotate = rotate
+	if cfg.has_section("keys"):
+		for action in cfg.get_section_keys("keys"):
+			var keys: Variant = cfg.get_value("keys", action)
+			if keys is Array:
+				var ints: Array = (keys as Array).filter(func(k: Variant) -> bool: return k is int)
+				if not ints.is_empty():
+					settings.key_overrides[action] = ints
 	return settings
