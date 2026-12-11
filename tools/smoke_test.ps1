@@ -556,6 +556,11 @@ if (-not $netSummary -or [int]$netSummary.Matches[0].Groups[1].Value -lt 1) {
     # The far camps (24+ m from the spawn) are out of a bot's 20 m view there.
     Write-Host "FAIL net: interest management left no enemy out of a snapshot ($($netSummary.Line))" -ForegroundColor Red
     $failed = $true
+} elseif ($netSummary.Line -notmatch ' events_sent=([1-9]\d*)') {
+    # Hits, projectiles and zones go to the clients that can see them
+    # (World.event_recipients); events_culled= counts what was left out.
+    Write-Host "FAIL net: no reliable gameplay events sent ($($netSummary.Line))" -ForegroundColor Red
+    $failed = $true
 } else {
     Write-Host "PASS net: $($netSummary.Line)" -ForegroundColor Green
 }

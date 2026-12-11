@@ -62,6 +62,9 @@ var damage_scale := 1.0
 var execute := Vector2.ZERO
 var on_hit: Array[Vector2i] = []
 var on_hit_taken := false
+## Server: the clients that got its spawn; every later event goes to exactly
+## these (ProjectileSystem, World.event_recipients), so none has half of it.
+var recipients: Array[int] = []
 
 
 func _init(p: ProjectileParams, from: Vector3, launch_velocity: Vector3) -> void:
