@@ -309,7 +309,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `PlayerState.BUTTON_*` bits: jump (1), attack (4) and block (8) are sent while held;
   dodge (2), swap (16), abilities 1–3 (32/64/128, Q/E/R) and Wings 1–2 (256/512, Z/C)
   only on the tick they're pressed (the sim buffers them). Tap vs hold (light vs heavy) is decided inside the sim
-  from the held attack bit. `aim_yaw` is the camera yaw; attacks, abilities and block
+  from the held attack bit; a jump starts only on a fresh press (the bit off on the previous input,
+  `PlayerState.jump_pressed`), unless `data/movement.cfg [jump] repeat_while_held`. `aim_yaw` is the camera yaw; attacks, abilities and block
   face it. `aim_pitch` is the camera pitch (radians, up = positive; the server clamps
   it to ±90°; bots send 0); only pitch-aimed dashes use it. New actions get new bits.
 - **Server**: queues inputs per player (validated, bounded by `max_input_buffer`) and
@@ -588,7 +589,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   rebirth_cooldown, rebirth_charges, Z slot, C slot, equip_left, free_move_mask,
   charge_mask, spare_charges, decoy_active, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
   bonus_ember_cut_pm (the level bonus, owner-only), air_jumps (owner-only), air_jumps_used,
-  jump_held (owner-only; Second Wind's double jump, session 78), Wing cooldowns by pool
+  jump_held (owner-only; the jump bit on the last step, updated every step: a ground jump needs a fresh press unless movement.cfg `[jump] repeat_while_held`, and so does Second Wind's double jump, session 78), Wing cooldowns by pool
   index without trailing zeros]`
   (`PACKED_WING_HEADER` = 18; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =

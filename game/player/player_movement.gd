@@ -73,7 +73,10 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 		vertical = launch
 	elif self_launch > 0.0:
 		vertical = self_launch
-	elif on_floor and buttons & PlayerState.BUTTON_JUMP and can_jump:
+	elif on_floor and buttons & PlayerState.BUTTON_JUMP and can_jump and (
+			state.jump_pressed or params.jump_repeat_while_held):
+		# A fresh press only (jump is sent on every tick it's held), unless
+		# movement.cfg [jump] repeat_while_held.
 		vertical = params.jump_velocity
 	elif state.try_air_jump(on_floor, params):
 		# Second Wind: a fresh jump press in the air (walked off a ledge counts

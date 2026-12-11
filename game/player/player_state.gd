@@ -79,8 +79,8 @@ var dodge_buffer := 0
 var air_dodges_used := 0
 ## Jumps made in the air since last on the floor (Second Wind's double jump).
 var air_jumps_used := 0
-## The jump button was held on the last step: an air jump needs a fresh press
-## (jump is sent on every tick it's held), not the ground jump's held button.
+## The jump button was held on the last step: a jump (ground or air) needs a
+## fresh press (jump is sent on every tick it's held). Updated every step.
 var jump_held := false
 ## This step's jump bit is a fresh press (held now, not on the last step). Set
 ## by step() before anything reads it; not synced (recomputed every step).
