@@ -1,14 +1,17 @@
 class_name KeybindsPanel
 extends PanelContainer
 ## The key list on the left side of the HUD (client, built in code; F1 shows or
-## hides it). Keys are read from InputActions, so a rebinding shows here. Later
-## this list moves to a keybinds options page where keys can be changed.
+## hides it). Keys are read from the bindings in use (InputActions.key_label),
+## and the list rebuilds when they change (the settings panel's Keys tab).
 
 const TITLE_COLOR := Color(0.85, 0.75, 0.5)
 const KEY_COLOR := Color(1.0, 0.92, 0.7)
 const TEXT_COLOR := Color(0.85, 0.85, 0.88)
 ## Pixels from the screen's left and bottom edges (clear of the XP bar).
 const MARGIN := Vector2(12, 16)
+
+var _grid: GridContainer
+var _version := -1
 
 ## [what it does, keys]: a key entry is an action name (its first key),
 ## anything else is shown as written.
@@ -57,11 +60,25 @@ func _ready() -> void:
 	box.add_child(_label("Keybinds", TITLE_COLOR, 14))
 	box.add_child(grid)
 	add_child(box)
+	_grid = grid
+	_fill()
+
+
+## Rebuilt when the keys change (InputActions.version).
+func _process(_delta: float) -> void:
+	if _version != InputActions.version:
+		_fill()
+
+
+func _fill() -> void:
+	_version = InputActions.version
+	for child in _grid.get_children():
+		child.queue_free()
 	for entry in ENTRIES:
 		var key := _label(keys_text(entry[1]), KEY_COLOR, 13)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		grid.add_child(key)
-		grid.add_child(_label(entry[0], TEXT_COLOR, 13))
+		_grid.add_child(key)
+		_grid.add_child(_label(entry[0], TEXT_COLOR, 13))
 
 
 ## "Q / E / R", "WASD" (four single-letter keys run together), "LMB".
@@ -75,10 +92,9 @@ static func keys_text(keys: Array) -> String:
 	return "".join(names) if single else " / ".join(names)
 
 
-## An action's first key ("?" if it has none).
+## An action's first key as bound ("?" if it has none).
 static func key_name(action: StringName) -> String:
-	var keys: Array = InputActions.KEY_BINDINGS.get(action, [])
-	return OS.get_keycode_string(keys[0]) if not keys.is_empty() else "?"
+	return InputActions.key_label(action)
 
 
 static func _label(text: String, color: Color, size: int) -> Label:

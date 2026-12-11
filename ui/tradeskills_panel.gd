@@ -24,6 +24,7 @@ const BAR_COLORS := {
 }
 
 var _system: TradeskillSystem
+var _hint: Label
 ## Skill id -> [level Label, ProgressBar, XP Label, detail Label or null].
 var _rows: Dictionary[String, Array] = {}
 ## The class's gathering passive (ClassDef.gather_passive_text), under the title.
@@ -78,8 +79,8 @@ func _ready() -> void:
 		column.add_child(header)
 		for id in ids:
 			column.add_child(_skill_row(id, defs.skills[id]))
-	var hint := _label("Gathering levels up as you gather: each level gathers a little faster and more often yields a bonus unit. Refining and crafting level from their recipes. P or Esc closes.",
-			12, HINT_COLOR)
+	var hint := _label(_hint_text(), 12, HINT_COLOR)
+	_hint = hint
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = PANEL_WIDTH - 28.0
 	column.add_child(hint)
@@ -131,9 +132,14 @@ func _skill_row(id: String, skill: TradeskillDefs.SkillDef) -> Control:
 	return box
 
 
+static func _hint_text() -> String:
+	return "Gathering levels up as you gather: each level gathers a little faster and more often yields a bonus unit. Refining and crafting level from their recipes. %s or Esc closes." % InputActions.key_label(&"toggle_tradeskills")
+
+
 func toggle() -> void:
 	visible = not visible
 	if visible:
+		_hint.text = _hint_text()
 		InventoryPanel.hide_other_modals(self)  # one mouse panel at a time
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		refresh()

@@ -5,8 +5,10 @@ extends CanvasLayer
 ## bar and the keybinds list (KeybindsPanel). The ability bar, Wing slots, Ember bar and crosshair (Crosshair)
 ## are built in code.
 
-const SLOT_KEYS := ["Q", "E", "R"]
-const WING_KEYS := ["Z", "C"]
+## The actions of the ability and Wing slots; their keys are shown as bound
+## (InputActions), relabelled when the bindings change.
+const SLOT_ACTIONS: Array[StringName] = [&"ability_1", &"ability_2", &"ability_3"]
+const WING_ACTIONS: Array[StringName] = [&"wing_1", &"wing_2"]
 ## Wing slots' border, and the Ember bar's fill and Rebirth marker.
 const WING_BORDER := Color(1.0, 0.5, 0.15, 0.95)
 const EMBER_FILL := Color(1.0, 0.5, 0.12)
@@ -31,6 +33,12 @@ const DEBUFF_BORDER := Color(0.9, 0.3, 0.3)
 
 var _weapon_label: Label
 var _slot_panels: Array[Panel] = []
+## The key labels of the ability slots then the Wing slots, and the
+## InputActions.version they show.
+var _slot_key_labels: Array[Label] = []
+var _keys_version := -1
+## The weapon line's two names (set_weapons), kept to relabel its swap key.
+var _weapon_names: Array = []
 var _slot_names: Array[Label] = []
 var _slot_overlays: Array[ColorRect] = []
 var _slot_timers: Array[Label] = []
@@ -222,7 +230,8 @@ static func points_text(unspent: Dictionary, names: Dictionary) -> String:
 		parts.append("%s %d" % [names.get(key, key), int(unspent[key])])
 	if total <= 0:
 		return ""
-	return "%d unspent point%s (K): %s" % [total, "" if total == 1 else "s", ", ".join(parts)]
+	return "%d unspent point%s (%s): %s" % [total, "" if total == 1 else "s",
+			InputActions.key_label(&"toggle_mastery"), ", ".join(parts)]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -235,18 +244,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## The Settings panel (O) on its own layer with the other panels, above the
-## HUD; --settings-panel opens it at start, for screenshots.
+## HUD; --settings-panel opens it at start, for screenshots (=keys: its Keys tab).
 func _build_settings_panel() -> void:
 	var settings_layer := CanvasLayer.new()
 	settings_layer.layer = 2
 	add_child(settings_layer)
 	_settings_panel = SettingsPanel.new()
 	settings_layer.add_child(_settings_panel)
-	if LaunchArgs.has_flag("settings-panel"):
+	if LaunchArgs.has_flag("settings-panel") or LaunchArgs.get_value("settings-panel") == "keys":
 		_settings_panel.toggle.call_deferred()
 
 
 func _process(_delta: float) -> void:
+	if _keys_version != InputActions.version:
+		_relabel_keys()
 	if _progression == null or _progression.local == null:
 		return
 	var levels := _progression.local
@@ -255,6 +266,21 @@ func _process(_delta: float) -> void:
 	var text := xp_text(levels.level(), levels.xp(), needed)
 	if _xp_label.text != text:
 		_xp_label.text = text
+
+
+## The slots' keys and the weapon line as bound (after a rebinding in O).
+func _relabel_keys() -> void:
+	_keys_version = InputActions.version
+	var labels := key_labels(SLOT_ACTIONS + WING_ACTIONS)
+	for i in mini(labels.size(), _slot_key_labels.size()):
+		_slot_key_labels[i].text = labels[i]
+	if not _weapon_names.is_empty():
+		set_weapons(_weapon_names[0], _weapon_names[1], _weapon_names[2])
+
+
+## Each action's first key as bound ("Q", "E", "R").
+static func key_labels(actions: Array) -> Array:
+	return actions.map(func(action: StringName) -> String: return InputActions.key_label(action))
 
 
 ## "Level 3   120 / 1039 XP", or "Level 20 (max)" at the cap.
@@ -290,12 +316,13 @@ func set_stamina(value: float, max_value: float) -> void:
 ## The weapon that's out, the other one (X swaps to it; "" if none), and
 ## whether a swap is in progress.
 func set_weapons(current: String, other: String, swapping: bool) -> void:
+	_weapon_names = [current, other, swapping]
 	if swapping:
 		_weapon_label.text = "Drawing %s..." % current
 	elif other.is_empty():
 		_weapon_label.text = current
 	else:
-		_weapon_label.text = "%s      [X] %s" % [current, other]
+		_weapon_label.text = "%s      [%s] %s" % [current, InputActions.key_label(&"swap_weapon"), other]
 
 
 ## One ability slot: name ("" = empty), cooldown left as a fraction (0 = ready)
@@ -435,7 +462,7 @@ func _build_ability_bar() -> void:
 	bar.offset_bottom = -96.0
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(bar)
-	for slot in SLOT_KEYS.size():
+	for slot in SLOT_ACTIONS.size():
 		bar.add_child(_build_slot(slot))
 
 	_weapon_label = Label.new()
@@ -511,7 +538,7 @@ func set_ammo(left: int, capacity: int, progress: float, reloading: bool) -> voi
 
 
 func _build_slot(slot: int) -> Panel:
-	var parts := _make_slot(SLOT_KEYS[slot], SLOT_BORDER)
+	var parts := _make_slot(SLOT_BORDER)
 	_slot_panels.append(parts[0])
 	_slot_names.append(parts[1])
 	_slot_overlays.append(parts[2])
@@ -531,8 +558,8 @@ func _build_wing_bar() -> void:
 	bar.offset_top = -96.0 - SLOT_SIZE.y
 	bar.offset_bottom = -96.0
 	add_child(bar)
-	for slot in WING_KEYS.size():
-		var parts := _make_slot(WING_KEYS[slot], WING_BORDER)
+	for slot in WING_ACTIONS.size():
+		var parts := _make_slot(WING_BORDER)
 		var panel: Panel = parts[0]
 		var cost := Label.new()
 		cost.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -609,7 +636,7 @@ func _build_ember_bar() -> void:
 
 
 ## One slot panel: [panel, name label, cooldown overlay, timer label].
-func _make_slot(key_text: String, key_color: Color) -> Array:
+func _make_slot(key_color: Color) -> Array:
 	var panel := Panel.new()
 	panel.custom_minimum_size = SLOT_SIZE
 	var style := StyleBoxFlat.new()
@@ -647,7 +674,7 @@ func _make_slot(key_text: String, key_color: Color) -> Array:
 	panel.add_child(timer)
 
 	var key := Label.new()
-	key.text = key_text
+	_slot_key_labels.append(key)  # text from _relabel_keys
 	key.position = Vector2(6, 1)
 	key.add_theme_color_override("font_color", key_color)
 	key.add_theme_font_size_override("font_size", 13)

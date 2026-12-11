@@ -315,18 +315,21 @@ func _update_hud(local: Player) -> void:
 		frames.append({"name": _name(peer), "health": member.health,
 				"max_health": member.max_health(), "leader": peer == leader})
 	var title := "No party"
-	var hint := "T  invite the player at your crosshair"
+	var hint := "%s  invite the player at your crosshair" % InputActions.key_label(&"party_invite")
 	if not members.is_empty():
 		title = "Party  %d/%d%s" % [members.size(), _view["max_size"], "   (you lead)" if leader == me else ""]
-		hint = "T invite   Del kick (crosshair)   L leave" if leader == me else "L  leave the party"
+		hint = "%s invite   %s kick (crosshair)   %s leave" % [InputActions.key_label(&"party_invite"),
+				InputActions.key_label(&"party_kick"), InputActions.key_label(&"party_leave")] \
+				if leader == me else "%s  leave the party" % InputActions.key_label(&"party_leave")
 	for peer: int in _view["outgoing"]:
 		title += "\nInvited %s..." % _name(peer)
 	_hud.set_party(title, frames, hint)
 	var invite_text := ""
 	if _view["invite_from"] != 0:
 		var seconds_left := maxi(0, ceili((_invite_deadline_msec - Time.get_ticks_msec()) / 1000.0))
-		invite_text = "%s invites you to their party\n[Y] Join     [N] Decline     %d s" % [
-				_name(_view["invite_from"]), seconds_left]
+		invite_text = "%s invites you to their party\n[%s] Join     [%s] Decline     %d s" % [
+				_name(_view["invite_from"]), InputActions.key_label(&"party_accept"),
+				InputActions.key_label(&"party_decline"), seconds_left]
 	_hud.set_invite(invite_text)
 
 

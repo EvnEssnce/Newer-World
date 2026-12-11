@@ -38,7 +38,10 @@ var _perf_worst_physics_ms := 0.0
 
 
 func _ready() -> void:
-	InputActions.register()
+	# The player's rebound keys (PlayerSettings) only on a client: a server has
+	# no keys, and bots never read the InputMap.
+	var client := not (LaunchArgs.has_flag("server") or OS.has_feature("dedicated_server"))
+	InputActions.register(PlayerSettings.current().key_overrides if client else {})
 	_perf_log = LaunchArgs.has_flag("perf-log")
 	_screenshot_dir = LaunchArgs.get_value("screenshot-dir")
 	set_process(_perf_log or not _screenshot_dir.is_empty())

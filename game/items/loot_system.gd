@@ -161,7 +161,7 @@ func _process(_delta: float) -> void:
 		for id: int in in_reach:
 			items.append_array(_seen[id][1])
 		var best := Item.best_of(items, _db)
-		prompt = "[F] Pick up %s" % best.display_name(_db)
+		prompt = "[%s] Pick up %s" % [InputActions.key_label(&"pickup"), best.display_name(_db)]
 		if items.size() > 1:
 			prompt += "  (+%d more)" % (items.size() - 1)
 		_hud.set_prompt(prompt, best.rarity_color(_db))

@@ -50,7 +50,11 @@ core/
   camera_clamp.gd    CameraClamp: how far the camera may sit along its arm so it stays above the
                      terrain's exact heights and any water (camera.cfg [clearance]);
                      `Player._place_camera` runs it every frame after the spring arm. Pure, unit tested.
-  input_actions.gd   Key bindings, registered in code.
+  input_actions.gd   Key bindings, registered in code: KEY_BINDINGS (defaults), ACTION_NAMES,
+                     the player's overrides on top (`register`, `apply`, `version`); rebinding
+                     rules (`merged`, `assign`: a taken key swaps, 1-9 and Esc refused,
+                     `overrides_of`; pure, unit tested). `key_label(action)` = the bound key:
+                     every hint that names a key uses it. Mouse buttons (attack, block) fixed.
   aim_hold.gd        AimHold: aimed-zone abilities cast on key release (hold = marker). Pure.
 game/
   main.gd/.tscn      Entry point: server or client. Adds World at /root/Main/World.
@@ -228,11 +232,14 @@ ui/                  connect_menu (client start screens: address, login/create a
                      (`CraftingPanel.tabs_for`), Pin buttons), craft_result_dialog (after a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
                      side under the gear box: pinned recipes' have/need),
-                     keybinds_panel (F1: the key list, bottom left, from InputActions),
-                     settings_panel (O: UI scale slider, minimap turning; a modal_ui panel
-                     on its own layer 2, made by `Hud`) over player_settings
+                     keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind),
+                     settings_panel (O: a General tab (UI scale slider, minimap turning;
+                     Defaults resets these) and a Keys tab (every action's two keys: click,
+                     press a key, Esc cancels, right click clears a second; Reset keys);
+                     a modal_ui panel on its own layer 2, made by `Hud`) over player_settings
                      (PlayerSettings: this machine's choices in user://settings.cfg, null =
-                     the data default; `current()` is the one copy; the UI scale is
+                     the data default; `key_overrides` = rebound actions only, `[keys]`,
+                     applied by `Main` on a client before anything reads the InputMap; `current()` is the one copy; the UI scale is
                      `Window.content_scale_factor`, which scales every 2D element and
                      leaves the 3D view at full resolution, applied by `Main` at client
                      start and again with the server's tuning; pure parts unit tested),
@@ -1474,6 +1481,11 @@ wheel scrolls don't recapture the mouse. I and K close each other
 (`InventoryPanel.hide_other_modals`); a closing panel recaptures the mouse only if no
 other `modal_ui` panel is visible. 1–9 are reserved for later (consumables):
 don't bind them to anything else.
+**Every key above can be rebound** (O, Keys tab; saved per machine, `InputActions`),
+except Esc and the mouse buttons; 1–9 are refused. The client reads keys only through
+InputMap actions (`World` polls them; bots never do), and on-screen hints name the bound
+key (`InputActions.key_label`). Still hard-coded: the server's "Discard something (I)"
+notice, and the docs.
 
 ## Loot and gear (milestone 2)
 
@@ -1707,7 +1719,7 @@ still swings at its ally when no Husk is near, which the server ignores; see
 `PartySystem._bot_step`), `--verbose` (log positions every 2 s, server logs hits and
 refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
-opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel),
+opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=keys` on its Keys tab),
 `--ui-scale=F` (client: this UI scale for the run, not saved; e.g. 1.5 with Godot's
 `--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),

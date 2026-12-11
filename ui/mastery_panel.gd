@@ -132,9 +132,10 @@ func _refresh() -> void:
 	_content.add_child(columns)
 	if not _builds.last_message.is_empty():
 		_content.add_child(_label(_builds.last_message, ERROR_COLOR, true))
-	var hint := "Click a node to learn it, click it again to unlearn it. Pick each slot's ability above, or with the %s buttons under a learned ability. Respecs are free. K or Esc closes." % " / ".join(_slot_keys())
+	var hint := "Click a node to learn it, click it again to unlearn it. Pick each slot's ability above, or with the %s buttons under a learned ability. Respecs are free. %s or Esc closes." % [" / ".join(_slot_keys()),
+			InputActions.key_label(&"toggle_mastery")]
 	if _weapon_id == WINGS:
-		hint = "Wing abilities cost Ember and stay on Z / C whichever weapon is out. Dying with 50 Ember or more brings you back (Rebirth). " + hint
+		hint = "Wing abilities cost Ember and stay on " + " / ".join(Hud.key_labels(Hud.WING_ACTIONS)) + " whichever weapon is out. Dying with 50 Ember or more brings you back (Rebirth). " + hint
 	_content.add_child(_label(hint, HINT_COLOR, true))
 
 
@@ -434,7 +435,7 @@ func _current_limit() -> int:
 
 
 func _slot_keys() -> Array:
-	return Hud.WING_KEYS if _weapon_id == WINGS else Hud.SLOT_KEYS
+	return Hud.key_labels(Hud.WING_ACTIONS if _weapon_id == WINGS else Hud.SLOT_ACTIONS)
 
 
 ## wrap: only for labels that get a full row (in a VBox); in an HBox a wrapping

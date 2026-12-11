@@ -37,6 +37,7 @@ enum Sort { NEWEST, TYPE, GEAR_SCORE, RARITY }
 const SORT_NAMES := ["Newest", "Type", "Gear score", "Rarity"]
 
 var _loot: LootSystem
+var _hint: Label
 var _db: ItemDatabase
 var _panel: PanelContainer
 var _title: Label
@@ -112,10 +113,9 @@ func _ready() -> void:
 	list.add_child(_bag_header)
 	_bag = _grid(MAX_COLUMNS)
 	list.add_child(_bag)
-	var hint := _label("Hover an item for all its stats. Personal loot: only you see your drops; walk up and press F. Changing gear takes a moment (you can walk, not fight). I or Esc closes.",
-			12, HINT_COLOR)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(hint)
+	_hint = _label(_hint_text(), 12, HINT_COLOR)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_hint)
 	resized.connect(_fit)
 	_fit()
 
@@ -176,9 +176,16 @@ func _fit() -> void:
 	_equipped.columns = mini(EQUIPPED_COLUMNS, columns)
 
 
+## The keys as bound (InputActions).
+static func _hint_text() -> String:
+	return "Hover an item for all its stats. Personal loot: only you see your drops; walk up and press %s. Changing gear takes a moment (you can walk, not fight). %s or Esc closes." % [
+			InputActions.key_label(&"pickup"), InputActions.key_label(&"toggle_inventory")]
+
+
 func toggle() -> void:
 	visible = not visible
 	if visible:
+		_hint.text = _hint_text()
 		hide_other_modals(self)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		refresh()
