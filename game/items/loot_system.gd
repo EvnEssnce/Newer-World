@@ -522,12 +522,14 @@ func weapons_changed(player: Player) -> void:
 	_send_inventory(player.peer_id)
 
 
-## Server: the gear totals the combat numbers use, and max health (current
-## health never goes above it).
+## Server: the gear totals the combat numbers use, max health (current
+## health never goes above it) and the stamina stats the sim needs
+## (PlayerState.set_gear_stamina, a server event when they change).
 func _apply_gear(player: Player) -> void:
 	var stats := _equipment[player.peer_id].stats(_db, GearScore.current().average_weights)
 	player.gear = stats
 	player.bonus_max_health = stats.bonus("max_health")
+	player.state.set_gear_stamina(stats.stamina_milli(), stats.stamina_regen_pm(), player.params)
 	player.health = minf(player.health, player.max_health())
 
 

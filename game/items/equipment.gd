@@ -32,6 +32,14 @@ class Stats:
 	func bonus(stat: String) -> float:
 		return bonuses.get(stat, 0.0)
 
+	## Gear's max stamina in thousandths of a point (PlayerState.gear_stamina_milli).
+	func stamina_milli() -> int:
+		return roundi(bonus("max_stamina") * 1000.0)
+
+	## Gear's stamina regen percent in thousandths (PlayerState.gear_regen_pm).
+	func stamina_regen_pm() -> int:
+		return roundi(bonus("stamina_regen_pct") * 1000.0)
+
 	## Damage multiplier for attacks with this weapon type (1 without an item).
 	func weapon_power_for(weapon_type: String) -> float:
 		return weapon_power.get(weapon_type, 1.0)

@@ -655,6 +655,7 @@ func _client_ready() -> void:
 	_builds.send_build(player)
 	loot.add_player(peer_id, save)
 	player.health = player.max_health()  # saved gear can raise it
+	player.state.stamina = player.state.max_stamina(player.params)  # and stamina
 	tradeskills.add_player(peer_id, save)
 	gathering.add_player(peer_id)
 	if saves:
@@ -3669,7 +3670,7 @@ func _update_hud() -> void:
 	_hud.set_info("\n".join(lines))
 	if _local_player:
 		_hud.set_health(_local_player.health, _local_player.max_health())
-		_hud.set_stamina(_local_player.state.stamina, _local_player.params.max_stamina)
+		_hud.set_stamina(_local_player.state.stamina, _local_player.state.max_stamina(_local_player.params))
 		var banner := ""
 		if _local_player.state.is_rebirthing():
 			var rebirth_seconds := ceili(_local_player.state.rebirth_left
