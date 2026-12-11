@@ -45,6 +45,39 @@ func test_passes_a_reached_corner_and_is_then_direct() -> void:
 	assert_true(path.is_direct())
 
 
+func test_extra_points_on_a_straight_line_count_as_direct() -> void:
+	# A navigation path across open ground with points where it crosses polygon
+	# edges, a few cm off the line.
+	route = [Vector3(0.05, 0, -2), Vector3(-0.1, 0, -4), GOAL]
+	var path := EnemyPath.new(_query, 30, 1.0, 0.3, 0.25)
+	path.steer(Vector3.ZERO, GOAL)
+	assert_true(path.is_direct(), "points within the tolerance aren't corners")
+	var strict := EnemyPath.new(_query, 30, 1.0, 0.3)
+	strict.steer(Vector3.ZERO, GOAL)
+	assert_false(strict.is_direct(), "no tolerance: every point is a corner")
+
+
+func test_a_real_corner_is_not_direct_with_a_tolerance() -> void:
+	var path := EnemyPath.new(_query, 30, 1.0, 0.3, 0.25)
+	path.steer(Vector3.ZERO, GOAL)
+	assert_false(path.is_direct(), "CORNER is 3 m off the line")
+	# Just past a slight bend: 0.4 m off the line is still a corner.
+	route = [Vector3(0.4, 0, -3), GOAL]
+	var slight := EnemyPath.new(_query, 30, 1.0, 0.3, 0.25)
+	slight.steer(Vector3.ZERO, GOAL)
+	assert_false(slight.is_direct())
+
+
+func test_direct_is_measured_from_where_it_stands() -> void:
+	# The corner lies on the line from (6, 0, 0) to the goal, not from the origin.
+	route = [Vector3(3, 0, -3), GOAL]
+	var path := EnemyPath.new(_query, 30, 1.0, 0.3, 0.25)
+	path.steer(Vector3(6, 0, 0), GOAL)
+	assert_true(path.is_direct())
+	path.steer(Vector3(0, 0, 0), GOAL)
+	assert_false(path.is_direct(), "from the origin the same point is 3 m off")
+
+
 func test_no_path_goes_straight() -> void:
 	var path := EnemyPath.new()
 	var to := path.steer(Vector3.ZERO, GOAL)
