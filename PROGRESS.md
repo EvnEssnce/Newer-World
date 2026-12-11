@@ -106,7 +106,11 @@ Charge.
 7. **Built (session 79), needs its hand check (§4):** **Vault as a real launch** (needs 1's palisade colliders).
 (Session 80, scheduled: jump on a fresh press, stamina gear stats, the Seer cast-range fix and the `-Party` quit timing; then the spin, stab and vault clips wired; shield bash and kneel rejected, still to find; hand checks in §4.)
 Then the Mixamo downloads (`design/animations.md`: shield bash, spin, vault, kneel, gathering clips; the
-developer approves each), gathering animations, and back to item 5.2 / 6 below. The
+developer approves each), gathering animations, and back to item 5.2 / 6 below.
+**Built (session 81), needs its hand check (§4):** gathering animations (chop, mine, pick;
+no tool models yet: the developer decides tool art), plus two Later items: full map zoom
+and a settings panel (O: UI scale, minimap turning). Next: tool models (developer's call),
+rebindable keys in the settings panel, a shield bash / kneel replacement clip. The
 "Later" part of that list waits.
 
 1. **Done: playtest with real people** (developer, session 71: both playtests' feedback
@@ -272,8 +276,8 @@ one spot overflows a packet: a string table for weapon ids / Wing set (~28 bytes
 other player), delta compression, or a cap on entities in view (§4, Known issues).
 
 **Later / unscheduled**
-- **UI scale setting** (session 62, Mac feedback): a slider for the UI's size; on a
-  Mac's high-DPI screen some fonts are too small today.
+- **Built (session 81), needs its hand check (§4):** UI scale setting (session 62, Mac
+  feedback), in the new O settings panel.
 - **Built (session 80), needs its hand check (§4):** stamina gear stats (Ferocity,
   Rage) as synced `PlayerState` values, affixes back on.
 - Light attack combo chain (New World-style 3-hit string)?
@@ -318,6 +322,24 @@ the never-reported list: Breaker, Headsman's Verdict (512 vs 341: × 1.5), Maels
 Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spark's
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
+
+**Session 81 (scheduled run, branch `claude/scheduled-2026-12-11-1803`, built on session 80's branch; not yet hand checked):**
+- **Gathering animations:** gather a Windbent Pine (chop), a Rustvein Deposit (mine) and a
+  Thistlebrush (pick, kneels): the right clip, the body turned to the node, weapons hidden
+  and back when the gather ends or is cancelled (no tool models yet: say what tools you
+  want). Two windows (`-NoBot`): the other player's gather shows the same clip and facing.
+  Into and out of the kneel (0.3 s blend, `[gather] blend`); swing speed (`[gather_*] speed`
+  in `data/animations.cfg`). Walk in range: walk plays, the clip comes back when you stop;
+  a hit cancels to stagger/idle; crafting at the Forge plays no clip. Corrections stay 0.
+- **Full map zoom (M):** wheel or `=` / `-`: 1× to 4×, centred on you and stopping at the
+  map's edges; icon and name sizes at 2× and 4× (1080p and 720p); the zoom is kept between
+  openings (`[full_map] reset_zoom_on_open`); the picture gets blocky at 3–4× (`[image]
+  size` 2048 would help, 16 MB VRAM). The loot prompt and feed hide while the map is open.
+- **Settings panel (O):** on the Mac, UI scale 125–150%: fonts readable, HUD and the I/K/P/M
+  and Forge panels fit (at 150% on 1280x720 the minimap covers a Wing slot: meant for big or
+  high-DPI screens); restart: the scale already on the login screens; untick "Minimap turns
+  with the camera" (north stays up), kept after a restart; Defaults; O/Esc close it, I/K
+  close it and the other way round; aiming still lands on the crosshair at 75% and 150%.
 
 **Session 80 (scheduled run, branch `claude/scheduled-2026-12-11-1305`, built from main; not yet hand checked):**
 - **Jump needs a fresh press:** hold Space and land: no second jump; release and press
@@ -491,10 +513,10 @@ Each with what the developer said and the fix agreed on the call.
   the body can't climb a step).
 
 **Later**
-- A player settings screen: minimap square/round and north-up (today `rotate` in
-  `data/minimap.cfg`, a developer switch), rebindable keys, the UI scale slider.
-- Zoom on the full map, icons growing with it.
-- Gathering animations: chopping (axe), mining (pickaxe), picking/shearing (sickle) clips,
+- A player settings screen: **built (session 81)** with the UI scale and north-up (minimap
+  turning); still to do: rebindable keys, a square minimap.
+- **Built (session 81):** zoom on the full map, icons growing with it.
+- **Built (session 81, clips only; tool models not built):** gathering animations: chopping (axe), mining (pickaxe), picking/shearing (sickle) clips,
   the tools built in code, and a synced gather kind so others see it.
 - Diving Strike landing: a dust kick-up (art polish).
 - Mixamo downloads (`design/animations.md`; the developer approves each; round 3
@@ -701,9 +723,9 @@ Water and maps (session 76):
 - No streams (the 4 m terrain grid is too coarse for a channel); the sand ring and deep
   tint follow the grid's triangles (zig-zag edges); no wading splash, slowdown or
   swimming; drops or zones landing in a pond sit on the bed.
-- Minimap: the picture is taken once at load; the loot prompt/feed draw over the full
-  map; at 720p a long loot feed can reach the minimap; enemies are all one red (fighting
-  you or not); no zoom keys.
+- Minimap: the picture is taken once at load; at 720p a long loot feed can reach the
+  minimap; enemies are all one red (fighting you or not); the minimap itself has no zoom
+  (the full map has since session 81, and the loot prompt/feed now hide under it).
 - Spinning abilities walk the legs while they spin (feedback item 5); back-to-back
   swings of the same clip jump from end to start.
 
@@ -835,6 +857,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 
 | 80 | 2026-12-11 | Scheduled run on `claude/scheduled-2026-12-11-1305` (from main `0f04a1c`; no unmerged branch had newer work), three agents in worktrees, merged. All of the session 77 feedback was already built and the next items need the developer (Mixamo clips approval, gathering animations, the settings screen), so this run took known issues and the Later list. **Jump needs a fresh press** (Known issue "holding Space keeps jumping"; `data/movement.cfg [jump] repeat_while_held=false`, uses the synced `jump_held`; no new state). **Stamina gear stats:** owner-only `gear_stamina_milli`/`gear_regen_pm` in the packed header (`PACKED_WING_HEADER` 20), set by the server from `Equipment.Stats` (`set_gear_stamina`, a server event), every stamina read through `max_stamina`/`stamina_regen_per_tick`/`stamina_fraction`; Ferocity and Rage back on (`affixes.cfg` slots chosen). **Seer flake fixed at its cause:** Godot's nav paths add points at polygon edges on straight lines (more since session 78's node colliders), so `EnemyPath.is_direct` stayed false and Seers walked into melee before casting; now direct when every point is within `[paths] straight_tolerance` of the line (Seer throws per run 2–5 → 6–14). **Smoke `-Party`:** the client takes its party size 1 s before `--quit-after` ends (`World.sample_summary_party`), ending the Linux `party_members=0` quit-timing failure. 1120 tests (24 new); smoke default ×2 and `-Party` ×2 pass on the final merge (0 corrections; one default run had 1), earlier `-Party` runs failed only on the quit timing; agents' `-Class ranger` runs passed (one failed on loot luck). Needs the hand checks in §4 |
 | 80 (cont.) | 2026-12-11 | Developer live after the scheduled run. Rendered the 8 session-78 clips as pose strips (a throwaway scene in build/preview); developer approved spin, stab, vault, chop, mine, pick and rejected shield bash and kneel (keep looking: deleted, `design/animations.md` has search terms). An agent wired the three ability clips (drawing only): `[move_spin]` (Whirlwind Edge, Vortex, Talon Spin, Spinning Staves; `whole_body`; `Player._spin_offset` removed), `[move_stab]` with `per_window` (Riposte counter, Perforate: one stab per hit window, `PlayerAnimation.window_time`; `LEVEL_THRUSTS` keeps the spear level), `[move_vault]` (windup crouch, flight seeked by vertical speed with `air_top`, `PlayerAnimation.flight_time`; landing in the recovery; spear plant kept). 1129 tests (9 new); smoke default and `-Party` pass first time, 0 corrections. Needs the hand check in §4 |
+| 81 | 2026-12-11 | Scheduled run on `claude/scheduled-2026-12-11-1803` (from session 80's unmerged branch `claude/scheduled-2026-12-11-1305`, the newest work), three agents in worktrees, merged. **Gathering animations:** the approved chop/mine/pick clips loop while gathering (`data/gathering.cfg` `animation` per node kind; `data/animations.cfg [gather]`, `[gather_<clip>]` loop markers measured headless), the body faces the node (`start_gather` turns the sim yaw, a server event), weapons hidden meanwhile; a synced `PlayerState.gather_anim` (packed header index 20, `PACKED_WING_HEADER` 21, kept in `view_array()` so others see it, cleared in `step()` as the lock ends); no tool models (developer's art call). **Full map zoom:** wheel or `=`/`-`, 1×–4× centred on you (`MinimapMath.zoomed_square`, `to_panel`, `icon_scale`, `step_zoom`; `[full_map]` keys), LootHud hidden under the full map. **Settings panel (O):** UI scale 75–150% (`Window.content_scale_factor`, applied from the login screens on; `data/settings.cfg`) and minimap turning, per machine in `user://settings.cfg` (`PlayerSettings`); `--settings-panel`, `--ui-scale=`, `--map-zoom=`. 1146 tests (17 new); smoke default and `-Party` pass first time on the merge, 0 corrections. Rebindable keys left for later. Needs the hand checks in §4 |
 
 ---
 
