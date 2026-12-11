@@ -109,8 +109,10 @@ Then the Mixamo downloads (`design/animations.md`: shield bash, spin, vault, kne
 developer approves each), gathering animations, and back to item 5.2 / 6 below.
 **Built (session 81), needs its hand check (§4):** gathering animations (chop, mine, pick;
 no tool models yet: the developer decides tool art), plus two Later items: full map zoom
-and a settings panel (O: UI scale, minimap turning). Next: tool models (developer's call),
-rebindable keys in the settings panel, a shield bash / kneel replacement clip. The
+and a settings panel (O: UI scale, minimap turning). **Built (session 82), needs its hand
+check (§4):** rebindable keys (O → Keys), a Hold the Line poke animation, and reliable
+events culled by interest. Next: tool models (developer's call), a shield bash / kneel
+replacement clip. The
 "Later" part of that list waits.
 
 1. **Done: playtest with real people** (developer, session 71: both playtests' feedback
@@ -323,6 +325,25 @@ Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spar
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
 
+**Session 82 (developer-requested run, branch `claude/scheduled-2026-12-11-1803`, on top of session 81; not yet hand checked):**
+- **Rebindable keys (O → Keys):** rebind an ability (Q → G): the HUD slot, the K panel and
+  F1 show G and G casts it; Jump → F swaps with Interact (Space picks up, "[Space] Pick
+  up"); 1–9 refused, Esc cancels the capture; a restart keeps the keys, Reset keys
+  restores them; right-click clears a second key (arrow keys); the list fits and scrolls at
+  your UI scale. Mouse buttons and Esc stay fixed. Known: the key you press to bind also
+  acts once in game.
+- **Hold the Line poke:** a Spear player with the capstone, blocking as a Husk walks in:
+  one quick stab over the guard, then the guard again (standing, walking back/sideways, in
+  a jump); a second window sees it with the hit number; your own shows ~one round trip
+  late; the left arm leaves the shaft at reach (`[line_poke]` in `data/animations.cfg`:
+  `reach`, `hold_time`); several Husks at once = one stab; an attack or dodge right after
+  takes over at once.
+- **Events only to who can see them:** two windows 80+ m apart on Ashvale, one fighting a
+  camp: the far one sees no hit numbers, rings or zones from it; walking into a fight:
+  numbers, projectiles and new zones appear (an earlier zone stays unseen); a javelin or
+  arrow at the edge of view flies and ends cleanly; a party split far apart keeps frames
+  and hit flashes; the dummy's DPS readout; Ricochet/Seeker Spark at range.
+
 **Session 81 (scheduled run, branch `claude/scheduled-2026-12-11-1803`, built on session 80's branch; not yet hand checked):**
 - **Gathering animations:** gather a Windbent Pine (chop), a Rustvein Deposit (mine) and a
   Thistlebrush (pick, kneels): the right clip, the body turned to the node, weapons hidden
@@ -514,7 +535,7 @@ Each with what the developer said and the fix agreed on the call.
 
 **Later**
 - A player settings screen: **built (session 81)** with the UI scale and north-up (minimap
-  turning); still to do: rebindable keys, a square minimap.
+  turning) and rebindable keys (session 82); still to do: a square minimap.
 - **Built (session 81):** zoom on the full map, icons growing with it.
 - **Built (session 81, clips only; tool models not built):** gathering animations: chopping (axe), mining (pickaxe), picking/shearing (sickle) clips,
   the tools built in code, and a synced gather kind so others see it.
@@ -653,8 +674,10 @@ Gameplay:
   player's bleed pauses). Bloodlust survives a weapon swap.
 - Blocked hits never push; bodies pass through each other when knocked back.
 - Crashing Leap's height is cosmetic (can't reach ledges). F3 shows other players'
-  ranges at their base (clients don't know others' builds). Hold the Line has no poke
-  animation.
+  ranges at their base (clients don't know others' builds). Hold the Line's poke
+  (session 82) shows about one round trip late to the holder (it's a server event).
+- Rebinding a key (O → Keys): the key pressed to bind also reaches the game once (a
+  jump, dodge or ability fires if that key is bound to one).
 - Newly equipped weapons start with cooldowns at 0.
 - The greataxe model is mostly hidden behind the body from the follow camera.
 - A drop scattered next to a crate can land inside it (still picked up from beside it).
@@ -688,8 +711,11 @@ Maps (session 64):
 Networking:
 - Snapshots fit one packet up to about 6 players and 8 enemies **in view** (6 bots,
   everything in view: 1,277 of 1,360 bytes). Interest management (session 63) keeps
-  far ones out, but nothing caps a crowd in one spot. Hits, projectiles and zones are
-  still sent to everyone (reliable events; small, but not culled).
+  far ones out, but nothing caps a crowd in one spot. Since session 82 hits,
+  projectiles, zones, shock rings and pokes go only to clients that see them or are near
+  (`[interest] event_margin`); a zone placed before you came into view stays unseen.
+  The smoke test's small map culls none (`events_culled=0`); gather node states still go
+  to everyone.
 - Enemy looks: only the body capsule shows the red windup telegraph and the white hit
   flash, not a look's own parts (the Cragmaw heats its fists itself).
 - Lag compensation covers melee, beams and ally support only: projectiles, zones, shock
@@ -858,6 +884,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 80 | 2026-12-11 | Scheduled run on `claude/scheduled-2026-12-11-1305` (from main `0f04a1c`; no unmerged branch had newer work), three agents in worktrees, merged. All of the session 77 feedback was already built and the next items need the developer (Mixamo clips approval, gathering animations, the settings screen), so this run took known issues and the Later list. **Jump needs a fresh press** (Known issue "holding Space keeps jumping"; `data/movement.cfg [jump] repeat_while_held=false`, uses the synced `jump_held`; no new state). **Stamina gear stats:** owner-only `gear_stamina_milli`/`gear_regen_pm` in the packed header (`PACKED_WING_HEADER` 20), set by the server from `Equipment.Stats` (`set_gear_stamina`, a server event), every stamina read through `max_stamina`/`stamina_regen_per_tick`/`stamina_fraction`; Ferocity and Rage back on (`affixes.cfg` slots chosen). **Seer flake fixed at its cause:** Godot's nav paths add points at polygon edges on straight lines (more since session 78's node colliders), so `EnemyPath.is_direct` stayed false and Seers walked into melee before casting; now direct when every point is within `[paths] straight_tolerance` of the line (Seer throws per run 2–5 → 6–14). **Smoke `-Party`:** the client takes its party size 1 s before `--quit-after` ends (`World.sample_summary_party`), ending the Linux `party_members=0` quit-timing failure. 1120 tests (24 new); smoke default ×2 and `-Party` ×2 pass on the final merge (0 corrections; one default run had 1), earlier `-Party` runs failed only on the quit timing; agents' `-Class ranger` runs passed (one failed on loot luck). Needs the hand checks in §4 |
 | 80 (cont.) | 2026-12-11 | Developer live after the scheduled run. Rendered the 8 session-78 clips as pose strips (a throwaway scene in build/preview); developer approved spin, stab, vault, chop, mine, pick and rejected shield bash and kneel (keep looking: deleted, `design/animations.md` has search terms). An agent wired the three ability clips (drawing only): `[move_spin]` (Whirlwind Edge, Vortex, Talon Spin, Spinning Staves; `whole_body`; `Player._spin_offset` removed), `[move_stab]` with `per_window` (Riposte counter, Perforate: one stab per hit window, `PlayerAnimation.window_time`; `LEVEL_THRUSTS` keeps the spear level), `[move_vault]` (windup crouch, flight seeked by vertical speed with `air_top`, `PlayerAnimation.flight_time`; landing in the recovery; spear plant kept). 1129 tests (9 new); smoke default and `-Party` pass first time, 0 corrections. Needs the hand check in §4 |
 | 81 | 2026-12-11 | Scheduled run on `claude/scheduled-2026-12-11-1803` (from session 80's unmerged branch `claude/scheduled-2026-12-11-1305`, the newest work), three agents in worktrees, merged. **Gathering animations:** the approved chop/mine/pick clips loop while gathering (`data/gathering.cfg` `animation` per node kind; `data/animations.cfg [gather]`, `[gather_<clip>]` loop markers measured headless), the body faces the node (`start_gather` turns the sim yaw, a server event), weapons hidden meanwhile; a synced `PlayerState.gather_anim` (packed header index 20, `PACKED_WING_HEADER` 21, kept in `view_array()` so others see it, cleared in `step()` as the lock ends); no tool models (developer's art call). **Full map zoom:** wheel or `=`/`-`, 1×–4× centred on you (`MinimapMath.zoomed_square`, `to_panel`, `icon_scale`, `step_zoom`; `[full_map]` keys), LootHud hidden under the full map. **Settings panel (O):** UI scale 75–150% (`Window.content_scale_factor`, applied from the login screens on; `data/settings.cfg`) and minimap turning, per machine in `user://settings.cfg` (`PlayerSettings`); `--settings-panel`, `--ui-scale=`, `--map-zoom=`. 1146 tests (17 new); smoke default and `-Party` pass first time on the merge, 0 corrections. Rebindable keys left for later. Needs the hand checks in §4 |
+| 82 | 2026-12-11 | Developer asked for the top three next items; three agents in worktrees on `claude/scheduled-2026-12-11-1803`, merged. **Rebindable keys:** a Keys tab in the O panel (`InputActions`: pure rules, conflicts swap, 1–9 and Esc refused, at least one key per action; overrides in `user://settings.cfg [keys]`, client only, applied before InputMap is read; every on-screen key name through `InputActions.key_label`; `--settings-panel=keys`). **Hold the Line poke:** a reliable `_receive_line_poke(holder)` per poking tick (drawing only), `PlayerAnimation.poke_time` plays a section of `stab_one_hand` over the guard (`[line_poke]` in animations.cfg); `CharacterModel.clip_weight` now counts the overlay's crossfade. **Event culling:** hits, shock rings, pokes, projectiles and zones go only to clients that see an id involved or are within `enter_radius` + `[interest] event_margin` + its reach (`Interest.event_recipients`); projectiles and zones keep their recipients for their whole life; `SUMMARY net events_sent= events_culled=` (smoke checks events_sent ≥ 1). 1168 tests (22 new); smoke default and `-Party` pass on the merge, 0 corrections, line_pokes=1 each; the agent's `-Bots 4` passed (one rerun) and margin-0 runs culled events with the checks still passing. Needs the hand checks in §4 |
 
 ---
 
