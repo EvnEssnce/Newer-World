@@ -229,8 +229,15 @@ ui/                  connect_menu (client start screens: address, login/create a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
                      side under the gear box: pinned recipes' have/need),
                      keybinds_panel (F1: the key list, bottom left, from InputActions),
-                     minimap (bottom right, round, turns with the camera; party members and
-                     stations pinned to its rim) and map_panel (M: the whole map north up,
+                     settings_panel (O: UI scale slider, minimap turning; a modal_ui panel
+                     on its own layer 2, made by `Hud`) over player_settings
+                     (PlayerSettings: this machine's choices in user://settings.cfg, null =
+                     the data default; `current()` is the one copy; the UI scale is
+                     `Window.content_scale_factor`, which scales every 2D element and
+                     leaves the 3D view at full resolution, applied by `Main` at client
+                     start and again with the server's tuning; pure parts unit tested),
+                     minimap (bottom right, round, turns with the camera unless the O
+                     panel says not to; party members and stations pinned to its rim) and map_panel (M: the whole map north up,
                      camp/station names, view cone and view-radius ring, a legend; an
                      overlay, not `modal_ui`: the mouse stays captured; opening it closes
                      the mouse panels, one opening closes it; the wheel or = / - zoom it
@@ -278,7 +285,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      (character/mastery level caps and XP curves, tree points per level),
                      animations (locomotion speeds, clip markers, ability moves, weapon
                      guards, jumps, attacking on the move, gathering loops),
-                     minimap (minimap size/radius/turning, full map size, picture size) (.cfg).
+                     minimap (minimap size/radius/turning, full map size, picture size),
+                     settings (the settings panel's UI scale limits, step, default) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
                      animations.md: the Mixamo clips to download next (build order 6).
@@ -1456,7 +1464,7 @@ click = block, Q/E/R abilities, Z/C Wing abilities, X swap weapon, K mastery pan
 or Esc closes it), T/Y/N/L/Delete party (see below), F interact (pick up your loot in
 reach, else gather a node, else use a station: nearest the crosshair within each), P
 tradeskills, I
-inventory (I or Esc closes it), M full map (M or Esc closes it; the wheel or = / - zoom it; the minimap is always
+inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; the wheel or = / - zoom it; the minimap is always
 on, bottom right), F3 hitboxes, F1 shows/hides the keybinds list (bottom
 left, `KeybindsPanel`: keys read from `InputActions`), Esc frees the mouse. Aimed area abilities
 (their zone lands at the crosshair) cast when their key is **released**; holding shows
@@ -1699,7 +1707,9 @@ still swings at its ally when no Husk is near, which the server ignores; see
 `PartySystem._bot_step`), `--verbose` (log positions every 2 s, server logs hits and
 refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
-opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--crafting-panel` (the nearest station's panel),
+opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel),
+`--ui-scale=F` (client: this UI scale for the run, not saved; e.g. 1.5 with Godot's
+`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step; for chasing lag),

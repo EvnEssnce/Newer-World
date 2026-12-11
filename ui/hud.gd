@@ -58,6 +58,7 @@ var _equipment_summary: EquipmentSummary
 var _progression: ProgressionSystem
 ## The key list, bottom left (F1 hides it).
 var _keybinds: KeybindsPanel
+var _settings_panel: SettingsPanel
 ## The minimap (bottom right) and the full map (M), over one picture of the map
 ## (setup_minimap; client only).
 var _minimap: Minimap
@@ -98,6 +99,7 @@ func _ready() -> void:
 	move_child(_blind_overlay, 0)
 	add_child(Crosshair.new())
 	move_child(get_child(-1), 1)  # above the blind haze, under the bars and panels
+	_build_settings_panel()
 
 
 func set_info(text: String) -> void:
@@ -228,6 +230,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		_keybinds.visible = not _keybinds.visible
 	elif not event.is_echo() and event.is_action_pressed(&"toggle_map") and _map_panel:
 		_map_panel.toggle()
+	elif not event.is_echo() and event.is_action_pressed(&"toggle_settings") and _settings_panel:
+		_settings_panel.toggle()
+
+
+## The Settings panel (O) on its own layer with the other panels, above the
+## HUD; --settings-panel opens it at start, for screenshots.
+func _build_settings_panel() -> void:
+	var settings_layer := CanvasLayer.new()
+	settings_layer.layer = 2
+	add_child(settings_layer)
+	_settings_panel = SettingsPanel.new()
+	settings_layer.add_child(_settings_panel)
+	if LaunchArgs.has_flag("settings-panel"):
+		_settings_panel.toggle.call_deferred()
 
 
 func _process(_delta: float) -> void:

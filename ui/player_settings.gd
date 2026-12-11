@@ -1,0 +1,87 @@
+class_name PlayerSettings
+extends RefCounted
+## One machine's player settings (client only, never sent anywhere), kept in
+## user://settings.cfg: the UI scale and whether the minimap turns with the
+## camera. A setting the player never touched is null and falls back to the
+## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate).
+## `current()` is the one copy everything reads; the settings panel (O,
+## SettingsPanel) changes and saves it. Pure apart from load/save and
+## `apply_ui_scale`, unit tested (tests/test_player_settings.gd).
+
+const PATH := "user://settings.cfg"
+
+## Multiplier for every 2D element (Window.content_scale_factor), or null.
+var ui_scale: Variant = null
+## Whether the minimap turns with the camera, or null (data/minimap.cfg).
+var minimap_rotate: Variant = null
+
+static var _current: PlayerSettings
+
+
+## The settings this machine uses (loaded from PATH the first time).
+static func current() -> PlayerSettings:
+	if _current == null:
+		_current = load_from(PATH)
+	return _current
+
+
+## The UI scale to use: the player's, else `default`, snapped and clamped.
+func ui_scale_or(default: float, lo: float, hi: float, step: float) -> float:
+	return snap_scale(float(ui_scale) if ui_scale != null else default, lo, hi, step)
+
+
+func minimap_rotate_or(default: bool) -> bool:
+	return bool(minimap_rotate) if minimap_rotate != null else default
+
+
+## `value` on the slider's grid (lo + n × step) and within [lo, hi].
+static func snap_scale(value: float, lo: float, hi: float, step: float) -> float:
+	if hi < lo:
+		hi = lo
+	var v := clampf(value, lo, hi)
+	if step > 0.0:
+		v = clampf(lo + roundf((v - lo) / step) * step, lo, hi)
+	return snappedf(v, 0.0001)  # no 1.1500000001 from float steps
+
+
+## The UI scale from data/settings.cfg's limits and default (the server's).
+func tuned_ui_scale() -> float:
+	return ui_scale_or(float(Tuning.get_value("settings", "ui_scale", "default")),
+			float(Tuning.get_value("settings", "ui_scale", "min")),
+			float(Tuning.get_value("settings", "ui_scale", "max")),
+			float(Tuning.get_value("settings", "ui_scale", "step")))
+
+
+## Scales every 2D element in `window` (its CanvasLayers, Controls, text) by
+## `factor`; the 3D view keeps the window's full resolution. Controls anchored
+## to the screen see a viewport `factor` times smaller, so panels sized to it
+## (I, K) still fit.
+static func apply_ui_scale(window: Window, factor: float) -> void:
+	if window and not is_equal_approx(window.content_scale_factor, factor):
+		window.content_scale_factor = factor
+
+
+func save(path := PATH) -> void:
+	var cfg := ConfigFile.new()
+	if ui_scale != null:
+		cfg.set_value("ui", "scale", float(ui_scale))
+	if minimap_rotate != null:
+		cfg.set_value("minimap", "rotate", bool(minimap_rotate))
+	cfg.save(path)
+
+
+## A missing file or key leaves that setting null (the default); a value of
+## the wrong type is ignored.
+static func load_from(path := PATH) -> PlayerSettings:
+	var settings := PlayerSettings.new()
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return settings
+	var scale: Variant = cfg.get_value("ui", "scale") if cfg.has_section_key("ui", "scale") else null
+	if scale is float or scale is int:
+		settings.ui_scale = float(scale)
+	var rotate: Variant = cfg.get_value("minimap", "rotate") \
+			if cfg.has_section_key("minimap", "rotate") else null
+	if rotate is bool:
+		settings.minimap_rotate = rotate
+	return settings

@@ -29,6 +29,8 @@ const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	# Zoom the full map while it's open (the mouse wheel does too).
 	&"map_zoom_in": [KEY_EQUAL, KEY_KP_ADD],
 	&"map_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
+	# Player settings (SettingsPanel): UI scale, minimap turning.
+	&"toggle_settings": [KEY_O],
 	&"toggle_hitboxes": [KEY_F3],
 	# The keybinds list on the HUD (KeybindsPanel).
 	&"toggle_keybinds": [KEY_F1],
