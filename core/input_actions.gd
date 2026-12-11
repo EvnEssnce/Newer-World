@@ -26,6 +26,8 @@ const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"toggle_tradeskills": [KEY_P],
 	# The full map (MapPanel; the minimap is always on).
 	&"toggle_map": [KEY_M],
+	# Player settings (SettingsPanel): UI scale, minimap turning.
+	&"toggle_settings": [KEY_O],
 	&"toggle_hitboxes": [KEY_F3],
 	# The keybinds list on the HUD (KeybindsPanel).
 	&"toggle_keybinds": [KEY_F1],

@@ -2,7 +2,8 @@ class_name Minimap
 extends Control
 ## The round minimap in the bottom-right corner (client only, built in code):
 ## the map's picture (MapImage) around you, turning with the camera (data/
-## minimap.cfg [minimap] rotate; an N on the rim shows north), with your arrow
+## minimap.cfg [minimap] rotate, unless this machine's settings say otherwise:
+## PlayerSettings, the O panel; an N on the rim shows north), with your arrow
 ## in the middle, other players and enemies this client has (MapSource), gather
 ## nodes by kind (dimmed while depleted), stations, spawn shrines and camp
 ## marks. Party members and stations past the rim are pinned to it, so they
@@ -64,7 +65,8 @@ func _draw() -> void:
 	var scale := radius / _radius_m
 	var local := _source.local_player() if _source else null
 	var here := MapSource.xz(local.global_position) if local else Vector2.ZERO
-	var yaw := local.get_camera_yaw() if local and _rotate else 0.0
+	var rotate := PlayerSettings.current().minimap_rotate_or(_rotate)
+	var yaw := local.get_camera_yaw() if local and rotate else 0.0
 	draw_circle(centre, radius + 4.0, RIM_DARK)
 	var disc := MinimapMath.circle_points(centre, radius, SIDES)
 	draw_colored_polygon(disc, GROUND)

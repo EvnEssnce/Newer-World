@@ -86,6 +86,7 @@ func _start_server() -> void:
 # --- Client ---
 
 func _start_client() -> void:
+	_apply_ui_scale()
 	Net.connected_to_server.connect(_on_connected)
 	Tuning.server_tuning_applied.connect(_on_server_tuning)
 	Net.connection_failed.connect(_on_connection_failed)
@@ -156,8 +157,19 @@ func _on_server_tuning() -> void:
 	if not _refusal.is_empty():
 		return
 	_server_tuning = true
+	_apply_ui_scale()  # the server's data/settings.cfg limits and default
 	if _connected:
 		_start_login()
+
+
+## This machine's UI scale (PlayerSettings) on the whole window's 2D: the
+## start screens, HUD and panels. --ui-scale=F forces one for this run (screenshot
+## checks; not saved).
+func _apply_ui_scale() -> void:
+	var forced := LaunchArgs.get_value("ui-scale")
+	var factor := PlayerSettings.current().tuned_ui_scale() if forced.is_empty() \
+			else clampf(float(forced), 0.25, 4.0)
+	PlayerSettings.apply_ui_scale(get_window(), factor)
 
 
 ## The server runs other code: it disconnects this client next, and the
