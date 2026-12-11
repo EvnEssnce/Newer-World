@@ -25,8 +25,7 @@ func before_each() -> void:
 	timing.jump_spans[PlayerAnimation.JUMP_RUNNING] = Vector2(0.1, 0.7)
 	timing.roll_span = Vector2(0.5, 2.0)
 	timing.stagger_speed = 1.0
-	timing.forward_within = 50.0
-	timing.back_beyond = 130.0
+	timing.pure_within = 10.0
 	timing.attack_move_from = 0.8
 	timing.attack_move_below = 0.5
 	for clip in [PlayerAnimation.WALK_BACK, PlayerAnimation.WALK_LEFT, PlayerAnimation.WALK_RIGHT]:
@@ -271,20 +270,121 @@ func test_guard_clips_play_at_their_own_foot_speed() -> void:
 	assert_almost(_moving(Vector2(-9.0, 0.0)).speed, 2.0, 0.001, "clamped")
 
 
-func test_guarding_diagonals_keep_the_forward_and_back_clips() -> void:
+func test_guarding_diagonals_blend_the_two_ways_half_each() -> void:
 	view.blocking = true
-	assert_eq(_moving(Vector2(1.0, 1.0)).clip, PlayerAnimation.WALK, "W+D")
-	assert_eq(_moving(Vector2(-1.0, 1.0)).clip, PlayerAnimation.WALK, "W+A")
-	assert_eq(_moving(Vector2(1.0, -1.0)).clip, PlayerAnimation.WALK_BACK, "S+D")
-	assert_eq(_moving(Vector2(-1.0, -1.0)).clip, PlayerAnimation.WALK_BACK, "S+A")
-	assert_eq(_moving(Vector2(1.0, 0.3)).clip, PlayerAnimation.WALK_RIGHT, "mostly sideways")
+	var cases := {
+		Vector2(1.0, 1.0): [PlayerAnimation.WALK, PlayerAnimation.WALK_RIGHT],
+		Vector2(-1.0, 1.0): [PlayerAnimation.WALK_LEFT, PlayerAnimation.WALK],
+		Vector2(1.0, -1.0): [PlayerAnimation.WALK_RIGHT, PlayerAnimation.WALK_BACK],
+		Vector2(-1.0, -1.0): [PlayerAnimation.WALK_BACK, PlayerAnimation.WALK_LEFT],
+	}
+	for velocity: Vector2 in cases:
+		var a := _moving(velocity)
+		var both := [a.clip, a.legs_blend]
+		both.sort()
+		var expected: Array = cases[velocity].duplicate()
+		expected.sort()
+		assert_eq(both, expected, str(velocity))
+		assert_almost(a.legs_weight, 0.5, 0.001, "half each at 45 degrees")
+
+
+func test_guard_blend_follows_the_angle() -> void:
+	view.blocking = true
+	# 73.3 degrees right of ahead: 63.3 of the 70 blending degrees toward the side.
+	var mostly_side := _moving(Vector2(1.0, 0.3))
+	assert_eq(mostly_side.clip, PlayerAnimation.WALK_RIGHT, "the nearer way leads")
+	assert_eq(mostly_side.legs_blend, PlayerAnimation.WALK)
+	assert_almost(mostly_side.legs_weight, (80.0 - 73.30076) / 70.0, 0.001)
+	var near_ahead := _moving(Vector2(0.1, 1.0))
+	assert_eq(near_ahead.clip, PlayerAnimation.WALK, "within pure_within of ahead")
+	assert_eq(near_ahead.legs_weight, 0.0)
+	var running := _moving(Vector2(-3.0, -3.0))
+	assert_true(running.clip in [PlayerAnimation.RUN_BACK, PlayerAnimation.RUN_LEFT], "runs blend too")
+	# Both ways' feet move at 3 m/s.
+	assert_almost(running.speed, sqrt(18.0) / 3.0, 0.001, "4.24 m/s over 3 m/s feet")
+	var diag := _moving(Vector2(0.75, 0.75))
+	# Walk 1.5 m/s and strafe 1 m/s feet, half each: 1.25 m/s; moving 1.06 m/s.
+	assert_almost(diag.speed, Vector2(0.75, 0.75).length() / 1.25, 0.001)
+
+
+func test_guard_mix_is_continuous_round_the_circle() -> void:
+	# Each way's share changes smoothly: no jump anywhere round the circle.
+	var share := func(angle: float) -> Dictionary:
+		var mix := PlayerAnimation.guard_mix(Vector2.from_angle(deg_to_rad(90.0 - angle)), timing)
+		var d := {"": 0.0, "right": 0.0, "back": 0.0, "left": 0.0}
+		d[mix[0]] += 1.0 - mix[2]
+		d[mix[1]] += mix[2]
+		return d
+	var previous: Dictionary = share.call(0.0)
+	for step in range(1, 721):
+		var now: Dictionary = share.call(step * 0.5)
+		for way: String in now:
+			assert_true(absf(now[way] - previous[way]) < 0.02, "%s at %.1f" % [way, step * 0.5])
+		previous = now
+
+
+func test_in_step_keeps_the_stride() -> void:
+	timing.foot_phases[PlayerAnimation.WALK] = 0.9
+	timing.foot_phases[PlayerAnimation.WALK_RIGHT] = 0.2
+	# Walk at 0.9 of its cycle (left foot mid-swing) -> strafe at 0.2 of its 2 s.
+	assert_almost(PlayerAnimation.in_step(PlayerAnimation.WALK, 0.99, 1.1,
+			PlayerAnimation.WALK_RIGHT, 2.0, timing), 0.4, 0.001)
+	# A quarter cycle later on both.
+	assert_almost(PlayerAnimation.in_step(PlayerAnimation.WALK, 0.99 + 0.275, 1.1,
+			PlayerAnimation.WALK_RIGHT, 2.0, timing), 0.9, 0.001)
+	assert_true(PlayerAnimation.is_stride(PlayerAnimation.WALK, timing))
+	assert_false(PlayerAnimation.is_stride(PlayerAnimation.BLOCK, timing))
+
+
+func test_spinning_clips_play_on_the_whole_body_while_moving() -> void:
+	timing.whole_body.append(PlayerAnimation.HEAVY)
+	view.attack_type = PlayerState.ATTACK_HEAVY
+	var heavy := _pick(swing, 12.0, -1.0, 3.0)
+	assert_eq(heavy.clip, PlayerAnimation.HEAVY, "the heavy spins the whole body")
+	assert_eq(heavy.upper, "")
+	assert_false(heavy.attack_on_move)
+	view.attack_type = PlayerState.ATTACK_LIGHT
+	var light := _pick(swing, 12.0, -1.0, 3.0)
+	assert_eq(light.upper, PlayerAnimation.LIGHT, "the light stays on the upper body")
+	assert_eq(light.upper_span, Vector2(0.0, 1.0), "its span: the whole 1 s clip")
+
+
+func test_a_dashing_guard_runs_at_the_dash_speed() -> void:
+	timing.ability_moves["shield_charge"] = PlayerAnimation.GUARD_MOVE
+	timing.dash_max_play_speed = 4.5
+	view.attack_type = PlayerState.ATTACK_ABILITY
+	var charging := _pick(_ability("shield_charge"), 15.0, -1.0, 16.0)
+	assert_eq(charging.clip, PlayerAnimation.RUN)
+	assert_almost(charging.speed, 4.0, 0.001, "16 m/s on 4 m/s feet: 4x, past max_play_speed")
+	view.attack_type = PlayerState.ATTACK_NONE
+	view.blocking = true
+	assert_almost(_pick(null, -1.0, -1.0, 16.0).speed, 2.0, 0.001, "a plain guard keeps the limit")
+
+
+func test_swing_turn_counts_the_swing_less_whole_turns() -> void:
+	# A curve every 1/60 s: the hips turn steadily -420 degrees over 1 s.
+	var curve := PackedFloat32Array()
+	for i in 61:
+		curve.append(-420.0 * i / 60.0)
+	var span := Vector2(0.0, 1.0)
+	assert_almost(CharacterModel.swing_turn(curve, span, 0.0), 0.0, 0.01, "nothing at the start")
+	# The whole turn (-360) spread evenly: at the end only -60 is left.
+	assert_almost(CharacterModel.swing_turn(curve, span, 1.0), -60.0, 0.01)
+	assert_almost(CharacterModel.swing_turn(curve, span, 0.5), -30.0, 0.01)
+	# A swing that comes back (out 90 and back) has no whole turn.
+	var back := PackedFloat32Array()
+	for i in 61:
+		back.append(90.0 * sin(PI * i / 60.0))
+	assert_almost(CharacterModel.swing_turn(back, span, 0.5), 90.0, 0.01)
+	assert_almost(CharacterModel.swing_turn(back, Vector2(0.25, 1.0), 0.25), 0.0, 0.01,
+			"measured from the move's start")
 
 
 func test_without_a_guard_the_legs_always_walk_forward() -> void:
 	# The body turns toward where it moves; while it turns it shouldn't strafe.
 	assert_eq(_moving(Vector2(1.0, 0.0)).clip, PlayerAnimation.WALK)
 	assert_eq(_moving(Vector2(0.0, -3.0)).clip, PlayerAnimation.RUN)
-	assert_eq(PlayerAnimation.guard_direction(Vector2(0.0, 1.0), timing), "")
+	assert_eq(_moving(Vector2(1.0, 1.0)).legs_blend, "", "no diagonal blend")
 
 
 func test_standing_guard_ignores_the_direction() -> void:

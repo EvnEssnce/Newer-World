@@ -55,6 +55,22 @@ var _upper_bones: PackedInt32Array
 var _upper_root := -1
 var _upper_root_parents: PackedInt32Array
 var _parent_tracks: Dictionary[String, PackedInt32Array] = {}
+## The seeked upper clip's move span (s), for the hips' share of its turn.
+var _upper_span := Vector2.ZERO
+## Every bone below the upper body (hips, legs, the lowest spine bone) and
+## [bone, rotation track] per clip: a diagonal's second legs clip.
+var _lower_bones: PackedInt32Array
+var _lower_tracks: Dictionary[String, Array] = {}
+var _hips := -1
+## The second legs clip showing and its weight (eased toward the pick's).
+var _legs_clip := ""
+var _legs_weight := 0.0
+## The legs clip the last pick played (a diagonal trading its two clips).
+var _last_main := ""
+## Per clip: the hips' yaw (degrees, unwrapped: a whole turn reads 360) every
+## HIP_TURN_STEP s from the clip's start.
+static var _hip_turns: Dictionary[String, PackedFloat32Array] = {}
+const HIP_TURN_STEP := 1.0 / 60.0
 
 
 ## Loads the model and builds the clip library (once; a client does it as its
@@ -125,6 +141,9 @@ func _ready() -> void:
 			at = skeleton.get_bone_parent(at)
 		if at == _upper_root:
 			_upper_bones.append(bone)
+		else:
+			_lower_bones.append(bone)
+	_hips = skeleton.find_bone(HIPS)
 	var parent := skeleton.get_bone_parent(_upper_root)
 	while parent >= 0:
 		_upper_root_parents.insert(0, parent)
@@ -151,8 +170,20 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	var now := Time.get_ticks_usec()
 	var delta := 0.0 if _last_usec == 0 else minf((now - _last_usec) / 1000000.0, 0.1)
 	_last_usec = now
+	var timing := PlayerAnimation.tuned()
 	if pick.clip != clip or not _player.is_playing():
-		_player.play(pick.clip, blend if pick.clip != clip else 0.0)
+		var from_time := _player.current_animation_position if _player.is_playing() else 0.0
+		var from_length := _player.current_animation_length if _player.is_playing() else 0.0
+		var in_step := (not pick.seek and PlayerAnimation.is_stride(clip, timing)
+				and PlayerAnimation.is_stride(pick.clip, timing))
+		# A diagonal's two clips trading places (past 45 degrees) show the
+		# same pose either way: no crossfade, or it would dip into one of them.
+		var swapped := pick.clip == _legs_clip and pick.legs_blend == clip
+		_player.play(pick.clip, blend if pick.clip != clip and not swapped else 0.0)
+		if in_step:
+			# The new legs clip starts at the same point of the stride.
+			_player.seek(PlayerAnimation.in_step(clip, from_time, from_length, pick.clip,
+					_player.current_animation_length, timing), false)
 		clip = pick.clip
 	if pick.seek:
 		# Land exactly on pick.time after this frame's advance (which also
@@ -162,8 +193,107 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	else:
 		_player.speed_scale = pick.speed
 	_player.advance(delta)
+	_show_legs_blend(pick, delta, blend, timing)
 	var swing := pick.upper_seek or (pick.upper == "" and _upper_seek)
 	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
+
+
+## Blends pick.legs_blend over the legs (hips, legs, lowest spine bone) by
+## pick.legs_weight, at the same point of the stride as the clip playing (a
+## diagonal: ahead and sideways). A new second clip starts from weight 0; the
+## weight eases over `blend` s.
+func _show_legs_blend(pick: PlayerAnimation, delta: float, blend: float,
+		timing: PlayerAnimation.Timing) -> void:
+	var target := pick.legs_weight if pick.legs_blend != "" else 0.0
+	if pick.legs_blend != "" and pick.legs_blend != _legs_clip:
+		# Another clip (or the two traded places, already shown as one pose).
+		_legs_weight = target if pick.legs_blend == _last_main else 0.0
+		_legs_clip = pick.legs_blend
+	_legs_weight = move_toward(_legs_weight, target, delta / maxf(blend, 0.001) * 0.5)
+	_last_main = pick.clip
+	if _legs_weight <= 0.0 or _legs_clip == "" or pick.seek:
+		return
+	var anim := library().get_animation(_legs_clip)
+	var time := PlayerAnimation.in_step(clip, _player.current_animation_position,
+			_player.current_animation_length, _legs_clip, anim.length, timing)
+	if not _lower_tracks.has(_legs_clip):
+		_lower_tracks[_legs_clip] = _bone_tracks(anim, _lower_bones)
+	for pair: Array in _lower_tracks[_legs_clip]:
+		var bone: int = pair[0]
+		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(
+				anim.rotation_track_interpolate(pair[1], time), _legs_weight))
+	var hips_track := anim.find_track(NodePath("Skeleton3D:" + HIPS), Animation.TYPE_POSITION_3D)
+	if hips_track >= 0:
+		skeleton.set_bone_pose_position(_hips, skeleton.get_bone_pose_position(_hips).lerp(
+				anim.position_track_interpolate(hips_track, time), _legs_weight))
+
+
+## [bone, rotation track] for each of `bones` that `anim` moves.
+func _bone_tracks(anim: Animation, bones: PackedInt32Array) -> Array:
+	var pairs := []
+	for bone in bones:
+		var track := anim.find_track(NodePath("Skeleton3D:" + skeleton.get_bone_name(bone)),
+				Animation.TYPE_ROTATION_3D)
+		if track >= 0:
+			pairs.append([bone, track])
+	return pairs
+
+
+## Turns the hips by hips_follow of the seeked upper move's own hips turn
+## since its start (the legs turn with them; the anchored chest still faces
+## as in the clip). A move that ends a whole turn round (the light's
+## pirouette) counts only its swing either side of that turn, spread evenly
+## over the move, so the hips end back over the legs.
+func _follow_swing(follow: float) -> void:
+	if follow <= 0.0 or _hips < 0:
+		return
+	var turn := swing_turn(_hip_turn_curve(_upper_clip), _upper_span, _upper_time)
+	skeleton.set_bone_pose_rotation(_hips,
+			Quaternion(Vector3.UP, deg_to_rad(turn * follow * _upper_weight))
+			* skeleton.get_bone_pose_rotation(_hips))
+
+
+## Degrees a move has turned the hips at `time` since span.x (`curve`: the
+## hips' unwrapped yaw every HIP_TURN_STEP s), less its whole turns (rounded
+## from the turn at span.y) spread evenly over the span. Pure.
+static func swing_turn(curve: PackedFloat32Array, span: Vector2, time: float) -> float:
+	if curve.is_empty() or span.y <= span.x:
+		return 0.0
+	var start := _curve_at(curve, span.x)
+	var whole := roundf((_curve_at(curve, span.y) - start) / 360.0) * 360.0
+	var progress := clampf((time - span.x) / (span.y - span.x), 0.0, 1.0)
+	return _curve_at(curve, clampf(time, span.x, span.y)) - start - whole * progress
+
+
+static func _curve_at(curve: PackedFloat32Array, time: float) -> float:
+	if curve.size() == 1:
+		return curve[0]
+	var at := clampf(time / HIP_TURN_STEP, 0.0, curve.size() - 1.0)
+	var i := mini(floori(at), curve.size() - 2)
+	return lerpf(curve[i], curve[i + 1], at - i)
+
+
+## The hips' unwrapped yaw (degrees about +Y, the skeleton's up) through a
+## clip, every HIP_TURN_STEP s (cached).
+static func _hip_turn_curve(clip_name: String) -> PackedFloat32Array:
+	if not _hip_turns.has(clip_name):
+		var curve := PackedFloat32Array()
+		var anim := library().get_animation(clip_name)
+		var track := anim.find_track(NodePath("Skeleton3D:" + HIPS), Animation.TYPE_ROTATION_3D)
+		if track >= 0:
+			var previous := 0.0
+			var total := 0.0
+			for i in floori(anim.length / HIP_TURN_STEP) + 2:
+				var z := Basis(anim.rotation_track_interpolate(track,
+						minf(i * HIP_TURN_STEP, anim.length))).z
+				var yaw := rad_to_deg(atan2(z.x, z.z))
+				total += 0.0 if i == 0 else wrapf(yaw - previous, -180.0, 180.0)
+				if i == 0:
+					total = yaw
+				previous = yaw
+				curve.append(total)
+		_hip_turns[clip_name] = curve
+	return _hip_turns[clip_name]
 
 
 ## Lays pick.upper over the upper body's bones (looped from where it was, or
@@ -192,8 +322,12 @@ func _show_upper(pick: PlayerAnimation, delta: float, blend: float) -> void:
 			_upper_time += delta
 		if pick.upper_time >= 0.0:
 			_upper_time = pick.upper_time
+		if pick.upper_seek:
+			_upper_span = pick.upper_span
 	if _upper_weight <= 0.0 or _upper_clip == "":
 		return
+	if _upper_seek:
+		_follow_swing(PlayerAnimation.tuned().hips_follow)
 	var poses := _upper_pose(_upper_clip, _upper_time, _upper_seek)
 	if _switch < 1.0:
 		var from := _upper_pose(_from_clip, _from_time, _from_seek)
@@ -246,13 +380,7 @@ func _parent_tracks_of(clip_name: String, anim: Animation) -> PackedInt32Array:
 
 func _tracks_of(clip_name: String, anim: Animation) -> Array:
 	if not _upper_tracks.has(clip_name):
-		var pairs := []
-		for bone in _upper_bones:
-			var track := anim.find_track(NodePath("Skeleton3D:" + skeleton.get_bone_name(bone)),
-					Animation.TYPE_ROTATION_3D)
-			if track >= 0:
-				pairs.append([bone, track])
-		_upper_tracks[clip_name] = pairs
+		_upper_tracks[clip_name] = _bone_tracks(anim, _upper_bones)
 	return _upper_tracks[clip_name]
 
 

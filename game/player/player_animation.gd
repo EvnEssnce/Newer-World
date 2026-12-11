@@ -70,6 +70,8 @@ const GUARD_MOVE := "guard"
 ## An ability's move that is no swing at all: the body plays what it would
 ## without the attack (the jump in the air, idle or walking on the ground: Vault).
 const NO_MOVE := "none"
+## The ways the legs go relative to the facing, clockwise from ahead (guard_mix).
+const WAYS: Array[String] = ["", "right", "back", "left"]
 
 ## The clip to show.
 var clip := IDLE
@@ -91,6 +93,14 @@ var upper_seek := false
 ## True when the attack plays over walking (or airborne) legs (pass it back to the next
 ## frame's pick: the switch back to the whole-body swing has hysteresis).
 var attack_on_move := false
+## The seeked upper-body move's span in its clip (s: start, end), for the hips'
+## share of its turn ([attack_moving] hips_follow).
+var upper_span := Vector2.ZERO
+## A second legs clip blended over `clip` ("" = none) by `legs_weight` (0..0.5):
+## a guard or attack moving diagonally (forward and sideways, back and
+## sideways) plays both clips, kept in step by their [foot_phases].
+var legs_blend := ""
+var legs_weight := 0.0
 
 
 ## A part of a clip one attack plays: the windup plays start..hit.x, the hit
@@ -120,10 +130,13 @@ class Timing:
 	var min_play_speed := 0.6
 	var max_play_speed := 1.6
 	var blend := 0.12
-	## Blocking: degrees off the facing within which the legs walk forward, and
-	## beyond which they walk backward (sideways in between).
-	var forward_within := 50.0
-	var back_beyond := 130.0
+	## Blocking or attacking on the move: degrees around straight ahead, each
+	## side and straight back within which only that way's clip plays (between
+	## them the two neighbours blend by the angle).
+	var pure_within := 10.0
+	## Each legs clip's phase (0..1): where in its cycle the left foot is
+	## mid-swing, by clip name (missing: 0).
+	var foot_phases: Dictionary[String, float] = {}
 	## The guard's leg clips' own foot speeds (m/s), by clip name.
 	var guard_speeds: Dictionary[String, float] = {}
 	## Moves by id: "light", "heavy" and every [move_<id>].
@@ -151,6 +164,16 @@ class Timing:
 	var attack_move_below := 0.5
 	## Seconds the swing eases onto or off the upper body.
 	var upper_blend := 0.15
+	## Clips that never play on the upper body: they spin the whole body round
+	## (a chest turning 360 degrees over walking legs twists the spine), so the
+	## whole body plays them, moving or not, like a dash.
+	var whole_body: Array[String] = []
+	## The hips' share (0..1) of a swing's turn over walking legs (the chest
+	## keeps the clip's own turn; the legs turn with the hips).
+	var hips_follow := 0.4
+	## Highest legs play speed (times the clip's own) under a dashing guard
+	## ability (Shield Charge): the feet keep up with the dash.
+	var dash_max_play_speed := 4.5
 	## Seconds to blend out of a jump clip on landing.
 	var land_blend := 0.15
 	## Playback speed of the stagger clip from the moment a stagger starts.
@@ -185,14 +208,21 @@ static func tuned() -> Timing:
 		_tuned.min_play_speed = _value("locomotion", "min_play_speed")
 		_tuned.max_play_speed = _value("locomotion", "max_play_speed")
 		_tuned.blend = _value("locomotion", "blend")
-		_tuned.forward_within = _value("guard_moves", "forward_within")
-		_tuned.back_beyond = _value("guard_moves", "back_beyond")
+		_tuned.pure_within = _value("guard_moves", "pure_within")
+		for clip_name in Tuning.get_keys("animations", "foot_phases"):
+			_tuned.foot_phases[clip_name] = _value("foot_phases", clip_name)
 		for pair: Array in GUARD_CLIPS.values():
 			for clip_name: String in pair:
 				_tuned.guard_speeds[clip_name] = _value("guard_moves", clip_name)
 		_tuned.attack_move_from = _value("attack_moving", "move_from")
 		_tuned.attack_move_below = _value("attack_moving", "move_below")
 		_tuned.upper_blend = _value("attack_moving", "upper_blend")
+		for clip_name: String in _value("attack_moving", "whole_body"):
+			if clip_name not in CLIPS:
+				push_error("animations.cfg [attack_moving] whole_body: no clip %s" % clip_name)
+			_tuned.whole_body.append(clip_name)
+		_tuned.hips_follow = _value("attack_moving", "hips_follow")
+		_tuned.dash_max_play_speed = _value("attack_moving", "dash_max_play_speed")
 		_tuned.moves[LIGHT_MOVE] = Move.create(LIGHT, 0.0, Vector2(
 				_value("attack_light", "hit_start"), _value("attack_light", "hit_end")), -1.0)
 		_tuned.moves[HEAVY_MOVE] = Move.create(HEAVY, 0.0, Vector2(
@@ -280,7 +310,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.time = minf(stagger_time * t.stagger_speed, t.length(STAGGER))
 	elif move != null:
 		var time := attack_time(attack, attack_tick, move, t.length(move.clip))
-		if swings_on_the_move(attack, ground_speed, attack_on_move, airborne, t):
+		if swings_on_the_move(attack, ground_speed, attack_on_move, airborne, t, move.clip):
 			# The legs walk or run (the way the body moves: it faces the aim
 			# while attacking), or jump, and the move plays on the upper body.
 			if airborne:
@@ -290,6 +320,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 			a.upper = move.clip
 			a.upper_seek = true
 			a.upper_time = time
+			a.upper_span = Vector2(move.start, move.end if move.end >= 0.0 else t.length(move.clip))
 			a.attack_on_move = true
 		else:
 			a.clip = move.clip
@@ -307,6 +338,10 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		# The legs walk the way the body moves (it faces the aim); the arms
 		# keep the guard up.
 		a._move_legs(ground_velocity, true, t)
+		if attack != null:
+			# A dashing guard ability (Shield Charge): the feet keep up.
+			a.speed = clampf(ground_speed / a._foot_speed(t), t.min_play_speed,
+					maxf(t.max_play_speed, t.dash_max_play_speed))
 		a.upper = guard
 		a.upper_time = t.block_holds.get(guard, -1.0)
 	elif ground_speed < t.idle_below:
@@ -319,12 +354,15 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 ## Whether an attack plays over walking legs at `ground_speed` (m/s):
 ## from attack_move_from, and down to attack_move_below once it does
 ## (`before`); or over the jump clip while `airborne`. Never an ability that
-## moves its user (a dash, a leap, a teleport): the whole body plays the move
-## through it.
+## moves its user (a dash, a leap, a teleport), nor a move whose clip spins
+## the body round (`clip` in [attack_moving] whole_body): the whole body plays
+## the move through it.
 static func swings_on_the_move(attack: AttackParams, ground_speed: float, before: bool,
-		airborne: bool, t: Timing) -> bool:
+		airborne: bool, t: Timing, clip_name := "") -> bool:
 	var ability := attack as AbilityParams
 	if ability and ability.moves_user():
+		return false
+	if clip_name in t.whole_body:
 		return false
 	return airborne or ground_speed >= (t.attack_move_below if before else t.attack_move_from)
 
@@ -339,17 +377,45 @@ func _jump_legs(ground_speed: float, vertical_speed: float, t: Timing) -> void:
 
 ## The legs' clip and play speed for moving at `velocity` (relative to the
 ## facing): walk or run by speed; `facing_aim` (blocking, attacking: the body
-## faces the aim, not where it goes) picks the backward or sideways clips.
+## faces the aim, not where it goes) picks the backward or sideways clips, and
+## between two of them blends the nearer two (`legs_blend`).
 func _move_legs(velocity: Vector2, facing_aim: bool, t: Timing) -> void:
 	var ground_speed := velocity.length()
 	var running := ground_speed >= t.run_from
 	clip = RUN if running else WALK
-	var foot_speed := t.run_clip_speed if running else t.walk_clip_speed
-	var side := guard_direction(velocity, t) if facing_aim else ""
-	if side != "":
-		clip = GUARD_CLIPS[side][1 if running else 0]
-		foot_speed = t.guard_speeds.get(clip, 1.0)
-	speed = clampf(ground_speed / foot_speed, t.min_play_speed, t.max_play_speed)
+	legs_blend = ""
+	legs_weight = 0.0
+	if facing_aim:
+		var mix := guard_mix(velocity, t)
+		clip = legs_clip(mix[0], running)
+		if mix[2] > 0.0:
+			legs_blend = legs_clip(mix[1], running)
+			legs_weight = mix[2]
+	speed = clampf(ground_speed / _foot_speed(t), t.min_play_speed, t.max_play_speed)
+
+
+## The legs' foot speed (m/s) at play speed 1: `clip`'s, blended with
+## `legs_blend`'s by its weight.
+func _foot_speed(t: Timing) -> float:
+	var main := _clip_foot_speed(clip, t)
+	if legs_blend == "":
+		return main
+	return lerpf(main, _clip_foot_speed(legs_blend, t), legs_weight)
+
+
+static func _clip_foot_speed(clip_name: String, t: Timing) -> float:
+	if clip_name == WALK:
+		return t.walk_clip_speed
+	if clip_name == RUN:
+		return t.run_clip_speed
+	return t.guard_speeds.get(clip_name, 1.0)
+
+
+## A way's ("" ahead, "back", "left", "right") walk or run clip.
+static func legs_clip(way: String, running: bool) -> String:
+	if way == "":
+		return RUN if running else WALK
+	return GUARD_CLIPS[way][1 if running else 0]
 
 
 ## The move an attack plays: "light", "heavy", or an ability's from
@@ -393,16 +459,38 @@ static func facing_velocity(world: Vector2, yaw: float) -> Vector2:
 			-world.x * sin(yaw) - world.y * cos(yaw))
 
 
-## Which way the legs go for a velocity relative to the facing (x right, y
-## ahead): "" forward (within forward_within degrees), "back" (beyond
-## back_beyond), else "left" or "right".
-static func guard_direction(velocity: Vector2, t: Timing) -> String:
-	var off := absf(rad_to_deg(atan2(velocity.x, velocity.y)))
-	if off <= t.forward_within:
-		return ""
-	if off >= t.back_beyond:
-		return "back"
-	return "right" if velocity.x > 0.0 else "left"
+## Which ways the legs go for a velocity relative to the facing (x right, y
+## ahead), as [main way, other way, other's weight 0..0.5]: ways are ""
+## (ahead), "right", "back", "left", 90 degrees apart. Within pure_within
+## degrees of one way only it plays (weight 0); between, the two neighbours
+## blend by the angle (W+D: ahead and right half each), the nearer as main.
+static func guard_mix(velocity: Vector2, t: Timing) -> Array:
+	var angle := fposmod(rad_to_deg(atan2(velocity.x, velocity.y)), 360.0)
+	var sector := mini(floori(angle / 90.0), 3)
+	var within := angle - sector * 90.0
+	var pure := clampf(t.pure_within, 0.0, 44.0)
+	var toward := clampf((within - pure) / (90.0 - 2.0 * pure), 0.0, 1.0)
+	var a := WAYS[sector]
+	var b := WAYS[(sector + 1) % 4]
+	if toward > 0.5:
+		return [b, a, 1.0 - toward]
+	return [a, b, toward]
+
+
+## Seconds into the legs clip `to` (of length `to_length`) in step with `from`
+## at `from_time` (length `from_length`): the same point of the stride, by
+## their [foot_phases]. Pure.
+static func in_step(from: String, from_time: float, from_length: float, to: String,
+		to_length: float, t: Timing) -> float:
+	if from_length <= 0.0 or to_length <= 0.0:
+		return 0.0
+	var phase: float = from_time / from_length - t.foot_phases.get(from, 0.0)
+	return fposmod(phase + t.foot_phases.get(to, 0.0), 1.0) * to_length
+
+
+## Whether a clip is a legs cycle kept in step with the others ([foot_phases]).
+static func is_stride(clip_name: String, t: Timing) -> bool:
+	return t.foot_phases.has(clip_name)
 
 
 ## Seconds to crossfade from the clip `from` into this pick's.
