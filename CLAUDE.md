@@ -683,15 +683,25 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (`upper_seek`/`upper_time`), eased over `upper_blend`. A seeked overlay is **anchored**: Spine1 turns so the chest faces as
   in the whole-body clip whatever the legs' hips do (`CharacterModel._upper_pose`;
   Mixamo's swings turn the hips and the chest back). Abilities that move their user
-  (`AbilityParams.moves_user`: dashes, leaps, teleports) always swing the whole body.
+  (`AbilityParams.moves_user`: dashes, leaps, teleports) and clips in `whole_body`
+  (they spin the body round: the heavy) always swing the whole body. The anchored
+  swing's hips (and legs) take `hips_follow` of the clip's own hips turn since the
+  move's start, less whole turns spread over the move (`CharacterModel._follow_swing`,
+  `swing_turn`; `upper_span` = the move's span). A dashing guard ability (Shield
+  Charge) runs its legs up to `dash_max_play_speed`.
   Standing still stays whole-body. **In the air** the jump clip (above) is the legs
   under any swing or guard, even standing still; landing blends out of it over
   `[jump] land_blend`. The overlay's `upper_time` >= 0 shows that time (a swing,
   anchored when `upper_seek`; a weapon guard's hold), -1 loops on.
   **Guard moves:** while blocking, the body faces the aim, so the legs play the walk/run
   (or a backward/sideways clip) by the drawn velocity relative to the facing
-  (`PlayerAnimation.facing_velocity`, `guard_direction`; `[guard_moves]` in
-  animations.cfg: diagonals keep forward/back, each clip's measured foot speed). Not
+  (`PlayerAnimation.facing_velocity`, `guard_mix`; `[guard_moves]` in animations.cfg:
+  each clip's measured foot speed). Between two ways (ahead, right, back, left) the
+  two clips blend by the angle (`legs_blend`/`legs_weight`, only that way within
+  `pure_within` degrees): `CharacterModel._show_legs_blend` slerps the second clip over
+  every bone below Spine1, at the same point of the stride (`PlayerAnimation.in_step`,
+  `[foot_phases]`: where each stride clip's left foot is mid-swing, measured); a new
+  stride clip also starts in step. Not
   without block: the body turns toward where it moves, and a strafe would flash while
   it turns.
 - **Weapons:** each code-built weapon/shield pivot is reparented into a hand follower

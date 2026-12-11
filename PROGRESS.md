@@ -99,8 +99,9 @@ Charge.
 3. **Built (session 78), needs its hand check (§4):** **Small fixes:** FPS on the HUD, Tripwire's leftover arm, lily pads, grass, F3 Vortex
    at 7 m, spare-charge pips, bigger gathering icons.
 4. **Built (session 78), needs its hand check (§4):** **Combat text** (no overlaps, 20% smaller) and **Seeker Spark** smoothing.
-5. **Attacks on the move:** spinning clips whole-body, hips following the light,
-   Shield Charge's running legs (if round 3 didn't fix it), the guard diagonals' blend.
+5. **Built (session 79), needs its hand check (§4):** **Attacks on the move:** spinning
+   clips whole-body, hips following the light, Shield Charge's running legs (round 3
+   had them, but sliding: now at the dash's speed), the guard diagonals' blend.
 6. **Built (session 78), needs its hand check (§4):** **Second Wind double jump** (Ranger Wings).
 7. **Vault as a real launch** (needs 1's palisade colliders).
 Then the Mixamo downloads (`design/animations.md`: shield bash, spin, vault, kneel, gathering clips; the
@@ -317,6 +318,21 @@ Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spar
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
 
+**Session 79 (feedback item 5, attacks on the move; not yet hand checked):**
+- **Heavy on the move:** plays on the whole body now (`[attack_moving] whole_body`): no
+  spine twist; the feet step through the spin while the body moves, like a dash.
+- **Light on the move:** the hips (and so the legs) take 40% of the swing's turn
+  (`hips_follow`). The light is itself a 420° pirouette (measured), so the spine still
+  twists some: if it looks wrong, try `hips_follow` 0.3–0.5 or add `"attack_light"` to
+  `whole_body`.
+- **Shield Charge:** running legs under the guard, now as fast as the 17 m/s dash
+  (`dash_max_play_speed` 4.5; they were capped at 1.6× and slid). Lunge: round 3's
+  two-handed thrust, unchanged (check it).
+- **Guard diagonals:** W+A, W+D, S+A, S+D with block held (and attacking while moving):
+  the two neighbouring clips blend by the angle, in step (`[guard_moves] pure_within`,
+  `[foot_phases]`); also turning the camera with A/D held. Walk↔run and ahead↔sideways
+  switches now start the new clip in step (no hitch in the stride).
+
 **Session 78 (feedback items 1, 3, 4; built by three agents, not yet hand checked):**
 - **Collision:** walk around and gather from every side of ore and wood nodes (the ore
   prism is round-ish, the rock isn't); arrows now stop at them; Husks/Thornlings path
@@ -386,17 +402,17 @@ Each with what the developer said and the fix agreed on the call.
   normal swing until a kneel clip exists); check for other leftover code poses.
 
 **Animation**
-- **Heavy on the move twists the spine 360°** (the spin plays on Spine1 and up over
+- **Built (session 79).** **Heavy on the move twists the spine 360°** (the spin plays on Spine1 and up over
   walking legs): clips that spin play whole-body, like dashes (a per-clip setting in
   `[attack_moving]`). Light: the pelvis is too still; let the hips take 30–50% of the
   swing's turn.
-- **Shield Charge slides:** run the legs at the dash's speed with the block clip on the
+- **Built (session 79).** **Shield Charge slides:** run the legs at the dash's speed with the block clip on the
   upper body; a shield bash clip later. Round 3 (merged after the playtest) already
   does this (`[ability_moves]` "guard"): check it first.
 - **Lunge plays the heavy's spin-slam:** should be a dash with a full-extension spear
   thrust. Round 3 (merged after the playtest) gives it the two-handed thrust: check it
   first.
-- **Guard diagonals glide** (W+A/W+D very visible, S+A/S+D less): blend the forward/back
+- **Built (session 79).** **Guard diagonals glide** (W+A/W+D very visible, S+A/S+D less): blend the forward/back
   clip with the strafe by the movement angle instead of the 50°/130° cut-offs.
 
 **Design changes**
@@ -767,6 +783,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 77 (merge) | 2026-12-10 | Found unmerged and local-only: player model round 3 (`claude/mixamo-character-0d8df1`, 72 cont. 3); pushed, then merged into `claude/hopeful-goldberg-ipyzo6` (conflicts with session 76's attacking on the move). `PlayerAnimation.pick` takes both: the attack's move (light, heavy or an ability's `[move_<id>]`) plays whole-body standing and on the upper body moving or in the air (anchored, hysteresis as before); round 3's jump clips are the legs in the air (session 76's `air` leap pose, `SOURCES` and `[air]` removed; `land_blend` moved to `[jump]`); weapon guards held still on the upper body too (`upper_time` >= 0 shows that time, -1 loops; `upper_seek` = anchored swing). 1039 tests (merged attack-on-the-move/jump tests, 1 new: an ability's move on the move); smoke default passes, `-Party` passes on the second run (the first failed only the known `party_members=0` quit timing), 0 corrections. Needs round 3's hand check (§4) |
 | 78 | 2026-12-10 | Feedback items 1, 3 and 4 by three parallel agents (worktrees; they started from `05a3b9e` and were rebased onto this branch), fast-forwarded onto `claude/hopeful-goldberg-ipyzo6`. **Collision:** ore and wood nodes are hex prisms on layer 1 on every machine, before the navmesh bakes (`gathering.cfg` `collider_radius`/`collider_height`; `GatherNodeParams.validate` keeps room to stand within range); house steps get a 1/64 m-rounded ramp (`BuildingMeshes.step_ramp`); palisade colliders 6 m (`Palisade.WALL_COLLIDER_HEIGHT`); edge walls reach 6 m over the highest edge ground (`TerrainShape.edge_height_range`). **Small fixes:** FPS on the HUD; Tripwire's crouch, squash and code arm removed (plays the heavy); lily pads 75%; grass × `GRASS_SHADE` 0.76 (linear); F3 uses the server's range rule (`Player.with_range_upgrade`); Wing slot charge pips (`PlayerState.wing_charges`); node icons 13/14 px, fiber a tuft. **Combat text:** `CombatTextLayout` (pure) places a new label in the first free of 7 slots over its target, `pixel_size` 0.004 (`combat.cfg [combat_text]`). **Seeker Spark:** `_receive_redirect` has a 5th `bounce` argument; client copies draw with a `CorrectionSmoothing` offset onto each redirect (bounces and jumps over `redirect_snap_distance` snap; `network.cfg [client] redirect_smoothing`). 1057 tests (18 new); smoke default passes, 0 corrections; `-Party` passes, 1 correction on one client (the known occasional one). One agent saw two smoke runs fail loot/gear ("nothing picked up") once each, reruns passing; not seen on the merge. Needs the hand checks in §4 |
 | 78 (cont.) | 2026-12-10 | Main fast-forwarded to `ea2bda6` and pushed. Items 2 and 6 by two parallel agents, merged. **Camera:** a headless probe of the spring arm (3000 spots around Mirror Lake) found it touching the ground (the near plane cuts in, 240/3000), now and then missing the terrain's trimesh entirely (up to 0.85 m under), only updating on physics ticks, and under the water 343/3000; now `Player._place_camera` (every frame) pulls the camera in along the arm until it clears `TerrainShape`'s heights and any water (`CameraClamp`, pure; `camera.cfg [clearance] ground` 0.3, `water` 0.2): toward the shoulder, so the crosshair keeps the server's aim; 0/3000 after. **Second Wind** is a double jump (`effect="air_jump"`; synced `air_jumps`, `air_jumps_used`, `jump_held` in the packed header, `PACKED_WING_HEADER` 18; a fresh press only; reset on landing; wing flap; the roll spare is gone). **Mixamo:** 8 clips downloaded through the browser pane with the developer's login (shield bash, spin, stab, vault, kneel, chop, mine, pick; `design/animations.md` says which clip each is; not wired). 1078 tests (21 new); smoke default passes, 0 corrections; `-Party` failed once on "no Cinder Seer threw" (both Seers died; the rerun passed with 1 throw: watch it, the new node colliders block lines of sight on the test map); `-Class ranger` passes twice (bots made 1–2 air jumps; one run had 1 correction 2 cm off on the floor, the rerun 0). Needs the hand checks in §4 |
+| 79 | 2026-12-10 | Feedback item 5, **attacks on the move** (drawing only), on `claude/hopeful-goldberg-ipyzo6` (= main's head). Measured the clips headless (a throwaway scene in build/): the heavy turns the hips 360°, the light 420° (a pirouette), the others under 140°; every walk/run/strafe clip is one stride. **Whole-body clips:** `[attack_moving] whole_body` (the heavy) never plays on the upper body (`swings_on_the_move`). **Hips follow:** `CharacterModel._follow_swing` turns the hips by `hips_follow` (0.4) of the move's own hips turn since its start, less its whole turns spread over the move (`swing_turn`, pure; the clip's unwrapped hips yaw cached per clip), before the anchored chest (which still faces as in the clip). **Shield Charge:** a dashing guard ability's legs may play up to `dash_max_play_speed` (4.5). **Guard diagonals:** `PlayerAnimation.guard_mix` (four ways 90° apart, pure within `pure_within`, blended between) → `legs_blend`/`legs_weight`; `CharacterModel._show_legs_blend` slerps the second clip over the bones below Spine1 at the same point of the stride (`in_step`, `[foot_phases]`: the left foot's mid-swing, measured); a new legs clip also starts in step, and a diagonal's two clips trading places skip the crossfade. `forward_within`/`back_beyond`/`guard_direction` removed. 1084 tests (7 new, 1 rewritten); smoke default and `-Party` pass first time, 0 corrections; a pose sheet (light on walking legs with and without the hips following, six guard directions) checked by eye. Needs the hand check in §4 |
 
 ---
 
