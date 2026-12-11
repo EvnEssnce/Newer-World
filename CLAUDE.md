@@ -233,7 +233,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      stations pinned to its rim) and map_panel (M: the whole map north up,
                      camp/station names, view cone and view-radius ring, a legend; an
                      overlay, not `modal_ui`: the mouse stays captured; opening it closes
-                     the mouse panels, one opening closes it), both over map_image
+                     the mouse panels, one opening closes it; the wheel or = / - zoom it
+                     up to `[full_map] zoom_max`, centred on you and kept inside the map
+                     (`MinimapMath.zoomed_square`), icons growing by `icon_scale`; it hides
+                     LootHud while open, `MapPanel.open_in`), both over map_image
                      (MapImage: the map rendered once straight down by an orthographic
                      camera, then a texture; none headless) with map_source (MapSource: what
                      this client has: players/enemies in view, nodes, stations, shrines,
@@ -1423,7 +1426,14 @@ charges are cross-class).
   `PlayerSpawns` (shrines) and camp marks grouped from `EnemySpawns` markers
   (`MinimapMath.group_camps`: by `metadata/camp`, else same kind within
   `[full_map] camp_merge` m; name from the kind, GS from the marker). Tuning:
-  `data/minimap.cfg`. Only checked under the Compatibility renderer (xvfb):
+  `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
+  (`map_zoom_in`/`map_zoom_out`, handled in `MapPanel._input` while it's open) step
+  by `zoom_step` from 1× to `zoom_max`; the mouse is captured, so it zooms on you,
+  not a cursor: the shown square is centred on you and slid back inside the map's
+  (`MinimapMath.zoomed_square`, `to_panel`); icons × `icon_scale` (zoom ^
+  `icon_growth`, ≤ `icon_max_scale`), names × its square root; the zoom is kept
+  between openings unless `reset_zoom_on_open`. The loot prompt, feed and equip bar
+  hide while the full map is open (`LootHud._process`). Only checked under the Compatibility renderer (xvfb):
   `MapImage`'s `AMBIENT_ENERGY`/`EXPOSURE`/`SATURATION` set the picture's light.
 - To redo the overview image: load the map under an orthographic camera at y 200,
   size 400 (session 64 did it with a throwaway scene; no tool yet). Session 71 checked
@@ -1439,7 +1449,7 @@ click = block, Q/E/R abilities, Z/C Wing abilities, X swap weapon, K mastery pan
 or Esc closes it), T/Y/N/L/Delete party (see below), F interact (pick up your loot in
 reach, else gather a node, else use a station: nearest the crosshair within each), P
 tradeskills, I
-inventory (I or Esc closes it), M full map (M or Esc closes it; the minimap is always
+inventory (I or Esc closes it), M full map (M or Esc closes it; the wheel or = / - zoom it; the minimap is always
 on, bottom right), F3 hitboxes, F1 shows/hides the keybinds list (bottom
 left, `KeybindsPanel`: keys read from `InputActions`), Esc frees the mouse. Aimed area abilities
 (their zone lands at the crosshair) cast when their key is **released**; holding shows
@@ -1682,7 +1692,7 @@ still swings at its ally when no Husk is near, which the server ignores; see
 `PartySystem._bot_step`), `--verbose` (log positions every 2 s, server logs hits and
 refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
-opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M), `--crafting-panel` (the nearest station's panel),
+opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step; for chasing lag),

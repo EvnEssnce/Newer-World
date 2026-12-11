@@ -132,3 +132,44 @@ func test_camps_without_a_name_merge_by_kind_and_distance() -> void:
 
 func assert_almost_vec(actual: Vector2, expected: Vector2, message: String = "") -> void:
 	assert_true(actual.distance_to(expected) < 0.001, "%s: got %s, expected %s" % [message, actual, expected])
+
+
+func test_zoom_steps_and_clamps() -> void:
+	assert_almost(MinimapMath.step_zoom(1.0, 1.0, 1.25, 4.0), 1.25, 0.0001, "one step in")
+	assert_almost(MinimapMath.step_zoom(2.0, -1.0, 2.0, 4.0), 1.0, 0.0001, "one step out")
+	assert_almost(MinimapMath.step_zoom(3.5, 2.0, 1.25, 4.0), 4.0, 0.0001, "capped at the max")
+	assert_almost(MinimapMath.step_zoom(1.0, -3.0, 1.25, 4.0), 1.0, 0.0001, "never below the whole map")
+	assert_eq(MinimapMath.step_zoom(1.25, -1.0, 1.25, 4.0), 1.0, "back to exactly 1")
+	assert_almost(MinimapMath.step_zoom(2.0, 1.0, 1.5, 0.5), 1.0, 0.0001, "a max under 1 means no zoom")
+
+
+func test_zoomed_square_follows_the_focus_inside_the_map() -> void:
+	var square := Rect2(-200, -200, 400, 400)
+	var whole := MinimapMath.zoomed_square(square, 1.0, Vector2(50, -80))
+	assert_almost_vec(whole.position, square.position, "1x is the whole map, wherever you are")
+	assert_almost_vec(whole.size, square.size)
+	var mid := MinimapMath.zoomed_square(square, 4.0, Vector2(30, -20))
+	assert_almost_vec(mid.size, Vector2(100, 100), "4x shows a quarter of the side")
+	assert_almost_vec(mid.get_center(), Vector2(30, -20), "centred on you")
+	var corner := MinimapMath.zoomed_square(square, 4.0, Vector2(190, -195))
+	assert_almost_vec(corner.position, Vector2(100, -200), "slid back inside at a corner")
+	assert_true(square.encloses(corner), "never past the map's edge")
+	var outside := MinimapMath.zoomed_square(square, 2.0, Vector2(-900, 900))
+	assert_almost_vec(outside.position, Vector2(-200, 0), "a focus off the map clamps too")
+
+
+func test_to_panel_maps_the_view_onto_the_box() -> void:
+	var view := Rect2(100, -200, 100, 100)
+	var box := Vector2(500, 500)
+	assert_almost_vec(MinimapMath.to_panel(Vector2(100, -200), view, box), Vector2.ZERO, "top left")
+	assert_almost_vec(MinimapMath.to_panel(Vector2(150, -150), view, box), Vector2(250, 250), "centre")
+	assert_almost_vec(MinimapMath.to_panel(Vector2(200, -100), view, box), box, "bottom right")
+	assert_almost_vec(MinimapMath.to_panel(Vector2(90, -150), view, box), Vector2(-50, 250),
+			"past the view's edge is outside the box")
+
+
+func test_icon_scale_grows_slower_than_the_zoom_and_is_capped() -> void:
+	assert_almost(MinimapMath.icon_scale(1.0, 0.5, 2.0), 1.0, 0.0001, "1x: normal size")
+	assert_almost(MinimapMath.icon_scale(4.0, 0.5, 3.0), 2.0, 0.0001, "4x at growth 0.5: twice")
+	assert_almost(MinimapMath.icon_scale(4.0, 0.5, 1.5), 1.5, 0.0001, "capped")
+	assert_almost(MinimapMath.icon_scale(4.0, 0.0, 2.0), 1.0, 0.0001, "growth 0: never grows")

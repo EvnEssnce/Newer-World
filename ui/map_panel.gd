@@ -7,7 +7,14 @@ extends Control
 ## aren't known to this client), and a legend. An overlay, not a mouse panel:
 ## the mouse stays captured and you can keep moving. M or Esc closes it;
 ## opening it closes the mouse panels (I, K, P, the Forge), and opening one of
-## them closes it. The minimap hides while it's open.
+## them closes it. The minimap hides while it's open, and so do the loot
+## prompt and feed (LootHud checks `MapPanel.open_in`).
+##
+## Zoom: the mouse wheel or = / - (map_zoom_in/out), from 1x (the whole map) to
+## [full_map] zoom_max; zoomed in, the square stays centred on you (slid back
+## inside the map near its edges, MinimapMath.zoomed_square), since the mouse
+## stays captured and has no cursor to zoom toward. Icons grow by
+## MinimapMath.icon_scale. --map-zoom=N opens at that zoom (screenshots).
 
 const FRAME := Color(0.62, 0.5, 0.32)
 const BACK := Color(0.07, 0.07, 0.08, 0.94)
@@ -32,12 +39,20 @@ const CAMP_SIZE := 16.0
 ## The view cone: half its angle (radians) and its length (pixels).
 const CONE_HALF_ANGLE := 0.6
 const CONE_LENGTH := 70.0
+## The group the full map is in (open_in finds it).
+const GROUP := &"full_map"
 
 var _source: MapSource
 var _image: MapImage
 var _minimap: Minimap
 var _fraction := 0.86
 var _show_view_radius := true
+var _zoom := 1.0
+var _zoom_max := 4.0
+var _zoom_step := 1.25
+var _icon_growth := 0.5
+var _icon_max_scale := 2.0
+var _reset_zoom_on_open := false
 ## The map square: icons, names and rings are drawn on it, clipped to it.
 var _view: Control
 
@@ -54,11 +69,38 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fraction = float(Tuning.get_value("minimap", "full_map", "screen_fraction"))
 	_show_view_radius = bool(Tuning.get_value("minimap", "full_map", "show_view_radius"))
+	_zoom_max = float(Tuning.get_value("minimap", "full_map", "zoom_max"))
+	_zoom_step = float(Tuning.get_value("minimap", "full_map", "zoom_step"))
+	_icon_growth = float(Tuning.get_value("minimap", "full_map", "icon_growth"))
+	_icon_max_scale = float(Tuning.get_value("minimap", "full_map", "icon_max_scale"))
+	_reset_zoom_on_open = bool(Tuning.get_value("minimap", "full_map", "reset_zoom_on_open"))
+	var start_zoom := LaunchArgs.get_value("map-zoom")
+	if start_zoom.is_valid_float():
+		_zoom = clampf(start_zoom.to_float(), 1.0, maxf(_zoom_max, 1.0))
+	add_to_group(GROUP)
 	_view = Control.new()
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view.clip_contents = true
 	_view.draw.connect(_draw_map)
 	add_child(_view)
+
+
+## True while a full map in `tree` is open (LootHud hides under it).
+static func open_in(tree: SceneTree) -> bool:
+	for node in tree.get_nodes_in_group(GROUP):
+		if node is CanvasItem and node.visible:
+			return true
+	return false
+
+
+## The current zoom (1 = the whole map).
+func zoom() -> float:
+	return _zoom
+
+
+## Zooms by `steps` (negative = out), clamped.
+func zoom_by(steps: float) -> void:
+	_zoom = MinimapMath.step_zoom(_zoom, steps, _zoom_step, _zoom_max)
 
 
 func toggle() -> void:
@@ -69,6 +111,8 @@ func set_open(open: bool) -> void:
 	if open == visible:
 		return
 	visible = open
+	if open and _reset_zoom_on_open:
+		_zoom = 1.0
 	if open and InventoryPanel.other_modal_open(self):
 		InventoryPanel.hide_other_modals(self)
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # back to the game, like closing them
@@ -76,10 +120,24 @@ func set_open(open: bool) -> void:
 		_minimap.visible = not open
 
 
-## Esc closes the map (before Player's Esc handling frees the mouse).
+## Esc closes the map (before Player's Esc handling frees the mouse); the
+## wheel and = / - zoom it (held keys repeat).
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
+	if not visible:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
 		set_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"map_zoom_in", true):
+		zoom_by(1.0)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"map_zoom_out", true):
+		zoom_by(-1.0)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var steps: float = event.factor if event.factor > 0.0 else 1.0
+		zoom_by(steps if event.button_index == MOUSE_BUTTON_WHEEL_UP else -steps)
 		get_viewport().set_input_as_handled()
 
 
@@ -118,9 +176,12 @@ func _draw() -> void:
 	var title := _source.map_name if _source else "Map"
 	_text(self, font, outer.position + Vector2(PADDING + 4.0, PADDING + 18.0), title, 20, TITLE_COLOR,
 			400.0, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(self, font, Vector2(outer.end.x - PADDING - 200.0, outer.position.y + PADDING + 16.0),
-			"%s or Esc: close" % KeybindsPanel.key_name(&"toggle_map"), 13, HINT_COLOR, 200.0,
-			HORIZONTAL_ALIGNMENT_RIGHT)
+	var hint := "%sWheel or %s / %s: zoom    %s or Esc: close" % [
+			"" if _zoom <= 1.0 else "%.1fx    " % _zoom,
+			KeybindsPanel.key_name(&"map_zoom_in"), KeybindsPanel.key_name(&"map_zoom_out"),
+			KeybindsPanel.key_name(&"toggle_map")]
+	_text(self, font, Vector2(outer.end.x - PADDING - 420.0, outer.position.y + PADDING + 16.0),
+			hint, 13, HINT_COLOR, 420.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_legend(font, Vector2(area.position.x, area.end.y + 8.0), area.size.x)
 
 
@@ -130,51 +191,63 @@ func _draw_map() -> void:
 	var area := Rect2(Vector2.ZERO, _view.size)
 	c.draw_rect(area, GROUND)
 	var square := _image.square if _image else Rect2(-30, -30, 60, 60)
+	var local: Player = _source.local_player() if _source else null
+	var focus := MapSource.xz(local.global_position) if local else square.get_center()
+	var view := MinimapMath.zoomed_square(square, _zoom, focus)
 	if _image and _image.texture:
-		c.draw_texture_rect(_image.texture, area, false)
+		var texels := _image.texture.get_size()
+		var region := Rect2(MinimapMath.uv(view.position, square) * texels, view.size / square.size * texels)
+		c.draw_texture_rect_region(_image.texture, area, region)
 	if _source == null:
 		return
 	var font := ThemeDB.fallback_font
-	var scale := MinimapMath.fit_scale(square, area.size)
+	var scale := MinimapMath.fit_scale(view, area.size)
 	var at := func(xz: Vector2) -> Vector2:
-		return (xz - square.position) * scale
-	var local := _source.local_player()
+		return MinimapMath.to_panel(xz, view, area.size)
+	# Icons and names grow with the zoom (names by less, so they don't crowd).
+	var k := MinimapMath.icon_scale(_zoom, _icon_growth, _icon_max_scale)
+	var text_k := sqrt(k)
+	var camp_size := CAMP_SIZE * k
+	var station_size := STATION_SIZE * k
+	var player_size := PLAYER_SIZE * k
 	# Camps, shrines and stations with their names.
 	for camp in _source.camps:
 		var p: Vector2 = at.call(camp["pos"])
-		MapIcons.draw_camp(c, p, CAMP_SIZE, 0.95)
+		MapIcons.draw_camp(c, p, camp_size, 0.95)
 		var count := int(camp["count"])
 		var label := "%s%s" % [camp["name"], "" if count <= 1 else " x%d" % count]
-		_text(c, font, p + Vector2(-100.0, CAMP_SIZE * 0.5 + 14.0), label, 12, CAMP_TEXT, 200.0)
-		_text(c, font, p + Vector2(-100.0, CAMP_SIZE * 0.5 + 27.0), camp["gs_text"], 11, HINT_COLOR,
-				200.0)
+		_text(c, font, p + Vector2(-100.0, camp_size * 0.5 + 14.0 * text_k), label, roundi(12 * text_k),
+				CAMP_TEXT, 200.0)
+		_text(c, font, p + Vector2(-100.0, camp_size * 0.5 + 27.0 * text_k), camp["gs_text"],
+				roundi(11 * text_k), HINT_COLOR, 200.0)
 	for shrine in _source.shrines:
-		MapIcons.draw_shrine(c, at.call(shrine), SHRINE_SIZE)
+		MapIcons.draw_shrine(c, at.call(shrine), SHRINE_SIZE * k)
 	for i in _source.nodes.size():
 		var node := _source.nodes[i]
-		MapIcons.draw_node(c, at.call(MapSource.xz(node.position)), NODE_SIZE,
+		MapIcons.draw_node(c, at.call(MapSource.xz(node.position)), NODE_SIZE * k,
 				_source.node_visuals[i], node.is_available())
 	for station: Array in _source.stations:
 		var p: Vector2 = at.call(station[0])
-		MapIcons.draw_station(c, p, STATION_SIZE)
-		_text(c, font, p + Vector2(-100.0, -STATION_SIZE - 2.0), station[1], 12, STATION_TEXT, 200.0)
+		MapIcons.draw_station(c, p, station_size)
+		_text(c, font, p + Vector2(-100.0, -station_size - 2.0), station[1], roundi(12 * text_k),
+				STATION_TEXT, 200.0)
 	for enemy in _source.enemies():
 		if not enemy.dead:
-			MapIcons.draw_enemy(c, at.call(MapSource.xz(enemy.global_position)), ENEMY_SIZE,
+			MapIcons.draw_enemy(c, at.call(MapSource.xz(enemy.global_position)), ENEMY_SIZE * k,
 					enemy.params.stationary)
 	if local == null:
 		return
-	var pin_area := area.grow(-PLAYER_SIZE)
+	var pin_area := area.grow(-player_size)
 	for player in _source.other_players():
 		var party := _source.in_party(local.peer_id, player.peer_id)
 		var p := MinimapMath.clamp_to_rect(at.call(MapSource.xz(player.global_position)), pin_area)
-		MapIcons.draw_player(c, p, PLAYER_SIZE, party, player.state.dead)
+		MapIcons.draw_player(c, p, player_size, party, player.state.dead)
 	var here: Vector2 = at.call(MapSource.xz(local.global_position))
 	if _show_view_radius:
 		c.draw_arc(here, _source.view_radius * scale, 0.0, TAU, 96, VIEW_RING, 1.5, true)
 	MapIcons.draw_view_cone(c, here, MinimapMath.heading(local.get_camera_yaw(), 0.0),
-			CONE_HALF_ANGLE, CONE_LENGTH)
-	MapIcons.draw_you(c, here, MinimapMath.heading(local.state.yaw, 0.0), YOU_SIZE)
+			CONE_HALF_ANGLE, CONE_LENGTH * k)
+	MapIcons.draw_you(c, here, MinimapMath.heading(local.state.yaw, 0.0), YOU_SIZE * k)
 
 
 ## One row of icons with what they mean, under the map, spread across `width`

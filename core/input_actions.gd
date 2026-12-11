@@ -26,6 +26,9 @@ const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"toggle_tradeskills": [KEY_P],
 	# The full map (MapPanel; the minimap is always on).
 	&"toggle_map": [KEY_M],
+	# Zoom the full map while it's open (the mouse wheel does too).
+	&"map_zoom_in": [KEY_EQUAL, KEY_KP_ADD],
+	&"map_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
 	&"toggle_hitboxes": [KEY_F3],
 	# The keybinds list on the HUD (KeybindsPanel).
 	&"toggle_keybinds": [KEY_F1],

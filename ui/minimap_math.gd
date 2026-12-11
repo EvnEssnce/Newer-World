@@ -72,6 +72,38 @@ static func fit_scale(square: Rect2, box: Vector2) -> float:
 	return minf(box.x / square.size.x, box.y / square.size.y)
 
 
+## The full map's zoom after `steps` steps (wheel notches or key presses;
+## negative = out) of `step` (a factor per step), kept within 1 (the whole map)
+## and `zoom_max`. Values within 1% of 1 snap to 1.
+static func step_zoom(zoom: float, steps: float, step: float, zoom_max: float) -> float:
+	var out := clampf(zoom * pow(step, steps), 1.0, maxf(zoom_max, 1.0))
+	return 1.0 if out < 1.01 else out
+
+
+## The world (x, z) square the full map shows at `zoom` (1 = all of `square`):
+## `square` shrunk by the zoom, centred on `focus` (you) but slid back inside
+## `square` near its edges.
+static func zoomed_square(square: Rect2, zoom: float, focus: Vector2) -> Rect2:
+	var side := square.size / maxf(zoom, 1.0)
+	var half := side / 2.0
+	var low := square.position + half
+	var high := square.end - half
+	var centre := Vector2(clampf(focus.x, low.x, high.x), clampf(focus.y, low.y, high.y))
+	return Rect2(centre - half, side)
+
+
+## World point `xz` in a panel box of `box` pixels showing world square `view`
+## (pixels from the box's top left, north up).
+static func to_panel(xz: Vector2, view: Rect2, box: Vector2) -> Vector2:
+	return (xz - view.position) * fit_scale(view, box)
+
+
+## How much bigger the full map's icons draw at `zoom`: zoom ^ `growth`, at
+## most `max_scale` (and never below 1).
+static func icon_scale(zoom: float, growth: float, max_scale: float) -> float:
+	return clampf(pow(maxf(zoom, 1.0), growth), 1.0, maxf(max_scale, 1.0))
+
+
 ## Points around a circle of `radius` at `centre` (a polygon of `sides` sides,
 ## first point straight up).
 static func circle_points(centre: Vector2, radius: float, sides: int) -> PackedVector2Array:

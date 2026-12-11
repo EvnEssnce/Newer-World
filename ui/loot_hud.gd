@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Loot overlay (client, built in code; LootSystem fills it): the "[F] Pick up"
 ## prompt just below the middle of the screen, and a feed on the right of what you picked up
 ## (in rarity colours) and loot notices (inventory full, ...), and the bar
-## while gear goes on or comes off.
+## while gear goes on or comes off. All hidden while the full map (M) is open.
 
 const NOTICE_COLOR := Color(1.0, 0.95, 0.8)
 ## How long each feed line stays, and how many show at once.
@@ -81,6 +81,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	visible = not MapPanel.open_in(get_tree())  # the full map (M) covers the middle and the right
 	var now := Time.get_ticks_msec()
 	while not _feed_lines.is_empty() and _feed_lines[0][1] <= now:
 		(_feed_lines.pop_front()[0] as Node).queue_free()
