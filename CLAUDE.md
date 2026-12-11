@@ -1249,8 +1249,10 @@ charges are cross-class).
   attack; RETURN home past `leash_range` or when nobody has threat, healing on
   arrival). Movement follows the navmesh (`EnemyPath` via `World/EnemyNav`, re-path every
   0.5 s, when the goal moves 1 m or the map changes; `[navigation]` in the enemy file,
-  `data/navigation.cfg`); a swing only starts on a direct path (never through a wall);
-  `SUMMARY nav`. The dummy never paths. Not predicted, so no
+  `data/navigation.cfg`); a swing only starts on a direct path (never through a wall:
+  `EnemyPath.is_direct`, every corner left within `[paths] straight_tolerance` of the
+  straight line, since Godot's paths carry extra points on straight stretches; without
+  it Seers walked into melee before casting, session 80); `SUMMARY nav`. The dummy never paths. Not predicted, so no
   PlayerState-style rules.
 - **Threat** (`ThreatTable` in `EnemyBrain.threat`, pure, unit tested; tuning in
   `[threat]` of `data/enemy_<kind>.cfg`): threat per peer id from damage it takes

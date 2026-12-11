@@ -13,7 +13,7 @@ extends Node
 ## so every EnemyPath asks for a new path once the swapped map is live. Until
 ## the first map sync find_path returns nothing (enemies walk straight).
 ##
-## Tuning in data/navigation.cfg [navmesh].
+## Tuning in data/navigation.cfg [navmesh] and [paths].
 
 const FILE := "navigation"
 ## Below the wall's base, so its footprint reaches the ground surface.
@@ -106,7 +106,7 @@ func find_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 ## A new EnemyPath on this navigation, with params' following tuning.
 func new_path(params: EnemyParams) -> EnemyPath:
 	return EnemyPath.new(find_path, params.repath_ticks, params.repath_distance,
-			params.waypoint_reach)
+			params.waypoint_reach, Tuning.get_value(FILE, "paths", "straight_tolerance"))
 
 
 func _physics_process(_delta: float) -> void:
