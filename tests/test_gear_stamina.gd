@@ -96,8 +96,8 @@ func test_round_trips_through_to_array_and_is_compared() -> void:
 	state.set_gear_stamina(16800, 120, params)
 	var data := state.to_array()
 	var packed: PackedInt32Array = data[34]
-	assert_eq(packed[PlayerState.PACKED_WING_HEADER - 2], 16800)
-	assert_eq(packed[PlayerState.PACKED_WING_HEADER - 1], 120)
+	assert_eq(packed[PlayerState.PACKED_WING_HEADER - 3], 16800)
+	assert_eq(packed[PlayerState.PACKED_WING_HEADER - 2], 120)
 	var copy := PlayerState.from_array(data)
 	assert_eq(copy.gear_stamina_milli, 16800)
 	assert_eq(copy.gear_regen_pm, 120)

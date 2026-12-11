@@ -199,7 +199,10 @@ func _request_gather(node_id: int) -> void:
 		var node := nodes[node_id]
 		var params := GatherNodeParams.get_kind(node.kind)
 		var ticks := params.ticks_for(_time_multiplier(peer, params.tradeskill))
-		if player.state.start_gather(ticks):
+		var to_node := Vector2(node.position.x - player.global_position.x,
+				node.position.z - player.global_position.z)
+		var face := PlayerState.yaw_for_direction(to_node) if to_node.length() > 0.01 else NAN
+		if player.state.start_gather(ticks, params.gather_anim(), face):
 			_active[peer] = [node_id, player.health]
 			_started += 1
 			loot.show_busy_bar(peer, "Gathering %s" % params.name, ticks)

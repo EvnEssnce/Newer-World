@@ -20,9 +20,9 @@ strips on 2026-12-11.** Mixamo's picks (none of these offered In Place;
 | `spin_attack.fbx` | Standing Melee Attack 360 High (axe, 3.17 s; the spin is the first third, the rest recovers) | **Wired:** `[move_spin]`, Whirlwind Edge, Vortex, Talon Spin, Spinning Staves; in `[attack_moving] whole_body` (never over walking legs). Replaced the code-made spin (`Player._spin_offset`) |
 | `stab_one_hand.fbx` | Stabbing ("knife stab, rear hand, fore grip", 2.13 s) | **Wired:** `[move_stab]`, the Riposte counter and Perforate (`per_window`: one stab per hit window); the spear stabs level (`PlayerAnimation.LEVEL_THRUSTS`) |
 | `vault.fbx` | Jumping Over Into Combat (4.17 s: stands, walks in, crouches, dives, combat landing) | **Wired:** `[move_vault]`, Vault: the dive is seeked by the drawn vertical speed (`air_top`, `PlayerAnimation.flight_time`), hips capped; the spear plant kept |
-| `gather_chop.fbx` | Standing Melee Attack Horizontal (axe, right to left) | Approved, not wired (the gathering animations session): no chopping clip exists; loop the swing |
-| `gather_mine.fbx` | Standing Melee Attack Downward (axe) | Approved, not wired: no mining clip exists; an overhead pickaxe strike |
-| `gather_pick.fbx` | Pull Plant (kneels, pulls a plant up; 143 frames) | Approved, not wired |
+| `gather_chop.fbx` | Standing Melee Attack Horizontal (axe, right to left) | **Wired:** Windbent Pine (`animation="chop"`), `[gather_chop]` loops the whole clip (0-2.4 s) at 1.2 |
+| `gather_mine.fbx` | Standing Melee Attack Downward (axe) | **Wired:** Rustvein Deposit (`animation="mine"`), `[gather_mine]` loops the whole clip (0-2.27 s) at 1.2 |
+| `gather_pick.fbx` | Pull Plant (kneels, pulls a plant up; 143 frames) | **Wired:** Thistlebrush (`animation="pick"`), `[gather_pick]` loops 0.3-4.5 s at 2.0 (kneels the whole clip) |
 
 **Rejected 2026-12-11 (files deleted; keep looking):**
 
@@ -71,8 +71,9 @@ shield bash), `vault` (2026-12-11).
 | `gather_mine.fbx` | "Mining" | Rustvein Deposit (ore) |
 | `gather_pick.fbx` | "Picking Up" / "Gathering" / "Plant" | Thistlebrush (fiber) |
 
-Looped while the gather lock runs, with the tool built in code; others need a synced
-gather kind to see it (PROGRESS.md §4).
+Looped while the gather lock runs, facing the node; others see it (`PlayerState.gather_anim`,
+synced). The weapons are hidden meanwhile; tools aren't built yet (the developer decides
+the tool art).
 
 ## 3. Per-weapon sets
 

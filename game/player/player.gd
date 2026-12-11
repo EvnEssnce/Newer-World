@@ -314,6 +314,10 @@ var _dead_since := 0
 var _stagger_since := 0
 var _drawn_dead := false
 var _drawn_staggered := false
+## When the drawn gather (PlayerState.gather_anim) began (ms; client): its clip
+## loops from it.
+var _gather_since := 0
+var _drawn_gather := 0
 ## When the drawn body left the floor (ms; client): a fall shows the jump clip
 ## after [jump] air_delay.
 var _air_since := 0
@@ -1053,7 +1057,8 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 
 
 ## The rigged body's clip for this frame (PlayerAnimation) and the hands'
-## followers. Weapons are hidden while dead (the body lies, they'd stand).
+## followers. Weapons are hidden while dead (the body lies, they'd stand) and
+## while a gathering clip plays.
 func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		dodge_progress: float, ground_velocity: Vector2, vertical_speed: float) -> void:
 	var now := Time.get_ticks_msec()
@@ -1067,17 +1072,22 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	if staggered and not _drawn_staggered:
 		_stagger_since = now
 	_drawn_staggered = staggered
+	if view.gather_anim != _drawn_gather:
+		_gather_since = now
+	_drawn_gather = view.gather_anim
 	var timing := PlayerAnimation.tuned()
 	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
 			vertical_speed, -1.0 if view.on_floor else (now - _air_since) / 1000.0,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
-			timing, _attack_on_move)
+			timing, _attack_on_move, (now - _gather_since) / 1000.0)
 	_attack_on_move = pick.attack_on_move
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing), timing.upper_blend)
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
-	_right_hand.visible = not view.dead
-	_left_hand.visible = not view.dead
+	# Weapons are put away while a gathering clip plays (no tool models yet).
+	var gathering := timing.gather_loops.has(pick.clip)
+	_right_hand.visible = not view.dead and not gathering
+	_left_hand.visible = not view.dead and not gathering
 
 
 ## Puts every carried weapon back at its grip in its hand (after the _show_*
