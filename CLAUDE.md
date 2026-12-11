@@ -285,7 +285,9 @@ assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_b
                      attack_heavy, block, stagger, death; the guard's legs: walk_back,
                      strafe_left/right, run_back, run_strafe_left/right; jump,
                      jump_running; ability moves: thrust_two_hand, thrust_slash,
-                     cross_slash, throw, leap_attack; guards: block_spear, block_dual).
+                     cross_slash, throw, leap_attack, spin_attack, stab_one_hand,
+                     vault; guards: block_spear, block_dual; downloaded, not wired:
+                     gather_chop, gather_mine, gather_pick).
                      Exported (imported resources, `all_resources`); not in CodeVersion.
 addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and Linux x86_64
                      and macOS (universal) binaries (`gdsqlite.gdextension` lists them). Other
@@ -666,8 +668,21 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `[ability_moves]` names (`[move_<id>]` sections; two moves can share a clip),
   else the heavy; `"guard"` = no move, the guard as if blocking (Riposte, Shield
   Charge's dash: running legs + the guard overlay); `"none"` (`NO_MOVE`) = no swing at
-  all, the body as without the attack (Vault: the jump clip in the air; its spear points
-  down from the hand while rising, `Player._vault_plant`). **Jumps** (`[jump]`,
+  all, the body as without the attack (nothing uses it now). **Spins** (Whirlwind
+  Edge, Vortex, Talon Spin, Spinning Staves) play `[move_spin]` (`spin_attack`, in
+  `whole_body`; the old code-made model spin is gone). **Stabs** (the Riposte
+  counter, Perforate) play `[move_stab]`; its `per_window=true` stabs once per hit
+  window (`PlayerAnimation.window_time`: each window plays `hit_start..hit_end`, the
+  gap after it plays that back), and a spear in a `LEVEL_THRUSTS` clip points
+  straight ahead of the body (`Player._hold_weapons`). **Vault** plays `[move_vault]`
+  (`vault`, `HIPS_CAPPED`): the windup is the crouch and spring (start..hit_start);
+  from the windup's end to the recovery a move with `air_top` is seeked by the drawn
+  vertical speed, not ticks (`PlayerAnimation.flight_time`, like `jump_time`: the
+  launch's take-off speed = hit_start, level = air_top, falling as fast = hit_end,
+  held for a longer fall), so an early landing on a ledge still lands from the
+  dive; landing skips to the recovery (hit_end..end, the combat landing). Always
+  whole-body. Its spear still points down from the hand while rising
+  (`Player._vault_plant`). **Jumps** (`[jump]`,
   `[jump_running]` from `run_from`): off the floor (`PlayerState.on_floor`, synced),
   shown at once when rising faster than half `jump_velocity`, else after `air_delay`
   (a step down shouldn't flash it); seeked by the drawn vertical speed (take-off →

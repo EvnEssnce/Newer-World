@@ -4,26 +4,38 @@ The player model plays Mixamo clips from `assets/animations/mixamo/<clip>.fbx` (
 CLAUDE.md "Player model"). The developer approves each download (Mixamo needs an
 Adobe login).
 
-**Have (24):** idle, walk, run, roll, attack_light, attack_heavy, block, stagger,
+**Have (27 wired):** idle, walk, run, roll, attack_light, attack_heavy, block, stagger,
 death; the guard's legs: walk_back, strafe_left/right, run_back,
 run_strafe_left/right; round 3 (2026-12-02): jump, jump_running, leap_attack,
-cross_slash, thrust_two_hand, thrust_slash, throw, block_spear, block_dual. Which
+cross_slash, thrust_two_hand, thrust_slash, throw, block_spear, block_dual;
+wired 2026-12-11: spin_attack, stab_one_hand, vault. Which
 ability plays which is `[ability_moves]` in `data/animations.cfg`.
 
-**Downloaded, not wired yet (8, session 78, 2026-12-10):** sections 1 and 2 below.
-Not in `data/animations.cfg` yet; markers still to measure. Mixamo's picks (none of
-these offered In Place; `_pin_hips` pins them):
+**Downloaded in session 78 (2026-12-10), reviewed by the developer from preview
+strips on 2026-12-11.** Mixamo's picks (none of these offered In Place;
+`_pin_hips` pins them):
 
-| File | Mixamo clip | Notes |
+| File | Mixamo clip | State |
 | --- | --- | --- |
-| `shield_bash.fbx` | Sword And Shield Kick ("Sparta Kick") | Mixamo has no shield bash; a front kick behind the shield |
-| `spin_attack.fbx` | Standing Melee Attack 360 High (axe) | 96 frames |
-| `stab_one_hand.fbx` | Stabbing ("knife stab, rear hand, fore grip") | right hand, blade forward |
-| `vault.fbx` | Jumping Over Into Combat | no pole vault exists; the planted spear would be a code pose |
-| `kneel.fbx` | Plant A Plant (kneels, sets something in the ground) | Tripwire's placing |
-| `gather_chop.fbx` | Standing Melee Attack Horizontal (axe, right to left) | no chopping clip exists; loop the swing |
-| `gather_mine.fbx` | Standing Melee Attack Downward (axe) | no mining clip exists; an overhead pickaxe strike |
-| `gather_pick.fbx` | Pull Plant (kneels, pulls a plant up) | 143 frames |
+| `spin_attack.fbx` | Standing Melee Attack 360 High (axe, 3.17 s; the spin is the first third, the rest recovers) | **Wired:** `[move_spin]`, Whirlwind Edge, Vortex, Talon Spin, Spinning Staves; in `[attack_moving] whole_body` (never over walking legs). Replaced the code-made spin (`Player._spin_offset`) |
+| `stab_one_hand.fbx` | Stabbing ("knife stab, rear hand, fore grip", 2.13 s) | **Wired:** `[move_stab]`, the Riposte counter and Perforate (`per_window`: one stab per hit window); the spear stabs level (`PlayerAnimation.LEVEL_THRUSTS`) |
+| `vault.fbx` | Jumping Over Into Combat (4.17 s: stands, walks in, crouches, dives, combat landing) | **Wired:** `[move_vault]`, Vault: the dive is seeked by the drawn vertical speed (`air_top`, `PlayerAnimation.flight_time`), hips capped; the spear plant kept |
+| `gather_chop.fbx` | Standing Melee Attack Horizontal (axe, right to left) | Approved, not wired (the gathering animations session): no chopping clip exists; loop the swing |
+| `gather_mine.fbx` | Standing Melee Attack Downward (axe) | Approved, not wired: no mining clip exists; an overhead pickaxe strike |
+| `gather_pick.fbx` | Pull Plant (kneels, pulls a plant up; 143 frames) | Approved, not wired |
+
+**Rejected 2026-12-11 (files deleted; keep looking):**
+
+- `shield_bash.fbx` (Sword And Shield Kick, "Sparta Kick"): a kick behind the
+  shield didn't read as a bash. For Shield Charge's hit and Shield Wall. Mixamo
+  search terms to try: "Shield Bash", "Shield Push", "Sword And Shield Attack"
+  (the pack's attacks: look for one that leads with the shield arm), "Shield
+  Block Push", "Shoulder Bash" / "Shoulder Charge", "Shove", "Push".
+- `kneel.fbx` (Plant A Plant): starts and ends kneeling, no stand → kneel →
+  stand. For Tripwire's placing. Search terms: "Kneel" / "Kneeling Down" /
+  "Stand To Kneel" (and "Kneel To Stand", played after it), "Crouch To Stand",
+  "Picking Up" / "Pick Up Item" (a crouch to the ground and back), "Set Trap",
+  "Place", "Crouching Pick Up", "Button Pushing" (low).
 
 ## Download settings (every clip)
 
@@ -45,11 +57,11 @@ terms for the session 77 rows are guesses: check what Mixamo has first.
 
 | File | Mixamo search / clip | For |
 | --- | --- | --- |
-| `shield_bash.fbx` | "Sword And Shield Kick" or "Shield Bash" | Shield Charge's hit, Riposte's counter, Shield Wall |
-| `spin_attack.fbx` | "Standing Melee Attack 360 High" | Whirlwind Edge, Vortex, Talon Spin (played whole-body even on the move: session 77) |
-| `stab_one_hand.fbx` | a right-handed one-handed stab (the torch stab was left-handed; a mirrored one would do) | Riposte's counter, Perforate's thrusts |
-| `vault.fbx` | "Jump Over" / a pole vault, if Mixamo has one (session 77: the spear planted near vertical, propelled up) | Vault |
-| `kneel.fbx` | "Kneeling" / "Kneel Down" (session 77: Tripwire's placing, instead of the old code-built arm) | Tripwire |
+| `shield_bash.fbx` | see "Rejected" above | Shield Charge's hit, Shield Wall |
+| `kneel.fbx` | see "Rejected" above (session 77: Tripwire's placing, instead of the old code-built arm) | Tripwire |
+
+Done: `spin_attack`, `stab_one_hand` (also the Riposte counter, instead of the
+shield bash), `vault` (2026-12-11).
 
 ## 2. Gathering (session 77)
 

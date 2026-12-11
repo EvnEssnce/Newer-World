@@ -422,9 +422,15 @@ static func grip(kind: Grip, right: bool) -> Transform3D:
 ## a PlayerAnimation.TWO_HANDED clip, or the upper body's overlay weight while
 ## it plays one).
 func two_hand_weight() -> float:
-	if clip in PlayerAnimation.TWO_HANDED:
+	return clip_weight(PlayerAnimation.TWO_HANDED)
+
+
+## How much the clip showing is one of `clips` (0..1: 1 for the whole body, or
+## the upper body's overlay weight while it plays one).
+func clip_weight(clips: Array[String]) -> float:
+	if clip in clips:
 		return 1.0
-	return _upper_weight if _upper_clip in PlayerAnimation.TWO_HANDED else 0.0
+	return _upper_weight if _upper_clip in clips else 0.0
 
 
 ## A right-hand grip turned so the weapon points at `left` (the left hand's

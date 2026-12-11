@@ -40,6 +40,12 @@ const THRUST_SLASH := "thrust_slash"
 const CROSS_SLASH := "cross_slash"
 const THROW := "throw"
 const LEAP := "leap_attack"
+## A 360-degree spin with the weapon held out (Whirlwind Edge, Vortex, ...).
+const SPIN := "spin_attack"
+## A lunging one-handed stab (the Riposte counter, Perforate's thrusts).
+const STAB := "stab_one_hand"
+## A crouch, a long dive through the air and a combat landing (Vault).
+const VAULT := "vault"
 ## Weapons' own guards ([weapon_blocks]).
 const BLOCK_SPEAR := "block_spear"
 const BLOCK_DUAL := "block_dual"
@@ -47,16 +53,23 @@ const BLOCK_DUAL := "block_dual"
 ## in assets/animations/mixamo/).
 const CLIPS: Array[String] = [IDLE, WALK, RUN, ROLL, LIGHT, HEAVY, BLOCK, STAGGER, DEATH,
 		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT, JUMP, JUMP_RUNNING,
-		THRUST, THRUST_SLASH, CROSS_SLASH, THROW, LEAP, BLOCK_SPEAR, BLOCK_DUAL]
+		THRUST, THRUST_SLASH, CROSS_SLASH, THROW, LEAP, BLOCK_SPEAR, BLOCK_DUAL,
+		SPIN, STAB, VAULT]
 ## Clips that loop (the rest play once and hold their last frame).
 const LOOPED: Array[String] = [IDLE, WALK, RUN, BLOCK,
 		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
 ## Clips whose hips never rise above where they start: the sim (or a leap's
-## cosmetic lift) moves the body up, the clip only tucks the legs.
-const HIPS_CAPPED: Array[String] = [JUMP, JUMP_RUNNING, LEAP]
+## cosmetic lift) moves the body up, the clip only tucks the legs (Vault's
+## dive: the launch lifts the body).
+const HIPS_CAPPED: Array[String] = [JUMP, JUMP_RUNNING, LEAP, VAULT]
 ## Clips that hold one long weapon in both hands: the spear points from the
 ## right hand through the left (Player._hold_weapons).
 const TWO_HANDED: Array[String] = [THRUST, BLOCK_SPEAR]
+## One-handed stabs: a long weapon (the spear: Perforate) points straight
+## ahead from the hand instead of out of the fist (the clip's cocked wrist
+## held it upright while the hand was back), so each stab slides it out
+## level (Player._hold_weapons).
+const LEVEL_THRUSTS: Array[String] = [STAB]
 ## The jump clips (in the air, also under a swing on the move).
 const JUMPS: Array[String] = [JUMP, JUMP_RUNNING]
 ## The guard's leg clips: [walk, run] for back, left and right.
@@ -111,6 +124,13 @@ class Move:
 	var start := 0.0
 	var hit := Vector2.ZERO
 	var end := -1.0
+	## Several hit windows strike once each (Perforate): each window plays
+	## hit.x..hit.y and the gap after it plays that back (window_time).
+	var per_window := false
+	## A flight (Vault, >= 0): from the windup's end to the recovery, the clip is
+	## seeked by the drawn vertical speed instead of ticks: take-off at hit.x,
+	## the top of the flight at air_top (s), touching down at hit.y (flight_time).
+	var air_top := -1.0
 
 	static func create(clip_name: String, from: float, hit_span: Vector2, to: float) -> Move:
 		var m := Move.new()
@@ -152,6 +172,8 @@ class Timing:
 	## A jump's take-off speed (m/s, movement.cfg) and how long a fall (not a
 	## jump) is in the air before it shows the jump clip.
 	var jump_speed := 5.5
+	## The players' gravity (m/s^2, movement.cfg): a launch's take-off speed.
+	var gravity := 18.0
 	var air_delay := 0.15
 	## The part of the roll clip played over one dodge: start (x), end (y), s.
 	var roll_span := Vector2(0.0, 1.0)
@@ -234,10 +256,12 @@ static func tuned() -> Timing:
 			if clip_name not in CLIPS:
 				push_error("animations.cfg [%s]: no clip %s" % [section, clip_name])
 				continue
-			_tuned.moves[section.trim_prefix("move_")] = Move.create(clip_name,
-					_value(section, "start"),
+			var move := Move.create(clip_name, _value(section, "start"),
 					Vector2(_value(section, "hit_start"), _value(section, "hit_end")),
 					_value(section, "end"))
+			move.per_window = Tuning.get_optional("animations", section, "per_window", false)
+			move.air_top = Tuning.get_optional("animations", section, "air_top", -1.0)
+			_tuned.moves[section.trim_prefix("move_")] = move
 		for ability_id in Tuning.get_keys("animations", "ability_moves"):
 			var move_id: String = _value("ability_moves", ability_id)
 			if move_id not in [GUARD_MOVE, NO_MOVE] and not _tuned.moves.has(move_id):
@@ -257,6 +281,7 @@ static func tuned() -> Timing:
 		_tuned.air_delay = _value(JUMP, "air_delay")
 		_tuned.land_blend = _value(JUMP, "land_blend")
 		_tuned.jump_speed = Tuning.get_value("movement", "player", "jump_velocity")
+		_tuned.gravity = Tuning.get_value("movement", "player", "gravity")
 		_tuned.roll_span = Vector2(_value("roll", "start"), _value("roll", "end"))
 		_tuned.roll_blend_out = _value("roll", "blend_out")
 		_tuned.stagger_speed = _value("stagger", "speed")
@@ -309,8 +334,10 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.seek = true
 		a.time = minf(stagger_time * t.stagger_speed, t.length(STAGGER))
 	elif move != null:
-		var time := attack_time(attack, attack_tick, move, t.length(move.clip))
-		if swings_on_the_move(attack, ground_speed, attack_on_move, airborne, t, move.clip):
+		var time := move_time(attack, attack_tick, move, t.length(move.clip), vertical_speed, t)
+		# A flight (Vault's dive) is the whole body's, like a dash.
+		if move.air_top < 0.0 and swings_on_the_move(attack, ground_speed, attack_on_move,
+				airborne, t, move.clip):
 			# The legs walk or run (the way the body moves: it faces the aim
 			# while attacking), or jump, and the move plays on the upper body.
 			if airborne:
@@ -534,3 +561,62 @@ static func attack_time(attack: AttackParams, tick: float, move: Move, length: f
 	else:
 		time = end
 	return clampf(time, 0.0, length)
+
+
+## Seconds into a move's clip for `tick` of `attack`, by the move's own rule:
+## a flight (move.air_top) follows the drawn `vertical_speed` (m/s) while in
+## the air (flight_time), a per-window move strikes once per hit window
+## (window_time), anything else attack_time.
+static func move_time(attack: AttackParams, tick: float, move: Move, length: float,
+		vertical_speed: float, t: Timing) -> float:
+	var strike := strike_ticks(attack)
+	if move.air_top >= 0.0:
+		var landed := float(attack.recovery_start_tick())
+		if tick >= strike.x and tick < landed:
+			var ability := attack as AbilityParams
+			var takeoff := t.jump_speed
+			if ability and ability.launch_height > 0.0:
+				takeoff = AbilityParams.launch_speed_for(ability.launch_height, t.gravity)
+			return clampf(flight_time(vertical_speed, takeoff, move), 0.0, length)
+		if tick >= landed:
+			var end := move.end if move.end >= 0.0 else length
+			var total := float(attack.total_ticks())
+			var after := (tick - landed) / (total - landed) if total > landed else 1.0
+			return clampf(lerpf(move.hit.y, end, clampf(after, 0.0, 1.0)), 0.0, length)
+	if move.per_window and attack.windows > 1 and tick >= strike.x and tick < strike.y:
+		return clampf(window_time(attack, tick, move), 0.0, length)
+	return attack_time(attack, tick, move, length)
+
+
+## Seconds into a flight move's clip (Move.air_top) for the drawn vertical
+## speed: rising at `takeoff` m/s is the take-off (hit.x), level the top
+## (air_top), falling as fast the touch-down (hit.y), held there for a longer
+## fall. Like jump_time, so a vault that lands early (on a ledge) is still
+## coming down when it lands, and one that falls farther holds the landing
+## pose. Pure.
+static func flight_time(vertical_speed: float, takeoff: float, move: Move) -> float:
+	var v := maxf(takeoff, 0.001)
+	if vertical_speed >= 0.0:
+		return lerpf(move.air_top, move.hit.x, clampf(vertical_speed / v, 0.0, 1.0))
+	return lerpf(move.air_top, move.hit.y, clampf(-vertical_speed / v, 0.0, 1.0))
+
+
+## Seconds into a per-window move's clip (Move.per_window) for `tick` inside
+## the strike of an attack with several hit windows: each window's live ticks
+## play hit.x..hit.y (one stab per window), the gap up to the next window
+## plays it back to hit.x (pulling back for the next); the last window ends at
+## hit.y and the recovery goes on from there. Windows with no gap (active as
+## long as the interval) strike over the first half and pull back over the
+## second. Pure.
+static func window_time(attack: AttackParams, tick: float, move: Move) -> float:
+	var interval := float(maxi(attack.window_interval_ticks, 1))
+	var active := float(maxi(attack.active_ticks, 1))
+	var since := maxf(tick - attack.windup_ticks, 0.0)
+	var window := mini(floori(since / interval), attack.windows - 1)
+	var within := since - window * interval
+	if window == attack.windows - 1:
+		return lerpf(move.hit.x, move.hit.y, clampf(within / active, 0.0, 1.0))
+	var forward := active if active < interval else interval * 0.5
+	if within < forward:
+		return lerpf(move.hit.x, move.hit.y, within / forward)
+	return lerpf(move.hit.y, move.hit.x, clampf((within - forward) / (interval - forward), 0.0, 1.0))

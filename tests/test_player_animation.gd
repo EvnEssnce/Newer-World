@@ -575,9 +575,9 @@ func test_a_guard_ability_shows_the_guard() -> void:
 
 
 func test_a_none_move_plays_the_jump_or_the_ground() -> void:
-	timing.ability_moves["vault"] = PlayerAnimation.NO_MOVE
+	timing.ability_moves["hop"] = PlayerAnimation.NO_MOVE
 	view.attack_type = PlayerState.ATTACK_ABILITY
-	var vault := _ability("vault")
+	var vault := _ability("hop")
 	assert_eq(_pick(vault, 3.0).clip, PlayerAnimation.IDLE, "on the ground: no swing")
 	var flying := _air(5.0, 0.0, 4.0, vault, 12.0)
 	assert_eq(flying.clip, PlayerAnimation.JUMP_RUNNING, "launched: the jump")

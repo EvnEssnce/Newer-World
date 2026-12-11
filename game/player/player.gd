@@ -95,8 +95,6 @@ const ARMOR_COLOR := Color(0.95, 0.65, 0.3)
 const ARMOR_TINT := 0.5
 const ARMOR_METALLIC := 0.35
 const ARMOR_ROUGHNESS := 0.35
-## Whirlwind Edge: radians the body winds back before spinning one full turn.
-const SPIN_WINDBACK := 0.6
 ## Rising Cut: sword low at the side, then swept up high.
 const RISING_WOUND := Vector3(-1.5, 0.4, 0.0)
 const RISING_STRUCK := Vector3(1.7, 0.0, 0.0)
@@ -971,11 +969,9 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	var ability := attack as AbilityParams
 	var ability_id := ability.id if ability else ""
 
-	var spin := 0.0
-	if ability_id in ["whirlwind_edge", "vortex", "talon_spin", "spinning_staves"]:
-		spin = _spin_offset(ability, attack_tick)
+	# Spinning abilities turn the body round with their clip ([move_spin]).
 	var lift := ability.leap_lift(attack_tick) if ability else 0.0
-	_model.rotation.y = yaw + spin
+	_model.rotation.y = yaw
 	_model.position = _draw_offset + Vector3.UP * lift
 	_animate_body(view, attack, attack_tick, dodge_progress,
 			PlayerAnimation.facing_velocity(Vector2(drawn_velocity.x, drawn_velocity.z), yaw),
@@ -1087,7 +1083,8 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 ## Puts every carried weapon back at its grip in its hand (after the _show_*
 ## functions' code-made poses). In a clip that holds one long weapon in both
 ## hands (PlayerAnimation.TWO_HANDED: the spear's thrust and guard), the spear
-## points from the right hand through the left instead. `plant` (0..1, Vault)
+## points from the right hand through the left instead; in a one-handed stab
+## (PlayerAnimation.LEVEL_THRUSTS) straight ahead. `plant` (0..1, Vault)
 ## turns the spear to point straight down from the hand.
 func _hold_weapons(plant := 0.0) -> void:
 	for pivot in _grips:
@@ -1098,6 +1095,13 @@ func _hold_weapons(plant := 0.0) -> void:
 		var aimed := CharacterModel.two_hand_aim(grip,
 				_right_hand.transform.affine_inverse() * _left_hand.transform.origin)
 		_spear_pivot.transform = Transform3D(grip.basis.slerp(aimed.basis, both), grip.origin)
+	var level := _character.clip_weight(PlayerAnimation.LEVEL_THRUSTS)
+	if level > 0.0 and _spear_pivot.visible:
+		# A one-handed stab (Perforate): the spear points straight ahead of the body.
+		var held := _spear_pivot.transform
+		var ahead := _right_hand.global_transform.basis.inverse() * -_model.global_transform.basis.z
+		var leveled := CharacterModel.two_hand_aim(held, held.origin + ahead)
+		_spear_pivot.transform = Transform3D(held.basis.slerp(leveled.basis, level), held.origin)
 	if plant > 0.0 and _spear_pivot.visible:
 		var held := _spear_pivot.transform
 		var down := _right_hand.global_transform.basis.inverse() * Vector3.DOWN
@@ -1187,16 +1191,6 @@ func _show_hitbox(attack: AttackParams, attack_tick: float, beam_line: Array) ->
 		_hitbox_debug.position = Vector3(0.0, attack.hitbox_height / 2.0, -attack.hitbox_range / 2.0)
 	var active := attack.window_at(floori(attack_tick)) >= 0
 	_hitbox_material.albedo_color = Color(1.0, 0.2, 0.2, 0.45 if active else 0.1)
-
-
-## Whirlwind Edge: winds back during the windup, one full turn over the active
-## phase.
-static func _spin_offset(ability: AbilityParams, tick: float) -> float:
-	var windup := float(ability.windup_ticks)
-	if tick < windup:
-		return SPIN_WINDBACK * tick / maxf(windup, 1.0)
-	var spin_ticks := float(ability.recovery_start_tick() - ability.windup_ticks)
-	return SPIN_WINDBACK - (SPIN_WINDBACK + TAU) * minf(1.0, (tick - windup) / maxf(spin_ticks, 1.0))
 
 
 ## Rest → wound (over the windup) → struck (over the hit windows) → rest (over
