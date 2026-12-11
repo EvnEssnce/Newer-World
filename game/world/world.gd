@@ -3781,6 +3781,16 @@ func _describe_players() -> String:
 
 
 ## Printed when the process exits via --quit-after; used by tools/smoke_test.ps1.
+## Party size for the client summary, taken a second before `--quit-after` ends
+## (Main._quit_after); -1 = not taken, use the current size.
+var _summary_party_members := -1
+
+
+func sample_summary_party() -> void:
+	if party:
+		_summary_party_members = party.member_count()
+
+
 func print_summary() -> void:
 	if multiplayer.is_server():
 		print("SUMMARY server players=%d ticks=%d hits=%d deaths=%d respawns=%d blocks=%d guard_breaks=%d" % [
@@ -3842,7 +3852,9 @@ func print_summary() -> void:
 				_local_player.dodges, _local_player.air_dodges, _local_player.attacks, _hits_landed,
 				_local_player.abilities_used, _local_player.swaps])
 		print("SUMMARY client=%d party_members=%d air_jumps=%d" % [
-				multiplayer.get_unique_id(), party.member_count(), _local_player.air_jumps])
+				multiplayer.get_unique_id(),
+				_summary_party_members if _summary_party_members >= 0 else party.member_count(),
+				_local_player.air_jumps])
 	var seen := _departed_seen.duplicate()
 	for player: Player in _players.get_children():
 		if not player.is_local:

@@ -292,7 +292,13 @@ func _process(delta: float) -> void:
 
 
 func _quit_after(seconds: float) -> void:
-	await get_tree().create_timer(seconds).timeout
+	# The party size for the summary is taken a second early: bots quitting at the
+	# same instant dissolve each other's party before the later one prints.
+	var early := minf(1.0, seconds * 0.5)
+	await get_tree().create_timer(seconds - early).timeout
+	if _world:
+		_world.sample_summary_party()
+	await get_tree().create_timer(early).timeout
 	_save_before_quitting()
 	if _world:
 		_world.print_summary()
