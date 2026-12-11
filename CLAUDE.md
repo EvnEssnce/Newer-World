@@ -350,7 +350,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   event (`PlayerState.server_events` changed: blocked hit, stagger, death, respawn,
   parry counter, ability stopped on hit, loadout or Wing slot change, a status
   applied/used up/cleansed by the server, forced movement, Ember gained, Rebirth
-  started/finished, equip time started) isn't counted. `--verbose` logs
+  started/finished, equip time started, gear stamina changed) isn't counted. `--verbose` logs
   each unexpected one, and server-side input drops. After any correction the model
   and camera glide from where they were drawn (`CorrectionSmoothing`,
   `Player._draw_offset`; `[client] correction_smoothing` s, jumps over
@@ -588,9 +588,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   rebirth_cooldown, rebirth_charges, Z slot, C slot, equip_left, free_move_mask,
   charge_mask, spare_charges, decoy_active, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
   bonus_ember_cut_pm (the level bonus, owner-only), air_jumps (owner-only), air_jumps_used,
-  jump_held (owner-only; Second Wind's double jump, session 78), Wing cooldowns by pool
+  jump_held (owner-only; Second Wind's double jump, session 78), gear_stamina_milli,
+  gear_regen_pm (gear's max stamina in thousandths of a point and stamina regen in
+  thousandths, owner-only; `set_gear_stamina`), Wing cooldowns by pool
   index without trailing zeros]`
-  (`PACKED_WING_HEADER` = 18; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
+  (`PACKED_WING_HEADER` = 20; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =
   ammo, a `PackedInt32Array` `[spent slot0, spent slot1, timer slot0, timer slot1,
   attack_ammo]` (Throwing Knives magazine; `attack_ammo` = knives a partial heavy took;
@@ -1510,8 +1512,13 @@ don't bind them to anything else.
   `_covered_hit` (not damage over time); `Player.block_stamina_multiplier` ×
   (1 − block_stamina_reduction); `_heal_player` × (1 + healing_pct); `_give_ember` ×
   (1 + ember_gain_pct); `Player.max_health()` = base + max_health (health is capped
-  when it drops). `max_stamina` / `stamina_regen_pct` affixes are off (`slots=[]`)
-  until stamina gear is synced sim state. Average gear score (inventory title):
+  when it drops). **Stamina stats are sim state**: `LootSystem._apply_gear` →
+  `PlayerState.set_gear_stamina(Stats.stamina_milli(), Stats.stamina_regen_pm())`
+  (max_stamina (Ferocity) and stamina_regen_pct (Rage) affixes, in thousandths; a
+  server event; stamina drops to a lower cap). Every stamina read goes through
+  `PlayerState.max_stamina(params)` / `stamina_regen_per_tick(params)` /
+  `stamina_fraction(params)` (regen, revive, class change, Rampage's threshold, the
+  HUD bar, a join starts full), never `params.max_stamina` directly. Average gear score (inventory title):
   weighted by `[average] weights`, every empty slot = GS 100 (the base), so gear only raises it.
 - `SUMMARY gear equips= unequips=` (LootSystem) and `SUMMARY gear_combat gear_crits=
   armored_hits= armor_stopped=` (World); the smoke test checks an equip (its Husks

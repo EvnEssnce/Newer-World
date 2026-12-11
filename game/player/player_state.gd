@@ -177,6 +177,12 @@ var spare_charges := 0
 var bonus_move_pm := 0
 var bonus_dodge_cut_pm := 0
 var bonus_ember_cut_pm := 0
+## Gear stamina stats (Equipment.Stats' max_stamina and stamina_regen_pct, set
+## by the server: set_gear_stamina): extra max stamina in thousandths of a
+## point, faster stamina regen in thousandths. Read through max_stamina() and
+## stamina_regen_per_tick(), never params directly.
+var gear_stamina_milli := 0
+var gear_regen_pm := 0
 ## Jumps allowed in the air before landing (the Ranger's Second Wind: 1; set by
 ## the server: set_air_jumps).
 var air_jumps := 0
@@ -333,10 +339,10 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 		if stamina_regen_wait > 0:
 			stamina_regen_wait -= 1
 		else:
-			var regen := params.stamina_regen_per_tick
+			var regen := stamina_regen_per_tick(params)
 			if blocking:
 				regen *= params.block_regen_multiplier
-			stamina = minf(params.max_stamina, stamina + regen)
+			stamina = minf(max_stamina(params), stamina + regen)
 		if attack_tick < 0 and not blocking and can_act() and move.length_squared() > 0.01:
 			yaw = rotate_toward(yaw, yaw_for_direction(move), params.turn_speed * delta)
 
@@ -417,7 +423,7 @@ func kill() -> void:
 ## resting level, out of combat. finish_rebirth keeps the Ember instead.
 func revive(params: PlayerParams) -> void:
 	dead = false
-	stamina = params.max_stamina
+	stamina = max_stamina(params)
 	stamina_regen_wait = 0
 	statuses.clear()
 	ember = params.ember_resting
@@ -629,7 +635,7 @@ func class_change_error() -> String:
 ## Wings, roll, Rebirth) and spare charge cleared, the first weapon out, nothing
 ## queued. A server event. The new build's apply_to_state comes after.
 func reset_for_class_change(params: PlayerParams) -> void:
-	stamina = params.max_stamina
+	stamina = max_stamina(params)
 	stamina_regen_wait = 0
 	statuses.clear()
 	ember = params.ember_resting
@@ -1042,6 +1048,34 @@ func set_level_bonus(move_pm: int, dodge_cut_pm: int, ember_cut_pm: int) -> void
 	server_events += 1
 
 
+## Max stamina: [stamina] max plus gear (the one place that reads it).
+func max_stamina(params: PlayerParams) -> float:
+	return params.max_stamina + gear_stamina_milli / 1000.0
+
+
+## Stamina regained per tick (before blocking's multiplier): [stamina]
+## regen_per_second plus gear's regen percent.
+func stamina_regen_per_tick(params: PlayerParams) -> float:
+	return params.stamina_regen_per_tick * (1.0 + gear_regen_pm / 1000.0)
+
+
+## Stamina as a fraction of max_stamina (0..1).
+func stamina_fraction(params: PlayerParams) -> float:
+	return stamina / maxf(max_stamina(params), 0.001)
+
+
+## Server: gear's stamina stats (Equipment.Stats max_stamina, in thousandths of
+## a point, and stamina_regen_pct, in thousandths). Stamina above the new max
+## drops to it. A server event when it changes.
+func set_gear_stamina(stamina_milli: int, regen_pm: int, params: PlayerParams) -> void:
+	if stamina_milli == gear_stamina_milli and regen_pm == gear_regen_pm:
+		return
+	gear_stamina_milli = stamina_milli
+	gear_regen_pm = regen_pm
+	stamina = minf(stamina, max_stamina(params))
+	server_events += 1
+
+
 ## Walking speed multiplier from the level bonus (1 = none).
 func bonus_move_multiplier() -> float:
 	return 1.0 + bonus_move_pm / 1000.0
@@ -1448,8 +1482,7 @@ func release_count(params: PlayerParams) -> int:
 func _step_attack_speed(params: PlayerParams) -> void:
 	if attack_type != ATTACK_LIGHT and attack_type != ATTACK_HEAVY:
 		return
-	var max_stamina := maxf(params.max_stamina, 0.001)
-	var speed := statuses.attack_speed(params.statuses, stamina / max_stamina)
+	var speed := statuses.attack_speed(params.statuses, stamina_fraction(params))
 	if speed <= 1.0:
 		return
 	attack_speed_carry += speed - 1.0
@@ -1559,16 +1592,17 @@ static func from_array(data: Array) -> PlayerState:
 ## [combat_ticks, rebirth_left, rebirth_cooldown, rebirth_charges, Z slot,
 ## C slot, equip_left, free_move_mask, charge_mask, spare_charges,
 ## decoy_active (0/1), beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
-## bonus_ember_cut_pm, air_jumps, air_jumps_used, jump_held (0/1), then Wing
-## cooldowns by pool index, without trailing zeros].
-const PACKED_WING_HEADER := 18
+## bonus_ember_cut_pm, air_jumps, air_jumps_used, jump_held (0/1),
+## gear_stamina_milli, gear_regen_pm, then Wing cooldowns by pool index,
+## without trailing zeros].
+const PACKED_WING_HEADER := 20
 
 
 func _pack_ember_wings() -> PackedInt32Array:
 	var packed := PackedInt32Array([combat_ticks, rebirth_left, rebirth_cooldown, rebirth_charges,
 			wing_slots[0], wing_slots[1], equip_left, free_move_mask, charge_mask, spare_charges,
 			1 if decoy_active else 0, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm, bonus_ember_cut_pm,
-			air_jumps, air_jumps_used, 1 if jump_held else 0])
+			air_jumps, air_jumps_used, 1 if jump_held else 0, gear_stamina_milli, gear_regen_pm])
 	var last := wing_cooldowns.size() - 1
 	while last >= 0 and wing_cooldowns[last] == 0:
 		last -= 1
@@ -1595,6 +1629,8 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 	air_jumps = packed[15]
 	air_jumps_used = packed[16]
 	jump_held = packed[17] != 0
+	gear_stamina_milli = packed[18]
+	gear_regen_pm = packed[19]
 	wing_cooldowns.fill(0)
 	for i in mini(packed.size() - PACKED_WING_HEADER, wing_cooldowns.size()):
 		wing_cooldowns[i] = packed[PACKED_WING_HEADER + i]
@@ -1604,7 +1640,7 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 ## but what only the owner needs (to predict and for its HUD: stamina, buffers,
 ## held presses, ability slots and cooldowns, Ember, Rebirth cooldown and
 ## charges, attack speed carry, the push's velocity, gear equip time, build
-## flags (free movement, Wing charges, air jumps), the held jump button, the decoy flag, the magazine and a
+## flags (free movement, Wing charges, air jumps), gear stamina stats, the held jump button, the decoy flag, the magazine and a
 ## short throw's count) is left at its default,
 ## which costs a byte or two in NetCodec, and keeps them private. Everything
 ## drawing reads stays: attack and ability timeline, dodge, block, swap,
@@ -1642,6 +1678,8 @@ func view_array() -> Array:
 	view.bonus_move_pm = 0
 	view.bonus_dodge_cut_pm = 0
 	view.bonus_ember_cut_pm = 0
+	view.gear_stamina_milli = 0
+	view.gear_regen_pm = 0
 	view.air_jumps = 0
 	view.jump_held = false
 	view._fill_ammo()
@@ -1684,6 +1722,7 @@ func matches(other: PlayerState) -> bool:
 			and charge_mask == other.charge_mask and spare_charges == other.spare_charges
 			and bonus_move_pm == other.bonus_move_pm and bonus_dodge_cut_pm == other.bonus_dodge_cut_pm
 			and bonus_ember_cut_pm == other.bonus_ember_cut_pm
+			and gear_stamina_milli == other.gear_stamina_milli and gear_regen_pm == other.gear_regen_pm
 			and air_jumps == other.air_jumps and air_jumps_used == other.air_jumps_used
 			and jump_held == other.jump_held
 			and swap_buffer == other.swap_buffer

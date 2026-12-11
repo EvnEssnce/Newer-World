@@ -336,7 +336,7 @@ var _axe_thrown := false
 
 
 func _ready() -> void:
-	state.stamina = params.max_stamina
+	state.stamina = state.max_stamina(params)
 	state.ember = params.ember_resting
 	health = max_health()
 	if multiplayer.is_server():

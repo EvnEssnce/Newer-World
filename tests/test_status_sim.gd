@@ -322,6 +322,16 @@ func test_rampage_needs_stamina_above_its_threshold() -> void:
 	assert_eq(_time_attack(ATTACK)[0], 9, "below half stamina: normal speed")
 
 
+func test_rampage_threshold_counts_gear_max_stamina() -> void:
+	state.statuses.apply(params.statuses, rampage)
+	state.set_gear_stamina(20000, 0, params)  # +20 max stamina: 120
+	state.stamina = 55.0
+	state.stamina_regen_wait = 100
+	assert_eq(_time_attack(ATTACK)[0], 9, "55 of 120 is below half: normal speed")
+	state.stamina = 61.0
+	assert_eq(_time_attack(ATTACK)[0], 6, "61 of 120 is above half: faster")
+
+
 func test_rampage_does_not_speed_up_abilities() -> void:
 	state.statuses.apply(params.statuses, rampage)
 	assert_eq(_time_attack(E)[0], 9, "the opener ability (3 + 2 + 4) keeps its length")
