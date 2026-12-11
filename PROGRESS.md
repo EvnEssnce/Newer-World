@@ -104,7 +104,7 @@ Charge.
    had them, but sliding: now at the dash's speed), the guard diagonals' blend.
 6. **Built (session 78), needs its hand check (§4):** **Second Wind double jump** (Ranger Wings).
 7. **Built (session 79), needs its hand check (§4):** **Vault as a real launch** (needs 1's palisade colliders).
-(Session 80, scheduled: jump on a fresh press, stamina gear stats, the Seer cast-range fix and the `-Party` quit timing; hand checks in §4.)
+(Session 80, scheduled: jump on a fresh press, stamina gear stats, the Seer cast-range fix and the `-Party` quit timing; then the spin, stab and vault clips wired; shield bash and kneel rejected, still to find; hand checks in §4.)
 Then the Mixamo downloads (`design/animations.md`: shield bash, spin, vault, kneel, gathering clips; the
 developer approves each), gathering animations, and back to item 5.2 / 6 below. The
 "Later" part of that list waits.
@@ -336,6 +336,22 @@ below.
   the smoke flake). On Ashvale: Seers (stone circle, ruins) throw from range, stay at a
   distance, and still don't cast through a wall, house or crate corner; Husks and
   Thornlings may swing a little sooner. If Seers now feel too punishing, say so.
+
+**Session 80 (cont.): three Mixamo clips wired (same branch; pose sheets checked by eye, not in play):**
+- **Spin** (`spin_attack`): Whirlwind Edge, Vortex, Talon Spin and Spinning Staves play the
+  axe 360° spin on the whole body, also while moving (the old code-made model spin is
+  gone). Look for: the body turning once (not twice), the hits landing during the sweep,
+  the quick settle afterwards (the recoveries are 0.3–0.45 s, so it plays sped up).
+- **Stab** (`stab_one_hand`): the Riposte counter (Broadsword) and Perforate (Spear): one
+  stab per thrust, the spear sliding out level each time. Look for: five distinct thrusts
+  on the hits, the spear not flipping upright between them.
+- **Vault** (`vault`): crouch in the windup, the dive in the air (seeked by vertical
+  speed, so a ledge landing cuts it short), the combat landing on touch-down; the spear
+  plant kept (it pokes into the ground for a moment at take-off). Look for: it reading as
+  a vault, Corrections 0 (the bots never vault).
+- **Rejected 2026-12-11:** `shield_bash` (a kick behind the shield) and `kneel` (starts and
+  ends kneeling) deleted; search terms for alternatives in `design/animations.md`. Chop,
+  mine and pick are approved, for the gathering animations session.
 
 **Session 79 (feedback item 5, attacks on the move; not yet hand checked):**
 - **Heavy on the move:** plays on the whole body now (`[attack_moving] whole_body`): no
@@ -818,6 +834,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 79 (merge) | 2026-12-10 | Items 5 (`8587a8c`) and 7 (`2814686`) merged on `claude/vault-launch` (main checkout's `claude/hopeful-goldberg-ipyzo6` not touched: fast-forward it to this merge). Conflicts: `player_animation.gd` (both added a constant: `NO_MOVE` and `WAYS`, both kept) and these two log rows; the rest merged on its own. Vault's `"none"` move skips the swing before item 5's whole-body/on-the-move rules, so they don't meet. 1096 tests pass; smoke default passed (1 correction on one client: the known occasional one), a second run failed only on "no Cinder Seer threw" (the session 78 flake, getting common: both Seers die first), 0 corrections; `-Party` passed, 0 corrections |
 
 | 80 | 2026-12-11 | Scheduled run on `claude/scheduled-2026-12-11-1305` (from main `0f04a1c`; no unmerged branch had newer work), three agents in worktrees, merged. All of the session 77 feedback was already built and the next items need the developer (Mixamo clips approval, gathering animations, the settings screen), so this run took known issues and the Later list. **Jump needs a fresh press** (Known issue "holding Space keeps jumping"; `data/movement.cfg [jump] repeat_while_held=false`, uses the synced `jump_held`; no new state). **Stamina gear stats:** owner-only `gear_stamina_milli`/`gear_regen_pm` in the packed header (`PACKED_WING_HEADER` 20), set by the server from `Equipment.Stats` (`set_gear_stamina`, a server event), every stamina read through `max_stamina`/`stamina_regen_per_tick`/`stamina_fraction`; Ferocity and Rage back on (`affixes.cfg` slots chosen). **Seer flake fixed at its cause:** Godot's nav paths add points at polygon edges on straight lines (more since session 78's node colliders), so `EnemyPath.is_direct` stayed false and Seers walked into melee before casting; now direct when every point is within `[paths] straight_tolerance` of the line (Seer throws per run 2–5 → 6–14). **Smoke `-Party`:** the client takes its party size 1 s before `--quit-after` ends (`World.sample_summary_party`), ending the Linux `party_members=0` quit-timing failure. 1120 tests (24 new); smoke default ×2 and `-Party` ×2 pass on the final merge (0 corrections; one default run had 1), earlier `-Party` runs failed only on the quit timing; agents' `-Class ranger` runs passed (one failed on loot luck). Needs the hand checks in §4 |
+| 80 (cont.) | 2026-12-11 | Developer live after the scheduled run. Rendered the 8 session-78 clips as pose strips (a throwaway scene in build/preview); developer approved spin, stab, vault, chop, mine, pick and rejected shield bash and kneel (keep looking: deleted, `design/animations.md` has search terms). An agent wired the three ability clips (drawing only): `[move_spin]` (Whirlwind Edge, Vortex, Talon Spin, Spinning Staves; `whole_body`; `Player._spin_offset` removed), `[move_stab]` with `per_window` (Riposte counter, Perforate: one stab per hit window, `PlayerAnimation.window_time`; `LEVEL_THRUSTS` keeps the spear level), `[move_vault]` (windup crouch, flight seeked by vertical speed with `air_top`, `PlayerAnimation.flight_time`; landing in the recovery; spear plant kept). 1129 tests (9 new); smoke default and `-Party` pass first time, 0 corrections. Needs the hand check in §4 |
 
 ---
 
