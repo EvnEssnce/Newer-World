@@ -45,7 +45,8 @@ core/
   net_codec.gd       NetCodec: compact, lossless binary encoding for snapshots. Unit tested.
   position_history.gd  PositionHistory: a body's recent positions per tick (lag compensation). Pure.
   interest.gd        Interest: which players/enemies each client's snapshots carry (radius with
-                     hysteresis, always-visible ids). Pure, unit tested.
+                     hysteresis, always-visible ids), and which clients get a reliable gameplay
+                     event (`event_recipients`). Pure, unit tested.
   correction_smoothing.gd  CorrectionSmoothing: the local player's drawn offset after a correction. Pure.
   camera_clamp.gd    CameraClamp: how far the camera may sit along its arm so it stays above the
                      terrain's exact heights and any water (camera.cfg [clearance]);
@@ -345,8 +346,21 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   wherever they are (party frames read their health from the snapshot). A client drops
   a missing id (left the game or out of view; `out_of_view=` on its summary) and
   spawns it fresh when it comes back (enemies: a dummy's DPS readout restarts).
-  Reliable events (hits, projectiles, zones) still go to everyone; a client skips a
-  hit on what it doesn't have. `SUMMARY net ... hidden_players= hidden_enemies=`; the
+  **Reliable gameplay events are culled too** (`World.event_recipients` →
+  `Interest.event_recipients`): a client gets a hit, shock ring, projectile or zone
+  event if it is one of the event's ids (attacker/target/owner: always its own) or
+  had one of them in view at its last snapshot (its party always), or the event's
+  place is within `enter_radius` + `[interest] event_margin` (15 m) + the thing's
+  reach (a ring's max radius, a zone's radius/half-diagonal, a projectile's flight
+  `speed × lifetime`, at most `flight_reach_max`). Hits are placed at the target.
+  A projectile's or zone's recipients are fixed at its spawn/placement
+  (`Projectile.recipients`, `Zone.recipients`) and get every later event of it
+  (`World.connected_of`), so no client has half of one; one walking into view
+  later doesn't see it (like a late joiner). Owner-only RPCs (loot, XP, builds,
+  crafting), names, party views and gather node states (map state, no resync)
+  still go where they did. A client still skips a hit on what it doesn't have.
+  `SUMMARY net ... hidden_players= hidden_enemies= events_sent= events_culled=`
+  (per recipient; the smoke test checks events_sent ≥ 1); the
   smoke test runs a 20/25 m radius so the far camps are left out (checked).
   The recipient's own entry is
   `Player.get_snapshot()`: `[peer_id, position, velocity, last_processed_seq,
@@ -639,7 +653,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (launch) of `to_array()`. The server starts it (`start_force`, a server
   event); `PlayerMovement` applies it on both sides, so the client replays it exactly.
 - **Projectiles are never in snapshots** (packet size). `World/Projectiles`
-  (`ProjectileSystem`, both sides) sends reliable events to every player: on a throw
+  (`ProjectileSystem`, both sides) sends reliable events to the clients picked at the
+  throw (`_send_spawn`, see interest above; the thrower always): on a throw
   `_receive_spawn(id, kind, owner, origin, velocity, server_tick)`, then
   `_receive_event(id, type, age, position)`: `type` 0 = TURN (a returning one turned
   back: its timer, a wall or its pierce), else `Projectile.END_*` (1 hit, 2 wall, 3
@@ -802,8 +817,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
 - **Server state only**, never in snapshots or the predicted sim. `World/Zones`
   (`ZoneSystem`, both sides) sends reliable `_receive_zone(id, kind, position, yaw,
   ticks_left)`, `_receive_zone_moved`, `_receive_zone_triggered`, `_receive_zone_end`
-  to every connected player; clients draw a `ZoneVisual` and count down their own
-  copy. Late joiners don't see zones placed before they joined (all last ≤ 30 s).
+  to the clients picked at placement (`Zone.recipients`: the owner, whoever sees it
+  or is near; see interest under "Networking model"); clients draw a `ZoneVisual` and count down their own
+  copy. Late joiners, and clients that come into view later, don't see zones placed
+  before (all last ≤ 30 s).
 - **Placing**: an attack/ability's `zone` (kind), `zone_time` (s from its start),
   `zone_distance` (the max range, m, horizontal) → `Player.zone_placed` (server) →
   `ZoneSystem.server_place_for_attack`: it lands at `World.aim_point` (the crosshair)

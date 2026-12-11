@@ -17,7 +17,9 @@ extends Node3D
 ## it, then re-arms or ends. Decoys stand in for their owner as enemies' target
 ## (World._enemy_targets). Walls get a collision box on WALL_LAYER, which only
 ## enemies collide with, and stop hostile projectiles (wall_hit).
-## Events to clients: _receive_zone(id, kind, position, yaw, ticks_left,
+## Events go to the clients World.event_recipients picks at placement (the
+## owner, whoever sees it or is near), the same ones for all of a zone's events
+## (Zone.recipients): _receive_zone(id, kind, position, yaw, ticks_left,
 ## size: a wall's (width, depth) for this placement),
 ## _receive_zone_moved(id, position), _receive_zone_triggered(id),
 ## _receive_zone_end(id).
@@ -114,7 +116,11 @@ func server_spawn(kind: String, owner_id: int, at: Vector3, yaw: float,
 		if p.blocks_enemies:
 			_add_wall_body(zone)
 		_walls_placed += 1
-	for peer_id in world._connected_player_ids():
+	# Its owner, whoever sees the owner and whoever is near enough
+	# (World.event_recipients), fixed now for every later event.
+	zone.recipients = world.event_recipients([owner_id], zone.position,
+			maxf(p.radius, 0.5 * Vector2(zone.width, zone.depth).length()))
+	for peer_id in zone.recipients:
 		_receive_zone.rpc_id(peer_id, zone.id, kind, zone.position, yaw, zone.ticks_left,
 				Vector2(zone.width, zone.depth))
 	if world.is_verbose():
@@ -208,7 +214,7 @@ func server_step() -> void:
 				_affected += 1
 				_trap_triggers += 1
 				zone.trigger()
-				for peer_id in world._connected_player_ids():
+				for peer_id in world.connected_of(zone.recipients):
 					_receive_zone_triggered.rpc_id(peer_id, zone.id)
 		if zone.ended:
 			_end(zone)
@@ -236,7 +242,7 @@ func decoy_for(peer_id: int) -> Zone:
 ## Server: moves a zone (Shadow Swap moves a decoy) and tells every client.
 func server_move(zone: Zone, to: Vector3) -> void:
 	zone.position = to
-	for peer_id in world._connected_player_ids():
+	for peer_id in world.connected_of(zone.recipients):
 		_receive_zone_moved.rpc_id(peer_id, zone.id, to)
 
 
@@ -276,7 +282,7 @@ func _end(zone: Zone) -> void:
 			world.enemy_navigation.remove_wall(zone.id)
 	if zone.params.decoy:
 		world.on_decoy_ended(zone)
-	for peer_id in world._connected_player_ids():
+	for peer_id in world.connected_of(zone.recipients):
 		_receive_zone_end.rpc_id(peer_id, zone.id)
 
 
@@ -316,7 +322,7 @@ func _grow(zone: Zone) -> void:
 		return
 	zone.scale = minf(growth.y, zone.scale + growth.x)
 	_grown += 1
-	for peer_id in world._connected_player_ids():
+	for peer_id in world.connected_of(zone.recipients):
 		_receive_zone_scaled.rpc_id(peer_id, zone.id, zone.scale)
 
 

@@ -25,6 +25,10 @@ var scale := 1.0
 ## Gust Roll; see strip_between).
 var width := 0.0
 var depth := 0.0
+## Server: the clients told about it at placement (and its owner); every later
+## event goes to exactly these (ZoneSystem, World.event_recipients). A client
+## that comes into view later doesn't see it (like a late joiner).
+var recipients: Array[int] = []
 
 ## Meters an aim point on a surface is pulled back toward the aimer before the
 ## ground snap (a point on a wall's face snaps down on the near side).

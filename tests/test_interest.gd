@@ -45,3 +45,54 @@ func test_each_viewer_has_its_own_view() -> void:
 func test_zero_radius_means_off() -> void:
 	interest = Interest.new(0.0, 0.0)
 	assert_eq(interest.update(1, Vector3.ZERO, {2: Vector3(9999, 0, 0)}), [2] as Array[int])
+
+
+# --- Events (event_recipients) ---
+
+func test_event_reaches_viewers_that_see_an_id() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	events.update(1, Vector3.ZERO, {-3: Vector3(10, 0, 0)})
+	events.update(2, Vector3(100, 0, 0), {-3: Vector3(10, 0, 0)})
+	var viewers := {1: Vector3.ZERO, 2: Vector3(100, 0, 0)}
+	assert_eq(events.event_recipients(viewers, [7, -3], Vector3(10, 0, 0)), [1] as Array[int],
+			"viewer 1 sees enemy -3; viewer 2 is far and sees neither")
+
+
+func test_event_always_reaches_the_ids_themselves() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	var viewers := {1: Vector3.ZERO, 2: Vector3(500, 0, 0)}
+	assert_eq(events.event_recipients(viewers, [2], Vector3.ZERO, 0.0, false), [2] as Array[int],
+			"its own event, however far and before any snapshot")
+
+
+func test_event_by_place_uses_enter_radius_plus_margin_plus_extra() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	assert_eq(events.event_radius(), 25.0)
+	var viewers := {1: Vector3(24, 30, 0), 2: Vector3(26, 0, 0), 3: Vector3(33, 0, 0)}
+	assert_eq(events.event_recipients(viewers, [9], Vector3.ZERO), [1] as Array[int],
+			"horizontal distance; 26 m is past 20 + 5")
+	assert_eq(events.event_recipients(viewers, [9], Vector3.ZERO, 8.0), [1, 2, 3] as Array[int],
+			"a projectile's flight widens it")
+	assert_eq(events.event_recipients(viewers, [9], Vector3.ZERO, 0.0, false), [] as Array[int],
+			"no place: ids only")
+
+
+func test_party_member_far_away_gets_events_about_its_ally() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	events.update(1, Vector3.ZERO, {1: Vector3.ZERO, 2: Vector3(300, 0, 0)}, [1, 2])
+	var viewers := {1: Vector3.ZERO, 2: Vector3(300, 0, 0)}
+	assert_eq(events.event_recipients(viewers, [2, -5], Vector3(300, 0, 0)), [1, 2] as Array[int])
+
+
+func test_events_off_go_to_everyone() -> void:
+	var events := Interest.new(0.0, 0.0, 5.0)
+	var viewers := {1: Vector3.ZERO, 2: Vector3(900, 0, 0)}
+	assert_eq(events.event_recipients(viewers, [], Vector3.ZERO), [1, 2] as Array[int])
+
+
+func test_projectile_flight_reach_is_capped() -> void:
+	var p := ProjectileParams.new()
+	p.speed = 30.0
+	p.lifetime_ticks = 60
+	assert_eq(ProjectileSystem.flight_reach(p, 60.0, 0.0), 30.0)
+	assert_eq(ProjectileSystem.flight_reach(p, 60.0, 20.0), 20.0)

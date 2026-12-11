@@ -21,7 +21,9 @@ extends Node3D
 ## Each target is hit once per projectile (once per leg for a boomerang). A
 ## knife whose attack `embeds` stays in what it damaged (EmbeddedKnives, shown as
 ## a status) until Recall rips it out (server_recall); a miss just ends.
-## Events to clients: _receive_spawn(id, kind, owner, origin, velocity, tick) and
+## Events go to the clients picked at the throw (_send_spawn: the thrower, whoever
+## sees it or is near its flight), the same ones for all its events:
+## _receive_spawn(id, kind, owner, origin, velocity, tick) and
 ## _receive_event(id, type, age, position): TURN (a returning one turned back,
 ## from its timer, a wall or its pierce) or END_* (where it stopped).
 ##
@@ -124,7 +126,7 @@ func server_fire(player: Player) -> void:
 
 ## Server: throws `attack`'s projectiles from `player`'s server position toward
 ## its aim point (server_fire, or a server-side throw outside the predicted timeline:
-## the Earthshaker capstone's aftershock). Every client gets the spawn; the
+## the Earthshaker capstone's aftershock). The clients near it get the spawn; the
 ## thrower's own client has no cosmetic copy waiting for a server-side throw,
 ## so it draws it on the render clock like anyone else's. `count`: how many
 ## (-1 = its projectile_count; fewer for a short magazine, PlayerState.release_count).
@@ -153,9 +155,7 @@ func server_fire_attack(player: Player, attack: AttackParams, count := -1) -> vo
 		proj.execute = player.execute_bonus()
 		_active.append(proj)
 		_fired += 1
-		for peer_id in world._connected_player_ids():
-			_receive_spawn.rpc_id(peer_id, proj.id, p.id, proj.owner_id, from, proj.velocity,
-					world.server_tick())
+		_send_spawn(proj, from)
 		if world.is_verbose():
 			print("[server] peer %d throws %s #%d" % [player.peer_id, p.id, proj.id])
 
@@ -175,9 +175,7 @@ func server_fire_from(player: Player, attack: AttackParams, origin: Vector3, yaw
 	proj.damage_scale = damage_scale
 	_active.append(proj)
 	_fired += 1
-	for peer_id in world._connected_player_ids():
-		_receive_spawn.rpc_id(peer_id, proj.id, p.id, proj.owner_id, origin, proj.velocity,
-				world.server_tick())
+	_send_spawn(proj, origin)
 
 
 ## Server: an enemy's `attack` reached its release: its projectile(s) fly from
@@ -202,9 +200,7 @@ func server_fire_enemy(enemy: Enemy, attack: AttackParams, aim_at: Vector3) -> v
 		proj.damage_scale = scale
 		_active.append(proj)
 		_enemy_fired += 1
-		for peer_id in world._connected_player_ids():
-			_receive_spawn.rpc_id(peer_id, proj.id, p.id, proj.owner_id, from, proj.velocity,
-					world.server_tick())
+		_send_spawn(proj, from)
 		if world.is_verbose():
 			print("[server] enemy %d throws %s #%d" % [enemy.enemy_id, p.id, proj.id])
 
@@ -549,7 +545,7 @@ func _statuses_of(target: Node3D) -> StatusEffects:
 ## (clients glide onto it).
 func _send_redirect(proj: Projectile, bounce: bool) -> void:
 	_redirects += 1
-	for peer_id in world._connected_player_ids():
+	for peer_id in world.connected_of(proj.recipients):
 		_receive_redirect.rpc_id(peer_id, proj.id, proj.age, proj.position, proj.velocity, bounce)
 
 
@@ -567,8 +563,28 @@ func _on_hit_for(proj: Projectile) -> Array[Vector2i]:
 func _send_event(proj: Projectile, type: int) -> void:
 	if world.is_verbose() and type != EVENT_TURN:
 		print("[server] projectile #%d ended (%d) at %s" % [proj.id, type, proj.position])
-	for peer_id in world._connected_player_ids():
+	for peer_id in world.connected_of(proj.recipients):
 		_receive_event.rpc_id(peer_id, proj.id, type, proj.age, proj.position)
+
+
+## Server: tells the clients that should see it about a new projectile thrown
+## from `from`: those that see its thrower (the thrower itself always: it
+## confirms its cosmetic copy) or are within the interest event radius of
+## `from` plus how far it can fly (flight_reach). Fixed now: its later events
+## go to the same clients (Projectile.recipients).
+func _send_spawn(proj: Projectile, from: Vector3) -> void:
+	proj.recipients = world.event_recipients([proj.owner_id], from, flight_reach(proj.params,
+			Engine.physics_ticks_per_second, Tuning.get_value("network", "interest", "flight_reach_max")))
+	for peer_id in proj.recipients:
+		_receive_spawn.rpc_id(peer_id, proj.id, proj.params.id, proj.owner_id, from, proj.velocity,
+				world.server_tick())
+
+
+## How far (m) a projectile of kind `p` can get from where it was thrown: its
+## speed x lifetime, at most `cap` (0 or less = no cap).
+static func flight_reach(p: ProjectileParams, tps: float, cap: float) -> float:
+	var reach := p.speed * p.lifetime_ticks / tps
+	return minf(reach, cap) if cap > 0.0 else reach
 
 
 ## "enemy_projectiles=N enemy_projectile_hits=N" for World's SUMMARY enemy_kinds.

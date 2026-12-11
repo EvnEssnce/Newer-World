@@ -10,16 +10,54 @@ extends RefCounted
 ## `always` (the viewer itself, its party members) are always in view.
 ##
 ## Ids are peer ids for players and enemy ids (< 0) for enemies: one id space.
+##
+## Reliable gameplay events (hits, projectiles, zones, shock rings) use the same
+## views (event_recipients): a client gets an event about something it has in
+## view (or about itself), or one that happens within event_radius() of it.
 
 var enter_radius := 0.0
 var exit_radius := 0.0
+## Meters past enter_radius within which a client still gets events by place
+## (network.cfg [interest] event_margin).
+var event_margin := 0.0
 ## Viewer peer id -> {entity id: true} in view after the last update.
 var _in_view: Dictionary[int, Dictionary] = {}
 
 
-func _init(enter: float = 0.0, exit: float = 0.0) -> void:
+func _init(enter: float = 0.0, exit: float = 0.0, margin: float = 0.0) -> void:
 	enter_radius = enter
 	exit_radius = maxf(enter, exit)
+	event_margin = maxf(0.0, margin)
+
+
+## How far (horizontal) from a client an event's place may be and still reach it.
+func event_radius() -> float:
+	return enter_radius + event_margin
+
+
+## The viewers (peer id -> its position, in the order given) that get an event
+## about `ids` (attacker, target, owner...) happening at `at`: a viewer named in
+## `ids`, one that had any of them in view at its last update (itself and its
+## party always are), or one within event_radius() + `extra` m of `at`
+## (horizontal; `extra`: how far the thing reaches from there, e.g. a
+## projectile's flight). `use_place` false = by ids only. Off (enter_radius
+## 0 or less): everyone.
+func event_recipients(viewers: Dictionary, ids: Array, at: Vector3, extra := 0.0,
+		use_place := true) -> Array[int]:
+	var result: Array[int] = []
+	for viewer: int in viewers:
+		if enter_radius <= 0.0 or _cares(viewer, ids) or (use_place
+				and _near(viewers[viewer], at, event_radius() + maxf(0.0, extra))):
+			result.append(viewer)
+	return result
+
+
+func _cares(viewer: int, ids: Array) -> bool:
+	var seen: Dictionary = _in_view.get(viewer, {})
+	for id: int in ids:
+		if id == viewer or seen.has(id):
+			return true
+	return false
 
 
 ## The ids of `entities` (id -> position) that `viewer` (a peer id, standing at

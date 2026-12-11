@@ -113,6 +113,10 @@ var _interest := Interest.new()
 ## Server: entries left out of snapshots by interest management (players, enemies).
 var _hidden_players := 0
 var _hidden_enemies := 0
+## Server: reliable gameplay events (hits, projectiles, zones, shock rings) sent
+## to a client, and left out because it couldn't see them (event_recipients).
+var _events_sent := 0
+var _events_culled := 0
 ## Largest single entries seen: own player (full state), another player, enemy.
 var _entry_bytes_max := [0, 0, 0]
 var _max_input_buffer := 8
@@ -388,7 +392,8 @@ func _ready() -> void:
 		var snapshot_rate: int = Tuning.get_value("network", "server", "snapshot_rate")
 		_snapshot_interval = maxi(1, roundi(Engine.physics_ticks_per_second / float(snapshot_rate)))
 		_interest = Interest.new(Tuning.get_value("network", "interest", "enter_radius"),
-				Tuning.get_value("network", "interest", "exit_radius"))
+				Tuning.get_value("network", "interest", "exit_radius"),
+				Tuning.get_value("network", "interest", "event_margin"))
 		_max_input_buffer = Tuning.get_value("network", "server", "max_input_buffer")
 		_max_inputs_per_tick = Tuning.get_value("network", "server", "max_inputs_per_tick")
 		_lag_comp = Tuning.get_value("network", "lag_compensation", "enabled")
@@ -608,6 +613,38 @@ func _connected_player_ids() -> Array[int]:
 		if player.peer_id in connected:
 			ids.append(player.peer_id)
 	return ids
+
+
+## Server: the clients that get a reliable gameplay event about `ids`
+## (attacker, target, owner) happening at `at`: those that see one of them (or
+## are one), or are within the interest event radius + `extra` m of `at`
+## (Interest.event_recipients). Counted for "SUMMARY net events_sent= events_culled=".
+func event_recipients(ids: Array, at: Vector3, extra := 0.0, use_place := true) -> Array[int]:
+	var viewers := {}
+	for peer_id in _connected_player_ids():
+		viewers[peer_id] = (_players.get_node(str(peer_id)) as Node3D).global_position
+	var result := _interest.event_recipients(viewers, ids, at, extra, use_place)
+	note_events(result.size(), viewers.size() - result.size())
+	return result
+
+
+## Server: the still-connected peers of a recipient list fixed earlier (a
+## projectile's or zone's, so no client has half of one), counted like
+## event_recipients.
+func connected_of(recipients: Array[int]) -> Array[int]:
+	var connected := _connected_player_ids()
+	var result: Array[int] = []
+	for peer_id in recipients:
+		if peer_id in connected:
+			result.append(peer_id)
+	note_events(result.size(), connected.size() - result.size())
+	return result
+
+
+## Server: counts events sent and left out (for the summary).
+func note_events(sent: int, culled: int) -> void:
+	_events_sent += sent
+	_events_culled += maxi(0, culled)
 
 
 ## The client's World is up: spawn the character it chose at login
@@ -2019,8 +2056,8 @@ func _with_hammer_capstones(attacker: Player, attack: AttackParams) -> AttackPar
 
 ## Server: starts an Earthshaker ring (ShockRing) of `attack` (an internal
 ## ability; its ring_* keys in `file`) around `player`'s feet, scaled by its
-## damage modifiers now (like a projectile at release), and tells every client
-## (_receive_shock_ring).
+## damage modifiers now (like a projectile at release), and tells the clients
+## that see its owner or are near it (_receive_shock_ring, event_recipients).
 func _spawn_shock_ring(player: Player, attack: AbilityParams, file: String) -> void:
 	var section := "ability_%s" % attack.id
 	var ring := ShockRing.from_tuning(file, section, player.global_position)
@@ -2031,7 +2068,7 @@ func _spawn_shock_ring(player: Player, attack: AbilityParams, file: String) -> v
 	ring.execute = player.execute_bonus()
 	_shock_rings.append(ring)
 	var color: Color = Tuning.get_optional(file, section, "ring_color", Color(0.85, 0.65, 0.35, 1.0))
-	for peer_id in _connected_player_ids():
+	for peer_id in event_recipients([player.peer_id], ring.center, ring.max_radius):
 		_receive_shock_ring.rpc_id(peer_id, player.peer_id, ring.center, _tick, ring.speed,
 				ring.max_radius, ring.thickness, color)
 	if _verbose:
@@ -2422,11 +2459,16 @@ func _respawn(player: Player) -> void:
 	print("[server] peer %d respawned" % player.peer_id)
 
 
-## Ids are peer ids for players and negative ids for enemies.
+## Ids are peer ids for players and negative ids for enemies. Sent to the
+## clients that see the attacker or target (both always get theirs) or are
+## near the target (event_recipients); others would skip it anyway.
 func _send_hit(attacker_id: int, target_id: int, damage: float, result: int) -> void:
 	if _verbose:
 		print("[server] %d -> %d: %s %d" % [attacker_id, target_id, HIT_NAMES[result], damage])
-	for peer_id in _connected_player_ids():
+	var target: Node3D = _player_by_id(target_id) if target_id > 0 \
+			else _enemies.get_node_or_null(str(target_id)) as Node3D
+	var at := target.global_position if target else Vector3.ZERO
+	for peer_id in event_recipients([attacker_id, target_id], at, 0.0, target != null):
 		_receive_hit.rpc_id(peer_id, attacker_id, target_id, damage, result)
 
 
@@ -3853,10 +3895,10 @@ func print_summary() -> void:
 		saves.print_summary()
 		print("SUMMARY gear_combat gear_crits=%d armored_hits=%d armor_stopped=%d" % [
 				_gear_crits, _armored_hits, roundi(_armor_stopped)])
-		print("SUMMARY net snapshots_sent=%d bytes_avg=%d bytes_max=%d own_entry_max=%d other_entry_max=%d enemy_entry_max=%d hidden_players=%d hidden_enemies=%d" % [
+		print("SUMMARY net snapshots_sent=%d bytes_avg=%d bytes_max=%d own_entry_max=%d other_entry_max=%d enemy_entry_max=%d hidden_players=%d hidden_enemies=%d events_sent=%d events_culled=%d" % [
 				_snapshots_sent, _snapshot_bytes / maxi(1, _snapshots_sent), _snapshot_bytes_max,
 				_entry_bytes_max[0], _entry_bytes_max[1], _entry_bytes_max[2],
-				_hidden_players, _hidden_enemies])
+				_hidden_players, _hidden_enemies, _events_sent, _events_culled])
 		print("SUMMARY lag_comp enabled=%s rewound_tests=%d rewind_ticks_avg=%.1f rewind_ticks_max=%d saved_hits=%d" % [
 				_lag_comp, _lag_rewound_tests, _lag_rewind_ticks / maxf(1.0, _lag_rewound_tests),
 				_lag_rewind_ticks_max, _lag_saved_hits])
