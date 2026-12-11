@@ -119,6 +119,9 @@ var upper_span := Vector2.ZERO
 ## sideways) plays both clips, kept in step by their [foot_phases].
 var legs_blend := ""
 var legs_weight := 0.0
+## Seconds the upper body takes to ease into this pick's `upper` (-1: the
+## caller's usual blend): a Hold the Line poke's quick stab.
+var upper_ease := -1.0
 
 
 ## A part of a clip one attack plays: the windup plays start..hit.x, the hit
@@ -212,6 +215,13 @@ class Timing:
 	var gather_loops: Dictionary[String, Vector3] = {}
 	## Seconds to crossfade into or out of a gathering clip.
 	var gather_blend := 0.3
+	## A Hold the Line poke ([line_poke]): the stab clip's times (s) where it
+	## starts (x), reaches out (y), starts back (z) and is back (w).
+	var poke_clip := Vector4(0.2, 0.47, 0.9, 1.13)
+	## The poke's own seconds: out (x), held at reach (y), back (z).
+	var poke_times := Vector3(0.1, 0.06, 0.16)
+	## Seconds the upper body eases from the guard into the poke.
+	var poke_blend := 0.05
 	## Clip name -> length in seconds.
 	var lengths: Dictionary[String, float] = {}
 
@@ -301,6 +311,11 @@ static func tuned() -> Timing:
 			_tuned.gather_loops[section] = Vector3(_value(section, "start"), _value(section, "end"),
 					_value(section, "speed"))
 		_tuned.gather_blend = _value("gather", "blend")
+		_tuned.poke_clip = Vector4(_value("line_poke", "start"), _value("line_poke", "reach"),
+				_value("line_poke", "back_from"), _value("line_poke", "end"))
+		_tuned.poke_times = Vector3(_value("line_poke", "out_time"),
+				_value("line_poke", "hold_time"), _value("line_poke", "back_time"))
+		_tuned.poke_blend = _value("line_poke", "blend")
 		_tuned.stagger_speed = _value("stagger", "speed")
 		_tuned.death_speed = _value("death", "speed")
 	return _tuned
@@ -319,12 +334,16 @@ static func _value(section: String, key: String) -> Variant:
 ## `dead_time` / `stagger_time` seconds since the drawn death / stagger began;
 ## `rise` 0..1 as a Rebirth stands the body back up; `attack_on_move` the
 ## previous frame's pick's; `gather_time` seconds since the drawn gather
-## (view.gather_anim) began.
+## (view.gather_anim) began; `poke_elapsed` seconds since the drawn body's
+## last Hold the Line poke began (-1: none; poke_time).
 static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		dodge_progress: float, ground_velocity: Vector2, vertical_speed: float, air_time: float,
 		dead_time: float, stagger_time: float, rise: float, t: Timing,
-		attack_on_move := false, gather_time := 0.0) -> PlayerAnimation:
+		attack_on_move := false, gather_time := 0.0, poke_elapsed := -1.0) -> PlayerAnimation:
 	var a := PlayerAnimation.new()
+	# A poke shows only over the guard: an attack (or roll, stagger, death,
+	# gathering: the branches before the guard's) wins.
+	var poke := poke_time(poke_elapsed, t) if attack == null or attack_tick < 0.0 else -1.0
 	var ground_speed := ground_velocity.length()
 	var airborne := air_time >= 0.0 and (air_time >= t.air_delay
 			or vertical_speed > t.jump_speed * 0.5)
@@ -382,9 +401,11 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		if guarding:
 			a.upper = guard
 			a.upper_time = t.block_holds.get(guard, -1.0)
+			a._poke_over_guard(poke, t)
 	elif guarding and ground_speed < t.idle_below:
 		a.clip = guard
 		_hold(a, guard, t)
+		a._poke_over_guard(poke, t)
 	elif guarding:
 		# The legs walk the way the body moves (it faces the aim); the arms
 		# keep the guard up.
@@ -395,11 +416,40 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 					maxf(t.max_play_speed, t.dash_max_play_speed))
 		a.upper = guard
 		a.upper_time = t.block_holds.get(guard, -1.0)
+		a._poke_over_guard(poke, t)
 	elif ground_speed < t.idle_below:
 		a.clip = IDLE
 	else:
 		a._move_legs(ground_velocity, false, t)
 	return a
+
+
+## A Hold the Line poke `poke` s into the stab clip (poke_time; < 0: none) on
+## the upper body in place of the guard, eased in over [line_poke] blend; the
+## guard comes back when it ends.
+func _poke_over_guard(poke: float, t: Timing) -> void:
+	if poke < 0.0:
+		return
+	upper = STAB
+	upper_seek = true
+	upper_time = poke
+	upper_span = Vector2(t.poke_clip.x, t.poke_clip.w)
+	upper_ease = t.poke_blend
+
+
+## Seconds into the stab clip a Hold the Line poke shows `elapsed` s after it
+## began: the thrust (clip start..reach over out_time), held at reach
+## (hold_time), back (clip back_from..end over back_time); -1 before it or
+## once it's over. Pure.
+static func poke_time(elapsed: float, t: Timing) -> float:
+	var times := t.poke_times
+	if elapsed < 0.0 or elapsed >= times.x + times.y + times.z:
+		return -1.0
+	if elapsed < times.x:
+		return lerpf(t.poke_clip.x, t.poke_clip.y, elapsed / times.x)
+	if elapsed < times.x + times.y:
+		return t.poke_clip.y
+	return lerpf(t.poke_clip.z, t.poke_clip.w, (elapsed - times.x - times.y) / times.z)
 
 
 ## Whether an attack plays over walking legs at `ground_speed` (m/s):

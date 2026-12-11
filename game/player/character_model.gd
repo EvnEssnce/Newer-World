@@ -195,6 +195,8 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	_player.advance(delta)
 	_show_legs_blend(pick, delta, blend, timing)
 	var swing := pick.upper_seek or (pick.upper == "" and _upper_seek)
+	if pick.upper_ease >= 0.0:
+		upper_blend = pick.upper_ease
 	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
 
 
@@ -425,12 +427,18 @@ func two_hand_weight() -> float:
 	return clip_weight(PlayerAnimation.TWO_HANDED)
 
 
-## How much the clip showing is one of `clips` (0..1: 1 for the whole body, or
-## the upper body's overlay weight while it plays one).
+## How much the arms show one of `clips` (0..1): the whole body's clip where
+## no overlay covers it, plus the upper body's overlay (and the overlay it is
+## crossfading out of) by their weights.
 func clip_weight(clips: Array[String]) -> float:
+	var weight := 0.0
 	if clip in clips:
-		return 1.0
-	return _upper_weight if _upper_clip in clips else 0.0
+		weight = 1.0 - _upper_weight if _upper_clip != "" else 1.0
+	if _upper_clip in clips:
+		weight += _upper_weight * _switch
+	if _switch < 1.0 and _from_clip in clips:
+		weight += _upper_weight * (1.0 - _switch)
+	return clampf(weight, 0.0, 1.0)
 
 
 ## A right-hand grip turned so the weapon points at `left` (the left hand's

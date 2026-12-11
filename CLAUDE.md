@@ -723,7 +723,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   move's start, less whole turns spread over the move (`CharacterModel._follow_swing`,
   `swing_turn`; `upper_span` = the move's span). A dashing guard ability (Shield
   Charge) runs its legs up to `dash_max_play_speed`.
-  Standing still stays whole-body. **Gathering** (`PlayerState.gather_anim`, after
+  Standing still stays whole-body. **Hold the Line pokes** (`[line_poke]`,
+  `PlayerAnimation.poke_time`/`_poke_over_guard`): while the guard shows (standing,
+  moving or in the air; an attack, roll, stagger, death or gathering wins), a poke
+  puts `stab_one_hand` on the upper body in the guard's place (thrust start..reach,
+  a short hold, back_from..end; `upper_ease` = its quick ease in), then the guard
+  again; `CharacterModel.clip_weight` counts the overlay's crossfade, so the spear
+  turns from the two-handed guard to level with it. **Gathering** (`PlayerState.gather_anim`, after
   attacks, below death/roll/stagger, standing only: walking in range plays the walk):
   `gather_<name>` loops `[gather_<name>]` start..end at `speed` from when the drawn
   gather began (`PlayerAnimation.gather_loop_time`), crossfading `[gather] blend`; the
@@ -948,7 +954,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   last tick, inside now: `Player.line_inside` / `line_ready_at`) is struck once through
   `resolve_strike` / `strike_enemy` (allies skipped; blocks, i-frames, parries,
   statuses, Ember, execute as usual). Never touches the holder's `PlayerState`, so
-  nothing to predict. No poke animation yet (the hit label shows it).
+  nothing to predict. **The poke is drawn** (session 82): once per holder and
+  tick that pokes, `World._send_line_poke` sends every connected player the reliable
+  `_receive_line_poke(holder_id)` (same recipients as hit events; blocked, parried or
+  evaded pokes too) → `Player.show_line_poke` (others start it `interpolation_delay`
+  later; the holder sees it a round trip late) → `PlayerAnimation.pick`'s
+  `poke_elapsed`: the stab clip over the guard (`poke_time`, animations.cfg
+  `[line_poke]`), never in `PlayerState`.
 - **Shield Wall** (Broadsword Vanguard tier 2; redesigned in session 34): summons a
   wall of three tall shields 3 m ahead (`zone="shield_wall"`, see "Zones and summons"):
   4.5 × 0.5 × 2.5 m, 8 s, 18 s cooldown; enemies can't walk through, projectiles from

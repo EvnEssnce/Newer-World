@@ -318,6 +318,10 @@ var _drawn_staggered := false
 ## loops from it.
 var _gather_since := 0
 var _drawn_gather := 0
+## When the drawn body's last Hold the Line poke begins (ms, client; -1 none):
+## the server's poke event's arrival, plus the interpolation delay for others
+## (show_line_poke).
+var _poke_at := -1
 ## When the drawn body left the floor (ms; client): a fall shows the jump clip
 ## after [jump] air_delay.
 var _air_since := 0
@@ -919,6 +923,13 @@ func set_health(value: float) -> void:
 	_update_label()
 
 
+## Client: the server says this player's Hold the Line poked (drawing only,
+## PlayerAnimation.poke_time). `delay` s: others are drawn that far in the
+## past, so their poke starts then.
+func show_line_poke(delay: float) -> void:
+	_poke_at = Time.get_ticks_msec() + roundi(maxf(delay, 0.0) * 1000.0)
+
+
 ## Shows a hit, evade, block or defeat reported by the server.
 func show_hit(damage: float, result: int) -> void:
 	HitFeedback.spawn_label(self, 2.4, damage, result)
@@ -1079,7 +1090,8 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
 			vertical_speed, -1.0 if view.on_floor else (now - _air_since) / 1000.0,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
-			timing, _attack_on_move, (now - _gather_since) / 1000.0)
+			timing, _attack_on_move, (now - _gather_since) / 1000.0,
+			(now - _poke_at) / 1000.0 if _poke_at >= 0 else -1.0)
 	_attack_on_move = pick.attack_on_move
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing), timing.upper_blend)
 	_right_hand.transform = _character.hand_transform(true)

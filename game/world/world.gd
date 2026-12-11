@@ -1083,12 +1083,33 @@ func _hold_the_line(player: Player) -> void:
 				Enemy.BODY_RADIUS, Enemy.BODY_HEIGHT):
 			inside[enemy.enemy_id] = true
 	if player.state.blocking:
+		var poked := false
 		for id: int in inside:
 			if player.line_inside.has(id) or _tick < player.line_ready_at.get(id, 0):
 				continue
 			player.line_ready_at[id] = _tick + poke.cooldown_ticks
+			if not poked:
+				_send_line_poke(player.peer_id)
+				poked = true
 			_line_poke(player, poke, id)
 	player.line_inside = inside
+
+
+## Server: tells every client a Hold the Line poke went out (once per holder
+## and tick, however many it strikes; blocked, parried or evaded still pokes),
+## to the same recipients as hit events. Drawing only: the holder's stab
+## (Player.show_line_poke).
+func _send_line_poke(holder_id: int) -> void:
+	for peer_id in _connected_player_ids():
+		_receive_line_poke.rpc_id(peer_id, holder_id)
+
+
+## Client: a Hold the Line poke by `holder_id` (World._send_line_poke).
+@rpc("authority", "call_remote", "reliable")
+func _receive_line_poke(holder_id: int) -> void:
+	var holder := _players.get_node_or_null(str(holder_id)) as Player
+	if holder:
+		holder.show_line_poke(0.0 if holder.is_local else _interpolation_delay)
 
 
 ## Server: one Hold the Line poke on a player (id > 0) or an enemy (id < 0).

@@ -714,3 +714,78 @@ func test_gather_clips_blend_in_and_out_slower() -> void:
 	assert_almost(gathering.blend_from(PlayerAnimation.GATHER_PICK, timing), 0.1, 0.0001, "on it")
 	var standing := _gathering(0, 0.0)
 	assert_almost(standing.blend_from(PlayerAnimation.GATHER_PICK, timing), 0.3, 0.0001, "out")
+
+
+## A Hold the Line poke `elapsed` s ago, the spear guard up, moving at
+## `velocity` (x right, y ahead), in the air for `air_time` s (-1: on the floor).
+func _poked(elapsed: float, velocity := Vector2.ZERO, attack: AttackParams = null, tick := -1.0,
+		dodge := -1.0, air_time := -1.0) -> PlayerAnimation:
+	timing.weapon_blocks["spear"] = PlayerAnimation.BLOCK_SPEAR
+	timing.block_holds[PlayerAnimation.BLOCK_SPEAR] = 0.45
+	timing.poke_clip = Vector4(0.2, 0.5, 0.9, 1.1)
+	timing.poke_times = Vector3(0.1, 0.05, 0.2)
+	timing.poke_blend = 0.04
+	view.weapons = PackedStringArray(["spear", "broadsword"])
+	view.equipped = 0
+	view.blocking = true
+	return PlayerAnimation.pick(view, attack, tick, dodge, velocity, 0.0, air_time, 0.0, 0.0,
+			0.0, timing, false, 0.0, elapsed)
+
+
+func test_poke_time_thrusts_holds_and_comes_back() -> void:
+	_poked(-1.0)
+	assert_almost(PlayerAnimation.poke_time(-0.01, timing), -1.0, 0.001, "not yet")
+	assert_almost(PlayerAnimation.poke_time(0.0, timing), 0.2, 0.001, "drawn back")
+	assert_almost(PlayerAnimation.poke_time(0.05, timing), 0.35, 0.001, "half way out")
+	assert_almost(PlayerAnimation.poke_time(0.12, timing), 0.5, 0.001, "held at reach")
+	assert_almost(PlayerAnimation.poke_time(0.25, timing), 1.0, 0.001, "half way back")
+	assert_almost(PlayerAnimation.poke_time(0.36, timing), -1.0, 0.001, "over")
+
+
+func test_a_poke_stabs_over_the_standing_spear_guard() -> void:
+	var a := _poked(0.05)
+	assert_eq(a.clip, PlayerAnimation.BLOCK_SPEAR, "the legs keep the guard")
+	assert_almost(a.time, 0.45, 0.001)
+	assert_eq(a.upper, PlayerAnimation.STAB)
+	assert_true(a.upper_seek)
+	assert_almost(a.upper_time, 0.35, 0.001)
+	assert_almost(a.upper_ease, 0.04, 0.001, "eases in fast")
+	var after := _poked(0.4)
+	assert_eq(after.upper, "", "the guard again")
+	assert_almost(after.upper_ease, -1.0, 0.001)
+
+
+func test_a_poke_stabs_over_a_moving_or_airborne_guard() -> void:
+	var walking := _poked(0.12, Vector2(0.0, -1.0))
+	assert_eq(walking.clip, PlayerAnimation.WALK_BACK, "the legs walk the guard's way")
+	assert_eq(walking.upper, PlayerAnimation.STAB)
+	assert_almost(walking.upper_time, 0.5, 0.001)
+	var walking_after := _poked(0.5, Vector2(0.0, -1.0))
+	assert_eq(walking_after.upper, PlayerAnimation.BLOCK_SPEAR, "back to the guard")
+	assert_false(walking_after.upper_seek)
+	var airborne := _poked(0.0, Vector2.ZERO, null, -1.0, -1.0, 0.5)
+	assert_eq(airborne.clip, PlayerAnimation.JUMP)
+	assert_eq(airborne.upper, PlayerAnimation.STAB)
+
+
+func test_attacks_and_rolls_win_over_a_poke() -> void:
+	var attacking := _poked(0.05, Vector2.ZERO, swing, 5.0)
+	assert_eq(attacking.clip, PlayerAnimation.HEAVY, "the attack's own move")
+	assert_eq(attacking.upper, "")
+	var rolling := _poked(0.05, Vector2.ZERO, null, -1.0, 0.5)
+	assert_eq(rolling.clip, PlayerAnimation.ROLL)
+	assert_eq(rolling.upper, "")
+	view.blocking = false
+	var unguarded := PlayerAnimation.pick(view, null, -1.0, -1.0, Vector2.ZERO, 0.0, -1.0, 0.0,
+			0.0, 0.0, timing, false, 0.0, 0.05)
+	assert_eq(unguarded.clip, PlayerAnimation.IDLE, "no guard: no poke")
+	assert_eq(unguarded.upper, "")
+
+
+func test_the_real_line_poke_tuning_is_inside_the_stab_move() -> void:
+	var t := PlayerAnimation.tuned()
+	var stab: PlayerAnimation.Move = t.moves["stab"]
+	assert_eq(stab.clip, PlayerAnimation.STAB)
+	assert_true(t.poke_clip.x <= t.poke_clip.y and t.poke_clip.y <= t.poke_clip.z
+			and t.poke_clip.z <= t.poke_clip.w, "start <= reach <= back_from <= end")
+	assert_true(t.poke_times.x > 0.0 and t.poke_times.y >= 0.0 and t.poke_times.z > 0.0)
