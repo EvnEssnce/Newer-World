@@ -47,6 +47,9 @@ const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"party_decline": [KEY_N],
 	&"party_leave": [KEY_L],
 	&"party_kick": [KEY_DELETE],
+	# Trade (TradeSystem): ask the player nearest the crosshair. A request is
+	# answered with party_accept / party_decline while no party invite waits.
+	&"trade_request": [KEY_G],
 }
 
 const MOUSE_BINDINGS: Dictionary[StringName, Array] = {
@@ -84,6 +87,7 @@ const ACTION_NAMES: Dictionary[StringName, String] = {
 	&"party_decline": "Party decline",
 	&"party_leave": "Party leave",
 	&"party_kick": "Party kick",
+	&"trade_request": "Trade (player at crosshair)",
 	&"toggle_hitboxes": "Hitboxes",
 	&"toggle_keybinds": "Keybinds list",
 }

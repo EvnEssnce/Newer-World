@@ -112,6 +112,20 @@ func _on_peer_leaving(peer: int) -> void:
 	_online.erase(peer)
 
 
+## Writes `peers` now, together in one transaction, and clears their marks
+## (TradeSystem after a trade: both sides of it are stored at once, so a crash
+## can't keep one side's half). Counted as "change" saves.
+func save_now(peers: Array) -> void:
+	var online: Array[int] = []
+	for peer: int in peers:
+		if _online.has(peer):
+			online.append(peer)
+	if online.is_empty():
+		return
+	_write(online, "change")
+	schedule.saved(online)
+
+
 ## Writes everyone online now (shutdown). Main calls it before quitting.
 func save_everyone(reason: String = "shutdown") -> void:
 	if not _online.is_empty():

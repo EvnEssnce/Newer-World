@@ -82,6 +82,12 @@ func is_member(peer: int) -> bool:
 	return peer in _view["members"]
 
 
+## Client: a party invite is waiting for our answer (Y/N answer it first;
+## TradeSystem's trade requests wait).
+func has_invite() -> bool:
+	return _view["invite_from"] != 0
+
+
 ## Client: players in our party, us included (0 when not in one).
 func member_count() -> int:
 	return _view["members"].size()
