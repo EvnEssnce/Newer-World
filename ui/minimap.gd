@@ -1,12 +1,15 @@
 class_name Minimap
 extends Control
-## The round minimap in the bottom-right corner (client only, built in code):
+## The minimap in the bottom-right corner (client only, built in code), round
+## or square (data/minimap.cfg [minimap] square, unless this machine's settings
+## say otherwise: PlayerSettings, the O panel):
 ## the map's picture (MapImage) around you, turning with the camera (data/
 ## minimap.cfg [minimap] rotate, unless this machine's settings say otherwise:
 ## PlayerSettings, the O panel; an N on the rim shows north), with your arrow
 ## in the middle, other players and enemies this client has (MapSource), gather
 ## nodes by kind (dimmed while depleted), stations, spawn shrines and camp
-## marks. Party members and stations past the rim are pinned to it, so they
+## marks. Party members and stations past the rim (the circle or the square's
+## edge, MinimapMath.clamp_to_frame) are pinned to it, so they
 ## can always be found. Hidden while the full map (M) is open. Redrawn every
 ## frame; nothing is sent.
 
@@ -33,6 +36,7 @@ var _image: MapImage
 var _diameter := 230.0
 var _radius_m := 70.0
 var _rotate := true
+var _square := false
 
 
 func setup(source: MapSource, image: MapImage) -> void:
@@ -45,6 +49,7 @@ func _ready() -> void:
 	_diameter = float(Tuning.get_value("minimap", "minimap", "size"))
 	_radius_m = float(Tuning.get_value("minimap", "minimap", "radius"))
 	_rotate = bool(Tuning.get_value("minimap", "minimap", "rotate"))
+	_square = bool(Tuning.get_value("minimap", "minimap", "square"))
 	var right := float(Tuning.get_value("minimap", "minimap", "margin_right"))
 	var bottom := float(Tuning.get_value("minimap", "minimap", "margin_bottom"))
 	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -65,10 +70,19 @@ func _draw() -> void:
 	var scale := radius / _radius_m
 	var local := _source.local_player() if _source else null
 	var here := MapSource.xz(local.global_position) if local else Vector2.ZERO
-	var rotate := PlayerSettings.current().minimap_rotate_or(_rotate)
+	var settings := PlayerSettings.current()
+	var rotate := settings.minimap_rotate_or(_rotate)
+	var square := settings.minimap_square_or(_square)
 	var yaw := local.get_camera_yaw() if local and rotate else 0.0
-	draw_circle(centre, radius + 4.0, RIM_DARK)
-	var disc := MinimapMath.circle_points(centre, radius, SIDES)
+	# The picture's outline: a circle, or a square that stays square to the
+	# screen while the map turns inside it (four corners are enough: the
+	# world-to-picture mapping is affine).
+	var disc := MinimapMath.square_points(centre, radius) if square \
+			else MinimapMath.circle_points(centre, radius, SIDES)
+	if square:
+		draw_colored_polygon(MinimapMath.square_points(centre, radius + 4.0), RIM_DARK)
+	else:
+		draw_circle(centre, radius + 4.0, RIM_DARK)
 	draw_colored_polygon(disc, GROUND)
 	if _image and _image.texture:
 		var uvs := PackedVector2Array()
@@ -76,57 +90,66 @@ func _draw() -> void:
 			uvs.append(MinimapMath.uv(MinimapMath.to_world(point - centre, here, yaw, scale), _image.square))
 		draw_colored_polygon(disc, Color.WHITE, uvs, _image.texture)
 	if _source == null or local == null:
-		_draw_rim(centre, radius, yaw)
+		_draw_rim(centre, radius, yaw, square)
 		return
 	var inner := radius - 2.0
 	var at := func(xz: Vector2) -> Vector2:
 		return centre + MinimapMath.to_map(xz, here, yaw, scale)
 	for camp in _source.camps:
 		var p: Vector2 = at.call(camp["pos"])
-		if MinimapMath.inside(p - centre, inner - CAMP_SIZE / 2.0):
+		if MinimapMath.inside_frame(p - centre, inner - CAMP_SIZE / 2.0, square):
 			MapIcons.draw_camp(self, p, CAMP_SIZE, 0.75)
 	for shrine in _source.shrines:
 		var p: Vector2 = at.call(shrine)
-		if MinimapMath.inside(p - centre, inner - SHRINE_SIZE / 2.0):
+		if MinimapMath.inside_frame(p - centre, inner - SHRINE_SIZE / 2.0, square):
 			MapIcons.draw_shrine(self, p, SHRINE_SIZE)
 	for i in _source.nodes.size():
 		var node := _source.nodes[i]
 		var p: Vector2 = at.call(MapSource.xz(node.position))
-		if MinimapMath.inside(p - centre, inner - NODE_SIZE / 2.0):
+		if MinimapMath.inside_frame(p - centre, inner - NODE_SIZE / 2.0, square):
 			MapIcons.draw_node(self, p, NODE_SIZE, _source.node_visuals[i], node.is_available())
 	for enemy in _source.enemies():
 		if enemy.dead:
 			continue
 		var p: Vector2 = at.call(MapSource.xz(enemy.global_position))
-		if MinimapMath.inside(p - centre, inner - ENEMY_SIZE / 2.0):
+		if MinimapMath.inside_frame(p - centre, inner - ENEMY_SIZE / 2.0, square):
 			MapIcons.draw_enemy(self, p, ENEMY_SIZE, enemy.params.stationary)
 	for station: Array in _source.stations:
 		var p: Vector2 = at.call(station[0])
-		MapIcons.draw_station(self, centre + MinimapMath.clamp_to_radius(p - centre, inner - PIN_INSET),
+		MapIcons.draw_station(self, centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square),
 				STATION_SIZE)
 	for player in _source.other_players():
 		var party := _source.in_party(local.peer_id, player.peer_id)
 		var p: Vector2 = at.call(MapSource.xz(player.global_position))
 		if party:
-			p = centre + MinimapMath.clamp_to_radius(p - centre, inner - PIN_INSET)
-		elif not MinimapMath.inside(p - centre, inner - PLAYER_SIZE / 2.0):
+			p = centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square)
+		elif not MinimapMath.inside_frame(p - centre, inner - PLAYER_SIZE / 2.0, square):
 			continue
 		MapIcons.draw_player(self, p, PLAYER_SIZE, party, player.state.dead)
 	MapIcons.draw_you(self, centre, MinimapMath.heading(local.state.yaw, yaw), YOU_SIZE)
-	_draw_rim(centre, radius, yaw)
+	_draw_rim(centre, radius, yaw, square)
 
 
-## The rim, its north marker and the map's name under it.
-func _draw_rim(centre: Vector2, radius: float, yaw: float) -> void:
-	draw_arc(centre, radius + 1.0, 0.0, TAU, SIDES, RIM, 3.0, true)
-	draw_arc(centre, radius + 3.5, 0.0, TAU, SIDES, Color(0, 0, 0, 0.6), 1.5, true)
+## The rim (round or square), its north marker and the map's name under it.
+func _draw_rim(centre: Vector2, radius: float, yaw: float, square: bool) -> void:
+	if square:
+		var outer := MinimapMath.square_points(centre, radius + 3.5)
+		outer.append(outer[0])
+		draw_polyline(outer, Color(0, 0, 0, 0.6), 1.5, true)
+		var rim := MinimapMath.square_points(centre, radius + 1.0)
+		rim.append(rim[0])
+		draw_polyline(rim, RIM, 3.0, true)
+	else:
+		draw_arc(centre, radius + 1.0, 0.0, TAU, SIDES, RIM, 3.0, true)
+		draw_arc(centre, radius + 3.5, 0.0, TAU, SIDES, Color(0, 0, 0, 0.6), 1.5, true)
 	var font := ThemeDB.fallback_font
-	# Small ticks at the four points of the compass; north gets the letter.
+	# Small ticks at the four points of the compass (where the rim is in that
+	# direction); north gets the letter.
 	for i in 4:
 		var direction := Vector2(0, -1).rotated(yaw + i * PI / 2.0)
-		draw_line(centre + direction * (radius - 5.0), centre + direction * (radius + 1.0),
-				Color(RIM.lightened(0.3), 0.9), 2.0, true)
-	var north := centre + Vector2(0, -1).rotated(yaw) * (radius + 1.0)
+		var edge := centre + MinimapMath.frame_edge(direction, radius + 1.0, square)
+		draw_line(edge - direction * 6.0, edge, Color(RIM.lightened(0.3), 0.9), 2.0, true)
+	var north := centre + MinimapMath.frame_edge(Vector2(0, -1).rotated(yaw), radius + 1.0, square)
 	draw_circle(north, 9.0, RIM_DARK)
 	draw_arc(north, 9.0, 0.0, TAU, 20, RIM, 1.5, true)
 	draw_string(font, north + Vector2(-5.5, 5.0), "N", HORIZONTAL_ALIGNMENT_CENTER, 11.0, 13,

@@ -1,7 +1,7 @@
 class_name SettingsPanel
 extends Control
 ## The Settings panel (O, client only, built in code). General tab: the UI
-## scale and whether the minimap turns with the camera. Keys tab: every
+## scale, whether the minimap turns with the camera and whether it's square. Keys tab: every
 ## InputActions.KEY_BINDINGS action with its two keys; click one, press a key
 ## (Esc cancels; right click clears a second key). A key another action has is
 ## swapped (InputActions.assign); 1-9 and Esc are refused. Changes apply at
@@ -28,6 +28,7 @@ var _settings: PlayerSettings
 var _scale_slider: HSlider
 var _scale_label: Label
 var _rotate_box: CheckBox
+var _square_box: CheckBox
 var _dragging := false
 var _hint: Label
 var _key_scroll: ScrollContainer
@@ -107,12 +108,13 @@ func _ready() -> void:
 		_dragging = false
 		_apply_scale())
 
-	_rotate_box = CheckBox.new()
-	_rotate_box.text = "Minimap turns with the camera"
-	_rotate_box.add_theme_font_size_override(&"font_size", 15)
-	_rotate_box.focus_mode = Control.FOCUS_NONE
+	_rotate_box = _check_box("Minimap turns with the camera")
 	_rotate_box.toggled.connect(_on_rotate_toggled)
 	general.add_child(_rotate_box)
+
+	_square_box = _check_box("Square minimap")
+	_square_box.toggled.connect(_on_square_toggled)
+	general.add_child(_square_box)
 
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
@@ -187,6 +189,32 @@ func _build_keys_tab() -> Control:
 	return keys
 
 
+## A General tab check box, with an unchecked box outlined light enough to
+## see on the panel's dark (the default one all but vanishes there).
+static func _check_box(text: String) -> CheckBox:
+	var box := CheckBox.new()
+	box.text = text
+	box.add_theme_font_size_override(&"font_size", 15)
+	box.add_theme_icon_override(&"unchecked", _unchecked_icon())
+	box.focus_mode = Control.FOCUS_NONE
+	return box
+
+
+## A 16 px empty box with a light 2 px outline.
+static func _unchecked_icon() -> Texture2D:
+	const SIZE := 16
+	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.1, 0.1, 0.12, 0.9))
+	var edge := Color(0.85, 0.8, 0.7)
+	for i in SIZE:
+		for w in 2:
+			image.set_pixel(i, w, edge)
+			image.set_pixel(i, SIZE - 1 - w, edge)
+			image.set_pixel(w, i, edge)
+			image.set_pixel(SIZE - 1 - w, i, edge)
+	return ImageTexture.create_from_image(image)
+
+
 ## A key cap look: the buttons read as text otherwise under the panel's dark.
 static func _style_key_button(button: Button) -> void:
 	for state: Array in [[&"normal", 0.16], [&"hover", 0.24], [&"pressed", 0.3]]:
@@ -217,8 +245,10 @@ func toggle() -> void:
 
 
 ## Esc closes the panel like O (before Player's Esc handling frees the mouse).
-## While a key button waits, the next key press is the new key (Esc cancels)
-## and goes nowhere else.
+## While a key button waits, the next key press is the new key (Esc cancels
+## the wait and leaves the panel open) and goes nowhere else: handled here for
+## the _unhandled_input keys, and released from Input for the polled ones
+## (InputActions.release_key).
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
@@ -234,7 +264,9 @@ func _input(event: InputEvent) -> void:
 			_cancel_capture()
 			_key_message.text = ""
 		else:
+			var before := InputActions.current()
 			_bind(_capturing[0], _capturing[1], key)
+			InputActions.release_key(key, before)
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		toggle()
@@ -319,6 +351,7 @@ func _refresh() -> void:
 	_scale_slider.set_value_no_signal(_settings.tuned_ui_scale())
 	_scale_label.text = _percent(_scale_slider.value)
 	_rotate_box.set_pressed_no_signal(_settings.minimap_rotate_or(_data_rotate()))
+	_square_box.set_pressed_no_signal(_settings.minimap_square_or(_data_square()))
 	_refresh_keys()
 
 
@@ -339,11 +372,17 @@ func _on_rotate_toggled(on: bool) -> void:
 	_settings.save()
 
 
+func _on_square_toggled(on: bool) -> void:
+	_settings.minimap_square = on
+	_settings.save()
+
+
 ## Forgets the General tab's choices: the data defaults again (keys have
 ## their own Reset keys).
 func _reset() -> void:
 	_settings.ui_scale = null
 	_settings.minimap_rotate = null
+	_settings.minimap_square = null
 	_settings.save()
 	PlayerSettings.apply_ui_scale(get_window(), _settings.tuned_ui_scale())
 	_refresh()
@@ -351,6 +390,10 @@ func _reset() -> void:
 
 static func _data_rotate() -> bool:
 	return bool(Tuning.get_value("minimap", "minimap", "rotate"))
+
+
+static func _data_square() -> bool:
+	return bool(Tuning.get_value("minimap", "minimap", "square"))
 
 
 static func _percent(value: float) -> String:

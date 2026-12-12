@@ -280,8 +280,8 @@ func _request_pickup() -> void:
 		_receive_picked.rpc_id(peer, picked)
 	if bag.is_full() and _ground.in_reach(peer, player.global_position, _pickup_range).size() > 0:
 		_full_refusals += 1
-		_receive_notice.rpc_id(peer, "Inventory full (%d/%d). Discard something (I) to make room." % [
-				bag.items.size(), bag.capacity])
+		_receive_notice.rpc_id(peer, "Inventory full (%d/%d). Discard something (%s) to make room." % [
+				bag.items.size(), bag.capacity, InputActions.key_token(&"toggle_inventory")])
 
 
 @rpc("any_peer", "call_remote", "reliable")

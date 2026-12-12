@@ -103,8 +103,10 @@ func set_invite(text: String) -> void:
 	_prompt_panel.visible = not text.is_empty()
 
 
+## A notice line; key tokens ({key:<action>}, from the server) show this
+## machine's bound key.
 func show_notice(text: String) -> void:
-	_notice_lines.append([text, Time.get_ticks_msec() + NOTICE_MS])
+	_notice_lines.append([InputActions.fill_keys(text), Time.get_ticks_msec() + NOTICE_MS])
 	while _notice_lines.size() > MAX_NOTICES:
 		_notice_lines.pop_front()
 

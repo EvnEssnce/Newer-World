@@ -56,6 +56,10 @@ core/
                      rules (`merged`, `assign`: a taken key swaps, 1-9 and Esc refused,
                      `overrides_of`; pure, unit tested). `key_label(action)` = the bound key:
                      every hint that names a key uses it. Mouse buttons (attack, block) fixed.
+                     `release_key`: the key pressed to rebind is released from `Input` for the
+                     actions it had, so polled actions never see it. `key_token(action)` /
+                     `fill_keys(text)`: the server writes `{key:<action>}` in a notice and the
+                     client shows its own key (LootHud feed lines, PartyHud notices).
   aim_hold.gd        AimHold: aimed-zone abilities cast on key release (hold = marker). Pure.
 game/
   main.gd/.tscn      Entry point: server or client. Adds World at /root/Main/World.
@@ -234,9 +238,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
                      side under the gear box: pinned recipes' have/need),
                      keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind),
-                     settings_panel (O: a General tab (UI scale slider, minimap turning;
-                     Defaults resets these) and a Keys tab (every action's two keys: click,
-                     press a key, Esc cancels, right click clears a second; Reset keys);
+                     settings_panel (O: a General tab (UI scale slider, minimap turning,
+                     square minimap; Defaults resets these) and a Keys tab (every action's two
+                     keys: click, press a key (it never reaches the game), Esc cancels the
+                     wait and keeps the panel open, right click clears a second; Reset keys);
                      a modal_ui panel on its own layer 2, made by `Hud`) over player_settings
                      (PlayerSettings: this machine's choices in user://settings.cfg, null =
                      the data default; `key_overrides` = rebound actions only, `[keys]`,
@@ -244,8 +249,11 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `Window.content_scale_factor`, which scales every 2D element and
                      leaves the 3D view at full resolution, applied by `Main` at client
                      start and again with the server's tuning; pure parts unit tested),
-                     minimap (bottom right, round, turns with the camera unless the O
-                     panel says not to; party members and stations pinned to its rim) and map_panel (M: the whole map north up,
+                     minimap (bottom right, round or square (`[minimap] square`, or the O
+                     panel; the square stays square to the screen as the map turns inside
+                     it), turns with the camera unless the O panel says not to; party
+                     members and stations pinned to its rim or square edge,
+                     `MinimapMath.clamp_to_frame`) and map_panel (M: the whole map north up,
                      camp/station names, view cone and view-radius ring, a legend; an
                      overlay, not `modal_ui`: the mouse stays captured; opening it closes
                      the mouse panels, one opening closes it; the wheel or = / - zoom it
@@ -256,7 +264,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      camera, then a texture; none headless) with map_source (MapSource: what
                      this client has: players/enemies in view, nodes, stations, shrines,
                      camp marks), map_icons (MapIcons: the symbols) and minimap_math
-                     (MinimapMath: transforms, rim pins, image square, camp grouping; pure,
+                     (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
                      unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
                      equipment_summary (top-right gear box: average gear score, a drawn symbol
                      per equip slot tinted by rarity, gear stat totals from
@@ -1513,8 +1521,9 @@ don't bind them to anything else.
 **Every key above can be rebound** (O, Keys tab; saved per machine, `InputActions`),
 except Esc and the mouse buttons; 1–9 are refused. The client reads keys only through
 InputMap actions (`World` polls them; bots never do), and on-screen hints name the bound
-key (`InputActions.key_label`). Still hard-coded: the server's "Discard something (I)"
-notice, and the docs.
+key (`InputActions.key_label`); server notices that name a key carry a
+`{key:<action>}` token the client fills in (`InputActions.key_token`/`fill_keys`; only
+"Discard something (I)" so far). Still hard-coded: the docs.
 
 ## Loot and gear (milestone 2)
 

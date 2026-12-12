@@ -65,6 +65,53 @@ func test_clamp_to_radius_pins_far_icons_to_the_rim() -> void:
 	assert_false(MinimapMath.inside(Vector2(61, 80), 100.0))
 
 
+func test_clamp_to_square_pins_far_icons_to_the_square_edge() -> void:
+	assert_almost_vec(MinimapMath.clamp_to_square(Vector2(90, -95), 100.0), Vector2(90, -95),
+			"a corner-ish point inside: unchanged (outside the circle, inside the square)")
+	assert_almost_vec(MinimapMath.clamp_to_square(Vector2(300, 150), 100.0), Vector2(100, 50),
+			"past the right side: on it, same direction")
+	assert_almost_vec(MinimapMath.clamp_to_square(Vector2(-50, -400), 100.0), Vector2(-12.5, -100),
+			"past the top")
+	assert_almost_vec(MinimapMath.clamp_to_square(Vector2(500, 500), 100.0), Vector2(100, 100),
+			"diagonal: the corner")
+	assert_almost_vec(MinimapMath.clamp_to_square(Vector2.ZERO, 100.0), Vector2.ZERO)
+	assert_true(MinimapMath.inside_square(Vector2(100, -100), 100.0), "the corner counts as inside")
+	assert_false(MinimapMath.inside_square(Vector2(100.5, 0), 100.0))
+	assert_true(MinimapMath.inside_square(Vector2(90, 90), 100.0), "inside the square's corner")
+	assert_false(MinimapMath.inside(Vector2(90, 90), 100.0), "but outside the round rim")
+
+
+func test_square_pin_on_a_turned_map() -> void:
+	# The frame stays square to the screen while the map turns: a party member
+	# 200 m west, camera looking west (yaw +90 degrees), 1 px per m, half side
+	# 100: straight up on the map, pinned to the middle of the top edge.
+	var west := Vector2(-200, 0)
+	var offset := MinimapMath.to_map(west, Vector2.ZERO, PI / 2.0, 1.0)
+	assert_almost_vec(MinimapMath.clamp_to_frame(offset, 100.0, true), Vector2(0, -100), "top edge")
+	# Looking north-west (yaw +45 degrees): a point due north lands up and to
+	# the right at 45 degrees, so the square pins it to the top-right corner
+	# while the round rim keeps it on the circle.
+	var north := Vector2(0, -400)
+	var turned := MinimapMath.to_map(north, Vector2.ZERO, PI / 4.0, 1.0)
+	assert_almost_vec(MinimapMath.clamp_to_frame(turned, 100.0, true), Vector2(100, -100), "corner")
+	assert_almost(MinimapMath.clamp_to_frame(turned, 100.0, false).length(), 100.0, 0.001, "round rim")
+	assert_true(MinimapMath.inside_frame(Vector2(95, 95), 100.0, true))
+	assert_false(MinimapMath.inside_frame(Vector2(95, 95), 100.0, false))
+
+
+func test_frame_edge_and_square_points() -> void:
+	var up := Vector2(0, -1)
+	assert_almost_vec(MinimapMath.frame_edge(up, 50.0, true), Vector2(0, -50), "square: middle of the top")
+	assert_almost_vec(MinimapMath.frame_edge(up, 50.0, false), Vector2(0, -50), "round: top of the rim")
+	var diagonal := Vector2(1, -1).normalized()
+	assert_almost_vec(MinimapMath.frame_edge(diagonal, 50.0, true), Vector2(50, -50), "square: the corner")
+	assert_almost(MinimapMath.frame_edge(diagonal, 50.0, false).length(), 50.0, 0.001, "round: on the rim")
+	var corners := MinimapMath.square_points(Vector2(10, 10), 5.0)
+	assert_eq(corners.size(), 4)
+	assert_almost_vec(corners[0], Vector2(5, 5), "top left first")
+	assert_almost_vec(corners[2], Vector2(15, 15), "bottom right")
+
+
 func test_clamp_to_rect() -> void:
 	var rect := Rect2(10, 10, 100, 100)
 	assert_almost_vec(MinimapMath.clamp_to_rect(Vector2(50, 50), rect), Vector2(50, 50))

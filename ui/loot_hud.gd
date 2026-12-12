@@ -103,10 +103,11 @@ func set_equip_progress(text: String, fraction: float) -> void:
 		_equip_bar.value = fraction
 
 
-## `icon` (an ItemIcon, optional) goes left of the text.
+## `icon` (an ItemIcon, optional) goes left of the text. Key tokens in the
+## text (a server notice's {key:<action>}) show this machine's bound key.
 func add_feed_line(text: String, color: Color, icon: Control = null) -> void:
 	var label := Label.new()
-	label.text = text
+	label.text = InputActions.fill_keys(text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.add_theme_font_size_override(&"font_size", 16)
 	label.add_theme_color_override(&"font_color", color)

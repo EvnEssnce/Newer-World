@@ -49,6 +49,45 @@ static func clamp_to_radius(offset: Vector2, radius: float) -> Vector2:
 	return offset * (radius / length)
 
 
+## True if `offset` is within an axis-aligned square of half side `half`
+## around the centre (the square minimap's frame).
+static func inside_square(offset: Vector2, half: float) -> bool:
+	return absf(offset.x) <= half and absf(offset.y) <= half
+
+
+## `offset` if it's inside the square of half side `half`, else the point on
+## the square's edge in its direction (an icon pinned to the square's rim).
+static func clamp_to_square(offset: Vector2, half: float) -> Vector2:
+	var reach := maxf(absf(offset.x), absf(offset.y))
+	if reach <= half or reach <= 0.0:
+		return offset
+	return offset * (half / reach)
+
+
+## inside / inside_square by the minimap's shape (`square`).
+static func inside_frame(offset: Vector2, half: float, square: bool) -> bool:
+	return inside_square(offset, half) if square else inside(offset, half)
+
+
+## clamp_to_radius / clamp_to_square by the minimap's shape (`square`).
+static func clamp_to_frame(offset: Vector2, half: float, square: bool) -> Vector2:
+	return clamp_to_square(offset, half) if square else clamp_to_radius(offset, half)
+
+
+## Where the frame's edge is in `direction` (a unit vector) from the centre:
+## on the circle of `half`, or on the square of half side `half` (a compass
+## mark on the rim).
+static func frame_edge(direction: Vector2, half: float, square: bool) -> Vector2:
+	var reach := maxf(absf(direction.x), absf(direction.y)) if square else direction.length()
+	return direction * (half / reach) if reach > 0.0 else Vector2.ZERO
+
+
+## The square frame's corners (clockwise from the top left) around `centre`.
+static func square_points(centre: Vector2, half: float) -> PackedVector2Array:
+	return PackedVector2Array([centre + Vector2(-half, -half), centre + Vector2(half, -half),
+			centre + Vector2(half, half), centre + Vector2(-half, half)])
+
+
 ## Like clamp_to_radius for a rectangle `rect` (the full map's area).
 static func clamp_to_rect(point: Vector2, rect: Rect2) -> Vector2:
 	return point.clamp(rect.position, rect.end)
