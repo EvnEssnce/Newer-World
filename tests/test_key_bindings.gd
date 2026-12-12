@@ -123,3 +123,48 @@ func test_settings_save_load_keys() -> void:
 	assert_eq(odd.key_overrides["dodge"], [KEY_V])
 	assert_eq(PlayerSettings.new().key_overrides, {}, "untouched: no overrides")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func test_actions_with_key() -> void:
+	assert_eq(InputActions.actions_with(_table(), KEY_UP), [&"move_forward"] as Array[StringName])
+	assert_eq(InputActions.actions_with(_table(), KEY_G).size(), 0, "an unbound key")
+	var repeated := {&"jump": [KEY_SPACE], &"dodge": [KEY_SPACE]}
+	assert_eq(InputActions.actions_with(repeated, KEY_SPACE).size(), 2, "both, if a file repeats one")
+
+
+func test_rebind_key_press_is_released() -> void:
+	# The key pressed to rebind already counts as a press of the action it had
+	# (Input parses it before the panel sees it); release_key drops it, so the
+	# game's polling never sees it. A test-only action, removed after.
+	var action := &"test_rebind_release"
+	InputMap.add_action(action)
+	var bound := InputEventKey.new()
+	bound.physical_keycode = KEY_F13
+	InputMap.action_add_event(action, bound)
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_F13
+	press.pressed = true
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	assert_true(Input.is_action_pressed(action), "the press reached the action")
+	InputActions.release_key(KEY_F13, {action: [KEY_F13], &"jump": [KEY_SPACE]})
+	assert_false(Input.is_action_pressed(action), "released")
+	assert_false(Input.is_action_just_pressed(action), "no press left to poll")
+	var up := press.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	InputMap.erase_action(action)
+
+
+func test_fill_keys_replaces_tokens() -> void:
+	var label := func(action: StringName) -> String:
+		return {&"toggle_inventory": "B", &"pickup": "G"}.get(action, "?")
+	var token := InputActions.key_token(&"toggle_inventory")
+	assert_eq(token, "{key:toggle_inventory}")
+	assert_eq(InputActions.fill_keys("Discard something (%s) to make room." % token, label),
+			"Discard something (B) to make room.")
+	assert_eq(InputActions.fill_keys("{key:pickup} or {key:toggle_inventory}", label), "G or B", "several")
+	assert_eq(InputActions.fill_keys("No tokens (I).", label), "No tokens (I).")
+	assert_eq(InputActions.fill_keys("{key:nothing}", label), "?", "an unknown action")
+	assert_eq(InputActions.fill_keys("Broken {key:pickup", label), "Broken {key:pickup", "no closing brace")

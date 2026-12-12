@@ -2,8 +2,9 @@ class_name PlayerSettings
 extends RefCounted
 ## One machine's player settings (client only, never sent anywhere), kept in
 ## user://settings.cfg: the UI scale, whether the minimap turns with the
-## camera, and rebound keys. A setting the player never touched is null and falls back to the
-## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate).
+## camera, its shape (round or square), and rebound keys. A setting the player never touched is null and falls back to the
+## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate
+## and square).
 ## `current()` is the one copy everything reads; the settings panel (O,
 ## SettingsPanel) changes and saves it. Pure apart from load/save and
 ## `apply_ui_scale`, unit tested (tests/test_player_settings.gd).
@@ -14,6 +15,8 @@ const PATH := "user://settings.cfg"
 var ui_scale: Variant = null
 ## Whether the minimap turns with the camera, or null (data/minimap.cfg).
 var minimap_rotate: Variant = null
+## Whether the minimap is square (false: round), or null (data/minimap.cfg).
+var minimap_square: Variant = null
 ## Rebound keys only: action name (String) -> physical keycodes (ints). Every
 ## other action keeps InputActions.KEY_BINDINGS; InputActions.merged() drops
 ## what's unknown or reserved.
@@ -36,6 +39,10 @@ func ui_scale_or(default: float, lo: float, hi: float, step: float) -> float:
 
 func minimap_rotate_or(default: bool) -> bool:
 	return bool(minimap_rotate) if minimap_rotate != null else default
+
+
+func minimap_square_or(default: bool) -> bool:
+	return bool(minimap_square) if minimap_square != null else default
 
 
 ## `value` on the slider's grid (lo + n × step) and within [lo, hi].
@@ -71,6 +78,8 @@ func save(path := PATH) -> void:
 		cfg.set_value("ui", "scale", float(ui_scale))
 	if minimap_rotate != null:
 		cfg.set_value("minimap", "rotate", bool(minimap_rotate))
+	if minimap_square != null:
+		cfg.set_value("minimap", "square", bool(minimap_square))
 	for action: String in key_overrides:
 		cfg.set_value("keys", action, Array(key_overrides[action]))
 	cfg.save(path)
@@ -90,6 +99,10 @@ static func load_from(path := PATH) -> PlayerSettings:
 			if cfg.has_section_key("minimap", "rotate") else null
 	if rotate is bool:
 		settings.minimap_rotate = rotate
+	var square: Variant = cfg.get_value("minimap", "square") \
+			if cfg.has_section_key("minimap", "square") else null
+	if square is bool:
+		settings.minimap_square = square
 	if cfg.has_section("keys"):
 		for action in cfg.get_section_keys("keys"):
 			var keys: Variant = cfg.get_value("keys", action)

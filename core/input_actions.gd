@@ -94,6 +94,8 @@ const RESERVED_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY
 		KEY_8, KEY_9, KEY_ESCAPE]
 ## Keys per action the settings panel offers (a primary and a second one).
 const MAX_KEYS := 2
+## How a key token starts (key_token, fill_keys).
+const KEY_TOKEN_START := "{key:"
 
 ## Moves on every apply(): labels built from the bindings (HUD slots, the F1
 ## list) rebuild when it changes.
@@ -207,6 +209,54 @@ static func action_with(bindings: Dictionary, key: int) -> StringName:
 		if (bindings[action] as Array).has(key):
 			return action
 	return &""
+
+
+## Every action holding `key` in `bindings` (one after assign(); a hand-edited
+## settings file could repeat a key).
+static func actions_with(bindings: Dictionary, key: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for action: StringName in bindings:
+		if (bindings[action] as Array).has(key):
+			out.append(action)
+	return out
+
+
+## The key just pressed to rebind (O, Keys) must not reach the game: Input
+## already counted it as a press of every action it was bound to (`before`,
+## the bindings when it went down) by the time the panel sees it, and World
+## polls those (jump, dodge, abilities...). Releasing them drops the press,
+## and also keeps an action from staying held once the key belongs to another
+## (its key-up would only release the new one). The new action never saw the
+## press, so nothing fires until the key is pressed again.
+static func release_key(key: int, before: Dictionary) -> void:
+	for action in actions_with(before, key):
+		if InputMap.has_action(action):
+			Input.action_release(action)
+
+
+## Text with `{key:<action>}` tokens (key_token) replaced by `label`'s name for
+## that action's key (key_label when `label` is left empty; "?" for an action
+## with no key): the server writes notices with tokens, since only the client
+## knows its own bindings. A token with no closing brace stays as it is.
+static func fill_keys(text: String, label := Callable()) -> String:
+	if not label.is_valid():
+		label = key_label
+	var out := text
+	var at := out.find(KEY_TOKEN_START)
+	while at >= 0:
+		var end := out.find("}", at)
+		if end < 0:
+			break
+		var action := out.substr(at + KEY_TOKEN_START.length(), end - at - KEY_TOKEN_START.length())
+		var shown: String = label.call(StringName(action))
+		out = out.substr(0, at) + shown + out.substr(end + 1)
+		at = out.find(KEY_TOKEN_START, at + shown.length())
+	return out
+
+
+## The token fill_keys turns into `action`'s key ("{key:toggle_inventory}").
+static func key_token(action: StringName) -> String:
+	return "%s%s}" % [KEY_TOKEN_START, action]
 
 
 ## Binds `key` as `action`'s key number `slot` (0 = primary, 1 = second).
