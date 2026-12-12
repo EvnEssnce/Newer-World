@@ -34,8 +34,8 @@ var _arms: Array[Node3D] = []
 
 func build() -> void:
 	club_pivot.visible = false
-	# The capsule becomes a narrow torso inside the robe; it keeps Enemy's
-	# material (telegraph red, hit flash, dead grey), and so does the robe.
+	# The capsule becomes a narrow torso inside the robe; the robe shares its
+	# material (and so its tint: telegraph red, hit flash, dead grey).
 	body.scale = Vector3(0.5, 0.45, 0.5)
 	body.position = Vector3(0.0, 0.55, 0.0)
 	var body_material: Material = body.material_override
@@ -141,6 +141,6 @@ func pose(attack_tick: float) -> void:
 	_orb.visible = size > 0.02
 	_orb.position = pos
 	_orb.scale = Vector3.ONE * maxf(size, 0.02)
-	_orb_material.emission_energy_multiplier = glow
+	set_base_emission(_orb_material, ORB_COLOR, glow)
 	for a in _arms:
 		a.rotation.x = arm

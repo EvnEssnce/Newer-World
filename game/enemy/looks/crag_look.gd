@@ -65,7 +65,10 @@ func build() -> void:
 				Vector3(0.08, 0.3 * side, 0.0))
 		var fist := add_box(arm, Vector3(0.58, 0.5, 0.58), Vector3(0.0, -1.38, 0.0),
 				STONE_LIGHT, Vector3(0.15, 0.4 * side, 0.1))
-		_fist_materials.append((fist.mesh as BoxMesh).material as StandardMaterial3D)
+		var fist_material := (fist.mesh as BoxMesh).material as StandardMaterial3D
+		# On from the start (energy 0 at rest), so heating never switches shaders.
+		fist_material.emission_enabled = true
+		_fist_materials.append(fist_material)
 		_arms.append(arm)
 	_pose_parts(ARM_IDLE, 0.0, 0.0)
 
@@ -111,7 +114,5 @@ func _pose_parts(arm: float, lean: float, heat: float) -> void:
 		a.rotation.x = arm
 	var color := STONE_LIGHT.lerp(FIST_HOT, heat)
 	for m: StandardMaterial3D in _fist_materials:
-		m.albedo_color = color
-		m.emission_enabled = heat > 0.0
-		m.emission = FIST_HOT
-		m.emission_energy_multiplier = heat * 1.5
+		set_base_color(m, color)
+		set_base_emission(m, FIST_HOT, heat * 1.5)

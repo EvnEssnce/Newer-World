@@ -17,11 +17,8 @@ const BODY_HEIGHT := 2.2
 const MAX_SNAPSHOTS := 30
 
 # Placeholder visuals (cosmetic only; replaced by real models later). The
-# kind's parts and colors are its EnemyLook (game/enemy/looks/<kind>_look.gd).
-## The windup telegraph: the body glows toward this color as the swing winds up.
-const TELEGRAPH_COLOR := Color(1.0, 0.15, 0.05)
-const HIT_COLOR := Color(1.0, 1.0, 1.0)
-const DEAD_COLOR := Color(0.25, 0.25, 0.27)
+# kind's parts and colors are its EnemyLook (game/enemy/looks/<kind>_look.gd),
+# which also holds the telegraph, hit flash and dead colours (EnemyLook.apply_tint).
 const HIT_FLASH_MS := 150
 const STAGGER_TILT := 0.4
 
@@ -128,8 +125,15 @@ func _ready() -> void:
 	_look.eyes = $Model/BodyPivot/Eyes
 	_look.params = params
 	_club_pivot.visible = false
-	_look.build()
 	_material.albedo_color = _look.base_color()
+	_look.tint_material(_material)
+	# The eyes' and club's materials are shared by every enemy (enemy.tscn): each
+	# gets its own copy so its tint is its own.
+	for part: MeshInstance3D in [_look.eyes, $Model/BodyPivot/ClubPivot/Club]:
+		var own := (part.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
+		part.material_override = own
+		_look.tint_material(own)
+	_look.build()
 	_name_label.position.y = _look.label_height()
 	# A mark's ring (Sapped) around the body's middle, sized to the look.
 	_marker = StatusMarker.new()
@@ -437,9 +441,4 @@ func _show(yaw: float, staggered: bool, attack_tick: float) -> void:
 		var active := attack_tick >= windup and attack_tick < strike_end
 		_hitbox_material.albedo_color = Color(1.0, 0.2, 0.2, 0.45 if active else 0.1)
 
-	if dead:
-		_material.albedo_color = DEAD_COLOR
-	elif Time.get_ticks_msec() < _hit_flash_until:
-		_material.albedo_color = HIT_COLOR
-	else:
-		_material.albedo_color = _look.base_color().lerp(TELEGRAPH_COLOR, telegraph)
+	_look.apply_tint(telegraph, Time.get_ticks_msec() < _hit_flash_until, dead)

@@ -6,11 +6,33 @@ extends RefCounted
 ## enemy's kind; a kind without one looks like a Husk. Cosmetic only: hits use
 ## Enemy.BODY_RADIUS / BODY_HEIGHT and the [attack] hitbox whatever the look.
 ##
-## Enemy owns the shared parts and effects: `body` (the capsule; Enemy colors
-## its material: base_color(), lerping to the red telegraph during the windup,
-## white on a hit, grey when dead), `body_pivot` (tilts when staggered, lies
-## down when dead), `model` (turns with the enemy's yaw), the eyes and the club
-## from enemy.tscn (hidden unless the look shows them), the name label.
+## Enemy owns the shared parts and effects: `body` (the capsule, base_color()),
+## `body_pivot` (tilts when staggered, lies down when dead), `model` (turns with
+## the enemy's yaw), the eyes and the club from enemy.tscn (hidden unless the
+## look shows them), the name label.
+##
+## Tint: every material made with material() / add_box() (and the capsule's,
+## the eyes' and the club's, which Enemy registers with tint_material()) shows
+## the red windup telegraph, the white hit flash and the dead grey: Enemy calls
+## apply_tint() every frame after pose(). A look that animates a part's own
+## colour (the Cragmaw's hot fists, the Seer's orb glow) sets it with
+## set_base_color() / set_base_emission(), never on the material itself, so the
+## tint goes on top of it.
+
+## The windup telegraph: every part glows toward this colour as the swing winds up.
+const TELEGRAPH_COLOR := Color(1.0, 0.15, 0.05)
+## Every part's colour (and emissive parts' glow) during a hit flash.
+const HIT_COLOR := Color(1.0, 1.0, 1.0)
+## Every part's colour while dead; emissive parts stop glowing.
+const DEAD_COLOR := Color(0.25, 0.25, 0.27)
+
+
+## One tinted material and the colours the look wants it to have untinted.
+class TintedMaterial:
+	var material: StandardMaterial3D
+	var albedo: Color
+	var emission: Color
+	var energy: float
 
 ## Turns with its yaw. Scale it for a bigger or smaller kind.
 var model: Node3D
@@ -23,6 +45,8 @@ var club_pivot: Node3D
 ## The glowing eyes (body_pivot/Eyes), shown by default.
 var eyes: MeshInstance3D
 var params: EnemyParams
+
+var _tinted: Array[TintedMaterial] = []
 
 
 ## The look for an enemy kind: looks/<kind>_look.gd, else the Husk's.
@@ -91,8 +115,9 @@ func recovery_fraction(attack_tick: float) -> float:
 	return clampf((attack_tick - start) / maxf(a.recovery_ticks, 1.0), 0.0, 1.0)
 
 
-## A flat-shaded material for placeholder parts.
-static func material(color: Color, emission := 0.0) -> StandardMaterial3D:
+## A flat-shaded material for placeholder parts, tinted with the body (telegraph,
+## hit flash, dead).
+func material(color: Color, emission := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = 0.9
@@ -100,11 +125,12 @@ static func material(color: Color, emission := 0.0) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = color
 		m.emission_energy_multiplier = emission
+	tint_material(m)
 	return m
 
 
 ## A box part added under parent at position, rotated by rotation (radians).
-static func add_box(parent: Node3D, size: Vector3, position: Vector3, color: Color,
+func add_box(parent: Node3D, size: Vector3, position: Vector3, color: Color,
 		rotation := Vector3.ZERO) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -115,3 +141,77 @@ static func add_box(parent: Node3D, size: Vector3, position: Vector3, color: Col
 	part.rotation = rotation
 	parent.add_child(part)
 	return part
+
+
+# --- Tint (telegraph, hit flash, dead) ---
+
+## Tints m with the body from now on; its current colours are its untinted ones.
+## Twice is harmless (the Seer's robe shares the capsule's material).
+func tint_material(m: StandardMaterial3D) -> void:
+	if _entry(m) != null:
+		return
+	var t := TintedMaterial.new()
+	t.material = m
+	t.albedo = m.albedo_color
+	t.emission = m.emission
+	t.energy = m.emission_energy_multiplier
+	_tinted.append(t)
+
+
+## The materials tint_material() took, in order.
+func tinted_materials() -> Array[StandardMaterial3D]:
+	var out: Array[StandardMaterial3D] = []
+	for t in _tinted:
+		out.append(t.material)
+	return out
+
+
+## A look's own colour for a tinted part (shown as is when nothing tints it).
+func set_base_color(m: StandardMaterial3D, albedo: Color) -> void:
+	var t := _entry(m)
+	if t != null:
+		t.albedo = albedo
+
+
+## A look's own glow for a tinted part (the material needs emission_enabled
+## from the start: switching it on later compiles a shader mid-fight).
+func set_base_emission(m: StandardMaterial3D, color: Color, energy: float) -> void:
+	var t := _entry(m)
+	if t != null:
+		t.emission = color
+		t.energy = energy
+
+
+## Colours every tinted material: telegraph 0..1 through the windup, flash
+## during a hit flash, dead.
+func apply_tint(telegraph: float, flash: bool, dead: bool) -> void:
+	for t in _tinted:
+		t.material.albedo_color = tinted_albedo(t.albedo, telegraph, flash, dead)
+		if t.material.emission_enabled:
+			t.material.emission = tinted_emission(t.emission, telegraph, flash)
+			t.material.emission_energy_multiplier = 0.0 if dead else t.energy
+
+
+## A part's colour: dead grey, else the hit flash's white, else its own colour
+## glowing toward the telegraph red by telegraph (0..1). Pure.
+static func tinted_albedo(base: Color, telegraph: float, flash: bool, dead: bool) -> Color:
+	if dead:
+		return DEAD_COLOR
+	if flash:
+		return HIT_COLOR
+	return base.lerp(TELEGRAPH_COLOR, clampf(telegraph, 0.0, 1.0))
+
+
+## An emissive part's glow colour: white in a hit flash, else its own toward the
+## telegraph red (its energy is its own; none while dead). Pure.
+static func tinted_emission(base: Color, telegraph: float, flash: bool) -> Color:
+	if flash:
+		return HIT_COLOR
+	return base.lerp(TELEGRAPH_COLOR, clampf(telegraph, 0.0, 1.0))
+
+
+func _entry(m: StandardMaterial3D) -> TintedMaterial:
+	for t in _tinted:
+		if t.material == m:
+			return t
+	return null

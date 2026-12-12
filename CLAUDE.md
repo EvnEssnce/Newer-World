@@ -144,8 +144,8 @@ game/
   build/character_build.gd   Class + equipped weapons + per-weapon tree allocation and slots
                              + Wing tree allocation and Z/C slots.
   enemy/enemy.gd/.tscn       One enemy: server runs its brain, health, death; clients interpolate.
-  enemy/enemy_look.gd        EnemyLook: a kind's placeholder model built in code and its swing pose
-                             (client); one per kind in enemy/looks/<kind>_look.gd (husk, dummy,
+  enemy/enemy_look.gd        EnemyLook: a kind's placeholder model built in code, its swing pose
+                             and every part's tint (telegraph, hit flash, dead) (client); one per kind in enemy/looks/<kind>_look.gd (husk, dummy,
                              thorn, seer, crag), Husk's if missing.
   enemy/enemy_brain.gd       Enemy AI state machine (camp alerts, keep distance). Pure logic, unit tested.
   enemy/threat_table.gd      Threat per player, target choice, taunts. Pure logic, unit tested.
@@ -1346,7 +1346,16 @@ charges are cross-class).
 - **Looks** (client): `EnemyLook.for_kind(kind)` loads `game/enemy/looks/<kind>_look.gd`
   (`build()` adds parts, `base_color()`, `pose(attack_tick)`, `label_height()`; helpers
   `windup_fraction`/`strike_fraction`/`recovery_fraction`, `add_box`, `material`).
-  `Enemy` still colors the capsule (telegraph, hit flash, dead) and tilts/lays the body.
+  **Tint** (session 84): every part shows the windup telegraph (red), hit flash
+  (white) and dead grey: `material()`/`add_box()` (instance methods) register each
+  material, `Enemy` registers the capsule's and its own copies of the eyes' and club's
+  (`tint_material`) and calls `EnemyLook.apply_tint(telegraph, flash, dead)` each
+  frame after `pose()` (colours: `EnemyLook.TELEGRAPH_COLOR`/`HIT_COLOR`/`DEAD_COLOR`;
+  pure mix `tinted_albedo`/`tinted_emission`, `tests/test_enemy_tint.gd`; dead parts
+  stop glowing). A look animating a part's own colour (Cragmaw fists, Seer orb) sets
+  it with `set_base_color`/`set_base_emission`, never on the material, so the tint
+  goes on top; an emissive part keeps `emission_enabled` on (no shader switch).
+  `Enemy` tilts/lays the body.
   `dead_pose()` lays it down (the Thornling rolls on its side). The F3 box and hit
   numbers follow a scaled model. Cosmetic only: every kind hits and is hit with the
   same capsule (`BODY_RADIUS`, `BODY_HEIGHT`), even the bigger Cragmaw.
