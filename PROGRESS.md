@@ -113,7 +113,9 @@ and a settings panel (O: UI scale, minimap turning). **Built (session 82), needs
 check (§4):** rebindable keys (O → Keys), a Hold the Line poke animation, and reliable
 events culled by interest. **Built (session 83), needs its hand check (§4):** recall to
 town (B), a failed-login limit and login timeout, a square minimap option, the rebinding
-key leak and key names in server notices. Next: tool models (developer's call), a shield bash / kneel
+key leak and key names in server notices. **Built (session 84), needs its hand check
+(§4):** a trade window between players (G), a snapshot string table, and enemy telegraph,
+hit flash and dead grey on every part of a look. Next: tool models (developer's call), a shield bash / kneel
 replacement clip. The
 "Later" part of that list waits.
 
@@ -276,8 +278,9 @@ replacement clip. The
 **Network headroom.** **Done (session 63): interest management**: each client's
 snapshots carry only the players and enemies within 60 m of it (kept to 70 m), plus
 itself and its party (`core/interest.gd`, network.cfg `[interest]`). Next if a crowd in
-one spot overflows a packet: a string table for weapon ids / Wing set (~28 bytes per
-other player), delta compression, or a cap on entities in view (§4, Known issues).
+one spot overflows a packet: **built (session 84): a string table** (`NetStrings`: weapon,
+class/Wing set and enemy kind ids as 2-byte indices; ~21 bytes less per other player,
+max snapshot 626 → 496 bytes in the smoke test), then delta compression, or a cap on entities in view (§4, Known issues).
 
 **Later / unscheduled**
 - **Built (session 81), needs its hand check (§4):** UI scale setting (session 62, Mac
@@ -288,7 +291,7 @@ other player), delta compression, or a cap on entities in view (§4, Known issue
 - Salvage, item levels beyond GS 140, perks with effects (not just stats).
 - A "Dedicated Server" export preset (`main.gd` already treats the feature tag like
   `--server`), for hosting on a rented machine (§7).
-- **Dropping and trading items between players** (developer, session 69): without it
+- **Built (session 84, trade window), needs its hand check (§4):** **Dropping and trading items between players** (developer, session 69): without it
   there's no reason to craft weapons for other classes. Today drops are personal and
   only their owner sees them; a trade window (both confirm) or droppable bag items.
 - **Built (session 83), needs its hand check (§4):** **Recall to the nearest town** (developer, session 69): a key that takes you to the
@@ -326,6 +329,26 @@ the never-reported list: Breaker, Headsman's Verdict (512 vs 341: × 1.5), Maels
 Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spark's
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
+
+**Session 84 (scheduled run, branch `claude/scheduled-2026-12-12-1810`, on top of session 83; not yet hand checked):**
+- **Trade window (G):** two windows (`run_local_test.ps1 -NoBot`), stand within 6 m, aim at
+  the other player, G: they see "X wants to trade with you, [Y] Trade [N] Decline" (with a
+  party invite pending, the party prompt comes first). In the panel offer gear and
+  resources (+1 / All on a stack, − / + / Remove, hover tooltips), the other side updates
+  live; confirm on one side then change an offer on the other: both confirmations clear.
+  Complete a trade: feed lines, gear keeps its rolls and "Crafted" mark, stacks merge, both
+  characters come back right after a restart. Failures: receiver's bag full ("no room",
+  nothing moves), walking past 8 m, a hit (combat), dying, Esc, opening I/K/P: each cancels
+  with a notice; quitting one client mid-trade. Mouse free while open, recaptured after;
+  Corrections stay 0. `--trade-panel` previews the layout alone. Defaults to confirm below.
+- **Snapshot string table:** nothing should look different: remote players show the right
+  weapons and wings, enemies the right looks, no "snapshot N didn't decode" errors in the
+  logs. Changes CodeVersion: friends need a fresh export.
+- **Enemy tint on every part:** on Ashvale, each kind's windup turns the whole model red
+  (Thornling thorns, Seer hood/sleeves/orb, Cragmaw plates and arms; the Cragmaw's fists
+  still heat through the slam), hits flash every part white, kills grey every part and the
+  eyes, orb and fists stop glowing. Is the all-red windup on the Seer and Cragmaw too much
+  (could tint parts only partway)? Any hitch on a first windup or death?
 
 **Session 83 (scheduled run, branch `claude/scheduled-2026-12-12-0610`, on top of session 82; not yet hand checked):**
 - **Recall to town (B):** on Ashvale far out (the north Cragmaw ridge), out of combat, press
@@ -685,6 +708,16 @@ Say "keep" or what to change.
   The result window shows only crafted gear (not refined materials); Discard deletes
   the item like the I panel.
 
+- **Trade window (session 84):** a secure trade window (both confirm), not droppable bag
+  items. Y/N answer a trade request only when no party invite is waiting (no separate
+  keys). `data/trade.cfg`: range 6 m (cancelled past 8 m), requests time out after 20 s,
+  up to 10 bag slots per side, out of combat only (combat cancels an open trade). Closing
+  the panel any way (Esc, Cancel, opening I/K/P/the Forge) cancels the trade. A confirm
+  counts only for the offer it saw (a change in between is refused: "The offer changed").
+  A failed swap (item gone, no room) moves nothing and keeps the trade open; both
+  characters are saved at once in one transaction after a trade. One-sided gifts allowed;
+  an item mid-equip isn't locked (traded away, the equip just ends).
+
 **Decided for Milestone 3 (session 45):**
 - **Gathering key: F**, the same as loot pickup (one interact key; the prompt says
   which it will do).
@@ -743,8 +776,6 @@ Networking:
   (`[interest] event_margin`); a zone placed before you came into view stays unseen.
   The smoke test's small map culls none (`events_culled=0`); gather node states still go
   to everyone.
-- Enemy looks: only the body capsule shows the red windup telegraph and the white hit
-  flash, not a look's own parts (the Cragmaw heats its fists itself).
 - Lag compensation covers melee, beams and ally support only: projectiles, zones, shock
   rings and the beam's aim raycast use current positions. It favours the attacker: at
   high ping a target can be hit just after reaching cover (capped at `max_rewind`
@@ -912,6 +943,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 80 (cont.) | 2026-12-11 | Developer live after the scheduled run. Rendered the 8 session-78 clips as pose strips (a throwaway scene in build/preview); developer approved spin, stab, vault, chop, mine, pick and rejected shield bash and kneel (keep looking: deleted, `design/animations.md` has search terms). An agent wired the three ability clips (drawing only): `[move_spin]` (Whirlwind Edge, Vortex, Talon Spin, Spinning Staves; `whole_body`; `Player._spin_offset` removed), `[move_stab]` with `per_window` (Riposte counter, Perforate: one stab per hit window, `PlayerAnimation.window_time`; `LEVEL_THRUSTS` keeps the spear level), `[move_vault]` (windup crouch, flight seeked by vertical speed with `air_top`, `PlayerAnimation.flight_time`; landing in the recovery; spear plant kept). 1129 tests (9 new); smoke default and `-Party` pass first time, 0 corrections. Needs the hand check in §4 |
 | 81 | 2026-12-11 | Scheduled run on `claude/scheduled-2026-12-11-1803` (from session 80's unmerged branch `claude/scheduled-2026-12-11-1305`, the newest work), three agents in worktrees, merged. **Gathering animations:** the approved chop/mine/pick clips loop while gathering (`data/gathering.cfg` `animation` per node kind; `data/animations.cfg [gather]`, `[gather_<clip>]` loop markers measured headless), the body faces the node (`start_gather` turns the sim yaw, a server event), weapons hidden meanwhile; a synced `PlayerState.gather_anim` (packed header index 20, `PACKED_WING_HEADER` 21, kept in `view_array()` so others see it, cleared in `step()` as the lock ends); no tool models (developer's art call). **Full map zoom:** wheel or `=`/`-`, 1×–4× centred on you (`MinimapMath.zoomed_square`, `to_panel`, `icon_scale`, `step_zoom`; `[full_map]` keys), LootHud hidden under the full map. **Settings panel (O):** UI scale 75–150% (`Window.content_scale_factor`, applied from the login screens on; `data/settings.cfg`) and minimap turning, per machine in `user://settings.cfg` (`PlayerSettings`); `--settings-panel`, `--ui-scale=`, `--map-zoom=`. 1146 tests (17 new); smoke default and `-Party` pass first time on the merge, 0 corrections. Rebindable keys left for later. Needs the hand checks in §4 |
 | 82 | 2026-12-11 | Developer asked for the top three next items; three agents in worktrees on `claude/scheduled-2026-12-11-1803`, merged. **Rebindable keys:** a Keys tab in the O panel (`InputActions`: pure rules, conflicts swap, 1–9 and Esc refused, at least one key per action; overrides in `user://settings.cfg [keys]`, client only, applied before InputMap is read; every on-screen key name through `InputActions.key_label`; `--settings-panel=keys`). **Hold the Line poke:** a reliable `_receive_line_poke(holder)` per poking tick (drawing only), `PlayerAnimation.poke_time` plays a section of `stab_one_hand` over the guard (`[line_poke]` in animations.cfg); `CharacterModel.clip_weight` now counts the overlay's crossfade. **Event culling:** hits, shock rings, pokes, projectiles and zones go only to clients that see an id involved or are within `enter_radius` + `[interest] event_margin` + its reach (`Interest.event_recipients`); projectiles and zones keep their recipients for their whole life; `SUMMARY net events_sent= events_culled=` (smoke checks events_sent ≥ 1). 1168 tests (22 new); smoke default and `-Party` pass on the merge, 0 corrections, line_pokes=1 each; the agent's `-Bots 4` passed (one rerun) and margin-0 runs culled events with the checks still passing. Needs the hand checks in §4 |
+| 84 | 2026-12-12 | Scheduled run on `claude/scheduled-2026-12-12-1810` (from session 83's unmerged `claude/scheduled-2026-12-12-0610`), three agents in worktrees, merged clean. **Trade window** (Later list): `TradeRules` (pure: requests, offers by uid/count, confirms tied to the offer's version, room checks, atomic swap), `World/Trade` (`TradeSystem`, server-checked RPCs, cancels on range/combat/death/leave/panel close, both saved at once via `SaveService.save_now`), `ui/trade_panel.gd`, G (rebindable), `data/trade.cfg`; bots trade one ore, `SUMMARY trade` checked. **Snapshot string table** (network headroom): `NetStrings` from the shared tuning's file names (weapons, classes/Wing sets, enemy kinds), NetCodec tags `TABLE_STRING`/`TABLE_STRING_ARRAY`; other player entry 166 → 145 bytes, max snapshot 626 → 496. **Enemy tint on every look part** (known issue): `EnemyLook.apply_tint` over every material it made (telegraph, flash, dead), per-enemy copies of the scene's shared materials, the Cragmaw's fist heat combined. 1229 tests (26 new); smoke default and `-Party` pass first time on the merge, 0 corrections, trade completed=1. Needs the hand checks in §4 |
 | 83 | 2026-12-12 | Scheduled run on `claude/scheduled-2026-12-12-0610` (from session 82's unmerged `claude/scheduled-2026-12-11-1803`, the newest work), three agents in worktrees, merged clean. **Recall to town** (Later list): B (rebindable) asks the server, which picks the nearest `Towns` marker (new map group, `metadata/name`; Ashvale Hold at (0, 105), the test map's Test Yard), runs an 8 s stand-still cast on the busy lock (cancelled by moving, damage, stagger, death, combat), then teleports 3 m around it (`note_teleport`, predicted without a correction) and starts a 300 s cooldown per character (`data/recall.cfg`, `RecallRules` pure, `World/Recall`); `--bot-recall` on the smoke restart bot, `SUMMARY recall` checked. **Accounts:** `LoginThrottle` (pure; failures per connection, account name and IP; lockout before any hash) and a 300 s login timeout with a reason shown on the address screen (`_receive_disconnect_reason`; `data/accounts.cfg [login]`). **UI:** a square minimap option (O → General; `MinimapMath` square clamps), the key pressed to rebind no longer reaches the game (`InputActions.release_key`), `{key:<action>}` in server notices shows the bound key. 1203 tests (35 new); smoke default and `-Party` pass first time on the merge, 0 corrections, recall done=1. Needs the hand checks in §4 |
 
 ---
