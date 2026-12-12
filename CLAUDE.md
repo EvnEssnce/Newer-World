@@ -208,6 +208,9 @@ game/
                              choose RPCs, sessions per peer, hashes on worker threads; bot login;
                              player names for every machine (player_names.gd: PlayerNames, the
                              peer → name table and "Player N" fallback; pure, unit tested).
+  recall/recall_rules.gd     RecallRules: nearest town, start refusals, what interrupts a cast,
+                             cooldown text, arrival point. Pure, unit tested. recall_system.gd:
+                             World/Recall (RecallSystem; see "Recall" under "Networking model").
   party/party_rules.gd       Parties, invites, ally rule. Pure logic, unit tested.
   party/party_system.gd      World/Party: party RPCs, server validation, client keys/HUD/bot.
   zones/zone_params.gd       One zone/summon kind (data/zones.cfg [zone_<id>]).
@@ -292,7 +295,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      limits and timeout),
                      name_filter (words names can't contain),
                      world (which map the server runs),
-                     saving (periodic and after-change save delays), progression
+                     saving (periodic and after-change save delays),
+                     recall (Recall's cast time, cooldown, out-of-combat rule), progression
                      (character/mastery level caps and XP curves, tree points per level),
                      animations (locomotion speeds, clip markers, ability moves, weapon
                      guards, jumps, attacking on the move, gathering loops),
@@ -485,6 +489,26 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   100; Common 85% → 30%; never Legendary) and needs its own free bag slot. Recipe tiers
   1/4/8 (weapons) and 1/3/6 (Padded armor) add variety, not gear score. `SUMMARY crafting
   ... gear_made=`.
+- **Recall** (`World/Recall`, `RecallSystem`, both sides; towns are `Marker3D`s under
+  `World/Map/Towns`, `metadata/name`, id = index): the recall key (B, `recall`) sends
+  `_request_recall()` (no arguments: the server picks the town nearest the player,
+  `RecallRules.nearest_town`). The server refuses (`RecallRules.start_error`, a feed
+  notice) with no town on the map, dead, the cooldown running ("Recall ready in 3:12."),
+  in combat (`combat_ticks` > 0, `data/recall.cfg [recall] out_of_combat`), or busy
+  (a lock, attack/ability, roll, swap, stagger, forced move); else
+  `PlayerState.start_gather(cast ticks)` (the walk-only equip lock, anim 0) and the
+  owner's busy bar "Recalling to <town>" (`LootSystem.show_busy_bar`). Moving, jumping,
+  dodging (`CraftProgress.is_moving` on `Player.last_move`/`last_buttons`), losing
+  health, stagger/stun/force, death or entering combat cancels it (`cancel_equip`, no
+  cooldown; `RecallRules.interruption`, checked every tick and once more at the
+  finish). On `Player.equip_finished` the server moves the player `World.SPAWN_RADIUS`
+  m around the town (`World.teleport_player`: `note_teleport`, a server event, so no
+  correction) and starts the `cooldown`, kept per character id (AccountService) while
+  the server runs (relogging doesn't reset it; not saved, a restart does). Owner RPC:
+  `_receive_recall_ended(result)` (done/cancelled/refused; the bot and the client
+  summary). Nothing new in snapshots or `PlayerState`. `SUMMARY recall requests=
+  started= cancelled= done= refused= towns=` (server); the smoke test's restart-phase
+  bot recalls (`--bot-recall`, 0.5 s cast) and checks done ≥ 1 with no correction.
 - **Accounts** (`/root/Main/Accounts`, `AccountService`, made by `Main` on both sides
   before any World; build order 3.2): the server opens the database at start (`--db=`,
   default `user://newer_world.db`; `:memory:` for the screenshot script, a fresh
@@ -1392,7 +1416,10 @@ charges are cross-class).
   groups: `EnemySpawns`, `GatherNodes`, `Stations` (ids = indices: add new ones last),
   `PlayerSpawns` (a new arrival appears around the first; a respawn around the one
   nearest where they fell; each on level ground ≥ `GameMap.SPAWN_CLEARANCE` m around, a
-  test checks Ashvale's) and `Props` (houses, palisade, MapProps).
+  test checks Ashvale's), `Towns` (where Recall goes: the nearest by distance;
+  `metadata/name`; level ground like a spawn point, same test; Ashvale's one is "Ashvale
+  Hold" at the town spawn (0, 105), the test map's "the Test Yard" at (10, 12); spawn
+  shrines aren't towns) and `Props` (houses, palisade, MapProps).
 - **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise,
   `Hills` markers (y = height, `metadata/radius`), edge mountains (`edge_start`,
   `edge_height`) and `Flats` markers (level areas: town, camps, spawn shrines;
@@ -1515,7 +1542,7 @@ or Esc closes it), T/Y/N/L/Delete party (see below), F interact (pick up your lo
 reach, else gather a node, else use a station: nearest the crosshair within each), P
 tradeskills, I
 inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; the wheel or = / - zoom it; the minimap is always
-on, bottom right), F3 hitboxes, F1 shows/hides the keybinds list (bottom
+on, bottom right), B recall to the nearest town (stand still for the cast), F3 hitboxes, F1 shows/hides the keybinds list (bottom
 left, `KeybindsPanel`: keys read from `InputActions`), Esc frees the mouse. Aimed area abilities
 (their zone lands at the crosshair) cast when their key is **released**; holding shows
 the marker; right click or Esc cancels (`AimHold`).
@@ -1669,7 +1696,7 @@ powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # serve
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
 powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit tests
 powershell -ExecutionPolicy Bypass -File tools\roll_loot.ps1             # what a loot table drops over 50,000 kills
-powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 32 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down
+powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 32 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Class assassin   # same, as Assassins (or -Class juggernaut / ranger / mage / paladin)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Party     # same bots in a party: 0 hits, debuffs, forced moves or projectile hits on each other, Husk fights (and Ember, Wings, a Rebirth, projectile hits) still happen
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Bots 6    # more bots (not with -Party): same checks for each, and snapshots must still fit one packet
@@ -1756,7 +1783,9 @@ gather** right after joining, the nearest node however far
 higher peer id's a cycle later (`CraftingSystem.bot_first_trip_cycle`), so both never
 miss the same fight, nor the first Husk fights; after its first craft **it pushes the training dummy** 7 m from the Forge
 (a pushing heavy, else a knockback ability, else it swaps; `World._bot_dummy_input`)),
-`--bot-party` (with `--bot`: the lower peer id invites the nearest player, and the bot
+`--bot-recall` (with `--bot`: right after joining, before anything else, it stands
+still and recalls to town once; `RecallSystem.bot_step`; the smoke test's restart
+phase), `--bot-party` (with `--bot`: the lower peer id invites the nearest player, and the bot
 accepts any invite; it doesn't attack or use abilities (Wings included) until it's in a party, then
 still swings at its ally when no Husk is near, which the server ignores; see
 `PartySystem._bot_step`), `--verbose` (log positions every 2 s, server logs hits and

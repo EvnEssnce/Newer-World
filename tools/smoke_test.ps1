@@ -142,6 +142,10 @@ $tune = @('--tune=combat/health/max=150', '--tune=combat/death/respawn_time=0.5'
     # one command line, and a bare quote or space there turned this into {}.
     '--tune=loot/table_husk/items={\"padded_cap\":1,\"padded_jerkin\":1,\"padded_leggings\":1}')
 
+# Recall (World/Recall): a 0.5 s cast (8 s in the real data), so the restart
+# phase's bot (--bot-recall: it recalls first thing after joining, standing
+# still) reaches the test map's town before the Husks reach it.
+$tune += '--tune=recall/recall/cast_time=0.5'
 # Saves (World/Saves): everyone online every 8 s (60 s in the real data), so
 # periodic saves happen within the run too.
 $tune += '--tune=saving/save/interval=8.0'
@@ -187,7 +191,8 @@ if (-not $server.WaitForExit(10000)) { taskkill /T /F /PID $server.Id | Out-Null
 # This server quits while Keeper still plays, so the shutdown save runs too.
 $restartServer = Start-Godot 'server_restart' (@('--server', '--verbose', "--port=$Port", $dbArg, '--quit-after=6') + $tune)
 Start-Sleep -Seconds 1
-$restartClient = Start-Godot 'client_restart' (@('--bot', '--verbose', "--class=$Class") + $keeperFlags + @("--address=127.0.0.1:$Port", '--quit-after=8') + $tune)
+# It also recalls to town as soon as it has joined (checked below).
+$restartClient = Start-Godot 'client_restart' (@('--bot', '--bot-recall', '--verbose', "--class=$Class") + $keeperFlags + @("--address=127.0.0.1:$Port", '--quit-after=8') + $tune)
 # A client on other code (it claims another version): the server must refuse
 # it with a message (VersionCheck) and never let it log in.
 $mismatchClient = Start-Godot 'client_mismatch' (@('--bot', '--verbose', '--fake-version=smoke-old-build', '--account=smoke_mismatch') + @("--address=127.0.0.1:$Port", '--quit-after=4') + $tune)
@@ -540,6 +545,20 @@ if (-not $lastSave -or -not $reloaded) {
     $failed = $true
 } else {
     Write-Host "PASS restart: Keeper came back with $($reloaded.Matches[0].Groups[1].Value) fp=$($reloaded.Matches[0].Groups[2].Value)" -ForegroundColor Green
+}
+# Recall (World/Recall): the restart phase's bot recalled to the test map's
+# town once it had joined (out of combat, standing still for the cast), was
+# moved there, and its prediction took the move without a correction.
+$recallSummary = Select-String -Path (Join-Path $logDir 'server_restart.log') -Pattern '^SUMMARY recall requests=(\d+) started=(\d+) cancelled=(\d+) done=(\d+)'
+$recallCorrections = Select-String -Path (Join-Path $logDir 'client_restart.log') -Pattern 'unexpected correction'
+if (-not $recallSummary -or [int]$recallSummary.Matches[0].Groups[4].Value -lt 1) {
+    Write-Host "FAIL recall: the restart bot's recall didn't finish ($($recallSummary.Line)); see '[server] recall' lines in build\smoke\server_restart.log" -ForegroundColor Red
+    $failed = $true
+} elseif ($recallCorrections) {
+    Write-Host "FAIL recall: the restart bot's prediction disagreed with the server ($($recallCorrections.Count) unexpected corrections in build\smoke\client_restart.log)" -ForegroundColor Red
+    $failed = $true
+} else {
+    Write-Host "PASS recall: $($recallSummary.Line)" -ForegroundColor Green
 }
 # Snapshots (World._broadcast_snapshot, NetCodec) must fit in one ENet packet
 # (1392 bytes, less about 30 for the RPC's own header): a bigger unreliable

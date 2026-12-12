@@ -36,6 +36,8 @@ const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"map_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
 	# Player settings (SettingsPanel): UI scale, minimap turning.
 	&"toggle_settings": [KEY_O],
+	# Recall to the nearest town (RecallSystem).
+	&"recall": [KEY_B],
 	&"toggle_hitboxes": [KEY_F3],
 	# The keybinds list on the HUD (KeybindsPanel).
 	&"toggle_keybinds": [KEY_F1],
@@ -76,6 +78,7 @@ const ACTION_NAMES: Dictionary[StringName, String] = {
 	&"map_zoom_in": "Map zoom in",
 	&"map_zoom_out": "Map zoom out",
 	&"toggle_settings": "Settings",
+	&"recall": "Recall to town",
 	&"party_invite": "Party invite",
 	&"party_accept": "Party join",
 	&"party_decline": "Party decline",

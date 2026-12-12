@@ -16,13 +16,18 @@ extends Node3D
 ##   respawn at the one nearest where they fell. Each needs level ground at
 ##   least SPAWN_CLEARANCE m around it (players appear in a ring there): on a
 ##   Terrain, a flat of radius SPAWN_CLEARANCE + 1.5 cells or more.
+## - Towns: where Recall (RecallSystem, B) takes a player: the nearest one,
+##   by distance. metadata/name = the town's name ("Recalling to <name>").
+##   Level ground around it like a spawn point (players arrive in a ring
+##   World.SPAWN_RADIUS m out). Ids are their indices. A map without Towns
+##   refuses recalls. Spawn shrines are PlayerSpawns, not towns.
 ## - Props: houses, the palisade, smaller props (BlockoutBuilding, Palisade, MapProp).
 ## With a Terrain child, every marker in those groups and every direct child
 ## of Props is put on the ground when the map loads (their y in the scene
 ## doesn't matter; a prop with metadata/keep_y = true keeps its own).
 
 const DIR := "res://game/maps/"
-const MARKER_GROUPS: Array[String] = ["EnemySpawns", "GatherNodes", "Stations", "PlayerSpawns"]
+const MARKER_GROUPS: Array[String] = ["EnemySpawns", "GatherNodes", "Stations", "PlayerSpawns", "Towns"]
 const PROPS := "Props"
 ## Meters of level ground a player spawn point needs around it.
 const SPAWN_CLEARANCE := 4.0

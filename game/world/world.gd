@@ -274,6 +274,8 @@ var tradeskills: TradeskillSystem
 var gathering: GatheringSystem
 ## World/Crafting: crafting stations and recipes (both sides; markers under World/Map/Stations).
 var crafting: CraftingSystem
+## World/Recall: recall to the nearest town (both sides; markers under World/Map/Towns).
+var recall: RecallSystem
 ## World/Progression: character level and weapon mastery (both sides; server holds them).
 var progression: ProgressionSystem
 ## World/Saves (server only, else null): loading and saving characters.
@@ -378,6 +380,7 @@ func _ready() -> void:
 	gathering.time_multiplier_hook = _gather_time_multiplier
 	gathering.yield_bonus_hook = _gather_bonus_yield
 	_add_crafting_system()
+	_add_recall_system()
 	# World/Progression: character and weapon mastery levels (both sides).
 	progression = ProgressionSystem.new()
 	progression.name = "Progression"
@@ -681,6 +684,7 @@ func _client_ready() -> void:
 	player.equip_finished.connect(loot.finish_equip)
 	player.equip_finished.connect(gathering.finish_gather)
 	player.equip_finished.connect(crafting.finish_craft)
+	player.equip_finished.connect(recall.finish_recall)
 	# The character's save (build, bag, gear, tradeskills) through the normal
 	# rules; a new character's is its class default. Null without a database.
 	var save: CharacterSave = saves.load_character(character["id"]) if saves else null
@@ -2029,6 +2033,12 @@ func _teleport(player: Player, to: Vector3) -> void:
 	player.state.note_teleport()
 
 
+## Server: moves `player` to `to` at once (a server event, so its prediction
+## takes it without a correction): RecallSystem's arrival in town.
+func teleport_player(player: Player, to: Vector3) -> void:
+	_teleport(player, to)
+
+
 # --- Juggernaut: War Hammer capstones, Wing tree effects (server only) ---
 
 ## Server, every live tick of a player's attack: the War Hammer capstones of
@@ -2861,6 +2871,17 @@ func _add_crafting_system() -> void:
 	add_child(crafting)
 
 
+## World/Recall must exist on the server and every client (RPCs by path).
+func _add_recall_system() -> void:
+	recall = RecallSystem.new()
+	recall.name = "Recall"
+	recall.players = _players
+	recall.loot = loot
+	recall.markers = map.group_node("Towns")
+	recall.teleport_hook = teleport_player
+	add_child(recall)
+
+
 ## Server: World/Saves loads characters as they join and saves them (the
 ## database is AccountService's). Marked by every system whose state a save holds.
 func _add_save_service() -> void:
@@ -3095,6 +3116,11 @@ func _bot_input() -> Array:
 	if phase < 4.0:
 		_bot_first_ability_pressed = false
 	_bot_note_husk_hits()
+	# --bot-recall: stands still and recalls to town right after joining, first.
+	var recalling: Variant = recall.bot_step(_local_player)
+	if recalling != null:
+		_bot_last_phase = phase
+		return [recalling, 0, _local_player.get_camera_yaw()]
 	var other_player := _nearest_remote_player()
 	# Remembered: with interest management the other bot can be out of view.
 	if other_player != null:
@@ -3894,6 +3920,7 @@ func print_summary() -> void:
 		progression.print_summary()
 		gathering.print_summary()
 		crafting.print_summary()
+		recall.print_summary()
 		saves.print_summary()
 		print("SUMMARY gear_combat gear_crits=%d armored_hits=%d armor_stopped=%d" % [
 				_gear_crits, _armored_hits, roundi(_armor_stopped)])
@@ -3911,6 +3938,7 @@ func print_summary() -> void:
 	progression.print_client_summary()
 	gathering.print_client_summary()
 	crafting.print_client_summary()
+	recall.print_client_summary()
 	if _local_player:
 		print("SUMMARY client=%d snapshots=%d corrections=%d dodges=%d air_dodges=%d attacks=%d hits_landed=%d abilities=%d swaps=%d" % [
 				multiplayer.get_unique_id(), _snapshots_received, _local_player.corrections,

@@ -30,6 +30,7 @@ const ENTRIES: Array[Array] = [
 	["Tradeskills", [&"toggle_tradeskills"]],
 	["Map", [&"toggle_map"]],
 	["Settings", [&"toggle_settings"]],
+	["Recall to town", [&"recall"]],
 	["Party invite / join / decline", [&"party_invite", &"party_accept", &"party_decline"]],
 	["Party leave / kick", [&"party_leave", &"party_kick"]],
 	["Hitboxes", [&"toggle_hitboxes"]],
