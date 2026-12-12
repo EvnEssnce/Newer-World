@@ -20,7 +20,7 @@ var _world: World
 var _menu: ConnectMenu
 var _accounts: AccountService
 var _version_check: VersionCheck
-## Client: why the server turned this build away (shown when it disconnects).
+## Client: why the server turned this build away or is dropping it (shown when it disconnects).
 var _refusal := ""
 ## Server: the shutdown save ran (_save_before_quitting).
 var _saved_on_quit := false
@@ -95,6 +95,7 @@ func _start_client() -> void:
 	Net.connection_failed.connect(_on_connection_failed)
 	Net.server_disconnected.connect(_on_server_disconnected)
 	_version_check.refused.connect(_on_version_refused)
+	_accounts.disconnect_reason.connect(_on_disconnect_reason)
 	_accounts.login_finished.connect(_on_login_finished)
 	_accounts.characters_changed.connect(_on_characters_changed)
 	_accounts.play_finished.connect(_on_play_finished)
@@ -184,6 +185,14 @@ func _on_version_refused(server_version: String) -> void:
 			CodeVersion.current(), server_version])
 	if _menu:
 		_menu.set_status(_refusal)
+
+
+## The server is about to disconnect this client (e.g. it took too long to
+## log in): the address screen says why (_on_server_disconnected).
+func _on_disconnect_reason(text: String) -> void:
+	_refusal = text
+	if _menu:
+		_menu.set_status(text)
 
 
 ## --bot logs in and picks its character by itself (AccountService.start_bot).

@@ -18,6 +18,15 @@ extends Node
 ## _receive_characters(error, characters), _receive_play(error). A character
 ## entry is {id, name, class_id}. Logging out = disconnecting.
 ##
+## Server → that client, just before the server disconnects it:
+## _receive_disconnect_reason(text) (the address screen shows it).
+##
+## Limits (data/accounts.cfg [login], server): failed logins are counted per
+## peer, per account name (ignoring case) and per network address
+## (LoginThrottle); past the limit an attempt is refused with "Too many
+## attempts. Try again in N s." without spending a hash. A verified peer that
+## hasn't chosen a character within [login] timeout s is disconnected.
+##
 ## Names (both sides: `names`, a PlayerNames): once a peer chooses a character
 ## the server sends it _receive_names({peer: name}) for everyone playing
 ## (itself included) and every other playing peer _receive_name(peer, name);
@@ -38,9 +47,12 @@ signal characters_changed(error: String, characters: Array)
 signal play_finished(error: String)
 ## Client: a player's name arrived, changed or was forgotten.
 signal name_changed(peer: int)
+## Client: why the server is about to disconnect this client.
+signal disconnect_reason(text: String)
 
 const BOT_PASSWORD := "botpassword"
 const LOGIN_FAILED := "Wrong account name or password."
+const LOGIN_TIMED_OUT := "Disconnected: took too long to log in."
 
 ## Server: one peer's progress through login.
 class Session:
@@ -69,6 +81,16 @@ var _characters_created := 0
 var _characters_deleted := 0
 var _plays := 0
 var _refused := 0
+var _throttled := 0
+var _lockouts := 0
+var _login_timeouts := 0
+## Server: failed logins per peer, per account name and per address.
+var _peer_throttle: LoginThrottle
+var _account_throttle: LoginThrottle
+var _address_throttle: LoginThrottle
+## Server: verified peers that haven't chosen a character yet → when they
+## must have (msec, Time.get_ticks_msec).
+var _login_deadlines: Dictionary[int, int] = {}
 
 # Client --bot state.
 var _bot := false
@@ -86,6 +108,15 @@ func server_open(path: String) -> bool:
 		return false
 	print("[server] database %s (schema %d)" % [path, persistence.schema_version()])
 	Net.peer_left.connect(_on_peer_left)
+	var failures: int = Tuning.get_value("accounts", "login", "max_failures")
+	var window: float = Tuning.get_value("accounts", "login", "failure_window")
+	var lockout: float = Tuning.get_value("accounts", "login", "lockout")
+	_peer_throttle = LoginThrottle.create(failures, window, lockout)
+	_account_throttle = LoginThrottle.create(failures, window, lockout)
+	_address_throttle = LoginThrottle.create(
+			Tuning.get_value("accounts", "login", "address_max_failures"), window, lockout)
+	if version_check:
+		version_check.peer_verified.connect(_on_peer_verified)
 	return true
 
 
@@ -98,8 +129,16 @@ func character_of(peer: int) -> Dictionary:
 	return {"id": session.character_id, "name": session.character_name, "class_id": session.class_id}
 
 
+func _on_peer_verified(peer: int) -> void:
+	var timeout: float = Tuning.get_value("accounts", "login", "timeout")
+	_login_deadlines[peer] = Time.get_ticks_msec() + int(timeout * 1000.0)
+
+
 func _on_peer_left(peer: int) -> void:
 	_sessions.erase(peer)
+	_login_deadlines.erase(peer)
+	if _peer_throttle:
+		_peer_throttle.clear(_peer_key(peer))
 	if names.forget(peer):
 		for other in names.peers():
 			if Net.is_peer_connected(other):
@@ -114,8 +153,10 @@ static func player_name(from: Node, peer: int) -> String:
 
 
 func print_summary() -> void:
-	print("SUMMARY accounts logins=%d accounts_created=%d characters_created=%d plays=%d refused=%d characters_deleted=%d" % [
-			_logins, _accounts_created, _characters_created, _plays, _refused, _characters_deleted])
+	print(("SUMMARY accounts logins=%d accounts_created=%d characters_created=%d plays=%d refused=%d"
+			+ " characters_deleted=%d throttled=%d lockouts=%d login_timeouts=%d") % [
+			_logins, _accounts_created, _characters_created, _plays, _refused, _characters_deleted,
+			_throttled, _lockouts, _login_timeouts])
 
 
 # --- Server: requests ---
@@ -135,6 +176,11 @@ func _request_login(account_name: String, password: String, create: bool) -> voi
 		_sessions[peer] = session
 	var rules := AccountRules.from_tuning()
 	account_name = account_name.strip_edges()
+	var locked := _locked_for(peer, account_name)
+	if locked > 0.0:
+		_throttled += 1
+		_refuse_login(peer, LoginThrottle.message(locked))
+		return
 	var error := rules.account_name_error(account_name)
 	if create:
 		if error.is_empty():
@@ -151,7 +197,7 @@ func _request_login(account_name: String, password: String, create: bool) -> voi
 	# A bad name or an overlong password can't match: don't spend a hash on it.
 	var account := persistence.find_account(account_name) if error.is_empty() else {}
 	if account.is_empty() or password.length() > rules.password_max:
-		_refuse_login(peer, LOGIN_FAILED)
+		_login_failed(peer, account_name)
 		return
 	var stored: String = account["password_hash"]
 	_start_hash(peer, func() -> Variant: return PasswordHash.verify(password, stored),
@@ -168,6 +214,8 @@ func _start_hash(peer: int, work: Callable, done: Callable) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _login_deadlines.is_empty():
+		_check_login_deadlines()
 	for i in range(_hash_jobs.size() - 1, -1, -1):
 		var job: Dictionary = _hash_jobs[i]
 		if WorkerThreadPool.is_task_completed(job["task"]):
@@ -200,7 +248,7 @@ func _finish_login(peer: int, account: Dictionary, ok: bool) -> void:
 	if session == null:
 		return
 	if not ok:
-		_refuse_login(peer, LOGIN_FAILED)
+		_login_failed(peer, account["name"])
 		return
 	for other: Session in _sessions.values():
 		if other.account_id == account["id"]:
@@ -208,6 +256,8 @@ func _finish_login(peer: int, account: Dictionary, ok: bool) -> void:
 			return
 	session.account_id = account["id"]
 	session.account_name = account["name"]
+	_peer_throttle.clear(_peer_key(peer))
+	_account_throttle.clear(LoginThrottle.account_key(session.account_name))
 	_logins += 1
 	_receive_login.rpc_id(peer, "", session.account_name, _characters(session))
 
@@ -219,6 +269,72 @@ func _waiting_session(peer: int) -> Session:
 		return null
 	session.busy = false
 	return session
+
+
+## Seconds until `peer` may try `account_name` again (0 = now): the longest
+## lock among the peer, the account name and the peer's address.
+func _locked_for(peer: int, account_name: String) -> float:
+	var now := _now()
+	return maxf(maxf(_peer_throttle.locked_for(_peer_key(peer), now),
+			_account_throttle.locked_for(LoginThrottle.account_key(account_name), now)),
+			_address_throttle.locked_for(_address_of(peer), now))
+
+
+## A wrong password or unknown account: counted toward every limit, and
+## refused with the one message that doesn't say which was wrong.
+func _login_failed(peer: int, account_name: String) -> void:
+	var now := _now()
+	var locked := 0
+	if _peer_throttle.record_failure(_peer_key(peer), now):
+		locked += 1
+	if _account_throttle.record_failure(LoginThrottle.account_key(account_name), now):
+		locked += 1
+	if _address_throttle.record_failure(_address_of(peer), now):
+		locked += 1
+	if locked > 0:
+		_lockouts += locked
+		print("[server] peer %d (%s) hit the failed login limit: locked out" % [peer, _address_of(peer)])
+	_peer_throttle.prune(now)
+	_account_throttle.prune(now)
+	_address_throttle.prune(now)
+	_refuse_login(peer, LOGIN_FAILED)
+
+
+static func _peer_key(peer: int) -> String:
+	return str(peer)
+
+
+## The peer's remote IP address ("" if unknown: then it isn't limited by address).
+func _address_of(peer: int) -> String:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var packet_peer := enet.get_peer(peer) if enet else null
+	return packet_peer.get_remote_address() if packet_peer else ""
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## Server: disconnects verified peers that haven't chosen a character in time,
+## telling them why first.
+func _check_login_deadlines() -> void:
+	var now := Time.get_ticks_msec()
+	for peer: int in _login_deadlines.keys():
+		if now < _login_deadlines[peer]:
+			continue
+		_login_deadlines.erase(peer)
+		if not Net.is_peer_connected(peer):
+			continue
+		_login_timeouts += 1
+		print("[server] peer %d didn't log in within the time limit: disconnected" % peer)
+		_receive_disconnect_reason.rpc_id(peer, LOGIN_TIMED_OUT)
+		# After the reason has been sent.
+		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		var packet_peer := enet.get_peer(peer) if enet else null
+		if packet_peer:
+			packet_peer.peer_disconnect_later()
+		elif multiplayer.multiplayer_peer:
+			multiplayer.multiplayer_peer.disconnect_peer(peer)
 
 
 func _refuse_login(peer: int, error: String) -> void:
@@ -302,6 +418,7 @@ func _request_play(character_id: int) -> void:
 			session.character_name = entry["name"]
 			session.class_id = entry["class_id"]
 			_plays += 1
+			_login_deadlines.erase(peer)
 			_send_names(peer, session.character_name)
 			_receive_play.rpc_id(peer, "")
 			return
@@ -367,6 +484,12 @@ func _receive_play(error: String) -> void:
 	if _bot and not error.is_empty():
 		printerr("[client] bot couldn't play: %s" % error)
 	play_finished.emit(error)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_disconnect_reason(text: String) -> void:
+	print("[client] the server disconnects us: %s" % text)
+	disconnect_reason.emit(text)
 
 
 @rpc("authority", "call_remote", "reliable")

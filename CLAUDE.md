@@ -201,7 +201,9 @@ game/
                              `Inventory.from_dict`), `drop_unknown_items`. Pure, unit tested.
   accounts/password_hash.gd  PasswordHash: PBKDF2-HMAC-SHA256, stored as one string
                              `pbkdf2_sha256$iterations$salt$key`. account_rules.gd: AccountRules,
-                             name/password rules (data/accounts.cfg). Pure, unit tested.
+                             name/password rules (data/accounts.cfg). login_throttle.gd: LoginThrottle,
+                             failed logins per key in a window → a lockout (time passed
+                             in). Pure, unit tested.
   accounts/account_service.gd  /root/Main/Accounts (both sides): login, character list/create/
                              choose RPCs, sessions per peer, hashes on worker threads; bot login;
                              player names for every machine (player_names.gd: PlayerNames, the
@@ -286,7 +288,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      recipes (refining/crafting recipes), stations (station kinds),
                      testing (test-only switches: the in-game class change, tradeskill join_xp,
                      full tree points),
-                     accounts (name/password rules, max characters, hash iterations),
+                     accounts (name/password rules, max characters, hash iterations, login
+                     limits and timeout),
                      name_filter (words names can't contain),
                      world (which map the server runs),
                      saving (periodic and after-change save delays), progression
@@ -505,7 +508,17 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   that the character is the account's, and hashes with `PasswordHash` (PBKDF2,
   `[password] iterations`, ~0.3 s) on a `WorkerThreadPool` task polled in `_process`
   (the database stays on the main thread). Login failures say only "Wrong account name
-  or password." `World._client_ready()` (no arguments) spawns
+  or password." **Limits** (`[login]` in data/accounts.cfg): failed logins (wrong
+  password or unknown account) are counted per peer, per account name (ignoring case)
+  and per remote IP (`LoginThrottle`, three of them); `max_failures` 5 (address:
+  `address_max_failures` 20) within `failure_window` 60 s lock that key for `lockout`
+  60 s, and while any of an attempt's keys is locked it's refused with "Too many
+  attempts. Try again in N s." before any hash runs (creating an account checks the
+  lock too; a success clears the peer's and the account's counts, not the address's).
+  A verified peer that hasn't chosen a character within `timeout` (300 s, from
+  `VersionCheck.peer_verified`) gets `_receive_disconnect_reason(text)` ("Disconnected:
+  took too long to log in.", shown on the address screen like a version refusal) and
+  is disconnected. `World._client_ready()` (no arguments) spawns
   `AccountService.character_of(peer)`'s class; a peer that hasn't chosen one is
   ignored. Logging out = disconnecting (the session dies with the peer). A new
   character is stored with its class's default build (then see "Saving"); an in-game
@@ -514,7 +527,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   logs in alone (`start_bot`): account `--account=` (default `bot_<peer id>`, made if
   missing), character `--character=` (default "Bot" + the peer id as letters), made
   with `--class=`. `SUMMARY accounts logins= accounts_created= characters_created=
-  plays= refused= characters_deleted=` (the smoke test checks every bot made both and played).
+  plays= refused= characters_deleted= throttled= lockouts= login_timeouts=` (the smoke
+  test checks every bot made both and played; the new three unchecked).
   **Name filter** (`data/name_filter.cfg`, `AccountRules.blocked_name`, account and character
   names): lower-cased, look-alike digits/symbols as letters, non-letters dropped, `allowed`
   words cut out; refused if it contains a `contains` word (also with repeats squeezed, for
