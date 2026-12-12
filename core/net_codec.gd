@@ -20,6 +20,15 @@ extends RefCounted
 ## - Counts and string lengths are varints. INT32_FILL is a packed int array
 ##   whose elements are all the same (no cooldowns running, empty slots).
 ## Ints must be within MAX_INT (2^62).
+##
+## String table (optional, a NetStrings both sides build the same way; the
+## snapshots pass NetStrings.current()): a String in it is TABLE_STRING + its
+## index as a varint (2 bytes instead of 2 + its length), and a
+## PackedStringArray is TABLE_STRING_ARRAY: a count, then per element a varint,
+## 0 = the string itself follows (length + UTF-8), n = the table's string n - 1.
+## Strings not in the table, and every string without a table, go as before.
+## Decoding a table tag needs the same table (else, or an index past its end,
+## the bytes count as malformed).
 
 const TAG_NULL := 0x00
 const TAG_FALSE := 0x01
@@ -37,6 +46,8 @@ const TAG_ARRAY := 0x0C
 const TAG_INT32_ARRAY := 0x0D
 const TAG_INT32_FILL := 0x0E
 const TAG_STRING_ARRAY := 0x0F
+const TAG_TABLE_STRING := 0x10
+const TAG_TABLE_STRING_ARRAY := 0x11
 
 ## Ints from SMALL_INT_MIN to SMALL_INT_MAX fit in the tag byte.
 const SMALL_INT_TAG := 0x80
@@ -51,16 +62,18 @@ const MAX_INT := 4611686018427387903
 const MAX_FILL := 4096
 
 
-static func encode(value: Variant) -> PackedByteArray:
+static func encode(value: Variant, table: NetStrings = null) -> PackedByteArray:
 	var buffer := StreamPeerBuffer.new()
-	write(buffer, value)
+	write(buffer, value, table)
 	return buffer.data_array
 
 
 ## The decoded value, or null if the bytes are malformed (cut short, an
-## unknown tag, bytes left over). Quiet: the caller reports it.
-static func decode(bytes: PackedByteArray) -> Variant:
+## unknown tag, bytes left over). Quiet: the caller reports it. `table`: the
+## one it was encoded with.
+static func decode(bytes: PackedByteArray, table: NetStrings = null) -> Variant:
 	var reader := _Reader.new()
+	reader.table = table
 	reader.buffer.data_array = bytes
 	var value: Variant = _read(reader)
 	if not reader.ok or reader.buffer.get_available_bytes() != 0:
@@ -76,7 +89,7 @@ static func write_array_header(buffer: StreamPeerBuffer, count: int) -> void:
 	_put_varint(buffer, count)
 
 
-static func write(buffer: StreamPeerBuffer, value: Variant) -> void:
+static func write(buffer: StreamPeerBuffer, value: Variant, table: NetStrings = null) -> void:
 	match typeof(value):
 		TYPE_NIL:
 			buffer.put_u8(TAG_NULL)
@@ -87,8 +100,13 @@ static func write(buffer: StreamPeerBuffer, value: Variant) -> void:
 		TYPE_FLOAT:
 			_write_float(buffer, value)
 		TYPE_STRING:
-			buffer.put_u8(TAG_STRING)
-			_put_string(buffer, value)
+			var index := table.index_of(value) if table else -1
+			if index >= 0:
+				buffer.put_u8(TAG_TABLE_STRING)
+				_put_varint(buffer, index)
+			else:
+				buffer.put_u8(TAG_STRING)
+				_put_string(buffer, value)
 		TYPE_VECTOR2:
 			var v: Vector2 = value
 			if v == Vector2.ZERO and not _has_negative_zero([v.x, v.y]):
@@ -110,15 +128,24 @@ static func write(buffer: StreamPeerBuffer, value: Variant) -> void:
 			var array: Array = value
 			write_array_header(buffer, array.size())
 			for item: Variant in array:
-				write(buffer, item)
+				write(buffer, item, table)
 		TYPE_PACKED_INT32_ARRAY:
 			_write_int32_array(buffer, value)
 		TYPE_PACKED_STRING_ARRAY:
 			var strings: PackedStringArray = value
-			buffer.put_u8(TAG_STRING_ARRAY)
-			_put_varint(buffer, strings.size())
-			for s in strings:
-				_put_string(buffer, s)
+			if table and not strings.is_empty():
+				buffer.put_u8(TAG_TABLE_STRING_ARRAY)
+				_put_varint(buffer, strings.size())
+				for s in strings:
+					var index := table.index_of(s)
+					_put_varint(buffer, index + 1)
+					if index < 0:
+						_put_string(buffer, s)
+			else:
+				buffer.put_u8(TAG_STRING_ARRAY)
+				_put_varint(buffer, strings.size())
+				for s in strings:
+					_put_string(buffer, s)
 		_:
 			push_error("NetCodec: can't encode a %s" % type_string(typeof(value)))
 			buffer.put_u8(TAG_NULL)
@@ -129,6 +156,7 @@ static func write(buffer: StreamPeerBuffer, value: Variant) -> void:
 class _Reader:
 	var buffer := StreamPeerBuffer.new()
 	var ok := true
+	var table: NetStrings
 
 	## True if `count` more bytes are there; else marks the data bad.
 	func has(count: int) -> bool:
@@ -173,6 +201,13 @@ class _Reader:
 	func string() -> String:
 		var size := count()
 		return buffer.get_utf8_string(size) if size > 0 else ""
+
+	## A string by its table index (0-based); a missing table or an index
+	## past its end marks the data bad.
+	func table_string(index: int) -> String:
+		if ok and (table == null or index < 0 or index >= table.size()):
+			ok = false
+		return table.strings[index] if ok else ""
 
 
 static func _read(r: _Reader) -> Variant:
@@ -238,6 +273,16 @@ static func _read(r: _Reader) -> Variant:
 			strings.resize(count)
 			for i in count:
 				strings[i] = r.string()
+			return strings
+		TAG_TABLE_STRING:
+			return r.table_string(r.varint())
+		TAG_TABLE_STRING_ARRAY:
+			var count := r.count()
+			var strings := PackedStringArray()
+			strings.resize(count)
+			for i in count:
+				var n := r.varint()
+				strings[i] = r.string() if n == 0 else r.table_string(n - 1)
 			return strings
 	r.ok = false
 	return null
