@@ -111,7 +111,9 @@ developer approves each), gathering animations, and back to item 5.2 / 6 below.
 no tool models yet: the developer decides tool art), plus two Later items: full map zoom
 and a settings panel (O: UI scale, minimap turning). **Built (session 82), needs its hand
 check (§4):** rebindable keys (O → Keys), a Hold the Line poke animation, and reliable
-events culled by interest. Next: tool models (developer's call), a shield bash / kneel
+events culled by interest. **Built (session 83), needs its hand check (§4):** recall to
+town (B), a failed-login limit and login timeout, a square minimap option, the rebinding
+key leak and key names in server notices. Next: tool models (developer's call), a shield bash / kneel
 replacement clip. The
 "Later" part of that list waits.
 
@@ -289,7 +291,7 @@ other player), delta compression, or a cap on entities in view (§4, Known issue
 - **Dropping and trading items between players** (developer, session 69): without it
   there's no reason to craft weapons for other classes. Today drops are personal and
   only their owner sees them; a trade window (both confirm) or droppable bag items.
-- **Recall to the nearest town** (developer, session 69): a key that takes you to the
+- **Built (session 83), needs its hand check (§4):** **Recall to the nearest town** (developer, session 69): a key that takes you to the
   nearest town centre by distance, chosen automatically (may become a choice later).
   On Ashvale that's only the town at (0, 105): the three shrines are respawn points,
   not towns. Needs a town marker group on maps (like `PlayerSpawns`), and a cast time
@@ -324,6 +326,34 @@ the never-reported list: Breaker, Headsman's Verdict (512 vs 341: × 1.5), Maels
 Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spark's
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
+
+**Session 83 (scheduled run, branch `claude/scheduled-2026-12-12-0610`, on top of session 82; not yet hand checked):**
+- **Recall to town (B):** on Ashvale far out (the north Cragmaw ridge), out of combat, press
+  B and stand still: "Recalling to Ashvale Hold" for 8 s, then you stand on the town plaza
+  by the spawn brazier, on the ground, Corrections 0. Each cancel (walk, jump, dodge, a hit,
+  a Seer orb) ends it with a feed line and no cooldown. Refusals: mid-fight or within 6 s of
+  a hit, gathering/crafting, dead, right after a recall ("Recall ready in 4:52"). B shows in
+  F1 and O → Keys and can be rebound. A second window watching the recaller: a snap, or a
+  short glide to the edge of view? Defaults to confirm (`data/recall.cfg`): 8 s cast, 300 s
+  cooldown (kept across relogs, reset by a server restart), out of combat only; the town is
+  named "Ashvale Hold" (`metadata/name` on the `Towns` marker); no cast animation.
+- **Failed-login limit:** 5 wrong passwords say "Wrong account name or password.", the 6th
+  "Too many attempts. Try again in 60 s." (even the right one until it ends); reconnecting
+  doesn't reset it; another account from the same machine only locks after 20 failures from
+  that address. Defaults in `data/accounts.cfg [login]`.
+- **Login timeout:** leave the login screen alone for 5 min (or give the server
+  `--tune=accounts/login/timeout=20.0`): back on the address screen with "Disconnected: took
+  too long to log in."; a normal login and play never trips it. A friend over Tailscale logs
+  in as before.
+- **Square minimap:** O → General → "Square minimap": the picture turns inside a fixed square,
+  N rides the edge (into the corners at 45°), party/Forge pins on the square's edge; with
+  turning off, north up; kept after a restart, Defaults = round; size at UI scale 150% on
+  1280x720. The square shows 70 m to each side (≈99 m in the corners).
+- **Rebinding leak:** O → Keys, bind Jump to Shift (they swap): no dodge or jump fires, and
+  Space afterwards dodges once (no stuck jump); rebind onto Q's key: no ability fires; bind
+  W elsewhere while holding it: no movement. Esc during a capture only cancels it.
+- **Key names in notices:** rebind Inventory, fill the bag, press F on a drop: "Discard
+  something (<your key>) to make room."
 
 **Session 82 (developer-requested run, branch `claude/scheduled-2026-12-11-1803`, on top of session 81; not yet hand checked):**
 - **Rebindable keys (O → Keys):** rebind an ability (Q → G): the HUD slot, the K panel and
@@ -535,7 +565,7 @@ Each with what the developer said and the fix agreed on the call.
 
 **Later**
 - A player settings screen: **built (session 81)** with the UI scale and north-up (minimap
-  turning) and rebindable keys (session 82); still to do: a square minimap.
+  turning) and rebindable keys (session 82); a square minimap **built (session 83)**.
 - **Built (session 81):** zoom on the full map, icons growing with it.
 - **Built (session 81, clips only; tool models not built):** gathering animations: chopping (axe), mining (pickaxe), picking/shearing (sickle) clips,
   the tools built in code, and a synced gather kind so others see it.
@@ -676,8 +706,6 @@ Gameplay:
 - Crashing Leap's height is cosmetic (can't reach ledges). F3 shows other players'
   ranges at their base (clients don't know others' builds). Hold the Line's poke
   (session 82) shows about one round trip late to the holder (it's a server event).
-- Rebinding a key (O → Keys): the key pressed to bind also reaches the game once (a
-  jump, dodge or ability fires if that key is bound to one).
 - Newly equipped weapons start with cooldowns at 0.
 - The greataxe model is mostly hidden behind the body from the follow camera.
 - A drop scattered next to a crate can land inside it (still picked up from beside it).
@@ -687,8 +715,7 @@ Gameplay:
   that batch's finished pieces (inputs kept). Health, Ember, cooldowns, position and
   ground drops aren't saved. After the in-game class change (test tool) the other
   class's build is saved but refused on the next join (the stored class didn't change).
-- Accounts (session 50): no login attempt limit and no timeout for a connection that never
-  logs in; the in-game class change (test tool) doesn't change the stored class; no
+- Accounts (session 50): (a failed-login limit and a login timeout since session 83); the in-game class change (test tool) doesn't change the stored class; no
   character delete or rename on the start screens.
 - Hostile players in PvP walk through Shield Wall (players share one collision mask).
 
@@ -885,6 +912,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 80 (cont.) | 2026-12-11 | Developer live after the scheduled run. Rendered the 8 session-78 clips as pose strips (a throwaway scene in build/preview); developer approved spin, stab, vault, chop, mine, pick and rejected shield bash and kneel (keep looking: deleted, `design/animations.md` has search terms). An agent wired the three ability clips (drawing only): `[move_spin]` (Whirlwind Edge, Vortex, Talon Spin, Spinning Staves; `whole_body`; `Player._spin_offset` removed), `[move_stab]` with `per_window` (Riposte counter, Perforate: one stab per hit window, `PlayerAnimation.window_time`; `LEVEL_THRUSTS` keeps the spear level), `[move_vault]` (windup crouch, flight seeked by vertical speed with `air_top`, `PlayerAnimation.flight_time`; landing in the recovery; spear plant kept). 1129 tests (9 new); smoke default and `-Party` pass first time, 0 corrections. Needs the hand check in §4 |
 | 81 | 2026-12-11 | Scheduled run on `claude/scheduled-2026-12-11-1803` (from session 80's unmerged branch `claude/scheduled-2026-12-11-1305`, the newest work), three agents in worktrees, merged. **Gathering animations:** the approved chop/mine/pick clips loop while gathering (`data/gathering.cfg` `animation` per node kind; `data/animations.cfg [gather]`, `[gather_<clip>]` loop markers measured headless), the body faces the node (`start_gather` turns the sim yaw, a server event), weapons hidden meanwhile; a synced `PlayerState.gather_anim` (packed header index 20, `PACKED_WING_HEADER` 21, kept in `view_array()` so others see it, cleared in `step()` as the lock ends); no tool models (developer's art call). **Full map zoom:** wheel or `=`/`-`, 1×–4× centred on you (`MinimapMath.zoomed_square`, `to_panel`, `icon_scale`, `step_zoom`; `[full_map]` keys), LootHud hidden under the full map. **Settings panel (O):** UI scale 75–150% (`Window.content_scale_factor`, applied from the login screens on; `data/settings.cfg`) and minimap turning, per machine in `user://settings.cfg` (`PlayerSettings`); `--settings-panel`, `--ui-scale=`, `--map-zoom=`. 1146 tests (17 new); smoke default and `-Party` pass first time on the merge, 0 corrections. Rebindable keys left for later. Needs the hand checks in §4 |
 | 82 | 2026-12-11 | Developer asked for the top three next items; three agents in worktrees on `claude/scheduled-2026-12-11-1803`, merged. **Rebindable keys:** a Keys tab in the O panel (`InputActions`: pure rules, conflicts swap, 1–9 and Esc refused, at least one key per action; overrides in `user://settings.cfg [keys]`, client only, applied before InputMap is read; every on-screen key name through `InputActions.key_label`; `--settings-panel=keys`). **Hold the Line poke:** a reliable `_receive_line_poke(holder)` per poking tick (drawing only), `PlayerAnimation.poke_time` plays a section of `stab_one_hand` over the guard (`[line_poke]` in animations.cfg); `CharacterModel.clip_weight` now counts the overlay's crossfade. **Event culling:** hits, shock rings, pokes, projectiles and zones go only to clients that see an id involved or are within `enter_radius` + `[interest] event_margin` + its reach (`Interest.event_recipients`); projectiles and zones keep their recipients for their whole life; `SUMMARY net events_sent= events_culled=` (smoke checks events_sent ≥ 1). 1168 tests (22 new); smoke default and `-Party` pass on the merge, 0 corrections, line_pokes=1 each; the agent's `-Bots 4` passed (one rerun) and margin-0 runs culled events with the checks still passing. Needs the hand checks in §4 |
+| 83 | 2026-12-12 | Scheduled run on `claude/scheduled-2026-12-12-0610` (from session 82's unmerged `claude/scheduled-2026-12-11-1803`, the newest work), three agents in worktrees, merged clean. **Recall to town** (Later list): B (rebindable) asks the server, which picks the nearest `Towns` marker (new map group, `metadata/name`; Ashvale Hold at (0, 105), the test map's Test Yard), runs an 8 s stand-still cast on the busy lock (cancelled by moving, damage, stagger, death, combat), then teleports 3 m around it (`note_teleport`, predicted without a correction) and starts a 300 s cooldown per character (`data/recall.cfg`, `RecallRules` pure, `World/Recall`); `--bot-recall` on the smoke restart bot, `SUMMARY recall` checked. **Accounts:** `LoginThrottle` (pure; failures per connection, account name and IP; lockout before any hash) and a 300 s login timeout with a reason shown on the address screen (`_receive_disconnect_reason`; `data/accounts.cfg [login]`). **UI:** a square minimap option (O → General; `MinimapMath` square clamps), the key pressed to rebind no longer reaches the game (`InputActions.release_key`), `{key:<action>}` in server notices shows the bound key. 1203 tests (35 new); smoke default and `-Party` pass first time on the merge, 0 corrections, recall done=1. Needs the hand checks in §4 |
 
 ---
 
