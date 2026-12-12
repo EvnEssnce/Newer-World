@@ -43,6 +43,8 @@ core/
                      packed in (code_version.txt). Unit tested. version_check.gd: VersionCheck
                      (/root/Main/VersionCheck), refuses a client on other code; see "Networking model".
   net_codec.gd       NetCodec: compact, lossless binary encoding for snapshots. Unit tested.
+                     net_strings.gd: NetStrings, its string table (weapon/class/enemy ids
+                     from the data file names; `current()` follows Tuning.version).
   position_history.gd  PositionHistory: a body's recent positions per tick (lag compensation). Pure.
   interest.gd        Interest: which players/enemies each client's snapshots carry (radius with
                      hysteresis, always-visible ids), and which clients get a reliable gameplay
@@ -388,7 +390,19 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   reused for every recipient. `NetCodec` is lossless (same values and types back, so
   reconciliation compares exactly what the server had): a 1-byte tag per value, small
   ints in the tag, varints, whole floats as ints, 32-bit floats when exact, 1-byte zero
-  vectors and same-value int arrays. A field that only drawing needs stays in
+  vectors and same-value int arrays. **String table** (session 84, `NetStrings`,
+  `core/net_strings.gd`): snapshots encode and decode with `NetStrings.current()`, the
+  sorted, de-duplicated ids from the data file names `weapon_<id>`, `class_<id>`,
+  `wings_<id>` and `enemy_<kind>`. Both sides build it from the same tuning (the
+  server's replaces the client's files before its World exists; rebuilt when
+  `Tuning.version` moves), so nothing is sent for it. A table string is a 2-byte
+  `TABLE_STRING` (tag + varint index); a `PackedStringArray` (the weapon ids) is
+  `TABLE_STRING_ARRAY`, one varint per element (0 = the literal string follows, n =
+  table entry n − 1). A string not in the table goes as itself, so it stays lossless;
+  `PlayerState` keeps its strings in memory. Done in NetCodec (an optional `table`
+  argument) rather than swapping ids in `to_array()`, so reconciliation and every
+  other caller see the same values. Saves ~22 bytes per player entry (two weapon ids
+  and the Wing set) and 3–6 per enemy (its kind). A field that only drawing needs stays in
   `view_array()`; one only the owner needs is reset there.
   Snapshots also drive spawning/despawning on clients: new id → spawn, missing id → remove.
 - **Local player**: applies each input immediately and remembers the predicted position
@@ -685,9 +699,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `needs_decoy`.
   Append new fields at the end. **Snapshot size** (`SUMMARY net` on the server; the
   smoke test fails a snapshot over 1360 bytes, ENet's 1392-byte MTU less the RPC
-  header): own entry ~200–240 bytes, each other player ~145–175, each enemy ~40–45;
-  with the 8 enemies of session 62 all in view: 2 players ~610–680 bytes, 6 players
-  ~1,280 (Godot's Variant encoding was ~1.4 KB for 2 players). About 6 players and 8
+  header): with the string table (session 84) own entry ~190–220 bytes, each other
+  player ~140–160, each enemy ~30–45 (before it: ~200–240, ~145–175, ~40–45); smoke
+  test with 2 bots: max 496–513 bytes (626 before; the 2-player entries the same run
+  measured: own 224 → 202, other 166 → 145), `-Bots 6` on Linux: max 1,058 (1,228–1,277
+  before; Godot's Variant encoding was ~1.4 KB for 2 players). About 7 players and 8
   enemies **in view** fit one packet; interest management keeps the rest out (a crowd
   in one spot can still overflow: nothing caps the count in view yet).
   Enemy snapshots: `[id, kind, position, yaw, mode, attack_tick, health, dead,
@@ -1326,7 +1342,7 @@ charges are cross-class).
   Drop chances were halved in session 62 (Husk 30%, Thornling 22.5%, Seer 30%,
   Cragmaw 50% × 2 items), rarity weights unchanged. Only enemies within a client's view radius are in
   its snapshots (interest management, session 63): a map can hold many camps as long
-  as about 8 are near any one spot (`-Bots 6` with all 8 in view: 1277 of 1360 bytes).
+  as about 8 are near any one spot (`-Bots 6` with all 8 in view: 1277 of 1360 bytes, 1,058 with the string table).
 - **Camps**: a marker's `metadata/camp` (a name). When an enemy starts fighting
   (IDLE → CHASE: `EnemyBrain.pulled`, cleared by `take_pulled`), `World._alert_camp`
   has its idle campmates `alert` (proximity threat on the same player, then chase).

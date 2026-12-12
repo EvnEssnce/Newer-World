@@ -210,3 +210,73 @@ func test_view_is_smaller_than_the_full_state() -> void:
 	var full := NetCodec.encode(s.to_array()).size()
 	var view := NetCodec.encode(s.view_array()).size()
 	assert_true(view < full, "view %d bytes, full %d" % [view, full])
+
+
+# --- String table (NetStrings) ---
+
+func _table() -> NetStrings:
+	return NetStrings.from_strings(PackedStringArray(
+			["spear", "broadsword", "fighter", "husk", "dual_axes"]))
+
+
+func _round_trip_with(value: Variant, table: NetStrings) -> Variant:
+	return NetCodec.decode(NetCodec.encode(value, table), table)
+
+
+func test_table_is_sorted_and_deduplicated_whatever_the_order() -> void:
+	var a := NetStrings.from_strings(PackedStringArray(["spear", "husk", "fighter", "spear", ""]))
+	var b := NetStrings.from_strings(PackedStringArray(["fighter", "", "spear", "husk"]))
+	assert_eq(a.strings, PackedStringArray(["fighter", "husk", "spear"]))
+	assert_eq(a.strings, b.strings)
+	assert_eq(a.index_of("spear"), 2)
+	assert_eq(a.index_of("longbow"), -1)
+	assert_eq(a.index_of(""), -1)
+
+
+func test_table_strings_round_trip() -> void:
+	var table := _table()
+	for value: Variant in ["spear", "husk", "", "not_in_table", "Ünïcödé ✓",
+			PackedStringArray(), PackedStringArray(["broadsword", "spear"]),
+			PackedStringArray(["broadsword", "", "longbow"]), PackedStringArray([""]),
+			[1, "fighter", ["husk", "x"], PackedStringArray(["dual_axes"])]]:
+		var back: Variant = _round_trip_with(value, table)
+		assert_true(_same(back, value), "%s came back as %s" % [value, back])
+
+
+func test_table_strings_are_two_bytes() -> void:
+	var table := _table()
+	assert_eq(NetCodec.encode("broadsword", table).size(), 2)
+	assert_eq(NetCodec.encode("broadsword").size(), 12)
+	# Not in the table: the same as without one.
+	assert_eq(NetCodec.encode("longbow", table), NetCodec.encode("longbow"))
+	# Tag, count, one byte per table element.
+	assert_eq(NetCodec.encode(PackedStringArray(["broadsword", "spear"]), table).size(), 4)
+
+
+func test_table_tags_need_the_table() -> void:
+	var table := _table()
+	var bytes := NetCodec.encode("spear", table)
+	assert_eq(NetCodec.decode(bytes), null, "no table")
+	var smaller := NetStrings.from_strings(PackedStringArray(["a"]))
+	assert_eq(NetCodec.decode(bytes, smaller), null, "index past the end")
+	var arr := NetCodec.encode(PackedStringArray(["spear"]), table)
+	assert_eq(NetCodec.decode(arr, smaller), null, "array index past the end")
+
+
+func test_player_state_survives_with_a_table() -> void:
+	var s := _busy_state()
+	var data := s.to_array()
+	var back: Array = _round_trip_with(data, _table())
+	assert_true(_same(back, data))
+	assert_true(PlayerState.from_array(back).matches(s))
+
+
+## A typical other player's entry (what each recipient gets per player in view)
+## saves the weapon ids' and Wing set's letters.
+func test_table_shrinks_a_view_entry() -> void:
+	var view := [7, Vector3(10.5, 2.0, -3.25), _busy_state().view_array(), Vector2(812.0, 1000.0)]
+	var plain := NetCodec.encode(view).size()
+	var tabled := NetCodec.encode(view, _table()).size()
+	# broadsword + spear + fighter: 2 + 10 + 5 + 7 letters/lengths become 2 index bytes,
+	# and "fighter" 9 bytes becomes 2.
+	assert_eq(plain - tabled, 22, "%d bytes plain, %d with the table" % [plain, tabled])

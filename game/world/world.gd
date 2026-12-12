@@ -555,22 +555,25 @@ func _note_lag_hit(attacker: Player, attack: AttackParams, beam: PackedVector3Ar
 
 ## Each recipient gets its own player's full entry (Player.get_snapshot: what
 ## reconciliation needs) and everyone else's slim one (get_view_snapshot), in
-## NetCodec bytes. Every entry is encoded once and reused for every recipient.
+## NetCodec bytes (with NetStrings.current(): weapon ids, Wing sets and enemy
+## kinds go as table indices). Every entry is encoded once and reused for every
+## recipient.
 ## Interest management: a recipient gets only the players and enemies near it,
 ## itself and its party members (Interest; clients drop what's left out).
 func _broadcast_snapshot() -> void:
+	var table := NetStrings.current()
 	var full := {}
 	var views := {}  # peer id -> view entry bytes
 	var positions := {}  # peer id / enemy id -> position
 	for player: Player in _players.get_children():
-		full[player.peer_id] = NetCodec.encode(player.get_snapshot())
-		views[player.peer_id] = NetCodec.encode(player.get_view_snapshot())
+		full[player.peer_id] = NetCodec.encode(player.get_snapshot(), table)
+		views[player.peer_id] = NetCodec.encode(player.get_view_snapshot(), table)
 		positions[player.peer_id] = player.global_position
 		_note_entry_size(0, full[player.peer_id].size())
 		_note_entry_size(1, views[player.peer_id].size())
 	var enemy_entries := {}  # enemy id -> entry bytes
 	for enemy: Enemy in _enemies.get_children():
-		enemy_entries[enemy.enemy_id] = NetCodec.encode(enemy.get_snapshot())
+		enemy_entries[enemy.enemy_id] = NetCodec.encode(enemy.get_snapshot(), table)
 		positions[enemy.enemy_id] = enemy.global_position
 		_note_entry_size(2, enemy_entries[enemy.enemy_id].size())
 	for peer_id in _connected_player_ids():
@@ -3628,11 +3631,12 @@ func _nearest_remote_player() -> Player:
 	return nearest
 
 
-## `data`: NetCodec bytes of [players, enemies]. This client's own entry is
+## `data`: NetCodec bytes of [players, enemies], with NetStrings.current() (the
+## same table as the server's: built from its tuning). This client's own entry is
 ## Player.get_snapshot(), everyone else's Player.get_view_snapshot().
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
-	var decoded: Variant = NetCodec.decode(data)
+	var decoded: Variant = NetCodec.decode(data, NetStrings.current())
 	if not decoded is Array or decoded.size() != 2:
 		push_error("[client] snapshot %d didn't decode (%d bytes)" % [tick, data.size()])
 		return
