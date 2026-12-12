@@ -276,6 +276,8 @@ var gathering: GatheringSystem
 var crafting: CraftingSystem
 ## World/Recall: recall to the nearest town (both sides; markers under World/Map/Towns).
 var recall: RecallSystem
+## World/Trade: trading items between two players (both sides).
+var trade: TradeSystem
 ## World/Progression: character level and weapon mastery (both sides; server holds them).
 var progression: ProgressionSystem
 ## World/Saves (server only, else null): loading and saving characters.
@@ -381,6 +383,7 @@ func _ready() -> void:
 	gathering.yield_bonus_hook = _gather_bonus_yield
 	_add_crafting_system()
 	_add_recall_system()
+	_add_trade_system()
 	# World/Progression: character and weapon mastery levels (both sides).
 	progression = ProgressionSystem.new()
 	progression.name = "Progression"
@@ -2882,6 +2885,18 @@ func _add_recall_system() -> void:
 	add_child(recall)
 
 
+## World/Trade must exist on the server and every client (RPCs by path).
+func _add_trade_system() -> void:
+	trade = TradeSystem.new()
+	trade.name = "Trade"
+	trade.players = _players
+	trade.loot = loot
+	trade.party = party
+	add_child(trade)
+	# Server: a bag that changes during a trade drops what's gone from its offer.
+	loot.save_changed.connect(trade.on_bag_changed)
+
+
 ## Server: World/Saves loads characters as they join and saves them (the
 ## database is AccountService's). Marked by every system whose state a save holds.
 func _add_save_service() -> void:
@@ -2896,6 +2911,7 @@ func _add_save_service() -> void:
 	add_child(saves)
 	_builds.save_changed.connect(saves.mark_changed)
 	loot.save_changed.connect(saves.mark_changed)
+	trade.saved_hook = saves.save_now
 	tradeskills.save_changed.connect(saves.mark_changed)
 	progression.save_changed.connect(saves.mark_changed)
 
@@ -3921,6 +3937,7 @@ func print_summary() -> void:
 		gathering.print_summary()
 		crafting.print_summary()
 		recall.print_summary()
+		trade.print_summary()
 		saves.print_summary()
 		print("SUMMARY gear_combat gear_crits=%d armored_hits=%d armor_stopped=%d" % [
 				_gear_crits, _armored_hits, roundi(_armor_stopped)])
@@ -3939,6 +3956,7 @@ func print_summary() -> void:
 	gathering.print_client_summary()
 	crafting.print_client_summary()
 	recall.print_client_summary()
+	trade.print_client_summary()
 	if _local_player:
 		print("SUMMARY client=%d snapshots=%d corrections=%d dodges=%d air_dodges=%d attacks=%d hits_landed=%d abilities=%d swaps=%d" % [
 				multiplayer.get_unique_id(), _snapshots_received, _local_player.corrections,

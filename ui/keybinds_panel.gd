@@ -33,6 +33,7 @@ const ENTRIES: Array[Array] = [
 	["Recall to town", [&"recall"]],
 	["Party invite / join / decline", [&"party_invite", &"party_accept", &"party_decline"]],
 	["Party leave / kick", [&"party_leave", &"party_kick"]],
+	["Trade (player at crosshair)", [&"trade_request"]],
 	["Hitboxes", [&"toggle_hitboxes"]],
 	["Free the mouse", ["Esc"]],
 	["Hide this list", [&"toggle_keybinds"]],

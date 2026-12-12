@@ -146,6 +146,12 @@ $tune = @('--tune=combat/health/max=150', '--tune=combat/death/respawn_time=0.5'
 # phase's bot (--bot-recall: it recalls first thing after joining, standing
 # still) reaches the test map's town before the Husks reach it.
 $tune += '--tune=recall/recall/cast_time=0.5'
+# Trade (World/Trade): the bots trade one resource each once both have
+# gathered (the lower peer id asks). They fight all run and wander the map,
+# so the range covers the whole test map and combat doesn't block it (6 m and
+# out of combat only in the real data).
+$tune += '--tune=trade/trade/range=100.0'
+$tune += '--tune=trade/trade/out_of_combat=false'
 # Saves (World/Saves): everyone online every 8 s (60 s in the real data), so
 # periodic saves happen within the run too.
 $tune += '--tune=saving/save/interval=8.0'
@@ -545,6 +551,15 @@ if (-not $lastSave -or -not $reloaded) {
     $failed = $true
 } else {
     Write-Host "PASS restart: Keeper came back with $($reloaded.Matches[0].Groups[1].Value) fp=$($reloaded.Matches[0].Groups[2].Value)" -ForegroundColor Green
+}
+# Trade (World/Trade): the bots traded a resource with each other (both
+# offered, both confirmed, the server swapped the bags).
+$tradeSummary = Select-String -Path (Join-Path $logDir 'server.log') -Pattern '^SUMMARY trade requested=(\d+) completed=(\d+) cancelled=(\d+) items_moved=(\d+)'
+if (-not $tradeSummary -or [int]$tradeSummary.Matches[0].Groups[2].Value -lt 1) {
+    Write-Host "FAIL trade: no trade completed ($($tradeSummary.Line)); see '[server] trade' lines in build\smoke\server.log" -ForegroundColor Red
+    $failed = $true
+} else {
+    Write-Host "PASS trade: $($tradeSummary.Line)" -ForegroundColor Green
 }
 # Recall (World/Recall): the restart phase's bot recalled to the test map's
 # town once it had joined (out of combat, standing still for the cast), was

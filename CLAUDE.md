@@ -217,6 +217,11 @@ game/
                              World/Recall (RecallSystem; see "Recall" under "Networking model").
   party/party_rules.gd       Parties, invites, ally rule. Pure logic, unit tested.
   party/party_system.gd      World/Party: party RPCs, server validation, client keys/HUD/bot.
+  trade/trade_rules.gd       TradeRules: trade requests, both offers (bag uids, part of a
+                             resource stack), confirmations tied to a revision, the
+                             all-or-nothing swap (on bag copies first). Pure, unit tested.
+                             trade_system.gd: World/Trade (RPCs, server checks, cancels,
+                             client prompt/panel, bot); see "Trade" under "Networking model".
   zones/zone_params.gd       One zone/summon kind (data/zones.cfg [zone_<id>]).
   zones/zone.gd              One placed zone: pulses, traps and re-arming, area test, wall
                              box vs segment. Pure logic, unit tested.
@@ -278,6 +283,8 @@ ui/                  connect_menu (client start screens: address, login/create a
                      mastery_panel (K: Class picker (test tool), equipped weapons, weapon trees
                      and a Wings tab, respec, slots; sized to the viewport, max 1440x840),
                      party_hud (party frames, invite prompt, party notices; built in code),
+                     trade_panel (the trade window: your bag, you give, they give,
+                     confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
                      loot_hud (pickup prompt, loot feed, equip bar) and inventory_panel (I:
                      equipped cards + a bag grid sized to the viewport (max 1560x840; 40 slots
                      fit at 1080p), type/class filters and sort (client view only,
@@ -303,6 +310,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      limits and timeout),
                      name_filter (words names can't contain),
                      world (which map the server runs),
+                     trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
                      recall (Recall's cast time, cooldown, out-of-combat rule), progression
                      (character/mastery level caps and XP curves, tree points per level),
@@ -517,6 +525,33 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   summary). Nothing new in snapshots or `PlayerState`. `SUMMARY recall requests=
   started= cancelled= done= refused= towns=` (server); the smoke test's restart-phase
   bot recalls (`--bot-recall`, 0.5 s cast) and checks done ≥ 1 with no correction.
+- **Trade** (`World/Trade`, `TradeSystem`, rules in `TradeRules`; data/trade.cfg;
+  never in snapshots, no `PlayerState`): reliable RPCs client → server
+  `_request_trade(target_id)` (G at the player nearest the crosshair within `[trade]
+  range`), `_request_answer(accept)`, `_request_offer(uid, count)` (count 0 = take it
+  back; gear whole, a resource stack in part), `_request_confirm(revision, yes)`,
+  `_request_cancel()`; server → that client `_receive_view(view)` (`TradeRules.view_for`
+  + `mine_items`/`theirs_items`, `Item.to_dict()`s with the offered count) and
+  `_receive_traded(partner, gave, got)`; notices through `LootSystem.notify`. The server
+  checks the sender has a player and a bag, both alive, within range by its own
+  positions and (`out_of_combat`) neither in combat (`combat_ticks`); an open trade
+  is cancelled on leaving, defeat, distance past `range + range_tolerance` or combat.
+  **Any offer change clears both confirmations and moves the revision on; a confirm
+  names the revision it saw** (an older one is refused: no bait and switch). Both
+  confirmed → `TradeRules.complete` swaps on bag copies first, then the real bags
+  (gear keeps its rolls with a new uid, resources merge into stacks; the slots given
+  away count as room); a failure moves nothing and clears the confirmations. Both
+  bags go out through `LootSystem.bag_changed` (feed lines) and both characters are
+  written at once in one transaction (`SaveService.save_now`). A bag that changes
+  mid-trade (`LootSystem.save_changed` → `on_bag_changed`) drops what's gone from its
+  offer. Equipped gear isn't in the bag, so it can't be offered. Y/N answer a trade
+  request only while no party invite waits. Closing the panel any way (Esc, Cancel,
+  another `modal_ui` panel) cancels the trade. `--bot`: the lower peer id asks the
+  nearest player once it holds a resource; each offers 1 of a resource and confirms
+  once the other has offered; one trade per bot (bots never open the panel: it would
+  close their Forge panel). `SUMMARY trade requested= completed= cancelled=
+  items_moved=` (server; the smoke test checks a completed trade, with `range` 100 and
+  `out_of_combat` off) and `SUMMARY client=N trade completed=`.
 - **Accounts** (`/root/Main/Accounts`, `AccountService`, made by `Main` on both sides
   before any World; build order 3.2): the server opens the database at start (`--db=`,
   default `user://newer_world.db`; `:memory:` for the screenshot script, a fresh
@@ -1548,7 +1583,8 @@ WASD move, Space jump, Shift dodge, left click tap = light / hold = heavy, hold 
 click = block, Q/E/R abilities, Z/C Wing abilities, X swap weapon, K mastery panel (K
 or Esc closes it), T/Y/N/L/Delete party (see below), F interact (pick up your loot in
 reach, else gather a node, else use a station: nearest the crosshair within each), P
-tradeskills, I
+tradeskills, G trade with the player at the crosshair (Y/N answer a request while no
+party invite waits; the trade panel's Cancel or Esc ends it), I
 inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; the wheel or = / - zoom it; the minimap is always
 on, bottom right), B recall to the nearest town (stand still for the cast), F3 hitboxes, F1 shows/hides the keybinds list (bottom
 left, `KeybindsPanel`: keys read from `InputActions`), Esc frees the mouse. Aimed area abilities
@@ -1802,7 +1838,7 @@ refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
 opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=keys` on its Keys tab),
 `--ui-scale=F` (client: this UI scale for the run, not saved; e.g. 1.5 with Godot's
-`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--crafting-panel` (the nearest station's panel),
+`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step; for chasing lag),
