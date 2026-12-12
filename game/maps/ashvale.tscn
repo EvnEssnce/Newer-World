@@ -798,3 +798,9 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 25, 0, -85)
 
 [node name="EastShrine" type="Marker3D" parent="PlayerSpawns"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 120, 0, 45)
+
+[node name="Towns" type="Node3D" parent="."]
+
+[node name="AshvaleHold" type="Marker3D" parent="Towns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 0, 0, 105)
+metadata/name = "Ashvale Hold"

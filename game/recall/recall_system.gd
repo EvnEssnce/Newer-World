@@ -1,0 +1,231 @@
+class_name RecallSystem
+extends Node
+## Recall to the nearest town. World adds one at World/Recall on the server and
+## on every client (RPCs are matched by node path). Towns are the Marker3D
+## children of World/Map/Towns (metadata/name = the town's name; ids = indices).
+##
+## Client: the recall key (B, InputActions "recall") sends _request_recall()
+## with no arguments: the server picks the destination.
+## Server: RecallRules.start_error (a town on the map, alive, the cooldown over,
+## out of combat (data/recall.cfg [recall] out_of_combat), nothing else under
+## way), then the walk-only lock for [recall] cast_time
+## (PlayerState.start_gather: equip_left, a server event), with the owner's
+## busy bar "Recalling to <town>" (LootSystem.show_busy_bar). Moving, jumping or
+## dodging (CraftProgress.is_moving), being hurt, staggered, moved, defeated or
+## entering combat cancels it (RecallRules.interruption; PlayerState.cancel_equip).
+## When the lock runs out (Player.equip_finished) the player is moved to a point
+## World.SPAWN_RADIUS m around the town nearest where it stood when it started
+## (World.teleport_player: PlayerState.note_teleport, a server event, so the
+## owner's prediction takes it without a correction), and the cooldown
+## ([recall] cooldown) starts: kept per character id (AccountService) while
+## the server runs, so logging out and in doesn't reset it; not saved.
+## Server -> owner, reliable: notices (LootSystem.notify) and
+## _receive_recall_ended(result: RESULT_*) after every request.
+## --bot-recall (with --bot; the smoke test's restart phase): the bot stands
+## still once it has joined and recalls before doing anything else.
+
+enum { RESULT_DONE, RESULT_CANCELLED, RESULT_REFUSED }
+
+## Bot: waits this long after joining before asking (ms: the server's queued
+## inputs from the join settle), and gives up after BOT_TIMEOUT_MS.
+const BOT_SETTLE_MS := 300
+const BOT_TIMEOUT_MS := 4000
+
+## World/Players and World/Loot. Set by World before adding this node.
+var players: Node3D
+var loot: LootSystem
+## World/Map/Towns (the level's markers), or null. Set by World.
+var markers: Node
+## Server: moves a player (World.teleport_player). Set by World.
+var teleport_hook: Callable
+
+## Town positions and names, by id.
+var towns := PackedVector3Array()
+var town_names := PackedStringArray()
+var _is_client := false
+# Server
+var _verbose := false
+var _cast_ticks := 1
+var _cooldown_ticks := 0
+var _out_of_combat := true
+## Peer -> [town id, health at start].
+var _active: Dictionary[int, Array] = {}
+## Cooldown key (AccountService character id, else the peer) -> the physics tick
+## the next recall may start.
+var _ready_at: Dictionary[String, int] = {}
+var _requests := 0
+var _started := 0
+var _cancelled := 0
+var _done := 0
+var _refused := 0
+# Client
+var _bot := false
+var _bot_recall := false
+var _bot_joined_msec := -1
+var _bot_asked := false
+var _bot_over := false
+var _sent := 0
+var _results_seen: Array[int] = [0, 0, 0]
+
+
+func _ready() -> void:
+	if markers:
+		for marker in markers.get_children():
+			if marker is Marker3D:
+				towns.append((marker as Marker3D).global_position)
+				town_names.append(str(marker.get_meta("name", marker.name)))
+	if multiplayer.is_server():
+		_verbose = LaunchArgs.has_flag("verbose")
+		var tps := Engine.physics_ticks_per_second
+		_cast_ticks = maxi(1, roundi(float(Tuning.get_value("recall", "recall", "cast_time")) * tps))
+		_cooldown_ticks = maxi(0, roundi(float(Tuning.get_value("recall", "recall", "cooldown")) * tps))
+		_out_of_combat = bool(Tuning.get_value("recall", "recall", "out_of_combat"))
+		Net.peer_left.connect(func(peer: int) -> void: _active.erase(peer))
+		return
+	_is_client = true
+	_bot = LaunchArgs.has_flag("bot")
+	_bot_recall = _bot and LaunchArgs.has_flag("bot-recall")
+
+
+func _physics_process(_delta: float) -> void:
+	if _is_client:
+		return
+	for peer: int in _active.keys():
+		var player := players.get_node_or_null(str(peer)) as Player
+		if player == null:
+			_active.erase(peer)
+			continue
+		var reason := RecallRules.interruption(player.state, player.health, _active[peer][1],
+				player.last_move, player.last_buttons, _out_of_combat)
+		if not reason.is_empty():
+			_cancel(player, reason)
+
+
+# --- Server ---
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_recall() -> void:
+	if _is_client:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var player := players.get_node_or_null(str(peer)) as Player
+	if player == null:
+		return
+	_requests += 1
+	var left := RecallRules.cooldown_left(_ready_at.get(_cooldown_key(peer), 0), Engine.get_physics_frames())
+	var error := RecallRules.start_error(player.state, not towns.is_empty(), left,
+			Engine.physics_ticks_per_second, _active.has(peer), _out_of_combat)
+	var town := RecallRules.nearest_town(towns, player.global_position)
+	if error.is_empty() and not player.state.start_gather(_cast_ticks):
+		error = RecallRules.BUSY
+	if not error.is_empty():
+		_refused += 1
+		loot.notify(peer, error)
+		_receive_recall_ended.rpc_id(peer, RESULT_REFUSED)
+		if _verbose:
+			print("[server] recall: %d refused (%s)" % [peer, error])
+		return
+	_active[peer] = [town, player.health]
+	_started += 1
+	loot.show_busy_bar(peer, "Recalling to %s" % town_names[town], _cast_ticks)
+	if _verbose:
+		print("[server] recall: %d started to %s" % [peer, town_names[town]])
+
+
+## Server: stops `player`'s recall and tells the owner why (no cooldown).
+func _cancel(player: Player, reason: String) -> void:
+	var peer := player.peer_id
+	_active.erase(peer)
+	_cancelled += 1
+	player.state.cancel_equip()
+	loot.notify(peer, reason)
+	_receive_recall_ended.rpc_id(peer, RESULT_CANCELLED)
+	if _verbose:
+		print("[server] recall: %d interrupted (%s)" % [peer, reason])
+
+
+## Server (Player.equip_finished): the cast ran out. A last check (this step's
+## input could be a move, a hit could have come since the last tick's), then
+## the move to the town and the cooldown.
+func finish_recall(player: Player) -> void:
+	var peer := player.peer_id
+	if not _active.has(peer):
+		return
+	var active: Array = _active[peer]
+	var reason := RecallRules.interruption(player.state, player.health, active[1],
+			player.last_move, player.last_buttons, _out_of_combat, false)
+	if not reason.is_empty():
+		_cancel(player, reason)
+		return
+	_active.erase(peer)
+	var town: int = active[0]
+	teleport_hook.call(player, RecallRules.arrival(towns[town], randf() * TAU, World.SPAWN_RADIUS))
+	_ready_at[_cooldown_key(peer)] = Engine.get_physics_frames() + _cooldown_ticks
+	_done += 1
+	loot.notify(peer, "You recalled to %s." % town_names[town])
+	_receive_recall_ended.rpc_id(peer, RESULT_DONE)
+	print("[server] recall: %d arrived at %s" % [peer, town_names[town]])
+
+
+## The cooldown's key: the peer's character (AccountService), else the peer.
+func _cooldown_key(peer: int) -> String:
+	var accounts := get_node_or_null("/root/Main/Accounts") as AccountService
+	var character: Dictionary = accounts.character_of(peer) if accounts else {}
+	return "c%d" % int(character["id"]) if character.has("id") else "p%d" % peer
+
+
+func print_summary() -> void:
+	print("SUMMARY recall requests=%d started=%d cancelled=%d done=%d refused=%d towns=%d" % [
+			_requests, _started, _cancelled, _done, _refused, towns.size()])
+
+
+# --- Client ---
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _is_client or event.is_echo() or not event.is_action_pressed(&"recall"):
+		return
+	if loot and loot.local_player() != null:
+		request_recall()
+
+
+## Client: asks the server to recall the local player to the nearest town.
+func request_recall() -> void:
+	_sent += 1
+	_request_recall.rpc_id(1)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_recall_ended(result: int) -> void:
+	if result >= 0 and result < _results_seen.size():
+		_results_seen[result] += 1
+	if _bot_recall and _bot_asked and not _bot_over:
+		_bot_over = true
+		if LaunchArgs.has_flag("verbose"):
+			print("[client] recall ended: %s (frame %d)" % [
+					["done", "cancelled", "refused"][clampi(result, 0, 2)], Time.get_ticks_msec() / 250])
+
+
+## Bot (--bot-recall): stands still and recalls once, right after joining.
+## A zero move while it waits for the answer, else null (nothing to do).
+func bot_step(local: Player) -> Variant:
+	if not _bot_recall or _bot_over or local == null:
+		return null
+	var now := Time.get_ticks_msec()
+	if _bot_joined_msec < 0:
+		_bot_joined_msec = now
+	if now - _bot_joined_msec > BOT_TIMEOUT_MS:
+		_bot_over = true
+		print("[client] recall: gave up waiting")
+		return null
+	if not _bot_asked and now - _bot_joined_msec >= BOT_SETTLE_MS:
+		_bot_asked = true
+		request_recall()
+		if LaunchArgs.has_flag("verbose"):
+			print("[client] recalls (frame %d)" % (now / 250))
+	return Vector2.ZERO
+
+
+func print_client_summary() -> void:
+	print("SUMMARY client=%d recall requests=%d done=%d cancelled=%d refused=%d" % [
+			multiplayer.get_unique_id(), _sent, _results_seen[RESULT_DONE],
+			_results_seen[RESULT_CANCELLED], _results_seen[RESULT_REFUSED]])

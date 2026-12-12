@@ -242,6 +242,10 @@ func test_every_map_has_valid_markers() -> void:
 			assert_true("station_" + String(marker.get_meta("kind", "")) in Tuning.get_sections("stations"),
 					"%s %s" % [id, marker.name])
 		assert_true(map.markers("PlayerSpawns").size() > 0, id)
+		# Recall (RecallSystem) needs a town, and says its name.
+		assert_true(map.markers("Towns").size() > 0, "%s has a town" % id)
+		for marker in map.markers("Towns"):
+			assert_false(String(marker.get_meta("name", "")).is_empty(), "%s %s has a name" % [id, marker.name])
 		map.free()
 
 
@@ -256,7 +260,8 @@ func test_the_zone_has_every_camp_kind_and_level_spawn_points() -> void:
 		assert_true(kinds.has(kind), "a %s is placed" % kind)
 	var terrain := map.get_node("Terrain") as Terrain
 	assert_eq(terrain.size, 400.0)
-	for marker in map.markers("PlayerSpawns"):
+	# Players appear in a ring around spawn points and towns (Recall).
+	for marker in map.markers("PlayerSpawns") + map.markers("Towns"):
 		var p := marker.position
 		var h := terrain.surface_height(p.x, p.z)
 		for offset: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-0.7, -0.7), Vector2(0.7, -0.7)]:

@@ -45,7 +45,7 @@ func rebuild() -> void:
 	var scatter := DecorScatter.new()
 	scatter.threshold = forest_threshold
 	var map := get_parent()
-	for group_name in ["EnemySpawns", "GatherNodes", "Stations", "PlayerSpawns"]:
+	for group_name in GameMap.MARKER_GROUPS:
 		var group := map.get_node_or_null(group_name)
 		if group == null:
 			continue
@@ -53,7 +53,7 @@ func rebuild() -> void:
 			if marker is Node3D:
 				var p: Vector3 = (marker as Node3D).position
 				var clearance := marker_clearance
-				if group_name == "EnemySpawns" or group_name == "PlayerSpawns":
+				if group_name in ["EnemySpawns", "PlayerSpawns", "Towns"]:
 					clearance *= 2.0
 				scatter.keep_out.append(Vector3(p.x, p.z, clearance))
 				if group_name == "GatherNodes" and String(marker.get_meta("kind", "")) == "wood":

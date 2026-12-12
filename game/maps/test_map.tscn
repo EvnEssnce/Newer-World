@@ -223,3 +223,9 @@ metadata/kind = "forge"
 [node name="PlayerSpawns" type="Node3D" parent="."]
 
 [node name="Center" type="Marker3D" parent="PlayerSpawns"]
+
+[node name="Towns" type="Node3D" parent="."]
+
+[node name="Yard" type="Marker3D" parent="Towns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 12)
+metadata/name = "the Test Yard"

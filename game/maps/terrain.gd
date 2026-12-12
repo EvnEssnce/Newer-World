@@ -26,7 +26,7 @@ extends StaticBody3D
 ##   around its bank, or position.y with metadata/fixed_height = true. Keep it
 ##   off flats, roads and markers.
 ##
-## Markers under the map's EnemySpawns, GatherNodes, Stations and PlayerSpawns
+## Markers under the map's EnemySpawns, GatherNodes, Stations, PlayerSpawns and Towns
 ## are snapped onto this ground when the map loads (GameMap).
 
 ## Meters along each side (the map is centred on the origin).
