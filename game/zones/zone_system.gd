@@ -19,8 +19,13 @@ extends Node3D
 ## enemies collide with, and stop hostile projectiles (wall_hit).
 ## Events go to the clients World.event_recipients picks at placement (the
 ## owner, whoever sees it or is near), the same ones for all of a zone's events
-## (Zone.recipients): _receive_zone(id, kind, position, yaw, ticks_left,
-## size: a wall's (width, depth) for this placement),
+## (Zone.recipients). After each snapshot (server_catch_up) a client that has
+## since joined or come within range (Interest.late_recipients) is sent the
+## zone as it is now and added to them; nobody gets one twice, and nobody gets
+## a move/trigger/scale/end for a zone it wasn't sent. RPCs:
+## _receive_zone(id, kind, position, yaw, ticks_left,
+## size: a wall's (width, depth) for this placement, age: ticks since placed,
+## armed_at: the age a trap (re-)arms at, -1 = the kind's, zone_scale),
 ## _receive_zone_moved(id, position), _receive_zone_triggered(id),
 ## _receive_zone_end(id).
 
@@ -53,6 +58,7 @@ var _projectiles_stopped := 0
 var _grown := 0
 var _aimed := 0
 var _strips := 0
+var _late_sent := 0
 # Server: peer id -> [strip zone kind, roll start, roll speed multiplier] of a
 # roll in progress that lays a strip when it ends (server_roll_started).
 var _rolls: Dictionary[int, Array] = {}
@@ -118,11 +124,9 @@ func server_spawn(kind: String, owner_id: int, at: Vector3, yaw: float,
 		_walls_placed += 1
 	# Its owner, whoever sees the owner and whoever is near enough
 	# (World.event_recipients), fixed now for every later event.
-	zone.recipients = world.event_recipients([owner_id], zone.position,
-			maxf(p.radius, 0.5 * Vector2(zone.width, zone.depth).length()))
+	zone.recipients = world.event_recipients([owner_id], zone.position, zone.reach())
 	for peer_id in zone.recipients:
-		_receive_zone.rpc_id(peer_id, zone.id, kind, zone.position, yaw, zone.ticks_left,
-				Vector2(zone.width, zone.depth))
+		_send_zone(peer_id, zone)
 	if world.is_verbose():
 		print("[server] peer %d places %s #%d at %s" % [owner_id, kind, zone.id, zone.position])
 	return zone
@@ -220,6 +224,30 @@ func server_step() -> void:
 			_end(zone)
 
 
+## Server: after each snapshot (World, with the views just updated): every
+## live zone goes, as it is now, to the clients that would get it if it were
+## placed now but weren't told (a joiner, a client that walked within range or
+## now sees its owner); they get its later events too. Clients that left drop
+## out of its recipients.
+func server_catch_up() -> void:
+	if _active.is_empty():
+		return
+	var sends := Zone.catch_up(_active, world.interest(), world.event_viewers())
+	for send in sends:
+		var zone: Zone = send[0]
+		_send_zone(send[1], zone)
+		if world.is_verbose():
+			print("[server] late %s #%d to peer %d (%d ticks left)" % [zone.params.id,
+					zone.id, send[1], zone.ticks_left])
+	_late_sent += sends.size()
+	world.note_events(sends.size(), 0)
+
+
+func _send_zone(peer_id: int, zone: Zone) -> void:
+	_receive_zone.rpc_id(peer_id, zone.id, zone.params.id, zone.position, zone.yaw,
+			zone.ticks_left, Vector2(zone.width, zone.depth), zone.age, zone.armed_at, zone.scale)
+
+
 ## Server: the live zones of `kind` standing on `point` (Sanctified Ground's
 ## Judgment capstone).
 func zones_at(point: Vector3, kind: String) -> Array[Zone]:
@@ -268,9 +296,9 @@ func note_projectile_stopped() -> void:
 
 
 func print_summary() -> void:
-	print("SUMMARY zones spawned=%d pulses=%d affected=%d trap_triggers=%d decoys=%d walls=%d projectiles_stopped=%d grown=%d aimed=%d strips=%d" % [
+	print("SUMMARY zones spawned=%d pulses=%d affected=%d trap_triggers=%d decoys=%d walls=%d projectiles_stopped=%d grown=%d aimed=%d strips=%d late_sent=%d" % [
 			_spawned, _pulses, _affected, _trap_triggers, _decoys, _walls_placed,
-			_projectiles_stopped, _grown, _aimed, _strips])
+			_projectiles_stopped, _grown, _aimed, _strips, _late_sent])
 
 
 func _end(zone: Zone) -> void:
@@ -441,7 +469,7 @@ func _prewarm_step() -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_zone(id: int, kind: String, position_: Vector3, yaw: float, ticks_left: int,
-		size: Vector2) -> void:
+		size: Vector2, age := 0, armed_at := -1, zone_scale := 1.0) -> void:
 	var p := ZoneParams.get_kind(kind)
 	if p == null or _shown.has(id):
 		return
@@ -449,10 +477,16 @@ func _receive_zone(id: int, kind: String, position_: Vector3, yaw: float, ticks_
 	zone.ticks_left = ticks_left
 	zone.width = size.x
 	zone.depth = size.y
+	# A late copy (server_catch_up): how far along it is, a trap's arming, its growth.
+	zone.age = age
+	if armed_at >= 0:
+		zone.armed_at = armed_at
+	zone.scale = zone_scale
 	var visual := ZoneVisual.new()
 	visual.setup(p, yaw, size)
 	add_child(visual)
 	visual.global_position = position_
+	visual.scale = Vector3(zone_scale, 1.0, zone_scale)
 	_shown[id] = [zone, visual]
 	if world.is_verbose():
 		# The --screenshot-dir frame number, to find the zone in the frames.

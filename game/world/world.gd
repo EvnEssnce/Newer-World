@@ -509,6 +509,9 @@ func _server_tick(delta: float) -> void:
 	_record_positions()
 	if _tick % _snapshot_interval == 0:
 		_broadcast_snapshot()
+		# With the views just updated: zones placed before a client joined or
+		# came within range reach it now (once).
+		zones.server_catch_up()
 
 
 ## Lag compensation: every player's and enemy's position at the end of this tick
@@ -629,12 +632,25 @@ func _connected_player_ids() -> Array[int]:
 ## are one), or are within the interest event radius + `extra` m of `at`
 ## (Interest.event_recipients). Counted for "SUMMARY net events_sent= events_culled=".
 func event_recipients(ids: Array, at: Vector3, extra := 0.0, use_place := true) -> Array[int]:
-	var viewers := {}
-	for peer_id in _connected_player_ids():
-		viewers[peer_id] = (_players.get_node(str(peer_id)) as Node3D).global_position
+	var viewers := event_viewers()
 	var result := _interest.event_recipients(viewers, ids, at, extra, use_place)
 	note_events(result.size(), viewers.size() - result.size())
 	return result
+
+
+## Server: every connected peer with a player -> its server position (the
+## viewers Interest.event_recipients chooses from).
+func event_viewers() -> Dictionary:
+	var viewers := {}
+	for peer_id in _connected_player_ids():
+		viewers[peer_id] = (_players.get_node(str(peer_id)) as Node3D).global_position
+	return viewers
+
+
+## Server: the interest views (Interest; lasting things catch up with it:
+## ZoneSystem.server_catch_up).
+func interest() -> Interest:
+	return _interest
 
 
 ## Server: the still-connected peers of a recipient list fixed earlier (a
