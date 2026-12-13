@@ -24,6 +24,24 @@ strips on 2026-12-11.** Mixamo's picks (none of these offered In Place;
 | `gather_mine.fbx` | Standing Melee Attack Downward (axe) | **Wired:** Rustvein Deposit (`animation="mine"`), `[gather_mine]` loops the whole clip (0-2.27 s) at 1.2 |
 | `gather_pick.fbx` | Pull Plant (kneels, pulls a plant up; 143 frames) | **Wired:** Thistlebrush (`animation="pick"`), `[gather_pick]` loops 0.3-4.5 s at 2.0 (kneels the whole clip) |
 
+**Downloaded 2026-12-13, not wired yet** (picked by the developer from frame strips of
+Mixamo's previews; FBX Binary, Without Skin, 30 fps, no keyframe reduction; none offered
+In Place):
+
+| File | Mixamo clip | For |
+| --- | --- | --- |
+| `kneel_down.fbx` | Kneeling Down ("Standing To Kneeling Down") | Tripwire's placing, with `kneel_up` |
+| `kneel_up.fbx` | Standing ("Standing Up From A Kneeling Position") | Tripwire, after `kneel_down` |
+| `recall_kneel_down.fbx` | Praying ("Falling To Knees In Prayer", 201 frames) | Recall cast: into the kneel |
+| `recall_kneel_loop.fbx` | Praying ("Kneeling In Prayer", 59 frames) | Recall cast: looped while it runs |
+| `recall_kneel_up.fbx` | Praying ("Kneeling In Prayer To Standing Up", 207 frames) | Recall cast: standing up (or cancelled) |
+| `lunge.fbx` | Bayonet Stab ("Advancing And Stabbing With Rifle Bayonet Or Spear", 99 frames) | Lunge: stepping feet with a two-handed thrust |
+| `dive_strike.fbx` | Sword And Shield Attack ("Sword And Shield Jump Attack", 71 frames) | Diving Strike (the steep path comes from the sim) |
+| `rising_cut.fbx` | Standing Melee Attack Backhand ("Backhanded Upward Attack With Axe", 96 frames) | Rising Cut's uppercut (the current clip moves to Riposte) |
+
+Shield bash: nothing on Mixamo fits (searched shield, bash, shove, push, shoulder; the
+Sword And Shield pack's attacks are sword swings); the developer's call is a code pose.
+
 **Rejected 2026-12-11 (files deleted; keep looking):**
 
 - `shield_bash.fbx` (Sword And Shield Kick, "Sparta Kick"): a kick behind the
