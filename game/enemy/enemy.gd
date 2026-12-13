@@ -79,6 +79,9 @@ var status_damage := 0.0
 
 # Client
 var _snapshots: Array[Array] = []  # [server_time, pos, yaw, mode, attack_tick, dead]
+## The last sample interpolate() dropped (before _snapshots[0]): with it, a
+## body past its newest sample carries on (SnapshotGap).
+var _dropped: Array = []
 var _status_text := ""
 var _material: StandardMaterial3D
 var _look: EnemyLook
@@ -326,11 +329,14 @@ func push_snapshot(server_time: float, pos: Vector3, yaw: float, mode: int, atta
 		_snapshots.pop_front()
 
 
-func interpolate(render_time: float) -> void:
+## `max_ahead`: seconds it may be drawn past its newest sample, carrying on at
+## its last velocity if under `max_speed` m/s (a skipped or lost snapshot:
+## SnapshotGap).
+func interpolate(render_time: float, max_ahead := 0.0, max_speed := 0.0) -> void:
 	if _snapshots.is_empty():
 		return
 	while _snapshots.size() >= 2 and _snapshots[1][0] <= render_time:
-		_snapshots.pop_front()
+		_dropped = _snapshots.pop_front()
 	var from: Array = _snapshots[0]
 	var pos: Vector3 = from[1]
 	var yaw: float = from[2]
@@ -342,6 +348,9 @@ func interpolate(render_time: float) -> void:
 		yaw = lerp_angle(from[2], to[2], weight)
 		if from[4] >= 0 and to[4] > from[4]:
 			attack_tick = lerpf(from[4], to[4], weight)
+	elif render_time > from[0] and not _dropped.is_empty() and not from[5]:
+		pos = SnapshotGap.position(from[0], from[1],
+				SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1]), render_time, max_ahead, max_speed)
 	global_position = pos
 	dead = from[5]
 	_show(yaw, from[3] == EnemyBrain.Mode.STAGGERED, attack_tick)

@@ -113,15 +113,15 @@ var _snapshot_bytes_max := 0
 ## Server: which players and enemies each client's snapshots carry (network.cfg
 ## [interest]).
 var _interest := Interest.new()
-## Server: entries left out of snapshots by interest management (players, enemies).
+## Server: entries left out of snapshots by interest management (out of range:
+## players, enemies).
 var _hidden_players := 0
 var _hidden_enemies := 0
-## Server: of those, left out by the caps on how many are in view (network.cfg
-## [interest] max_players/max_enemies), and entries dropped to fit
-## max_snapshot_bytes (Interest.trim).
-var _capped_players := 0
-var _capped_enemies := 0
-var _trimmed_entries := 0
+## Server: snapshots that rotated (everything in view didn't fit
+## max_snapshot_bytes, Interest.pick) and the entries they skipped (in view,
+## listed by id only: the client keeps drawing them).
+var _rotated_snapshots := 0
+var _skipped_entries := 0
 var _max_snapshot_bytes := 0
 ## Server: reliable gameplay events (hits, projectiles, zones, shock rings) sent
 ## to a client, and left out because it couldn't see them (event_recipients).
@@ -304,6 +304,10 @@ var _hud: Hud
 var _local_player: Player
 var _render_time := -1.0
 var _interpolation_delay := 0.1
+## Client: how far past its newest sample a remote body is drawn (s), and the
+## fastest it carries on (m/s) (network.cfg [client], SnapshotGap).
+var _extrapolate_max := 0.0
+var _extrapolate_max_speed := 0.0
 var _input_redundancy := 3
 var _snapshots_received := 0
 ## Remote players that left: peer id -> meters seen moving (for the summary,
@@ -312,6 +316,9 @@ var _departed_seen := {}
 ## Client: players and enemies dropped because they left the snapshot (left the
 ## game or out of view: interest management).
 var _out_of_view := 0
+## Client: players and enemies kept through a snapshot that skipped their entry
+## (a crowd rotating: still in view).
+var _skipped_kept := 0
 ## Bot: the peer id of the last other player it saw (its turn order).
 var _bot_other_peer := 0
 ## The click that captures the mouse mustn't also attack: after capturing, the
@@ -420,9 +427,9 @@ func _ready() -> void:
 		_interest = Interest.new(Tuning.get_value("network", "interest", "enter_radius"),
 				Tuning.get_value("network", "interest", "exit_radius"),
 				Tuning.get_value("network", "interest", "event_margin"))
-		_interest.set_caps(Tuning.get_value("network", "interest", "max_players"),
-				Tuning.get_value("network", "interest", "max_enemies"),
-				Tuning.get_value("network", "interest", "cap_margin"))
+		_interest.set_rotation(Tuning.get_value("network", "interest", "nearest_players"),
+				Tuning.get_value("network", "interest", "nearest_enemies"),
+				Tuning.get_value("network", "interest", "max_skipped"))
 		_max_snapshot_bytes = Tuning.get_value("network", "interest", "max_snapshot_bytes")
 		_max_input_buffer = Tuning.get_value("network", "server", "max_input_buffer")
 		_max_inputs_per_tick = Tuning.get_value("network", "server", "max_inputs_per_tick")
@@ -439,6 +446,8 @@ func _ready() -> void:
 		_spawn_enemies()
 	else:
 		_interpolation_delay = Tuning.get_value("network", "client", "interpolation_delay")
+		_extrapolate_max = Tuning.get_value("network", "client", "extrapolate_max")
+		_extrapolate_max_speed = Tuning.get_value("network", "client", "extrapolate_max_speed")
 		_input_redundancy = Tuning.get_value("network", "client", "input_redundancy")
 		_bot = LaunchArgs.has_flag("bot")
 		Player.show_hitboxes = LaunchArgs.has_flag("hitboxes")
@@ -477,9 +486,9 @@ func _process(delta: float) -> void:
 		_render_time += delta
 		for player: Player in _players.get_children():
 			if not player.is_local:
-				player.interpolate(_render_time)
+				player.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
 		for enemy: Enemy in _enemies.get_children():
-			enemy.interpolate(_render_time)
+			enemy.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
 	_update_hud()
 	_maybe_save_screenshot()
 	if _verbose:
@@ -589,45 +598,52 @@ func _note_lag_hit(attacker: Player, attack: AttackParams, beam: PackedVector3Ar
 ## kinds go as table indices). Every entry is encoded once and reused for every
 ## recipient.
 ## Interest management: a recipient gets only the players and enemies near it,
-## itself and its party members (Interest; clients drop what's left out), at
-## most max_players others and max_enemies enemies (nearest first, party
-## first), and still over max_snapshot_bytes: the farthest dropped (trim).
+## itself and its party members (Interest.update). When they don't all fit
+## max_snapshot_bytes, they rotate (Interest.pick): the entries left out this
+## time are listed by id, so the client keeps them (it drops only what no
+## longer comes in either list).
 func _broadcast_snapshot() -> void:
 	var table := NetStrings.current()
 	var full := {}
 	var views := {}  # peer id -> view entry bytes
 	var positions := {}  # peer id / enemy id -> position
+	var skip_sizes := {}  # id -> bytes in the skipped list
 	for player: Player in _players.get_children():
 		full[player.peer_id] = NetCodec.encode(player.get_snapshot(), table)
 		views[player.peer_id] = NetCodec.encode(player.get_view_snapshot(), table)
 		positions[player.peer_id] = player.global_position
+		skip_sizes[player.peer_id] = _skip_size(player.peer_id)
 		_note_entry_size(0, full[player.peer_id].size())
 		_note_entry_size(1, views[player.peer_id].size())
 	var enemy_entries := {}  # enemy id -> entry bytes
 	for enemy: Enemy in _enemies.get_children():
 		enemy_entries[enemy.enemy_id] = NetCodec.encode(enemy.get_snapshot(), table)
 		positions[enemy.enemy_id] = enemy.global_position
+		skip_sizes[enemy.enemy_id] = _skip_size(enemy.enemy_id)
 		_note_entry_size(2, enemy_entries[enemy.enemy_id].size())
+	# Headers: the outer array, both lists and the skipped list (counts up to
+	# 16,383 take 2 bytes each).
+	var none: Array[int] = []
+	var fixed := _snapshot_bytes_for(-1, none, none, full, views, enemy_entries).size() + 4
 	for peer_id in _connected_player_ids():
 		var always: Array = [peer_id]
 		for other: int in views:
 			if other != peer_id and are_allies(peer_id, other):
 				always.append(other)
 		var in_view := _interest.update(peer_id, positions[peer_id], positions, always)
-		_capped_players += _interest.last_capped_players
-		_capped_enemies += _interest.last_capped_enemies
-		var data := _snapshot_bytes_for(peer_id, in_view, full, views, enemy_entries)
-		if _max_snapshot_bytes > 0 and data.size() > _max_snapshot_bytes:
-			var sizes := {}
-			for id in in_view:
-				if id < 0:
-					sizes[id] = enemy_entries[id].size()
-				else:
-					sizes[id] = (full[id] if id == peer_id else views[id]).size()
-			in_view = _interest.trim(peer_id, positions[peer_id], in_view, positions, sizes,
-					data.size(), _max_snapshot_bytes, always)
-			_trimmed_entries += _interest.last_trimmed
-			data = _snapshot_bytes_for(peer_id, in_view, full, views, enemy_entries)
+		var sizes := {}
+		for id in in_view:
+			if id < 0:
+				sizes[id] = enemy_entries[id].size()
+			else:
+				sizes[id] = (full[id] if id == peer_id else views[id]).size()
+		var pick := _interest.pick(peer_id, positions[peer_id], in_view, positions, sizes,
+				skip_sizes, fixed, _max_snapshot_bytes, always)
+		if not pick.skipped.is_empty():
+			_rotated_snapshots += 1
+			_skipped_entries += pick.skipped.size()
+		var data := _snapshot_bytes_for(peer_id, pick.carried, pick.skipped, full, views,
+				enemy_entries)
 		var seen_players := 0
 		for id in in_view:
 			if id > 0:
@@ -640,26 +656,33 @@ func _broadcast_snapshot() -> void:
 		_receive_snapshot.rpc_id(peer_id, _tick, data)
 
 
-## One recipient's snapshot bytes: `[players, enemies]` of the ids in view
-## (its own player's full entry, the others' view entries).
-func _snapshot_bytes_for(peer_id: int, in_view: Array[int], full: Dictionary, views: Dictionary,
-		enemy_entries: Dictionary) -> PackedByteArray:
+## One recipient's snapshot bytes: `[players, enemies, skipped]`: the entries
+## of `carried` (its own player's full entry, the others' view entries), then
+## the ids in view whose entries were left out this time (PackedInt32Array).
+func _snapshot_bytes_for(peer_id: int, carried: Array[int], skipped: Array[int], full: Dictionary,
+		views: Dictionary, enemy_entries: Dictionary) -> PackedByteArray:
 	var seen_players: Array[int] = []
 	var seen_enemies: Array[int] = []
-	for id in in_view:
+	for id in carried:
 		if id > 0:
 			seen_players.append(id)
 		else:
 			seen_enemies.append(id)
 	var buffer := StreamPeerBuffer.new()
-	NetCodec.write_array_header(buffer, 2)
+	NetCodec.write_array_header(buffer, 3)
 	NetCodec.write_array_header(buffer, seen_players.size())
 	for id in seen_players:
 		buffer.put_data(full[id] if id == peer_id else views[id])
 	NetCodec.write_array_header(buffer, seen_enemies.size())
 	for id in seen_enemies:
 		buffer.put_data(enemy_entries[id])
+	buffer.put_data(NetCodec.encode(PackedInt32Array(skipped)))
 	return buffer.data_array
+
+
+## Bytes an id takes in a snapshot's skipped list (its varint).
+static func _skip_size(id: int) -> int:
+	return NetCodec.encode(PackedInt32Array([id])).size() - 2  # less the tag and count
 
 
 func _note_entry_size(kind: int, size: int) -> void:
@@ -3782,13 +3805,15 @@ func _nearest_remote_player() -> Player:
 	return nearest
 
 
-## `data`: NetCodec bytes of [players, enemies], with NetStrings.current() (the
-## same table as the server's: built from its tuning). This client's own entry is
-## Player.get_snapshot(), everyone else's Player.get_view_snapshot().
+## `data`: NetCodec bytes of [players, enemies, skipped], with
+## NetStrings.current() (the same table as the server's: built from its
+## tuning). This client's own entry is Player.get_snapshot(), everyone else's
+## Player.get_view_snapshot(). `skipped`: ids still in view whose entries this
+## snapshot left out (a crowd rotating, Interest.pick): kept as they are.
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 	var decoded: Variant = NetCodec.decode(data, NetStrings.current())
-	if not decoded is Array or decoded.size() != 2:
+	if not decoded is Array or decoded.size() != 3:
 		push_error("[client] snapshot %d didn't decode (%d bytes)" % [tick, data.size()])
 		return
 	_snapshots_received += 1
@@ -3796,6 +3821,9 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 	var server_time := tick / float(Engine.physics_ticks_per_second)
 	_sync_render_clock(server_time)
 	var my_id := multiplayer.get_unique_id()
+	var skipped := {}
+	for id in (decoded[2] as PackedInt32Array):
+		skipped[id] = true
 	var seen := {}
 	for state: Array in states:
 		var peer_id: int = state[0]
@@ -3813,21 +3841,24 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 		# Whatever base the client knows, the drawn max is the server's.
 		player.bonus_max_health += health.y - player.max_health()
 		player.set_health(health.x)
-	# Missing: it left, or it's out of view (interest management): either way
-	# it's dropped here and spawned fresh if it comes back.
+	# Missing from both lists: it left, or it's out of view (interest
+	# management): either way it's dropped here and spawned fresh if it comes
+	# back. Skipped: still in view, drawn on from what it has.
 	for player: Player in _players.get_children():
-		if not seen.has(player.peer_id):
+		if skipped.has(player.peer_id):
+			_skipped_kept += 1
+		elif not seen.has(player.peer_id):
 			if _verbose:
 				print("[client] peer %d left or out of view" % player.peer_id)
 			_out_of_view += 1
 			_departed_seen[player.peer_id] = _departed_seen.get(player.peer_id, 0.0) + player.distance_seen
 			_players.remove_child(player)
 			player.queue_free()
-	_receive_enemy_states(server_time, decoded[1])
+	_receive_enemy_states(server_time, decoded[1], skipped)
 
 
-## Enemy snapshot entries: Enemy.get_snapshot().
-func _receive_enemy_states(server_time: float, enemy_states: Array) -> void:
+## Enemy snapshot entries: Enemy.get_snapshot(). `skipped`: ids kept as they are.
+func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dictionary) -> void:
 	var seen := {}
 	for state: Array in enemy_states:
 		var enemy_id: int = state[0]
@@ -3845,7 +3876,9 @@ func _receive_enemy_states(server_time: float, enemy_states: Array) -> void:
 		enemy.set_health(state[6])
 		enemy.set_statuses(state[8])
 	for enemy: Enemy in _enemies.get_children():
-		if not seen.has(enemy.enemy_id):
+		if skipped.has(enemy.enemy_id):
+			_skipped_kept += 1
+		elif not seen.has(enemy.enemy_id):
 			_out_of_view += 1
 			_enemies.remove_child(enemy)
 			enemy.queue_free()
@@ -4080,11 +4113,11 @@ func print_summary() -> void:
 		saves.print_summary()
 		print("SUMMARY gear_combat gear_crits=%d armored_hits=%d armor_stopped=%d" % [
 				_gear_crits, _armored_hits, roundi(_armor_stopped)])
-		print("SUMMARY net snapshots_sent=%d bytes_avg=%d bytes_max=%d own_entry_max=%d other_entry_max=%d enemy_entry_max=%d hidden_players=%d hidden_enemies=%d capped_players=%d capped_enemies=%d trimmed=%d events_sent=%d events_culled=%d" % [
+		print("SUMMARY net snapshots_sent=%d bytes_avg=%d bytes_max=%d own_entry_max=%d other_entry_max=%d enemy_entry_max=%d hidden_players=%d hidden_enemies=%d rotated=%d skipped=%d longest_wait=%d events_sent=%d events_culled=%d" % [
 				_snapshots_sent, _snapshot_bytes / maxi(1, _snapshots_sent), _snapshot_bytes_max,
 				_entry_bytes_max[0], _entry_bytes_max[1], _entry_bytes_max[2],
-				_hidden_players, _hidden_enemies, _capped_players, _capped_enemies,
-				_trimmed_entries, _events_sent, _events_culled])
+				_hidden_players, _hidden_enemies, _rotated_snapshots, _skipped_entries,
+				_interest.longest_wait, _events_sent, _events_culled])
 		print("SUMMARY lag_comp enabled=%s rewound_tests=%d rewind_ticks_avg=%.1f rewind_ticks_max=%d saved_hits=%d" % [
 				_lag_comp, _lag_rewound_tests, _lag_rewind_ticks / maxf(1.0, _lag_rewound_tests),
 				_lag_rewind_ticks_max, _lag_saved_hits])
@@ -4113,7 +4146,8 @@ func print_summary() -> void:
 	for player: Player in _players.get_children():
 		if not player.is_local:
 			seen[player.peer_id] = seen.get(player.peer_id, 0.0) + player.distance_seen
-	print("SUMMARY client=%d out_of_view=%d" % [multiplayer.get_unique_id(), _out_of_view])
+	print("SUMMARY client=%d out_of_view=%d skipped_kept=%d" % [multiplayer.get_unique_id(),
+			_out_of_view, _skipped_kept])
 	for peer_id: int in seen:
 		print("SUMMARY client=%d remote=%d moved=%.1f" % [
 				multiplayer.get_unique_id(), peer_id, seen[peer_id]])

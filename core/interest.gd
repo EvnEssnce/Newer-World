@@ -17,33 +17,47 @@ extends RefCounted
 ## Lasting things (zones) catch up a client that joins or comes within range
 ## later (late_recipients).
 ##
-## Caps (a crowd in one spot): after the radius choice a viewer keeps at most
-## max_players other players and max_enemies enemies, nearest first. Its party
-## members (the other `always` players) are always kept and count first, so a
-## party of 5 leaves max_players - 4 slots for strangers. One already in view
-## ranks cap_margin m nearer than it is, so two near the cut-off don't swap
-## places every snapshot. Then trim() is the byte guard: if the encoded
-## snapshot is still over a budget, the farthest entries that aren't `always`
-## go until it fits.
+## Rotation (a crowd in one spot): visibility is by distance only, so nothing
+## in range is ever hidden. When everything in view doesn't fit one packet
+## (pick(): the byte budget), each snapshot carries the viewer itself and its
+## party (every snapshot), then whatever is new in view, then whatever has
+## waited max_skipped snapshots, then the nearest_players other players and
+## nearest_enemies enemies, then the rest, the longest-waiting first, while it
+## fits. What doesn't ride this snapshot is listed as still in view (its id),
+## so the client keeps drawing it (interpolation covers the gap) and removes
+## only what the server no longer lists: departures need no message of their
+## own and survive a lost snapshot.
 
 var enter_radius := 0.0
 var exit_radius := 0.0
 ## Meters past enter_radius within which a client still gets events by place
 ## (network.cfg [interest] event_margin).
 var event_margin := 0.0
-## Most other players / enemies one viewer is sent (0 = no cap). Party members
-## count first and are kept past it.
-var max_players := 0
-var max_enemies := 0
-## Meters an entity already in view ranks nearer for the caps (hysteresis).
-var cap_margin := 0.0
-## Players / enemies the caps left out in the last update(), and entries the
-## last trim() dropped (for SUMMARY net).
-var last_capped_players := 0
-var last_capped_enemies := 0
-var last_trimmed := 0
+## Rotating: the nearest other players / enemies that ride every snapshot
+## (after the new and overdue ones, while they fit).
+var nearest_players := 0
+var nearest_enemies := 0
+## Rotating: an entry skipped this many snapshots in a row goes before the
+## nearest ones (0 = no such rule: plain longest-waiting order).
+var max_skipped := 0
+## The last pick(): entries skipped (in view, not carried). Over the run: the
+## longest any entry waited (snapshots in a row skipped).
+var last_skipped := 0
+var longest_wait := 0
 ## Viewer peer id -> {entity id: true} in view after the last update.
 var _in_view: Dictionary[int, Dictionary] = {}
+## Viewer peer id -> {entity id: snapshots in a row it was skipped} for every
+## id in view at the last pick(); _sent: the ids it has carried at least once.
+var _waits: Dictionary[int, Dictionary] = {}
+var _sent: Dictionary[int, Dictionary] = {}
+
+
+## What one snapshot carries (pick()): `carried` (entries in it) and `skipped`
+## (in view, entry left out this time: listed by id only), each in the order
+## given to pick().
+class Pick:
+	var carried: Array[int] = []
+	var skipped: Array[int] = []
 
 
 func _init(enter: float = 0.0, exit: float = 0.0, margin: float = 0.0) -> void:
@@ -52,11 +66,11 @@ func _init(enter: float = 0.0, exit: float = 0.0, margin: float = 0.0) -> void:
 	event_margin = maxf(0.0, margin)
 
 
-## Sets the caps (see the top); 0 = no cap.
-func set_caps(players: int, enemies: int, margin: float) -> void:
-	max_players = maxi(0, players)
-	max_enemies = maxi(0, enemies)
-	cap_margin = maxf(0.0, margin)
+## Sets the rotation (see the top).
+func set_rotation(players: int, enemies: int, skipped: int) -> void:
+	nearest_players = maxi(0, players)
+	nearest_enemies = maxi(0, enemies)
+	max_skipped = maxi(0, skipped)
 
 
 ## How far (horizontal) from a client an event's place may be and still reach it.
@@ -113,97 +127,130 @@ func _cares(viewer: int, ids: Array) -> bool:
 
 
 ## The ids of `entities` (id -> position) that `viewer` (a peer id, standing at
-## viewer_pos) sees this snapshot, in the order given; remembers them for the
-## next call. An enter_radius of 0 or less means everything (off).
-## Then the caps (max_players, max_enemies; see the top).
+## viewer_pos) has in view (within enter_radius, or exit_radius if it already
+## had it; plus `always`: itself and its party), in the order given; remembers
+## them for the next call and for events. An enter_radius of 0 or less means
+## everything (off). Nothing in range is ever left out: pick() decides which
+## of them ride a snapshot.
 func update(viewer: int, viewer_pos: Vector3, entities: Dictionary, always: Array = []) -> Array[int]:
 	var before: Dictionary = _in_view.get(viewer, {})
-	var players: Array[int] = []  # in range, not `always`
-	var enemies: Array[int] = []
-	var party := 0  # `always` players other than the viewer
-	for id: int in entities:
-		if id in always:
-			if id > 0 and id != viewer:
-				party += 1
-		elif enter_radius <= 0.0 or _near(viewer_pos, entities[id],
-				exit_radius if before.has(id) else enter_radius):
-			if id > 0:
-				players.append(id)
-			else:
-				enemies.append(id)
-	var kept := {}
-	last_capped_players = _keep_nearest(players, max_players > 0, max_players - party,
-			viewer_pos, entities, before, kept)
-	last_capped_enemies = _keep_nearest(enemies, max_enemies > 0, max_enemies,
-			viewer_pos, entities, before, kept)
 	var now := {}
 	var result: Array[int] = []
 	for id: int in entities:
-		if id in always or kept.has(id):
+		if id in always or enter_radius <= 0.0 or _near(viewer_pos, entities[id],
+				exit_radius if before.has(id) else enter_radius):
 			now[id] = true
 			result.append(id)
 	_in_view[viewer] = now
 	return result
 
 
-## Marks in `kept` the nearest `cap` of `ids` (all of them if not `capped`);
-## returns how many were left out.
-func _keep_nearest(ids: Array[int], capped: bool, cap: int, viewer_pos: Vector3,
-		entities: Dictionary, before: Dictionary, kept: Dictionary) -> int:
-	var limit := ids.size()
-	var ranked := ids
-	if capped and ids.size() > maxi(0, cap):
-		limit = maxi(0, cap)
-		ranked = ids.duplicate()
-		ranked.sort_custom(func(a: int, b: int) -> bool:
-			var ra := _rank(a, viewer_pos, entities, before)
-			var rb := _rank(b, viewer_pos, entities, before)
-			return ra < rb or (ra == rb and absi(a) < absi(b)))
-	for i in limit:
-		kept[ranked[i]] = true
-	return ids.size() - limit
-
-
-## Distance for the caps: horizontal, cap_margin less if already in view.
-func _rank(id: int, viewer_pos: Vector3, entities: Dictionary, before: Dictionary) -> float:
-	var d := _flat(viewer_pos, entities[id])
-	return d - cap_margin if before.has(id) else d
-
-
-## The byte guard: `ids` is what update() just gave `viewer`, `sizes` each
-## one's encoded entry bytes, `total` the whole snapshot's. While total is over
-## `budget` (0 or less = off), the farthest id that isn't in `always` goes (its
-## size off the total; headers only shrink). Returns the ids kept, in order,
-## and forgets the dropped ones as seen (so they must come back through the
-## enter radius and the caps). last_trimmed = how many went.
-func trim(viewer: int, viewer_pos: Vector3, ids: Array[int], positions: Dictionary,
-		sizes: Dictionary, total: int, budget: int, always: Array = []) -> Array[int]:
-	last_trimmed = 0
-	if budget <= 0 or total <= budget:
-		return ids
-	var droppable: Array[int] = []
+## Which of `ids` (what update() just gave `viewer`) ride this snapshot.
+## `sizes`: each id's encoded entry bytes; `skip_sizes`: the bytes its id takes
+## in the skipped list (missing = 5); `fixed`: the rest of the snapshot
+## (headers); `budget`: the most bytes (0 or less = off: everything rides).
+## `always` (itself, its party) ride every time, past the budget if need be.
+## The rest, if everything doesn't fit, in this order while it fits (one that
+## doesn't is skipped, smaller ones after it may still fit): new in view
+## (never carried to this viewer yet; nearest first: the client can't draw it
+## before its first entry), waited max_skipped snapshots or more (longest
+## first), the nearest nearest_players players and nearest_enemies enemies,
+## then the rest (longest waiting first, then nearest). Remembers the waits.
+func pick(viewer: int, viewer_pos: Vector3, ids: Array[int], positions: Dictionary,
+		sizes: Dictionary, skip_sizes: Dictionary, fixed: int, budget: int,
+		always: Array = []) -> Pick:
+	var waits_before: Dictionary = _waits.get(viewer, {})
+	var sent: Dictionary = _sent.get(viewer, {})
+	var all_bytes := fixed
 	for id in ids:
-		if not id in always:
-			droppable.append(id)
-	droppable.sort_custom(func(a: int, b: int) -> bool:
+		all_bytes += int(sizes.get(id, 0))
+	var chosen := {}
+	if budget <= 0 or all_bytes <= budget:
+		for id in ids:
+			chosen[id] = true
+	else:
+		var total := fixed
+		var others: Array[int] = []
+		for id in ids:
+			if id in always:
+				chosen[id] = true
+				total += int(sizes.get(id, 0))
+			else:
+				others.append(id)
+				total += int(skip_sizes.get(id, 5))
+		var near := _nearest_others(others, viewer_pos, positions)
+		var keys := {}
+		for id in others:
+			var wait: int = waits_before.get(id, 0)
+			var rank := 3
+			if not sent.has(id):
+				rank = 0
+			elif max_skipped > 0 and wait >= max_skipped:
+				rank = 1
+			elif near.has(id):
+				rank = 2
+			keys[id] = [rank, 0 if rank == 0 or rank == 2 else -wait,
+					_flat(viewer_pos, positions[id]), absi(id)]
+		var order := others.duplicate()
+		order.sort_custom(func(a: int, b: int) -> bool:
+			return _before(keys[a], keys[b]))
+		for id: int in order:
+			var grown := total + int(sizes.get(id, 0)) - int(skip_sizes.get(id, 5))
+			if grown <= budget:
+				chosen[id] = true
+				total = grown
+	var result := Pick.new()
+	var waits := {}
+	for id in ids:
+		if chosen.has(id):
+			result.carried.append(id)
+			waits[id] = 0
+			sent[id] = true
+		else:
+			result.skipped.append(id)
+			waits[id] = int(waits_before.get(id, 0)) + 1
+			longest_wait = maxi(longest_wait, waits[id])
+	for id: int in sent.keys():
+		if not waits.has(id):
+			sent.erase(id)  # left view: new again if it comes back
+	_waits[viewer] = waits
+	_sent[viewer] = sent
+	last_skipped = result.skipped.size()
+	return result
+
+
+## The snapshots in a row `id` was skipped for `viewer` at the last pick() (0:
+## carried, or not in view).
+func wait_of(viewer: int, id: int) -> int:
+	return _waits.get(viewer, {}).get(id, 0)
+
+
+## The nearest_players players and nearest_enemies enemies of `ids` (a set).
+func _nearest_others(ids: Array[int], viewer_pos: Vector3, positions: Dictionary) -> Dictionary:
+	var by_distance := ids.duplicate()
+	by_distance.sort_custom(func(a: int, b: int) -> bool:
 		var da := _flat(viewer_pos, positions[a])
 		var db := _flat(viewer_pos, positions[b])
-		return da > db or (da == db and absi(a) > absi(b)))
-	var dropped := {}
-	for id in droppable:
-		if total <= budget:
-			break
-		dropped[id] = true
-		total -= int(sizes.get(id, 0))
-	last_trimmed = dropped.size()
-	var seen: Dictionary = _in_view.get(viewer, {})
-	var result: Array[int] = []
-	for id in ids:
-		if dropped.has(id):
-			seen.erase(id)
-		else:
-			result.append(id)
+		return da < db or (da == db and absi(a) < absi(b)))
+	var result := {}
+	var players := 0
+	var enemies := 0
+	for id: int in by_distance:
+		if id > 0 and players < nearest_players:
+			players += 1
+			result[id] = true
+		elif id <= 0 and enemies < nearest_enemies:
+			enemies += 1
+			result[id] = true
 	return result
+
+
+## Lexicographic order of two sort keys (arrays of numbers), smaller first.
+static func _before(a: Array, b: Array) -> bool:
+	for i in a.size():
+		if a[i] != b[i]:
+			return a[i] < b[i]
+	return false
 
 
 ## True if `id` was in viewer's last update.
@@ -214,6 +261,8 @@ func sees(viewer: int, id: int) -> bool:
 ## A viewer left: forget what it saw.
 func forget(viewer: int) -> void:
 	_in_view.erase(viewer)
+	_waits.erase(viewer)
+	_sent.erase(viewer)
 
 
 static func _near(a: Vector3, b: Vector3, radius: float) -> bool:
