@@ -115,7 +115,9 @@ events culled by interest. **Built (session 83), needs its hand check (§4):** r
 town (B), a failed-login limit and login timeout, a square minimap option, the rebinding
 key leak and key names in server notices. **Built (session 84), needs its hand check
 (§4):** a trade window between players (G), a snapshot string table, and enemy telegraph,
-hit flash and dead grey on every part of a look. Next: tool models (developer's call), a shield bash / kneel
+hit flash and dead grey on every part of a look. **Built (session 85), needs its hand check
+(§4):** zones already out sent to late arrivals, drops kept out of props, and a cap on
+entities per snapshot. Next: tool models (developer's call), a shield bash / kneel
 replacement clip. The
 "Later" part of that list waits.
 
@@ -280,7 +282,8 @@ snapshots carry only the players and enemies within 60 m of it (kept to 70 m), p
 itself and its party (`core/interest.gd`, network.cfg `[interest]`). Next if a crowd in
 one spot overflows a packet: **built (session 84): a string table** (`NetStrings`: weapon,
 class/Wing set and enemy kind ids as 2-byte indices; ~21 bytes less per other player,
-max snapshot 626 → 496 bytes in the smoke test), then delta compression, or a cap on entities in view (§4, Known issues).
+max snapshot 626 → 496 bytes in the smoke test), **built (session 85): a cap on entities in view** (`[interest] max_players` 5,
+`max_enemies` 7, `cap_margin`, and a `max_snapshot_bytes` trim); delta compression if ever needed.
 
 **Later / unscheduled**
 - **Built (session 81), needs its hand check (§4):** UI scale setting (session 62, Mac
@@ -329,6 +332,29 @@ the never-reported list: Breaker, Headsman's Verdict (512 vs 341: × 1.5), Maels
 Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spark's
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
+
+**Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; not yet hand checked):**
+- **Zones seen late:** two windows (`-NoBot`). Cast a long zone (Tripwire 30 s, Shield Wall,
+  Sanctified Ground) and start the second client right after: it appears with the time left
+  (not a fresh full duration) and ends with the original. On Ashvale with the second player
+  80+ m away, place a Tripwire, then walk over: it pops in as you come within range, armed if
+  it has armed (dim while re-arming after a trigger); step on it: trigger and re-arm show. A
+  Conflagration-grown Mage zone seen late at its grown size. Walking out and back: no
+  duplicate or flicker. A far party member's zones still show as before.
+- **Drops out of props:** kill a Husk/Thornling right beside a crate, barrel, stall, house
+  wall, tree or gather node: the sack sits beside it, not inside, and F picks it up; an
+  enemy against the palisade or a house: the drop stays on your side; open ground: drops
+  still scatter ~1 m; wedged between obstacles: half a metre out or on the body, never
+  missing. `data/loot.cfg [drops] spot_attempts` 8, `spot_probe_radius` 0.3 m; `SUMMARY loot
+  drop_spots_moved= drop_spots_fallback=`.
+- **Entity cap per snapshot:** in normal play nothing should change (`SUMMARY net
+  capped_players=0 capped_enemies=0 trimmed=0`). To see it, give the server and every client
+  `--tune=network/interest/max_enemies=2` and walk into a camp of 3: only the nearest 2 show,
+  and walking across the cut-off doesn't make them blink (they swap once one is 5 m nearer,
+  `cap_margin`); fighting a capped-out enemy (its hits on you, its projectiles). With
+  `max_players=1` and 3+ players, a far party member always stays drawn. Corrections stay 0.
+  Defaults to confirm: 5 other players and 7 enemies (worst case ~1,340 bytes), party members
+  count first.
 
 **Session 84 (scheduled run, branch `claude/scheduled-2026-12-12-1810`, on top of session 83; not yet hand checked):**
 - **Trade window (G):** two windows (`run_local_test.ps1 -NoBot`), stand within 6 m, aim at
@@ -621,8 +647,8 @@ Say "keep" or what to change.
   next hit. Ignite uses up the stacks even if the hit is blocked. Running Shot covers the
   Longbow's lights and heavies only.
 - **Zones:** zone damage works like damage over time (no block, crit, armor or backstab).
-  Mirror Image became a burst as the decoy ends (decoys can't be hit). Late joiners
-  don't see zones placed before they joined.
+  Mirror Image became a burst as the decoy ends (decoys can't be hit). Since session 85
+  a zone already out is sent to a client that joins or comes into range later.
 - **Mage:** Clear Mind = an ability within 3 s of landing a heavy refunds its Ember (no
   charge meter); Wildfire Spread = your Burn zones grow 15% per pulse up to 2×. Mending
   Beam doesn't heal you; Ward shields you too. Ward absorbs hits only (not damage over
@@ -741,7 +767,7 @@ Gameplay:
   (session 82) shows about one round trip late to the holder (it's a server event).
 - Newly equipped weapons start with cooldowns at 0.
 - The greataxe model is mostly hidden behind the body from the follow camera.
-- A drop scattered next to a crate can land inside it (still picked up from beside it).
+- (Fixed in session 85: drops no longer land inside crates or behind walls; `[drops] spot_*`.)
 - (Fixed in session 80: holding Space no longer keeps jumping; `[jump] repeat_while_held`.)
 - Saving (session 51): a killed server (Ctrl+C, a crash) loses up to `[save] interval`
   (60 s); closing it normally or `--quit-after` saves everyone. Leaving mid-craft loses
@@ -771,9 +797,10 @@ Maps (session 64):
 Networking:
 - Snapshots fit one packet up to about 6 players and 8 enemies **in view** (6 bots,
   everything in view: 1,277 of 1,360 bytes). Interest management (session 63) keeps
-  far ones out, but nothing caps a crowd in one spot. Since session 82 hits,
+  far ones out; since session 85 a crowd is capped (5 other players, 7 enemies, nearest
+  first, party always kept; then a 1360-byte trim). Since session 82 hits,
   projectiles, zones, shock rings and pokes go only to clients that see them or are near
-  (`[interest] event_margin`); a zone placed before you came into view stays unseen.
+  (`[interest] event_margin`); since session 85 a zone already out catches up a client.
   The smoke test's small map culls none (`events_culled=0`); gather node states still go
   to everyone.
 - Lag compensation covers melee, beams and ally support only: projectiles, zones, shock
@@ -945,6 +972,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 82 | 2026-12-11 | Developer asked for the top three next items; three agents in worktrees on `claude/scheduled-2026-12-11-1803`, merged. **Rebindable keys:** a Keys tab in the O panel (`InputActions`: pure rules, conflicts swap, 1–9 and Esc refused, at least one key per action; overrides in `user://settings.cfg [keys]`, client only, applied before InputMap is read; every on-screen key name through `InputActions.key_label`; `--settings-panel=keys`). **Hold the Line poke:** a reliable `_receive_line_poke(holder)` per poking tick (drawing only), `PlayerAnimation.poke_time` plays a section of `stab_one_hand` over the guard (`[line_poke]` in animations.cfg); `CharacterModel.clip_weight` now counts the overlay's crossfade. **Event culling:** hits, shock rings, pokes, projectiles and zones go only to clients that see an id involved or are within `enter_radius` + `[interest] event_margin` + its reach (`Interest.event_recipients`); projectiles and zones keep their recipients for their whole life; `SUMMARY net events_sent= events_culled=` (smoke checks events_sent ≥ 1). 1168 tests (22 new); smoke default and `-Party` pass on the merge, 0 corrections, line_pokes=1 each; the agent's `-Bots 4` passed (one rerun) and margin-0 runs culled events with the checks still passing. Needs the hand checks in §4 |
 | 83 | 2026-12-12 | Scheduled run on `claude/scheduled-2026-12-12-0610` (from session 82's unmerged `claude/scheduled-2026-12-11-1803`, the newest work), three agents in worktrees, merged clean. **Recall to town** (Later list): B (rebindable) asks the server, which picks the nearest `Towns` marker (new map group, `metadata/name`; Ashvale Hold at (0, 105), the test map's Test Yard), runs an 8 s stand-still cast on the busy lock (cancelled by moving, damage, stagger, death, combat), then teleports 3 m around it (`note_teleport`, predicted without a correction) and starts a 300 s cooldown per character (`data/recall.cfg`, `RecallRules` pure, `World/Recall`); `--bot-recall` on the smoke restart bot, `SUMMARY recall` checked. **Accounts:** `LoginThrottle` (pure; failures per connection, account name and IP; lockout before any hash) and a 300 s login timeout with a reason shown on the address screen (`_receive_disconnect_reason`; `data/accounts.cfg [login]`). **UI:** a square minimap option (O → General; `MinimapMath` square clamps), the key pressed to rebind no longer reaches the game (`InputActions.release_key`), `{key:<action>}` in server notices shows the bound key. 1203 tests (35 new); smoke default and `-Party` pass first time on the merge, 0 corrections, recall done=1. Needs the hand checks in §4 |
 | 84 | 2026-12-12 | Scheduled run on `claude/scheduled-2026-12-12-1810` (from session 83's unmerged `claude/scheduled-2026-12-12-0610`), three agents in worktrees, merged clean. **Trade window** (Later list): `TradeRules` (pure: requests, offers by uid/count, confirms tied to the offer's version, room checks, atomic swap), `World/Trade` (`TradeSystem`, server-checked RPCs, cancels on range/combat/death/leave/panel close, both saved at once via `SaveService.save_now`), `ui/trade_panel.gd`, G (rebindable), `data/trade.cfg`; bots trade one ore, `SUMMARY trade` checked. **Snapshot string table** (network headroom): `NetStrings` from the shared tuning's file names (weapons, classes/Wing sets, enemy kinds), NetCodec tags `TABLE_STRING`/`TABLE_STRING_ARRAY`; other player entry 166 → 145 bytes, max snapshot 626 → 496. **Enemy tint on every look part** (known issue): `EnemyLook.apply_tint` over every material it made (telegraph, flash, dead), per-enemy copies of the scene's shared materials, the Cragmaw's fist heat combined. 1229 tests (26 new); smoke default and `-Party` pass first time on the merge, 0 corrections, trade completed=1. Needs the hand checks in §4 |
+| 85 | 2026-12-13 | Scheduled run on `claude/scheduled-2026-12-13-1324` (from session 84's unmerged `claude/scheduled-2026-12-12-1810`), three agents in worktrees, merged (one conflict: comments in `core/interest.gd`/CLAUDE.md, both kept). **Zones seen late** (known issue): `ZoneSystem.server_catch_up()` after each snapshot sends every live zone to a client that would get it if placed now and hasn't (`Zone.catch_up`, `Interest.late_recipients`, pure), with its age, trap arming and growth (`_receive_zone` trailing default args); `SUMMARY zones late_sent=`. **Drops out of props** (known issue): `DropSpot` (pure) tries `spot_attempts` directions at the scatter distance then half, rejecting spots whose probe sphere touches layer 1 or whose line from the body is blocked, falling back to the body (`loot.cfg [drops]`); an Ashvale check by a crate: 60/400 inside before, 0 after. **Entity cap per snapshot** (network headroom): `Interest` keeps at most `max_players` 5 / `max_enemies` 7 nearest (party always, counted first; `cap_margin` 5 m hysteresis), then `trim` drops the farthest until under `max_snapshot_bytes` 1360; `SUMMARY net capped_players= capped_enemies= trimmed=`. 1251 tests (22 new); on the merge smoke default and `-Party` pass first time, 0 corrections; `-Class mage` passed 3 of 4 (one failed the session 84 trade check: the request was never answered; base passed 2 of 2, so watch it; a Mage run before the cap merge, with agents running alongside, failed a bot's dodge count); agents' capped runs (max_enemies 3, a 420-byte budget, `-Bots 3` with max_players 1) passed with capping and trimming happening; `-Bots 6` failed the known 4-core quit timing (not rerun on base). Needs the hand checks in §4 |
 
 ---
 
