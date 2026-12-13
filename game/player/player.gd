@@ -307,6 +307,12 @@ var _attack_on_move := false
 var _joint_material: StandardMaterial3D
 var _right_hand: Node3D
 var _left_hand: Node3D
+## Follows the right hand while a gathering clip plays, holding that clip's
+## tool (ToolMeshes: axe, pickaxe, sickle) at its grip; the weapons are put
+## away meanwhile.
+var _tool_hand: Node3D
+var _tool: MeshInstance3D
+var _tool_kind := ""
 ## Each carried weapon pivot -> its transform in its hand.
 var _grips: Dictionary[Node3D, Transform3D] = {}
 ## When the drawn death / stagger began (ms; client): their clips play from it.
@@ -389,6 +395,13 @@ func _attach_to_body() -> void:
 	_left_hand = Node3D.new()
 	_roll_pivot.add_child(_right_hand)
 	_roll_pivot.add_child(_left_hand)
+	_tool_hand = Node3D.new()
+	_tool_hand.visible = false
+	_roll_pivot.add_child(_tool_hand)
+	_tool = MeshInstance3D.new()
+	_tool.material_override = ToolMeshes.material()
+	_tool.transform = CharacterModel.grip(CharacterModel.Grip.HILT, true)
+	_tool_hand.add_child(_tool)
 	const HILT := CharacterModel.Grip.HILT
 	const FIST := CharacterModel.Grip.FIST
 	var held := [
@@ -1069,7 +1082,7 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 
 ## The rigged body's clip for this frame (PlayerAnimation) and the hands'
 ## followers. Weapons are hidden while dead (the body lies, they'd stand) and
-## while a gathering clip plays.
+## while a gathering clip plays (the right hand holds its tool instead).
 func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		dodge_progress: float, ground_velocity: Vector2, vertical_speed: float) -> void:
 	var now := Time.get_ticks_msec()
@@ -1096,10 +1109,17 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing), timing.upper_blend)
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
-	# Weapons are put away while a gathering clip plays (no tool models yet).
+	# Weapons are put away while a gathering clip plays; its tool comes out.
 	var gathering := timing.gather_loops.has(pick.clip)
 	_right_hand.visible = not view.dead and not gathering
 	_left_hand.visible = not view.dead and not gathering
+	var tool := ToolMeshes.kind_for_gather_anim(view.gather_anim) if gathering and not view.dead else ""
+	_tool_hand.visible = tool != ""
+	if tool != "":
+		_tool_hand.transform = _right_hand.transform
+		if tool != _tool_kind:
+			_tool.mesh = ToolMeshes.mesh(tool)
+			_tool_kind = tool
 
 
 ## Puts every carried weapon back at its grip in its hand (after the _show_*

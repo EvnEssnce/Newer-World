@@ -96,6 +96,8 @@ game/
                      weapons, built in code: `_build_halberd_greataxe`,
                      `_build_hammer_model`/`_show_hammer`).
   player/character_model.gd  CharacterModel: the rigged body (client; see "Player model").
+  player/tool_meshes.gd      ToolMeshes: the gathering tools (axe, pickaxe, sickle; MeshBuilder,
+                             HILT grip), held while a gathering clip plays. Unit tested.
   player/player_animation.gd PlayerAnimation: which clip and where in it, from the drawn
                              state (data/animations.cfg): legs vs upper-body overlay,
                              the leap pose. Pure, unit tested.
@@ -875,7 +877,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   with `swings` (chop, mine: 2) the speed fits that many whole loops into the gather's
   synced length (`PlayerState.gather_ticks`, `gather_speed`; the owner starts the clip
   where its predicted lock is, `gather_started_ago`); the
-  hands' weapons are hidden meanwhile (no tool models yet). **In the air** the jump clip (above) is the legs
+  hands' weapons are hidden meanwhile and the right hand holds the clip's tool
+  (`ToolMeshes.kind_for_gather_anim`, `Player._tool_hand`; drawing only). **In the air** the jump clip (above) is the legs
   under any swing or guard, even standing still; landing blends out of it over
   `[jump] land_blend`. The overlay's `upper_time` >= 0 shows that time (a swing,
   anchored when `upper_seek`; a weapon guard's hold), -1 loops on.
