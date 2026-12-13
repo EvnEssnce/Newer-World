@@ -117,8 +117,10 @@ key leak and key names in server notices. **Built (session 84), needs its hand c
 (§4):** a trade window between players (G), a snapshot string table, and enemy telegraph,
 hit flash and dead grey on every part of a look. **Built (session 85), needs its hand check
 (§4):** zones already out sent to late arrivals, drops kept out of props, and a cap on
-entities per snapshot. Next: tool models (developer's call), a shield bash / kneel
-replacement clip. The
+entities per snapshot. **Next up (developer, 2026-12-13): the main-branch playtest
+feedback** (§4 "Playtest feedback to build (2026-12-13, main)": Lunge, Vault on the
+ground only, Rising Cut, Javelin Cast, Diving Strike, the spear guard, the light), then
+tool models (developer's call), a shield bash / kneel replacement clip. The
 "Later" part of that list waits.
 
 1. **Done: playtest with real people** (developer, session 71: both playtests' feedback
@@ -332,6 +334,16 @@ the never-reported list: Breaker, Headsman's Verdict (512 vs 341: × 1.5), Maels
 Tempest Wings' wall stun, Pyre Heart's aggro, Second Step, Ricochet, Seeker Spark's
 homing, Tripwire, Smoke Bolt, Mirror Aegis. What to change: "Playtest feedback to build"
 below.
+
+**Main hand checked (developer, 2026-12-13, `0f04a1c`):** passed: standing and running
+jumps, walking off a ledge, Skewer's thrust, Boomerang Axe, Crashing Leap and Meteor Drop,
+the dual weapons' guard, gather node and house step collision, the camera in water, FPS,
+Tripwire, lily pads, grass, combat text, Seeker Spark, the heavy on the move, Shield
+Charge, the guard diagonals (good for now; may be tuned later). Still to check on main:
+the rest of the small fixes (F3 Vortex at 7 m, Second Step pips, node icons; the
+developer will do these in another session), Second Wind. Needs work: §4 "Playtest
+feedback to build (2026-12-13, main)" below. The session 80 branch's vault clip
+(crouch in the windup) wasn't on main, so it isn't judged yet.
 
 **Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; not yet hand checked):**
 - **Zones seen late:** two windows (`-NoBot`). Cast a long zone (Tripwire 30 s, Shield Wall,
@@ -551,6 +563,32 @@ Still open:
 - Slow walking (0.5–0.8 m/s): keys only pass through it, covered by the start/stop check;
   look again if analog input arrives.
 - Optional: the props outside town (Seer circle stones, north-east ruins, shrine braziers).
+
+### Playtest feedback to build (2026-12-13, main)
+
+From the developer's hand check of main (`0f04a1c`). Build these first, before new items.
+
+- **Lunge slides:** still reads as the body sliding across the ground (round 3's
+  two-handed thrust over the dash). Needs feet that step or run with the dash, like
+  Shield Charge's running legs, or a lunge clip.
+- **Vault in the air does nothing but uses the cooldown:** make Vault ground only: in the
+  air the press doesn't start it (no cooldown spent) and stays buffered, so it fires on
+  landing if still within the buffer (developer: "Maybe we allow the user to buffer
+  it?"). Today it starts in the air as only the 5 m drift.
+- **Vault start:** "a bit funky"; the developer wants a crouch at the start. The session
+  80 vault clip (on `claude/scheduled-2026-12-11-1305`) already crouches in the windup:
+  check it against this before changing anything.
+- **Rising Cut:** the current clip reads as a good parry (move it to Riposte) but needs
+  more of an uppercut, an upward slash.
+- **Javelin Cast:** the throw clip is good, but the spear faces the wrong way as it's
+  thrown: turn it in the hand during the throw so the point leads.
+- **Diving Strike:** should look like an eagle diving at its prey (a steep, committed
+  dive onto the target).
+- **Spear guard:** the body leans too far back and the spear is too slanted: stand
+  upright with the shaft level across the body, blocking with the shaft.
+- **Light attack:** replace the 420° pirouette with a cross-body swing (the developer
+  expects the 3-hit combo to change it, but it's a bad movement now; the combo is only an
+  idea in "Later").
 
 ### Playtest feedback to build (session 77)
 
