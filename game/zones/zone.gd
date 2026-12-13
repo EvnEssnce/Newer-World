@@ -25,9 +25,9 @@ var scale := 1.0
 ## Gust Roll; see strip_between).
 var width := 0.0
 var depth := 0.0
-## Server: the clients told about it at placement (and its owner); every later
-## event goes to exactly these (ZoneSystem, World.event_recipients). A client
-## that comes into view later doesn't see it (like a late joiner).
+## Server: the clients told about it (at placement: its owner, whoever sees the
+## owner or is near; later: a joiner or a client that came within range,
+## ZoneSystem.server_catch_up); every later event goes to exactly these.
 var recipients: Array[int] = []
 
 ## Meters an aim point on a surface is pulled back toward the aimer before the
@@ -45,6 +45,32 @@ func _init(p: ZoneParams, at: Vector3, facing: float, owner: int, extra_rearms :
 	armed_at = p.arm_ticks
 	width = p.wall_width
 	depth = p.wall_depth
+
+
+## How far it reaches from its center (m, horizontal): its radius, or half a
+## wall's diagonal (scaled). Events about it count that much past the event
+## radius (World.event_recipients' extra).
+func reach() -> float:
+	return maxf(params.radius * scale, 0.5 * Vector2(width * scale, depth).length())
+
+
+## Server: catching clients up on live zones (ZoneSystem.server_catch_up, after
+## each snapshot): drops recipients no longer among `viewers` (peer id ->
+## position: left the game), then adds every viewer that `interest` would send
+## the zone to if it were placed now (its owner, whoever sees the owner, or
+## within the event radius + reach) but wasn't told yet. Returns [zone,
+## peer id] for each one to send, in order. Ended zones are skipped. Pure.
+static func catch_up(zones: Array[Zone], interest: Interest, viewers: Dictionary) -> Array:
+	var sends := []
+	for zone in zones:
+		if zone.ended:
+			continue
+		zone.recipients = Interest.still_present(zone.recipients, viewers)
+		for peer_id in interest.late_recipients(viewers, [zone.owner_id], zone.position,
+				zone.reach(), zone.recipients):
+			zone.recipients.append(peer_id)
+			sends.append([zone, peer_id])
+	return sends
 
 
 ## Where an aimed ground ability (Meteor Fall, Arrow Rain...) lands, before the

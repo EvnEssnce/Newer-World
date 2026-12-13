@@ -96,3 +96,87 @@ func test_projectile_flight_reach_is_capped() -> void:
 	p.lifetime_ticks = 60
 	assert_eq(ProjectileSystem.flight_reach(p, 60.0, 0.0), 30.0)
 	assert_eq(ProjectileSystem.flight_reach(p, 60.0, 20.0), 20.0)
+
+
+# --- Late zones (Interest.late_recipients, Zone.catch_up) ---
+
+func _zone(owner: int, at: Vector3, told: Array[int]) -> Zone:
+	var p := ZoneParams.new()
+	p.id = "test"
+	p.radius = 3.0
+	p.duration_ticks = 300
+	var zone := Zone.new(p, at, 0.0, owner)
+	zone.recipients = told
+	return zone
+
+
+func test_late_recipients_leave_out_the_known() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	var viewers := {1: Vector3.ZERO, 2: Vector3(10, 0, 0), 3: Vector3(200, 0, 0)}
+	assert_eq(events.late_recipients(viewers, [9], Vector3.ZERO, 0.0, [1]), [2] as Array[int],
+			"2 is near and new; 1 was told; 3 is far")
+
+
+func test_still_present_drops_who_left() -> void:
+	assert_eq(Interest.still_present([1, 2, 3] as Array[int], {3: Vector3.ZERO, 1: Vector3.ZERO}),
+			[1, 3] as Array[int])
+
+
+func test_catch_up_sends_a_new_joiner_near_the_zone() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	var zone := _zone(1, Vector3.ZERO, [1] as Array[int])
+	var sends := Zone.catch_up([zone] as Array[Zone], events, {1: Vector3.ZERO, 2: Vector3(5, 0, 0)})
+	assert_eq(sends.size(), 1)
+	assert_eq(sends[0][1], 2)
+	assert_eq(zone.recipients, [1, 2] as Array[int], "it gets the later events too")
+	assert_eq(Zone.catch_up([zone] as Array[Zone], events, {1: Vector3.ZERO, 2: Vector3(5, 0, 0)}).size(),
+			0, "never twice")
+
+
+func test_catch_up_when_walking_into_range() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	var zone := _zone(1, Vector3.ZERO, [1] as Array[int])
+	var viewers := {1: Vector3.ZERO, 2: Vector3(40, 0, 0)}
+	assert_eq(Zone.catch_up([zone] as Array[Zone], events, viewers).size(), 0,
+			"40 m: past 25 + the zone's 3 m")
+	viewers[2] = Vector3(27, 0, 0)
+	var sends := Zone.catch_up([zone] as Array[Zone], events, viewers)
+	assert_eq(sends.size(), 1, "within event radius + reach")
+	assert_eq(sends[0][1], 2)
+
+
+func test_catch_up_when_the_owner_comes_into_view() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	var zone := _zone(1, Vector3(300, 0, 0), [1] as Array[int])
+	var viewers := {1: Vector3(300, 0, 0), 2: Vector3.ZERO}
+	events.update(2, Vector3.ZERO, {1: Vector3(300, 0, 0)}, [2, 1])  # a party member
+	assert_eq(Zone.catch_up([zone] as Array[Zone], events, viewers).size(), 1,
+			"seeing the owner is enough, as at placement")
+
+
+func test_catch_up_skips_ended_zones() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	var zone := _zone(1, Vector3.ZERO, [1] as Array[int])
+	zone.ended = true
+	assert_eq(Zone.catch_up([zone] as Array[Zone], events, {1: Vector3.ZERO, 2: Vector3.ZERO}).size(), 0)
+
+
+func test_catch_up_forgets_who_left() -> void:
+	var events := Interest.new(20.0, 25.0, 5.0)
+	var zone := _zone(1, Vector3.ZERO, [1, 2] as Array[int])
+	assert_eq(Zone.catch_up([zone] as Array[Zone], events, {1: Vector3.ZERO}).size(), 0)
+	assert_eq(zone.recipients, [1] as Array[int], "2 left the game")
+
+
+func test_catch_up_with_interest_off_sends_everyone_missing() -> void:
+	var events := Interest.new(0.0, 0.0, 5.0)
+	var zone := _zone(1, Vector3.ZERO, [1] as Array[int])
+	var sends := Zone.catch_up([zone] as Array[Zone], events, {1: Vector3.ZERO, 2: Vector3(900, 0, 0)})
+	assert_eq(sends.size(), 1)
+
+
+func test_zone_reach_is_its_radius_or_half_a_walls_diagonal() -> void:
+	var zone := _zone(1, Vector3.ZERO, [] as Array[int])
+	assert_eq(zone.reach(), 3.0)
+	zone.scale = 2.0
+	assert_eq(zone.reach(), 6.0)

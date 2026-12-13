@@ -14,6 +14,8 @@ extends RefCounted
 ## Reliable gameplay events (hits, projectiles, zones, shock rings) use the same
 ## views (event_recipients): a client gets an event about something it has in
 ## view (or about itself), or one that happens within event_radius() of it.
+## Lasting things (zones) catch up a client that joins or comes within range
+## later (late_recipients).
 
 var enter_radius := 0.0
 var exit_radius := 0.0
@@ -49,6 +51,29 @@ func event_recipients(viewers: Dictionary, ids: Array, at: Vector3, extra := 0.0
 		if enter_radius <= 0.0 or _cares(viewer, ids) or (use_place
 				and _near(viewers[viewer], at, event_radius() + maxf(0.0, extra))):
 			result.append(viewer)
+	return result
+
+
+## Catching up on something that lasts (a zone): the viewers that
+## event_recipients would pick now (same arguments) but aren't in `known` (the
+## clients already told about it), in the order given. A joiner or a client that
+## has just come within range gets it once; one already told never twice.
+func late_recipients(viewers: Dictionary, ids: Array, at: Vector3, extra: float,
+		known: Array) -> Array[int]:
+	var result: Array[int] = []
+	for viewer in event_recipients(viewers, ids, at, extra):
+		if not known.has(viewer):
+			result.append(viewer)
+	return result
+
+
+## The ids of `known` still among `viewers` (peer id -> position), in order: a
+## client that left drops out of a lasting thing's recipient list.
+static func still_present(known: Array[int], viewers: Dictionary) -> Array[int]:
+	var result: Array[int] = []
+	for id in known:
+		if viewers.has(id):
+			result.append(id)
 	return result
 
 
