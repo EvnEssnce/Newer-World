@@ -117,9 +117,11 @@ key leak and key names in server notices. **Built (session 84), needs its hand c
 (§4):** a trade window between players (G), a snapshot string table, and enemy telegraph,
 hit flash and dead grey on every part of a look. **Built (session 85), needs its hand check
 (§4):** zones already out sent to late arrivals, drops kept out of props, and a cap on
-entities per snapshot. **Next up (developer, 2026-12-13): the main-branch playtest
+entities per snapshot. **Next up (developer, 2026-12-13): the playtest
 feedback** (§4 "Playtest feedback to build (2026-12-13, main)": Lunge, Vault on the
-ground only, Rising Cut, Javelin Cast, Diving Strike, the spear guard, the light), then
+ground only, Rising Cut, Javelin Cast, Diving Strike, the spear guard, the light; and
+"(2026-12-13, session 80 branch)": the two spin speeds and hit counts, the Riposte stab's
+blade angle), then
 tool models (developer's call), a shield bash / kneel replacement clip. The
 "Later" part of that list waits.
 
@@ -343,7 +345,14 @@ Charge, the guard diagonals (good for now; may be tuned later). Still to check o
 the rest of the small fixes (F3 Vortex at 7 m, Second Step pips, node icons; the
 developer will do these in another session), Second Wind. Needs work: §4 "Playtest
 feedback to build (2026-12-13, main)" below. The session 80 branch's vault clip
-(crouch in the windup) wasn't on main, so it isn't judged yet.
+(crouch in the windup) wasn't on main; the developer passed it on that branch (below).
+
+**Session 80 branch hand checked (developer, 2026-12-13, `claude/scheduled-2026-12-11-1305`):**
+passed: the jump on a fresh press (as intended), the Cinder Seers' casting and movement,
+the vault clip ("WAY better": the main-branch "Vault start" feedback is dropped),
+Whirlwind Edge and Spinning Staves on the new spin clip. Still to check on that branch:
+the stamina gear (Ferocity, Rage), Perforate's five stabs. Needs work: §4 "Playtest
+feedback to build (2026-12-13, session 80 branch)" below.
 
 **Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; not yet hand checked):**
 - **Zones seen late:** two windows (`-NoBot`). Cast a long zone (Tripwire 30 s, Shield Wall,
@@ -575,9 +584,6 @@ From the developer's hand check of main (`0f04a1c`). Build these first, before n
   air the press doesn't start it (no cooldown spent) and stays buffered, so it fires on
   landing if still within the buffer (developer: "Maybe we allow the user to buffer
   it?"). Today it starts in the air as only the 5 m drift.
-- **Vault start:** "a bit funky"; the developer wants a crouch at the start. The session
-  80 vault clip (on `claude/scheduled-2026-12-11-1305`) already crouches in the windup:
-  check it against this before changing anything.
 - **Rising Cut:** the current clip reads as a good parry (move it to Riposte) but needs
   more of an uppercut, an upward slash.
 - **Javelin Cast:** the throw clip is good, but the spear faces the wrong way as it's
@@ -589,6 +595,23 @@ From the developer's hand check of main (`0f04a1c`). Build these first, before n
 - **Light attack:** replace the 420° pirouette with a cross-body swing (the developer
   expects the 3-hit combo to change it, but it's a bad movement now; the combo is only an
   idea in "Later").
+
+### Playtest feedback to build (2026-12-13, session 80 branch)
+
+From the developer's hand check of `claude/scheduled-2026-12-11-1305` (session 80).
+Build these with the main-branch list above.
+
+- **Two kinds of spin:** Vortex (Greataxe) and Talon Spin (Dual Talons) are meant as a
+  full multi-spin and should turn faster: give them back the old fast code-made spin
+  (session 80 removed `Player._spin_offset`; the old one "worked well for it"), with
+  several hits over a short span (both have 3 windows now: keep that or add more).
+  Whirlwind Edge (Broadsword) and Spinning Staves (Dual Shortstaffs) keep the new slower
+  `spin_attack` clip, which the developer likes, and should be **one high-damage hit**.
+  Whirlwind Edge already is (1 window, 120 damage); Spinning Staves has 3 windows of 40:
+  make it one hit (the damage is a tuning call for the developer; check its projectile
+  deflection still covers the spin).
+- **Riposte stab:** the `stab_one_hand` counter reads as smashing the enemy with the hilt:
+  angle the sword so the blade points at the target and leads the thrust.
 
 ### Playtest feedback to build (session 77)
 
