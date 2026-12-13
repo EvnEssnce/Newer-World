@@ -7,7 +7,8 @@ extends RefCounted
 ## kind differ. Colours here are linear, like every vertex colour.
 ##
 ## Cosmetic only: a prop collides as MapProp's box (`size`), so this may use
-## trig. Each model stands in that box (origin at the middle of its base,
+## trig; a ruin wall collides as `ruin_wall_blocks` (integers, the same layout
+## the model draws). Each model stands in that box (origin at the middle of its base,
 ## front toward −Z); stone and posts reach BURY m below it for slopes, and a
 ## few things lie a little outside it (a stall's awning, a ruin's fallen
 ## blocks, a lean): at most OUTSIDE m.
@@ -18,6 +19,8 @@ const KINDS: Array[String] = ["brazier", "standing_stone", "ruin_wall", "ruin_pi
 const BURY := 0.3
 ## The most a model reaches past its box's sides, m.
 const OUTSIDE := 1.0
+## A ruin wall's layout and colliders are in whole 1/Q m.
+const Q := 64
 
 const STONE := Color(0.3, 0.29, 0.27)
 const STONE_DARK := Color(0.21, 0.2, 0.19)
@@ -48,7 +51,7 @@ static func build(kind: String, size: Vector3, seed_value: int) -> ArrayMesh:
 		"standing_stone":
 			_standing_stone(b, size)
 		"ruin_wall":
-			_ruin_wall(b, size)
+			_ruin_wall(b, size, seed_value)
 		"ruin_pillar":
 			_ruin_pillar(b, size, seed_value)
 		"barrel":
@@ -164,51 +167,33 @@ static func _standing_stone(b: MeshBuilder, size: Vector3) -> void:
 
 
 ## Courses of stone blocks, the top ones bitten away somewhere along it,
-## moss on some tops, and a few blocks fallen beside it.
-static func _ruin_wall(b: MeshBuilder, size: Vector3) -> void:
+## moss on some tops, and a few blocks fallen beside it. Which blocks stand
+## is `ruin_wall_layout` (shared with the colliders, `ruin_wall_blocks`);
+## the jitter, colours, moss and fallen blocks are this model's own.
+static func _ruin_wall(b: MeshBuilder, size: Vector3, seed_value: int) -> void:
 	var rng := b.rng
-	var length := size.x
-	var h := size.y
+	var layout := ruin_wall_layout(size, seed_value)
 	var depth := size.z
-	var courses := maxi(1, int(ceil(h / 0.45)))
-	var course := h / courses
+	var length := float(layout.length) / Q
+	var half := length / 2.0
+	var tops: PackedInt32Array = layout.tops
 	b.block(Vector3(0, -BURY / 2.0, 0), Vector3(length + 0.12, BURY, depth + 0.12), STONE_DARK)
-	var bite := rng.randf_range(-length / 2.0, length / 2.0)
-	var bite_width := rng.randf_range(0.45, 0.7) * length
 	var stones := [STONE, STONE_LIGHT, STONE_DARK, STONE]
-	# The bite reaches `bitten` courses down from the top (never the bottom
-	# course), narrower each course: a V-shaped break.
-	var bitten := mini(3, courses - 1)
 	# A mortar core behind the joints of the courses that always stand.
-	if courses - bitten > 0:
-		var core := (courses - bitten) * course
+	if layout.core > 0:
+		var core := float(tops[layout.core - 1]) / Q
 		b.block(Vector3(0, core / 2.0, 0), Vector3(length - 0.1, core, depth - 0.14), STONE_DARK)
-	for k in courses:
-		var y0 := k * course
-		var x := -length / 2.0
-		var first := true
-		while x < length / 2.0 - 0.01:
-			var w := rng.randf_range(0.6, 1.1)
-			if first and k % 2 == 1:
-				w *= 0.5
-			first = false
-			var x1 := minf(x + w, length / 2.0)
-			if length / 2.0 - x1 < 0.3:
-				x1 = length / 2.0
-			var middle := (x + x1) / 2.0
-			var from_bite := absf(middle - bite) / (bite_width / 2.0)
-			var from_top := courses - 1 - k
-			var gone := from_top < bitten and from_bite < 1.0 - from_top * 0.3
-			if from_top == 0 and rng.randf() < 0.2:
-				gone = true
-			if not gone:
-				var d := depth + rng.randf_range(-0.08, 0.02)
-				var at := Vector3(middle, y0 + course / 2.0, rng.randf_range(-0.03, 0.03))
-				b.block(at, Vector3(x1 - x - 0.02, course - 0.02, d), stones[rng.randi() % stones.size()])
-				var topmost := from_top == 0 or (from_top <= bitten and from_bite < 1.0 - (from_top - 1) * 0.3)
-				if topmost and rng.randf() < 0.45:
-					b.block(at + Vector3.UP * (course / 2.0), Vector3(x1 - x - 0.1, 0.04, d - 0.06), MOSS)
-			x = x1
+	for block: PackedInt32Array in layout.blocks:
+		var k := block[0]
+		var x0 := float(block[1]) / Q - half
+		var x1 := float(block[2]) / Q - half
+		var y0 := 0.0 if k == 0 else float(tops[k - 1]) / Q
+		var course := float(tops[k]) / Q - y0
+		var d := depth + rng.randf_range(-0.08, 0.02)
+		var at := Vector3((x0 + x1) / 2.0, y0 + course / 2.0, rng.randf_range(-0.03, 0.03))
+		b.block(at, Vector3(x1 - x0 - 0.02, course - 0.02, d), stones[rng.randi() % stones.size()])
+		if block[3] == 1 and rng.randf() < 0.45:
+			b.block(at + Vector3.UP * (course / 2.0), Vector3(x1 - x0 - 0.1, 0.04, d - 0.06), MOSS)
 	# Fallen blocks on the ground beside it.
 	for i in 2 + rng.randi() % 3:
 		var side := 1.0 if i % 2 == 0 else -1.0
@@ -217,6 +202,93 @@ static func _ruin_wall(b: MeshBuilder, size: Vector3) -> void:
 		var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3))
 		b.box(at, basis, Vector3(rng.randf_range(0.45, 0.8), 0.36, rng.randf_range(0.35, 0.5)),
 				stones[rng.randi() % stones.size()])
+
+
+## Which blocks of a ruin wall stand, in whole 1/Q m (integers only, so every
+## machine gets the same, and the colliders follow it): `length` (the wall's
+## length, ≤ size.x), `tops` (each course's top height; the last = size.y
+## rounded down), `core` (how many courses always stand: the mortar core's
+## height) and `blocks`, each `[course, x0, x1, topmost]` from the wall's
+## left end (x0 < x1; topmost 1 = nothing stands on it in the model's V).
+## The bottom course always runs the whole length. The bite: a V-shaped break
+## up to 3 courses deep (never the bottom one), narrower each course down,
+## and a fifth of the top course's blocks missing elsewhere.
+static func ruin_wall_layout(size: Vector3, seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 7919 + 104729
+	var length := 2 * maxi(Q / 2, int(floor(size.x * Q / 2)))  # even: the middle is whole too
+	var height := maxi(Q / 4, int(floor(size.y * Q)))
+	var courses := maxi(1, int(ceil(size.y / 0.45)))
+	var tops := PackedInt32Array()
+	for k in courses:
+		tops.append(height * (k + 1) / courses)
+	var bite2 := 2 * rng.randi_range(0, length)  # twice the bite's middle
+	var bite_width := length * rng.randi_range(45, 70) / 100
+	var bitten := mini(3, courses - 1)
+	var blocks: Array[PackedInt32Array] = []
+	for k in courses:
+		var x := 0
+		var first := true
+		while x < length:
+			var w := rng.randi_range(38, 70)  # 0.6–1.1 m
+			if first and k % 2 == 1:
+				w /= 2
+			first = false
+			var x1 := mini(x + w, length)
+			if length - x1 < 19:  # no sliver under 0.3 m at the end
+				x1 = length
+			# |middle - bite| / (bite_width / 2) < 1 - 0.3 × from_top, times 10.
+			var off := absi(x + x1 - bite2)
+			var from_top := courses - 1 - k
+			var gone := from_top < bitten and 10 * off < (10 - 3 * from_top) * bite_width
+			if k > 0 and from_top == 0 and rng.randi_range(0, 4) == 0:
+				gone = true
+			if not gone:
+				var topmost := from_top == 0 or (from_top <= bitten
+						and 10 * off < (13 - 3 * from_top) * bite_width)
+				blocks.append(PackedInt32Array([k, x, x1, 1 if topmost else 0]))
+			x = x1
+	return {"length": length, "tops": tops, "core": courses - bitten, "blocks": blocks}
+
+
+## A ruin wall's colliders (local AABBs, origin at the middle of its base,
+## like MapProp's box): the length cut where the standing stone's height
+## changes, each piece as tall as the highest block over it less 1/Q m (never
+## above the drawn top), as deep as the wall, down to the ground. Every
+## coordinate is a whole 1/Q m.
+static func ruin_wall_blocks(size: Vector3, seed_value: int) -> Array[AABB]:
+	var layout := ruin_wall_layout(size, seed_value)
+	var length: int = layout.length
+	var tops: PackedInt32Array = layout.tops
+	var cuts := {0: true, length: true}
+	for block: PackedInt32Array in layout.blocks:
+		cuts[block[1]] = true
+		cuts[block[2]] = true
+	var xs: Array = cuts.keys()
+	xs.sort()
+	var depth := 2 * maxi(1, int(floor(size.z * Q / 2)))
+	var result: Array[AABB] = []
+	var start: int = xs[0]
+	var start_top := -1
+	for i in xs.size() - 1:
+		var x0: int = xs[i]
+		var x1: int = xs[i + 1]
+		var top := 0
+		for block: PackedInt32Array in layout.blocks:
+			if block[1] < x1 and block[2] > x0:
+				top = maxi(top, tops[block[0]] - 1)
+		if i > 0 and top != start_top:
+			result.append(_ruin_box(start, x0, start_top, length, depth))
+			start = x0
+		start_top = top
+	result.append(_ruin_box(start, length, start_top, length, depth))
+	return result
+
+
+static func _ruin_box(x0: int, x1: int, top: int, length: int, depth: int) -> AABB:
+	var q := float(Q)
+	return AABB(Vector3(float(2 * x0 - length) / (2.0 * q), 0.0, float(-depth) / (2.0 * q)),
+			Vector3(float(x1 - x0) / q, float(top) / q, float(depth) / q))
 
 
 ## A square plinth, a moulding and column drums, the last one broken off at a

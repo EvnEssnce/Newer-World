@@ -90,3 +90,91 @@ func test_the_brazier_fire_rises_from_the_bowl() -> void:
 	assert_true(box.position.y >= -0.15 and box.position.y < 0.0, "coals sit in the bowl: %s" % box)
 	assert_true(box.end.y > 0.5 and box.end.y < 1.0, "flames above it: %s" % box)
 	assert_true(box.size.x <= SIZES["brazier"].x, "inside the rim")
+
+
+# --- Ruin wall colliders -------------------------------------------------------
+
+const RUIN_SIZES: Array[Vector3] = [Vector3(6.0, 2.4, 0.8), Vector3(5.0, 1.6, 0.8),
+	Vector3(3.3, 0.4, 0.7), Vector3(9.1, 3.1, 1.0)]
+const RUIN_SEEDS := [1, 2, 77, -1293, 1599, 3, 40000]
+
+
+func _whole_q(value: float) -> bool:
+	return is_equal_approx(value * PropMeshes.Q, round(value * PropMeshes.Q))
+
+
+## The model's highest point over x (blocks and moss; the ground footing
+## and fallen blocks lie lower), sampled just inside [x0, x1].
+func _drawn_top(verts: PackedVector3Array, x0: float, x1: float) -> float:
+	var top := 0.0
+	for i in range(0, verts.size(), 3):
+		var lo := minf(verts[i].x, minf(verts[i + 1].x, verts[i + 2].x))
+		var hi := maxf(verts[i].x, maxf(verts[i + 1].x, verts[i + 2].x))
+		if hi > x0 + 0.02 and lo < x1 - 0.02:
+			top = maxf(top, maxf(verts[i].y, maxf(verts[i + 1].y, verts[i + 2].y)))
+	return top
+
+
+func test_ruin_wall_colliders_stay_in_the_footprint_on_whole_steps() -> void:
+	for size in RUIN_SIZES:
+		for seed_value in RUIN_SEEDS:
+			var label := "%s seed %d" % [size, seed_value]
+			var boxes := PropMeshes.ruin_wall_blocks(size, seed_value)
+			assert_true(boxes.size() >= 1, label)
+			for box in boxes:
+				assert_true(box.position.x >= -size.x / 2.0 and box.end.x <= size.x / 2.0, label + " x")
+				assert_true(box.position.z >= -size.z / 2.0 and box.end.z <= size.z / 2.0, label + " z")
+				assert_eq(box.position.y, 0.0, label + " from the ground")
+				assert_true(box.size.x > 0.0 and box.size.y > 0.0 and box.size.z > 0.0, label + " not empty")
+				assert_true(box.end.y <= size.y, label + " not above the box")
+				for value in [box.position.x, box.position.z, box.size.x, box.size.y, box.size.z]:
+					assert_true(_whole_q(value), "%s: %f in whole 1/Q m" % [label, value])
+
+
+func test_ruin_wall_colliders_cover_the_whole_length_at_the_base() -> void:
+	for size in RUIN_SIZES:
+		for seed_value in RUIN_SEEDS:
+			var boxes := PropMeshes.ruin_wall_blocks(size, seed_value)
+			var x := boxes[0].position.x
+			assert_true(x <= -size.x / 2.0 + 1.0 / PropMeshes.Q, "starts at the left end")
+			for box in boxes:
+				assert_eq(box.position.x, x, "%s seed %d: no gap at %f" % [size, seed_value, x])
+				x = box.end.x
+			assert_true(x >= size.x / 2.0 - 1.0 / PropMeshes.Q, "reaches the right end")
+
+
+func test_ruin_wall_colliders_never_rise_above_the_drawn_top() -> void:
+	for size in RUIN_SIZES:
+		for seed_value in RUIN_SEEDS:
+			var verts := _vertices(PropMeshes.build("ruin_wall", size, seed_value))
+			for box in PropMeshes.ruin_wall_blocks(size, seed_value):
+				var drawn := _drawn_top(verts, box.position.x, box.end.x)
+				var label := "%s seed %d at %.2f..%.2f" % [size, seed_value, box.position.x, box.end.x]
+				assert_true(box.end.y <= drawn + 0.001, label + ": %.3f over %.3f" % [box.end.y, drawn])
+				# And no lower than the stone everywhere under it (a course less a joint).
+				assert_true(box.end.y >= drawn - 0.08, label + ": %.3f well under %.3f" % [box.end.y, drawn])
+
+
+func test_ruin_wall_colliders_step_down_at_the_break() -> void:
+	# The bite takes the top courses somewhere: some piece is lower than the wall.
+	var stepped := 0
+	for seed_value in RUIN_SEEDS:
+		var lowest := 99.0
+		for box in PropMeshes.ruin_wall_blocks(Vector3(6.0, 2.4, 0.8), seed_value):
+			lowest = minf(lowest, box.end.y)
+		if lowest < 2.4 - 0.4:
+			stepped += 1
+	assert_eq(stepped, RUIN_SEEDS.size())
+
+
+func test_ruin_wall_colliders_repeat_for_a_seed() -> void:
+	var size := Vector3(6.0, 2.4, 0.8)
+	assert_eq(PropMeshes.ruin_wall_blocks(size, 9), PropMeshes.ruin_wall_blocks(size, 9))
+	assert_true(PropMeshes.ruin_wall_blocks(size, 9) != PropMeshes.ruin_wall_blocks(size, 10), "seeds differ")
+
+
+func test_other_props_collide_as_their_whole_box() -> void:
+	var boxes := MapProp.colliders("crate", Vector3(0.9, 0.8, 0.7), 4)
+	assert_eq(boxes.size(), 1)
+	assert_eq(boxes[0], AABB(Vector3(-0.45, 0.0, -0.35), Vector3(0.9, 0.8, 0.7)))
+	assert_eq(MapProp.colliders("ruin_wall", Vector3(6, 2.4, 0.8), 4), PropMeshes.ruin_wall_blocks(Vector3(6, 2.4, 0.8), 4))

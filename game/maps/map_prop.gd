@@ -2,7 +2,8 @@
 class_name MapProp
 extends StaticBody3D
 ## A prop under a map's Props node: a box that collides (layer 1, `size`,
-## origin at the middle of its base, front toward −Z), drawn as PropMeshes'
+## origin at the middle of its base, front toward −Z; a ruin wall a few boxes
+## stepped to its broken top, `colliders`), drawn as PropMeshes'
 ## model of `kind` (visual only), seeded by where it stands so two of a kind
 ## differ. A brazier also gets its fire (coals and flames, unshaded, a little
 ## flicker) and a warm light. GameMap sets it on the ground when the map loads.
@@ -42,12 +43,13 @@ func rebuild() -> void:
 	_built.clear()
 	_fire = null
 	_light = null
-	var collision := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	collision.shape = box
-	collision.position = Vector3.UP * size.y / 2.0
-	_add(collision)
+	for part in colliders(kind, size, style_seed()):
+		var collision := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = part.size
+		collision.shape = box
+		collision.position = part.get_center()
+		_add(collision)
 	var model := MeshInstance3D.new()
 	model.mesh = PropMeshes.build(kind, size, style_seed())
 	model.mesh.surface_set_material(0, _lit())
@@ -65,6 +67,16 @@ func rebuild() -> void:
 		_light.omni_range = 7.0
 		_light.position = Vector3.UP * (size.y + 0.8)
 		_add(_light)
+
+
+## The boxes a prop of `kind` collides as (local, origin at the middle of its
+## base): the whole `size`, except a ruin wall, which follows its drawn broken
+## top (`PropMeshes.ruin_wall_blocks`, whole 1/64 m: the same on every machine).
+static func colliders(prop_kind: String, prop_size: Vector3, seed_value: int) -> Array[AABB]:
+	if prop_kind == "ruin_wall":
+		return PropMeshes.ruin_wall_blocks(prop_size, seed_value)
+	var whole: Array[AABB] = [AABB(Vector3(-prop_size.x / 2.0, 0.0, -prop_size.z / 2.0), prop_size)]
+	return whole
 
 
 ## Varies the model: from where it stands.
