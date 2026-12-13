@@ -4,11 +4,12 @@ The player model plays Mixamo clips from `assets/animations/mixamo/<clip>.fbx` (
 CLAUDE.md "Player model"). The developer approves each download (Mixamo needs an
 Adobe login).
 
-**Have (27 wired):** idle, walk, run, roll, attack_light, attack_heavy, block, stagger,
+**Have (35 wired):** idle, walk, run, roll, attack_light, attack_heavy, block, stagger,
 death; the guard's legs: walk_back, strafe_left/right, run_back,
 run_strafe_left/right; round 3 (2026-12-02): jump, jump_running, leap_attack,
 cross_slash, thrust_two_hand, thrust_slash, throw, block_spear, block_dual;
-wired 2026-12-11: spin_attack, stab_one_hand, vault. Which
+wired 2026-12-11: spin_attack, stab_one_hand, vault; wired 2026-12-13: lunge,
+rising_cut, dive_strike, kneel_down, kneel_up, recall_kneel_down/loop/up. Which
 ability plays which is `[ability_moves]` in `data/animations.cfg`.
 
 **Downloaded in session 78 (2026-12-10), reviewed by the developer from preview
@@ -24,20 +25,20 @@ strips on 2026-12-11.** Mixamo's picks (none of these offered In Place;
 | `gather_mine.fbx` | Standing Melee Attack Downward (axe) | **Wired:** Rustvein Deposit (`animation="mine"`), `[gather_mine]` loops the whole clip (0-2.27 s) at 1.2 |
 | `gather_pick.fbx` | Pull Plant (kneels, pulls a plant up; 143 frames) | **Wired:** Thistlebrush (`animation="pick"`), `[gather_pick]` loops 0.3-4.5 s at 2.0 (kneels the whole clip) |
 
-**Downloaded 2026-12-13, not wired yet** (picked by the developer from frame strips of
+**Downloaded 2026-12-13, wired the same day** (picked by the developer from frame strips of
 Mixamo's previews; FBX Binary, Without Skin, 30 fps, no keyframe reduction; none offered
-In Place):
+In Place). Markers measured headless from hand, hips and feet paths; checked by eye:
 
-| File | Mixamo clip | For |
+| File | Mixamo clip | State |
 | --- | --- | --- |
-| `kneel_down.fbx` | Kneeling Down ("Standing To Kneeling Down") | Tripwire's placing, with `kneel_up` |
-| `kneel_up.fbx` | Standing ("Standing Up From A Kneeling Position") | Tripwire, after `kneel_down` |
-| `recall_kneel_down.fbx` | Praying ("Falling To Knees In Prayer", 201 frames) | Recall cast: into the kneel |
-| `recall_kneel_loop.fbx` | Praying ("Kneeling In Prayer", 59 frames) | Recall cast: looped while it runs |
-| `recall_kneel_up.fbx` | Praying ("Kneeling In Prayer To Standing Up", 207 frames) | Recall cast: standing up (or cancelled) |
-| `lunge.fbx` | Bayonet Stab ("Advancing And Stabbing With Rifle Bayonet Or Spear", 99 frames) | Lunge: stepping feet with a two-handed thrust |
-| `dive_strike.fbx` | Sword And Shield Attack ("Sword And Shield Jump Attack", 71 frames) | Diving Strike (the steep path comes from the sim) |
-| `rising_cut.fbx` | Standing Melee Attack Backhand ("Backhanded Upward Attack With Axe", 96 frames) | Rising Cut's uppercut (the current clip moves to Riposte) |
+| `kneel_down.fbx` | Kneeling Down ("Standing To Kneeling Down") | **Wired:** Tripwire (`[move_kneel]`): kneels down over the windup (0.8-1.9 s), whole body |
+| `kneel_up.fbx` | Standing ("Standing Up From A Kneeling Position") | **Wired:** Tripwire's recovery (`[move_kneel] recovery_clip`, 0.3-1.5 s) |
+| `recall_kneel_down.fbx` | Praying ("Falling To Knees In Prayer", 201 frames) | **Wired:** recall cast's start (`[gather_recall] in_clip`, 0.6-2.0 s at 1.2); hips centred (`HIPS_CENTRED`) |
+| `recall_kneel_loop.fbx` | Praying ("Kneeling In Prayer", 59 frames) | **Wired:** looped while the cast runs (`[gather_recall] clip`) |
+| `recall_kneel_up.fbx` | Praying ("Kneeling In Prayer To Standing Up", 207 frames) | **Wired:** after the cast ends or is cancelled (`out_clip`, 2.3-6.3 s at 2.5; drawing-only timer, cut short by walking, a guard, an attack or death) |
+| `lunge.fbx` | Bayonet Stab ("Advancing And Stabbing With Rifle Bayonet Or Spear", 99 frames) | **Wired:** `[move_lunge]`, Lunge, whole body (replaced the running legs, `dash_legs`); the spear two-handed |
+| `dive_strike.fbx` | Sword And Shield Attack ("Sword And Shield Jump Attack", 71 frames) | **Wired:** `[move_dive]`, Diving Strike, hips capped; the code's body pitch and weapons leading kept (`[dive]`) |
+| `rising_cut.fbx` | Standing Melee Attack Backhand ("Backhanded Upward Attack With Axe", 96 frames) | **Wired:** `[move_uppercut]`, Rising Cut, whole body (replaced cross_slash + the spine bend) |
 
 Shield bash: nothing on Mixamo fits (searched shield, bash, shove, push, shoulder; the
 Sword And Shield pack's attacks are sword swings); the developer's call is a code pose.
@@ -50,10 +51,7 @@ Sword And Shield pack's attacks are sword swings); the developer's call is a cod
   (the pack's attacks: look for one that leads with the shield arm), "Shield
   Block Push", "Shoulder Bash" / "Shoulder Charge", "Shove", "Push".
 - `kneel.fbx` (Plant A Plant): starts and ends kneeling, no stand → kneel →
-  stand. For Tripwire's placing. Search terms: "Kneel" / "Kneeling Down" /
-  "Stand To Kneel" (and "Kneel To Stand", played after it), "Crouch To Stand",
-  "Picking Up" / "Pick Up Item" (a crouch to the ground and back), "Set Trap",
-  "Place", "Crouching Pick Up", "Button Pushing" (low).
+  stand. Replaced by `kneel_down` + `kneel_up` (2026-12-13).
 
 ## Download settings (every clip)
 
@@ -76,10 +74,10 @@ terms for the session 77 rows are guesses: check what Mixamo has first.
 | File | Mixamo search / clip | For |
 | --- | --- | --- |
 | `shield_bash.fbx` | see "Rejected" above | Shield Charge's hit, Shield Wall |
-| `kneel.fbx` | see "Rejected" above (session 77: Tripwire's placing, instead of the old code-built arm) | Tripwire |
 
 Done: `spin_attack`, `stab_one_hand` (also the Riposte counter, instead of the
-shield bash), `vault` (2026-12-11).
+shield bash), `vault` (2026-12-11); Tripwire's kneel (`kneel_down` + `kneel_up`,
+2026-12-13).
 
 ## 2. Gathering (session 77)
 

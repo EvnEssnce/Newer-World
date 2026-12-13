@@ -334,6 +334,11 @@ var _drawn_staggered := false
 ## loops from it.
 var _gather_since := 0
 var _drawn_gather := 0
+## The gathering pose (GATHER_ANIMS index, 0 none) the body is getting up from
+## and when its gather ended (ms; client): the recall kneel's stand-up plays
+## from then (PlayerAnimation.stand_up), drawing only, the owner and others alike.
+var _stand_anim := 0
+var _stand_since := 0
 ## When the drawn body's last Hold the Line poke begins (ms, client; -1 none):
 ## the server's poke event's arrival, plus the interpolation delay for others
 ## (show_line_poke).
@@ -1121,12 +1126,19 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	var timing := PlayerAnimation.tuned()
 	if view.gather_anim != _drawn_gather:
 		_gather_since = now - roundi(PlayerAnimation.gather_started_ago(view, timing.tick_seconds) * 1000.0)
+		# A gather that ended (done or cancelled) while its pose showed: the
+		# body gets up (if the pose has a way out, standing still).
+		_stand_anim = _drawn_gather if view.gather_anim == 0 and _drawn_gathering else 0
+		_stand_since = now
 	_drawn_gather = view.gather_anim
 	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
 			vertical_speed, -1.0 if view.on_floor else (now - _air_since) / 1000.0,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
 			timing, _attack_on_move, (now - _gather_since) / 1000.0,
-			(now - _poke_at) / 1000.0 if _poke_at >= 0 else -1.0)
+			(now - _poke_at) / 1000.0 if _poke_at >= 0 else -1.0,
+			_stand_anim, (now - _stand_since) / 1000.0)
+	if not pick.standing_up:
+		_stand_anim = 0  # over, or cut short (moving, blocking, an attack...)
 	_attack_on_move = pick.attack_on_move
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing, _drawn_gathering),
 			timing.upper_blend)

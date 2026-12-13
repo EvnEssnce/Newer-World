@@ -46,6 +46,19 @@ const SPIN := "spin_attack"
 const STAB := "stab_one_hand"
 ## A crouch, a long dive through the air and a combat landing (Vault).
 const VAULT := "vault"
+## An advancing two-handed stab, stepping in (Lunge).
+const LUNGE := "lunge"
+## A backhanded upward slash (Rising Cut).
+const RISING_CUT := "rising_cut"
+## A jump attack, both hands overhead, then a slam (Diving Strike).
+const DIVE_STRIKE := "dive_strike"
+## Down onto one knee and back up (Tripwire's placing).
+const KNEEL_DOWN := "kneel_down"
+const KNEEL_UP := "kneel_up"
+## The recall cast: down onto both knees, kneeling (looped), standing back up.
+const RECALL_DOWN := "recall_kneel_down"
+const RECALL_LOOP := "recall_kneel_loop"
+const RECALL_UP := "recall_kneel_up"
 ## Gathering (PlayerState.gather_anim: the section "gather_" + its
 ## GATHER_ANIMS name, whose `clip` defaults to that name): an axe chop (wood),
 ## an overhead strike (ore), kneeling to pull a plant (fiber); the recall cast
@@ -61,17 +74,22 @@ const BLOCK_DUAL := "block_dual"
 const CLIPS: Array[String] = [IDLE, WALK, RUN, ROLL, LIGHT, HEAVY, BLOCK, STAGGER, DEATH,
 		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT, JUMP, JUMP_RUNNING,
 		THRUST, THRUST_SLASH, CROSS_SLASH, THROW, LEAP, BLOCK_SPEAR, BLOCK_DUAL,
-		SPIN, STAB, VAULT, GATHER_CHOP, GATHER_MINE, GATHER_PICK]
+		SPIN, STAB, VAULT, GATHER_CHOP, GATHER_MINE, GATHER_PICK, LUNGE, RISING_CUT,
+		DIVE_STRIKE, KNEEL_DOWN, KNEEL_UP, RECALL_DOWN, RECALL_LOOP, RECALL_UP]
 ## Clips that loop (the rest play once and hold their last frame).
 const LOOPED: Array[String] = [IDLE, WALK, RUN, BLOCK,
-		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT]
+		WALK_BACK, WALK_LEFT, WALK_RIGHT, RUN_BACK, RUN_LEFT, RUN_RIGHT, RECALL_LOOP]
 ## Clips whose hips never rise above where they start: the sim (or a leap's
 ## cosmetic lift) moves the body up, the clip only tucks the legs (Vault's
 ## dive: the launch lifts the body).
-const HIPS_CAPPED: Array[String] = [JUMP, JUMP_RUNNING, LEAP, VAULT]
+const HIPS_CAPPED: Array[String] = [JUMP, JUMP_RUNNING, LEAP, VAULT, DIVE_STRIKE]
+## Clips whose hips are pinned over the origin, not over where they start: the
+## recall's three clips play one after another, and kneeling moves the clip's
+## hips half a metre forward (the looped one is pinned too).
+const HIPS_CENTRED: Array[String] = [RECALL_DOWN, RECALL_LOOP, RECALL_UP]
 ## Clips that hold one long weapon in both hands: the spear points from the
 ## right hand through the left (Player._hold_weapons).
-const TWO_HANDED: Array[String] = [THRUST, BLOCK_SPEAR]
+const TWO_HANDED: Array[String] = [THRUST, LUNGE, BLOCK_SPEAR]
 ## One-handed stabs: a long weapon (the spear: Perforate) points straight
 ## ahead from the hand instead of out of the fist (the clip's cocked wrist
 ## held it upright while the hand was back), so each stab slides it out
@@ -124,17 +142,17 @@ var legs_weight := 0.0
 ## Seconds the upper body takes to ease into this pick's `upper` (-1: the
 ## caller's usual blend): a Hold the Line poke's quick stab.
 var upper_ease := -1.0
-## Degrees the upper body bends forward at the waist on top of the clip (a
-## move's bend: Rising Cut low into its windup, leaning back at the top;
-## negative = back). CharacterModel spreads it over the spine.
-var bend := 0.0
 ## Degrees the whole body pitches forward about its middle (a dive: Diving
 ## Strike, head first down its path). Player tilts the model by it.
 var pitch := 0.0
 ## A gathering pose (PlayerState.gather_anim, any clip, standing at the node,
-## or the recall kneel), not just a gathering clip (the light attack swings the
-## chop's): the hands' weapons are put away (Player._animate_body).
+## or the recall kneel and its stand-up), not just a gathering clip (the light
+## attack swings the chop's): the hands' weapons are put away
+## (Player._animate_body).
 var gathering := false
+## Standing back up after a gathering pose that has one ([gather_<name>]
+## out_clip: the recall kneel), drawn after the gather ended (stand_up).
+var standing_up := false
 
 
 ## A part of a clip one attack plays: the windup plays start..hit.x, the hit
@@ -157,10 +175,11 @@ class Move:
 	## start..hit.x, the dive holds hit.x, the slam plays hit.x..hit.y
 	## (touching down as the dash ends), the recovery the rest.
 	var dive := false
-	## Degrees the upper body bends forward (negative: back) at hit.x (x) and
-	## at hit.y (y), eased in from the move's start and out by its end
-	## (move_bend). Zero: none.
-	var bend := Vector2.ZERO
+	## A second clip the recovery plays ("" = the move's own clip, hit.y..end):
+	## `recovery` (s: from x to y into it). Tripwire kneels down in one clip and
+	## stands up in another (move_clip).
+	var recovery_clip := ""
+	var recovery := Vector2.ZERO
 	## A code-made spin (Vortex, Talon Spin; model_spin): whole turns the model
 	## makes over the hit windows (0 = none), on top of the clip's own turn,
 	## after winding back `spin_windback` radians over the windup.
@@ -231,10 +250,6 @@ class Timing:
 	## Highest legs play speed (times the clip's own) under a dashing guard
 	## ability (Shield Charge): the feet keep up with the dash.
 	var dash_max_play_speed := 4.5
-	## Dashing abilities (ids) whose move plays on the upper body over running
-	## legs while the dash moves the body (Lunge), at the dash's speed like
-	## Shield Charge's; other dashes swing with the whole body.
-	var dash_legs: Array[String] = []
 	## A dive (Move.dive, [dive]): degrees the body pitches forward down its
 	## path; the fractions of the dash between which it tips over into it (x
 	## to y; the arms are up by y), and from which it rights itself into the
@@ -250,11 +265,14 @@ class Timing:
 	var death_speed := 1.0
 	## Gathering poses by section ("gather_" + a GATHER_ANIMS name): the part
 	## looped (x start, y end, s into the clip) and its play speed (z, times the
-	## clip's own); the clip each plays (its `clip`, else the section's name);
-	## the sections that play their span forward and back (`bounce`).
+	## clip's own); the clip each plays (its `clip`, else the section's name).
 	var gather_loops: Dictionary[String, Vector3] = {}
 	var gather_clips: Dictionary[String, String] = {}
-	var gather_bounce: Dictionary[String, bool] = {}
+	## A section's way into its loop (played once as the gather starts: the
+	## recall going down on its knees) and out of it (played once after the
+	## gather ends, standing still: getting back up), by section.
+	var gather_in: Dictionary[String, Part] = {}
+	var gather_out: Dictionary[String, Part] = {}
 	## Gathering clips by name: how many whole loops one gather plays (its
 	## speed then follows that gather's length, PlayerState.gather_ticks;
 	## 0 or missing = its own speed, gather_loops' z).
@@ -286,6 +304,42 @@ class Timing:
 
 	func length(clip_name: String) -> float:
 		return lengths.get(clip_name, 1.0)
+
+	## Whether a clip plays as a gathering pose (a section's loop, or its way
+	## in or out): blend_from crossfades out of it slower.
+	func is_gather_clip(clip_name: String) -> bool:
+		if gather_loops.has(clip_name) or gather_clips.values().has(clip_name):
+			return true
+		for parts: Dictionary[String, Part] in [gather_in, gather_out]:
+			for part: Part in parts.values():
+				if part.clip == clip_name:
+					return true
+		return false
+
+
+## A part of a clip played once at a speed (a gathering pose's way in or out):
+## from `start` to `end` (s into `clip`) at `speed` times the clip's own.
+class Part:
+	var clip := ""
+	var start := 0.0
+	var end := 0.0
+	var speed := 1.0
+
+	static func create(clip_name: String, from: float, to: float, play_speed: float) -> Part:
+		var p := Part.new()
+		p.clip = clip_name
+		p.start = from
+		p.end = to
+		p.speed = play_speed
+		return p
+
+	## Seconds it takes.
+	func duration() -> float:
+		return maxf(end - start, 0.0) / maxf(speed, 0.001)
+
+	## Seconds into its clip `elapsed` s after it began (held at its end).
+	func time_at(elapsed: float) -> float:
+		return minf(start + maxf(elapsed, 0.0) * speed, end)
 
 
 static var _tuned: Timing
@@ -324,8 +378,6 @@ static func tuned() -> Timing:
 			_tuned.whole_body.append(clip_name)
 		_tuned.hips_follow = _value("attack_moving", "hips_follow")
 		_tuned.dash_max_play_speed = _value("attack_moving", "dash_max_play_speed")
-		for ability_id: String in Tuning.get_optional("animations", "attack_moving", "dash_legs", []):
-			_tuned.dash_legs.append(ability_id)
 		_tuned.dive_pitch = _value("dive", "pitch")
 		_tuned.dive_tip = Vector2(_value("dive", "tip_start"), _value("dive", "tip_end"))
 		_tuned.dive_upright = _value("dive", "upright_from")
@@ -370,8 +422,19 @@ static func tuned() -> Timing:
 				push_error("animations.cfg [%s]: no clip %s" % [section, clip_name])
 				clip_name = IDLE
 			_tuned.gather_clips[section] = clip_name
-			if Tuning.get_optional("animations", section, "bounce", false):
-				_tuned.gather_bounce[section] = true
+			for way in ["in", "out"]:
+				var part_clip: String = Tuning.get_optional("animations", section, way + "_clip", "")
+				if part_clip.is_empty():
+					continue
+				if part_clip not in CLIPS:
+					push_error("animations.cfg [%s] %s_clip: no clip %s" % [section, way, part_clip])
+					continue
+				var part := Part.create(part_clip, _value(section, way + "_start"),
+						_value(section, way + "_end"), _value(section, way + "_speed"))
+				if way == "in":
+					_tuned.gather_in[section] = part
+				else:
+					_tuned.gather_out[section] = part
 			_tuned.gather_swings[section] = int(Tuning.get_optional("animations", section, "swings", 0))
 		_tuned.tick_seconds = 1.0 / float(Engine.physics_ticks_per_second)
 		_tuned.gather_blend = _value("gather", "blend")
@@ -396,8 +459,9 @@ static func _value(section: String, key: String) -> Variant:
 
 ## A move from its animations.cfg section: `clip` (else `default_clip`),
 ## `start` (else 0), `hit_start`, `hit_end`, `end` (else -1: the clip's end)
-## and the optional per_window, air_top, dive, bend_windup, bend_strike. Null
-## (logged) for a clip that isn't in CLIPS.
+## and the optional per_window, air_top, dive, recovery_clip (with
+## recovery_start, recovery_end), spin_turns, spin_windback. Null (logged) for
+## a clip that isn't in CLIPS.
 static func _load_move(section: String, default_clip: String) -> Move:
 	var clip_name: String = Tuning.get_optional("animations", section, "clip", default_clip)
 	if clip_name not in CLIPS:
@@ -409,8 +473,14 @@ static func _load_move(section: String, default_clip: String) -> Move:
 	move.per_window = Tuning.get_optional("animations", section, "per_window", false)
 	move.air_top = Tuning.get_optional("animations", section, "air_top", -1.0)
 	move.dive = Tuning.get_optional("animations", section, "dive", false)
-	move.bend = Vector2(Tuning.get_optional("animations", section, "bend_windup", 0.0),
-			Tuning.get_optional("animations", section, "bend_strike", 0.0))
+	var recovery_clip: String = Tuning.get_optional("animations", section, "recovery_clip", "")
+	if recovery_clip != "":
+		if recovery_clip not in CLIPS:
+			push_error("animations.cfg [%s] recovery_clip: no clip %s" % [section, recovery_clip])
+		else:
+			move.recovery_clip = recovery_clip
+			move.recovery = Vector2(_value(section, "recovery_start"),
+					_value(section, "recovery_end"))
 	move.spin_turns = Tuning.get_optional("animations", section, "spin_turns", 0.0)
 	move.spin_windback = deg_to_rad(
 			Tuning.get_optional("animations", section, "spin_windback", 0.0))
@@ -427,11 +497,14 @@ static func _load_move(section: String, default_clip: String) -> Move:
 ## `rise` 0..1 as a Rebirth stands the body back up; `attack_on_move` the
 ## previous frame's pick's; `gather_time` seconds since the drawn gather
 ## (view.gather_anim) began; `poke_elapsed` seconds since the drawn body's
-## last Hold the Line poke began (-1: none; poke_time).
+## last Hold the Line poke began (-1: none; poke_time); `stand_anim` the
+## gathering pose (a GATHER_ANIMS index) the drawn body was kneeling in when
+## its gather ended `stand_elapsed` s ago (0 / -1: none; stand_up).
 static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		dodge_progress: float, ground_velocity: Vector2, vertical_speed: float, air_time: float,
 		dead_time: float, stagger_time: float, rise: float, t: Timing,
-		attack_on_move := false, gather_time := 0.0, poke_elapsed := -1.0) -> PlayerAnimation:
+		attack_on_move := false, gather_time := 0.0, poke_elapsed := -1.0,
+		stand_anim := 0, stand_elapsed := -1.0) -> PlayerAnimation:
 	var a := PlayerAnimation.new()
 	# A poke shows only over the guard: an attack (or roll, stagger, death,
 	# gathering: the branches before the guard's) wins.
@@ -463,8 +536,8 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.seek = true
 		a.time = minf(stagger_time * t.stagger_speed, t.length(STAGGER))
 	elif move != null:
-		var time := move_time(attack, attack_tick, move, t.length(move.clip), vertical_speed, t)
-		a.bend = move_bend(move, time, t.length(move.clip))
+		var move_clip_now := move_clip(attack, attack_tick, move)
+		var time := move_time(attack, attack_tick, move, t.length(move_clip_now), vertical_speed, t)
 		var ability := attack as AbilityParams
 		if move.dive and ability:
 			a.pitch = dive_pitch(attack_tick, ability, t)
@@ -477,29 +550,34 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 				a._jump_legs(ground_speed, vertical_speed, t)
 			else:
 				a._move_legs(ground_velocity, true, t)
-				if ability and ability.id in t.dash_legs:
-					# A dash run on its legs (Lunge): the feet keep up.
-					a.speed = clampf(ground_speed / a._foot_speed(t), t.min_play_speed,
-							maxf(t.max_play_speed, t.dash_max_play_speed))
-			a.upper = move.clip
+			a.upper = move_clip_now
 			a.upper_seek = true
 			a.upper_time = time
 			a.upper_span = Vector2(move.start, move.end if move.end >= 0.0 else t.length(move.clip))
 			a.attack_on_move = true
 		else:
-			a.clip = move.clip
+			a.clip = move_clip_now
 			a.seek = true
 			a.time = time
 	elif gather_section(view, t) != "" and not airborne and ground_speed < t.idle_below:
 		# Gathering, standing at the node (walking within its range plays the
 		# walk; the lock goes on), or kneeling for a recall.
-		var section := gather_section(view, t)
-		a.clip = t.gather_clips.get(section, section)
+		var pose := gather_pose(gather_section(view, t), gather_time,
+				view.gather_ticks * t.tick_seconds, t)
+		a.clip = pose[0]
 		a.seek = true
+		a.time = pose[1]
 		a.gathering = true
-		var loop: Vector3 = t.gather_loops[section]
-		a.time = gather_loop_time(gather_time, loop, t.gather_bounce.get(section, false),
-				gather_speed(loop, t.gather_swings.get(section, 0), view.gather_ticks * t.tick_seconds))
+	elif (not stand_up(stand_anim, stand_elapsed, t).is_empty() and not airborne
+			and not guarding and ground_speed < t.idle_below):
+		# Getting up from the recall kneel (the gather is over), standing still:
+		# moving, jumping, blocking or anything before here cuts it short.
+		var pose := stand_up(stand_anim, stand_elapsed, t)
+		a.clip = pose[0]
+		a.seek = true
+		a.time = pose[1]
+		a.gathering = true
+		a.standing_up = true
 	elif airborne:
 		a._jump_legs(ground_speed, vertical_speed, t)
 		if guarding:
@@ -559,14 +637,13 @@ static func poke_time(elapsed: float, t: Timing) -> float:
 ## Whether an attack plays over walking legs at `ground_speed` (m/s):
 ## from attack_move_from, and down to attack_move_below once it does
 ## (`before`); or over the jump clip while `airborne`. Never an ability that
-## moves its user (a dash, a leap, a teleport) unless its dash runs on its
-## legs (Timing.dash_legs: Lunge), nor a move whose clip spins the body round
-## (`clip` in [attack_moving] whole_body): the whole body plays the move
-## through it.
+## moves its user (a dash, a leap, a teleport: Lunge steps in with its own
+## feet), nor a move whose clip spins the body round or kneels (`clip` in
+## [attack_moving] whole_body): the whole body plays the move through it.
 static func swings_on_the_move(attack: AttackParams, ground_speed: float, before: bool,
 		airborne: bool, t: Timing, clip_name := "") -> bool:
 	var ability := attack as AbilityParams
-	if ability and ability.moves_user() and ability.id not in t.dash_legs:
+	if ability and ability.moves_user():
 		return false
 	if clip_name in t.whole_body:
 		return false
@@ -702,10 +779,42 @@ static func is_stride(clip_name: String, t: Timing) -> bool:
 ## The [gather_*] section for view.gather_anim, or "" (none, or no tuning
 ## for it).
 static func gather_section(view: PlayerState, t: Timing) -> String:
-	if view.gather_anim <= 0 or view.gather_anim >= PlayerState.GATHER_ANIMS.size():
+	return section_of(view.gather_anim, t)
+
+
+## The [gather_*] section of a GATHER_ANIMS index, or "" (none, or no tuning).
+static func section_of(anim: int, t: Timing) -> String:
+	if anim <= 0 or anim >= PlayerState.GATHER_ANIMS.size():
 		return ""
-	var section := "gather_" + PlayerState.GATHER_ANIMS[view.gather_anim]
+	var section := "gather_" + PlayerState.GATHER_ANIMS[anim]
 	return section if t.gather_loops.has(section) else ""
+
+
+## [clip, seconds into it] of a gathering pose `elapsed` s after the gather
+## began: its way in first if it has one (Timing.gather_in: the recall going
+## down on its knees), then its loop (gather_loop_time; with swings, fitted
+## into what is left of the gather's `length` s). Pure.
+static func gather_pose(section: String, elapsed: float, length: float, t: Timing) -> Array:
+	var into: Part = t.gather_in.get(section)
+	if into:
+		if elapsed < into.duration():
+			return [into.clip, into.time_at(elapsed)]
+		elapsed -= into.duration()
+		length = maxf(length - into.duration(), 0.0)
+	var loop: Vector3 = t.gather_loops[section]
+	return [t.gather_clips.get(section, section), gather_loop_time(elapsed, loop,
+			gather_speed(loop, t.gather_swings.get(section, 0), length))]
+
+
+## [clip, seconds into it] of getting up `elapsed` s after the gathering pose
+## `anim` (a GATHER_ANIMS index) ended (Timing.gather_out: the recall kneel's
+## stand-up), or [] (none, not started, or over: the body plays on as usual).
+## Pure.
+static func stand_up(anim: int, elapsed: float, t: Timing) -> Array:
+	var out: Part = t.gather_out.get(section_of(anim, t))
+	if out == null or elapsed < 0.0 or elapsed >= out.duration():
+		return []
+	return [out.clip, out.time_at(elapsed)]
 
 
 ## The clip view.gather_anim plays, or "" (gather_section).
@@ -716,16 +825,13 @@ static func gather_clip(view: PlayerState, t: Timing) -> String:
 
 ## Seconds into a gathering clip `elapsed` s after the gather began: from
 ## loop.x, at loop.z times the clip's speed, wrapping back to loop.x at loop.y
-## (the chop and the strike loop for as long as the gather lasts), or with
-## `bounce` back from loop.y to loop.x and so on (the recall kneel's slow
-## breath). `speed` (default loop.z) times the clip's speed. Pure.
-static func gather_loop_time(elapsed: float, loop: Vector3, bounce := false,
-		speed := -1.0) -> float:
+## (the chop and the strike loop for as long as the gather lasts). `speed`
+## (default loop.z) times the clip's speed. Pure.
+static func gather_loop_time(elapsed: float, loop: Vector3, speed := -1.0) -> float:
 	var span := loop.y - loop.x
 	if span <= 0.0:
 		return loop.x
-	var into := fposmod(maxf(elapsed, 0.0) * (loop.z if speed < 0.0 else speed), span * (2.0 if bounce else 1.0))
-	return loop.x + (span - absf(into - span) if bounce else into)
+	return loop.x + fposmod(maxf(elapsed, 0.0) * (loop.z if speed < 0.0 else speed), span)
 
 
 ## The play speed that fits `swings` whole loops of `loop` (x start, y end)
@@ -752,8 +858,7 @@ static func gather_started_ago(view: PlayerState, tick_seconds: float) -> float:
 ## Seconds to crossfade from the clip `from` into this pick's
 ## (`from_gathering`: whether `from` played as a gathering pose, not as a swing).
 func blend_from(from: String, t: Timing, from_gathering := true) -> float:
-	if (clip != from) and (gathering or (from_gathering
-			and (t.gather_clips.values().has(from) or t.gather_loops.has(from)))):
+	if (clip != from) and (gathering or (from_gathering and t.is_gather_clip(from))):
 		return t.gather_blend
 	if from == ROLL and clip != ROLL:
 		return t.roll_blend_out
@@ -778,12 +883,26 @@ static func strike_ticks(attack: AttackParams) -> Vector2:
 	return Vector2(at, at)
 
 
+## The clip a move shows at `tick` of `attack`: its recovery clip once the
+## strike is over, if it has one (Tripwire stands up in another clip), else
+## its own.
+static func move_clip(attack: AttackParams, tick: float, move: Move) -> String:
+	if move.recovery_clip != "" and tick >= strike_ticks(attack).y:
+		return move.recovery_clip
+	return move.clip
+
+
 ## Seconds into a move's clip for `tick` of `attack`: the windup plays the
 ## move from its start up to its hit window, the strike plays the hit window,
-## the recovery plays the rest up to the move's end, each stretched or
-## squeezed to fit.
+## the recovery plays the rest up to the move's end (or, with a recovery
+## clip, that clip's recovery span), each stretched or squeezed to fit.
+## `length`: the clip's that shows (move_clip).
 static func attack_time(attack: AttackParams, tick: float, move: Move, length: float) -> float:
+	var from := move.hit.y
 	var end := move.end if move.end >= 0.0 else length
+	if move.recovery_clip != "":
+		from = move.recovery.x
+		end = move.recovery.y
 	var strike := strike_ticks(attack)
 	var total := float(attack.total_ticks())
 	var time := 0.0
@@ -792,7 +911,7 @@ static func attack_time(attack: AttackParams, tick: float, move: Move, length: f
 	elif tick < strike.y:
 		time = lerpf(move.hit.x, move.hit.y, (tick - strike.x) / (strike.y - strike.x))
 	elif total > strike.y:
-		time = lerpf(move.hit.y, end, (tick - strike.y) / (total - strike.y))
+		time = lerpf(from, end, (tick - strike.y) / (total - strike.y))
 	else:
 		time = end
 	return clampf(time, 0.0, length)
@@ -883,23 +1002,6 @@ static func window_time(attack: AttackParams, tick: float, move: Move) -> float:
 	if within < forward:
 		return lerpf(move.hit.x, move.hit.y, within / forward)
 	return lerpf(move.hit.y, move.hit.x, clampf((within - forward) / (interval - forward), 0.0, 1.0))
-
-
-## Degrees a move bends the upper body forward at `time` s into its clip
-## (Move.bend; negative: back): from 0 at the move's start, eased to bend.x
-## at hit.x (the windup), on to bend.y at hit.y (the strike), eased back to 0
-## by its end (`length`: the clip's, for an end of -1). Pure.
-static func move_bend(move: Move, time: float, length: float) -> float:
-	if move.bend == Vector2.ZERO:
-		return 0.0
-	var end := move.end if move.end >= 0.0 else length
-	if time <= move.start or time >= end:
-		return 0.0
-	if time < move.hit.x:
-		return move.bend.x * smoothstep(move.start, move.hit.x, time)
-	if time < move.hit.y:
-		return lerpf(move.bend.x, move.bend.y, inverse_lerp(move.hit.x, move.hit.y, time))
-	return move.bend.y * (1.0 - smoothstep(move.hit.y, end, time))
 
 
 ## How far through a leap's dash (0..1) `tick` of `ability` is.

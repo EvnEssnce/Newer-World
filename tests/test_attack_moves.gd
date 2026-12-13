@@ -1,8 +1,8 @@
 extends TestCase
-## Playtest feedback moves (2026-12-13), drawing only: Lunge's running legs,
-## Riposte's parry over its window, Rising Cut's bend, Diving Strike's
-## head-first dive and the light's cross-body swing. Fixed timings, apart
-## from the last tests, which check data/animations.cfg.
+## Playtest feedback moves (2026-12-13), drawing only: Lunge's stepping
+## clip, Riposte's parry over its window, Diving Strike's head-first dive,
+## Tripwire's kneel (two clips) and the light's cross-body swing. Fixed
+## timings, apart from the last tests, which check data/animations.cfg.
 
 var timing: PlayerAnimation.Timing
 var view: PlayerState
@@ -64,7 +64,7 @@ func _diving_strike() -> AbilityParams:
 
 
 func _dive_move() -> PlayerAnimation.Move:
-	var m := PlayerAnimation.Move.create(PlayerAnimation.LEAP, 0.3, Vector2(0.8, 1.3), 2.2)
+	var m := PlayerAnimation.Move.create(PlayerAnimation.DIVE_STRIKE, 0.3, Vector2(0.8, 1.3), 2.2)
 	m.dive = true
 	return m
 
@@ -74,34 +74,18 @@ func _pick(attack: AttackParams, tick: float, speed := 0.0, before := false) -> 
 			0.0, 0.0, 0.0, timing, before)
 
 
-func test_lunge_runs_its_dash_under_the_thrust() -> void:
-	timing.moves["thrust"] = PlayerAnimation.Move.create(PlayerAnimation.THRUST, 0.2,
-			Vector2(0.8, 1.15), 1.9)
-	timing.ability_moves["lunge"] = "thrust"
-	timing.dash_legs.append("lunge")
+func test_lunge_steps_in_with_its_whole_body() -> void:
+	timing.moves["lunge"] = PlayerAnimation.Move.create(PlayerAnimation.LUNGE, 0.55,
+			Vector2(1.0, 1.3), 2.0)
+	timing.ability_moves["lunge"] = "lunge"
 	var lunge := _lunge()
 	var dashing := _pick(lunge, 8.0, 18.0)
-	assert_eq(dashing.clip, PlayerAnimation.RUN, "the legs run with the dash")
-	assert_almost(dashing.speed, 4.5, 0.001, "as fast as a dash may play them")
-	assert_eq(dashing.upper, PlayerAnimation.THRUST, "the thrust on the upper body")
-	assert_true(dashing.upper_seek)
-	assert_almost(dashing.upper_time, 0.2 + 0.6 * 8.0 / 15.0, 0.001, "seeked as usual")
-	var slower := _pick(lunge, 8.0, 9.0)
-	assert_almost(slower.speed, 9.0 / 4.0, 0.001, "the feet at the body's speed")
-	var standing := _pick(lunge, 1.0, 0.0)
-	assert_eq(standing.clip, PlayerAnimation.THRUST, "before the dash: the whole body")
-	assert_eq(standing.upper, "")
-	var stopped := _pick(lunge, 20.0, 0.1, true)
-	assert_eq(stopped.clip, PlayerAnimation.THRUST, "the dash over: the whole body thrusts")
-
-
-func test_other_dashes_still_swing_the_whole_body() -> void:
-	timing.moves["thrust"] = PlayerAnimation.Move.create(PlayerAnimation.THRUST, 0.2,
-			Vector2(0.8, 1.15), 1.9)
-	timing.ability_moves["lunge"] = "thrust"
-	var dashing := _pick(_lunge(), 8.0, 18.0)
-	assert_eq(dashing.clip, PlayerAnimation.THRUST, "not in dash_legs")
-	assert_eq(dashing.upper, "")
+	assert_eq(dashing.clip, PlayerAnimation.LUNGE, "its own feet step in, even dashing")
+	assert_eq(dashing.upper, "", "no running legs under it")
+	assert_almost(dashing.time, 0.55 + 0.45 * 8.0 / 15.0, 0.001, "seeked as usual")
+	assert_almost(_pick(lunge, 15.0).time, 1.0, 0.001, "full reach as the hit window opens")
+	assert_almost(_pick(lunge, 48.0).time, 2.0, 0.001, "back in its stance")
+	assert_true(PlayerAnimation.LUNGE in PlayerAnimation.TWO_HANDED, "the spear in both hands")
 
 
 func test_a_parry_plays_its_window_as_the_strike() -> void:
@@ -129,37 +113,42 @@ func test_a_parry_plays_its_window_as_the_strike() -> void:
 	assert_eq(PlayerAnimation.strike_ticks(buff), Vector2(6.0, 6.0), "no parry: the windup's end")
 
 
-func test_a_move_bends_low_then_leans_back() -> void:
-	var m := PlayerAnimation.Move.create(PlayerAnimation.CROSS_SLASH, 0.6, Vector2(0.8, 1.0), 1.5)
-	assert_almost(PlayerAnimation.move_bend(m, 0.9, 3.0), 0.0, 0.001, "no bend: none")
-	m.bend = Vector2(20.0, -10.0)
-	assert_almost(PlayerAnimation.move_bend(m, 0.6, 3.0), 0.0, 0.001, "upright at the start")
-	assert_almost(PlayerAnimation.move_bend(m, 0.7, 3.0), 10.0, 0.001, "bending into the windup")
-	assert_almost(PlayerAnimation.move_bend(m, 0.8, 3.0), 20.0, 0.001, "low as it strikes")
-	assert_almost(PlayerAnimation.move_bend(m, 0.9, 3.0), 5.0, 0.001, "rising")
-	assert_almost(PlayerAnimation.move_bend(m, 1.0, 3.0), -10.0, 0.001, "leaning back at the top")
-	assert_almost(PlayerAnimation.move_bend(m, 1.25, 3.0), -5.0, 0.001, "straightening")
-	assert_almost(PlayerAnimation.move_bend(m, 1.5, 3.0), 0.0, 0.001, "upright at the end")
-	assert_almost(PlayerAnimation.move_bend(m, 0.3, 3.0), 0.0, 0.001, "before the move")
-	m.end = -1.0
-	assert_almost(PlayerAnimation.move_bend(m, 2.0, 3.0), -5.0, 0.001, "end -1: the clip's end")
+## Tripwire: a 0.3 s windup up to the zone going out (18 ticks), then a 0.3 s
+## recovery (18 more) in another clip.
+func _tripwire() -> AbilityParams:
+	var a := AbilityParams.new()
+	a.id = "tripwire"
+	a.shape = AttackParams.SHAPE_NONE
+	a.windup_ticks = 18
+	a.active_ticks = 3
+	a.recovery_ticks = 18
+	a.zone = "tripwire"
+	a.zone_tick = 18
+	return a
 
 
-func test_the_pick_carries_the_bend() -> void:
-	var m := PlayerAnimation.Move.create(PlayerAnimation.CROSS_SLASH, 0.6, Vector2(0.8, 1.0), 1.5)
-	m.bend = Vector2(20.0, -10.0)
-	timing.moves["uppercut"] = m
-	timing.ability_moves["rising_cut"] = "uppercut"
-	var cut := AbilityParams.new()
-	cut.id = "rising_cut"
-	cut.shape = AttackParams.SHAPE_BOX
-	cut.windup_ticks = 10
-	cut.active_ticks = 10
-	cut.recovery_ticks = 10
-	assert_almost(_pick(cut, 10.0).bend, 20.0, 0.001, "low as the strike starts")
-	assert_almost(_pick(cut, 20.0).bend, -10.0, 0.001, "back at its end")
-	assert_almost(_pick(cut, 20.0, 3.0, true).bend, -10.0, 0.001, "over moving legs too")
-	assert_almost(_pick(null, -1.0).bend, 0.0, 0.001, "no attack: none")
+func test_a_recovery_clip_follows_the_strike() -> void:
+	var m := PlayerAnimation.Move.create(PlayerAnimation.KNEEL_DOWN, 0.8, Vector2(1.9, 1.9), -1.0)
+	m.recovery_clip = PlayerAnimation.KNEEL_UP
+	m.recovery = Vector2(0.3, 1.5)
+	timing.moves["kneel"] = m
+	timing.ability_moves["tripwire"] = "kneel"
+	var a := _tripwire()
+	assert_eq(PlayerAnimation.strike_ticks(a), Vector2(18.0, 18.0), "the zone's tick")
+	var down := _pick(a, 9.0)
+	assert_eq(down.clip, PlayerAnimation.KNEEL_DOWN, "kneeling down in the windup")
+	assert_almost(down.time, 1.35, 0.001, "halfway down")
+	assert_eq(PlayerAnimation.move_clip(a, 17.0, m), PlayerAnimation.KNEEL_DOWN)
+	var up := _pick(a, 18.0)
+	assert_eq(up.clip, PlayerAnimation.KNEEL_UP, "the wire set: getting up")
+	assert_almost(up.time, 0.3, 0.001, "from its kneel")
+	assert_almost(_pick(a, 28.5).time, 0.9, 0.001, "rising (the recovery: ticks 18..39)")
+	assert_almost(_pick(a, 39.0).time, 1.5, 0.001, "standing as the recovery ends")
+	var plain := PlayerAnimation.Move.create(PlayerAnimation.HEAVY, 0.0, Vector2(1.0, 1.2), 2.0)
+	assert_eq(PlayerAnimation.move_clip(a, 30.0, plain), PlayerAnimation.HEAVY, "no recovery clip")
+	timing.whole_body.append(PlayerAnimation.KNEEL_DOWN)
+	timing.whole_body.append(PlayerAnimation.KNEEL_UP)
+	assert_eq(_pick(a, 9.0, 1.0, true).clip, PlayerAnimation.KNEEL_DOWN, "whole body while moving")
 
 
 func test_a_dive_leap_comes_down_in_a_straight_line() -> void:
@@ -221,7 +210,7 @@ func test_a_dive_pick_pitches_the_whole_body() -> void:
 	view.attack_type = PlayerState.ATTACK_WING
 	var a := _diving_strike()
 	var diving := _pick(a, 3.0 + 30.0 * 0.6, 15.0, true)
-	assert_eq(diving.clip, PlayerAnimation.LEAP, "the whole body, moving fast")
+	assert_eq(diving.clip, PlayerAnimation.DIVE_STRIKE, "the whole body, moving fast")
 	assert_eq(diving.upper, "")
 	assert_almost(diving.time, 0.8, 0.001)
 	assert_almost(diving.pitch, 110.0, 0.001)
@@ -238,15 +227,23 @@ func test_the_real_moves_for_the_playtest_feedback() -> void:
 	assert_true(light.clip != PlayerAnimation.LIGHT, "no more pirouette")
 	assert_true(light.clip not in t.whole_body, "the light can swing over moving legs")
 	assert_true(light.start < light.hit.x and light.hit.y < light.end, "a windup and a recovery")
-	assert_true("lunge" in t.dash_legs, "Lunge runs its dash")
-	assert_eq(t.moves[t.ability_moves["lunge"]].clip, PlayerAnimation.THRUST)
+	var lunge := t.moves[t.ability_moves["lunge"]]
+	assert_eq(lunge.clip, PlayerAnimation.LUNGE, "Lunge steps in with its own clip")
+	assert_true(lunge.start < lunge.hit.x and lunge.hit.x < lunge.hit.y and lunge.hit.y < lunge.end)
 	assert_eq(t.moves[t.ability_moves["riposte"]].clip, PlayerAnimation.THRUST_SLASH,
 			"the old Rising Cut clip is the parry")
 	var cut := t.moves[t.ability_moves["rising_cut"]]
-	assert_true(cut.clip != PlayerAnimation.THRUST_SLASH, "Rising Cut has a new clip")
-	assert_true(cut.bend.x > 0.0 and cut.bend.y < 0.0, "low into the windup, back at the top")
+	assert_eq(cut.clip, PlayerAnimation.RISING_CUT, "Rising Cut's backhanded upward slash")
+	assert_true(cut.clip in t.whole_body, "its turn never twists over walking legs")
 	var dive := t.moves[t.ability_moves["diving_strike"]]
 	assert_true(dive.dive, "Diving Strike dives")
+	assert_eq(dive.clip, PlayerAnimation.DIVE_STRIKE)
+	assert_true(PlayerAnimation.DIVE_STRIKE in PlayerAnimation.HIPS_CAPPED, "the leap lifts it")
+	var kneel := t.moves[t.ability_moves["tripwire"]]
+	assert_eq(kneel.clip, PlayerAnimation.KNEEL_DOWN, "Tripwire kneels")
+	assert_eq(kneel.recovery_clip, PlayerAnimation.KNEEL_UP, "and gets up")
+	assert_true(kneel.start < kneel.hit.x and kneel.recovery.x < kneel.recovery.y)
+	assert_true(kneel.clip in t.whole_body and kneel.recovery_clip in t.whole_body)
 	assert_true(dive.start <= dive.hit.x and dive.hit.x < dive.hit.y, "arms up, then the slam")
 	assert_true(t.dive_pitch > 0.0)
 	assert_true(0.0 <= t.dive_tip.x and t.dive_tip.x < t.dive_tip.y
