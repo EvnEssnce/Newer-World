@@ -503,7 +503,7 @@ special (it slots self-buffs, statuses and Hurl like any weapon).
   Crowd Sweep.
 - **Greataxe** (`weapon_greataxe.cfg`, tree `mastery_greataxe.cfg`: Maelstrom /
   Bloodied). Light = wide diagonal cleave (2.2 × 2.8 m), heavy = big chop. Vortex (3
-  radial windows of 3.5 m, each pulling in; the body spins like Whirlwind Edge),
+  radial windows of 3.5 m, each pulling in; the fast code-made spin, `[move_fast_spin]`),
   Charging Chop (6 m dash, chop at the end), Grounding Blow (3.2 m slam, Slow 3 s),
   Executioner's Swing (attack-level execute: +150% at 0 health from 30%), Iron Hide
   (self-buff), Hurl (`[projectile_greataxe]`, ~15 m, stops at the first target, Slow
@@ -570,7 +570,7 @@ behind, bonus or not).
   Tempest). The fastest light (38 dmg, 0.28 s), heavy 120. Pounce (5 m dash + 1 m
   cosmetic hop, hit at the landing), Rending Talons (bleed ×2), Eviscerate
   (attack-level execute: +100% at 0 health from 35%), Talon Spin (3 radial windows,
-  2.4 m; spins the body), Feint (a weak poke with `read_status`, below), Hook Talon
+  2.4 m; the fast code-made spin like Vortex), Feint (a weak poke with `read_status`, below), Hook Talon
   (3.5 m line, `max_targets` 1, pull 2 m). Defaults: all six learned, Q/E/R = Pounce,
   Rending Talons, Feint. The heavy has a 0 m knockback the smoke test turns on.
 - **Backstabs** (`[backstab]` in combat.cfg, `World._is_backstab`): a player's hit
@@ -768,9 +768,9 @@ deflections= reflections= shared_damage= kindled= judgments=` (no checks).
 - **Dual Shortstaffs** (Devotion / Discipline): light 45 (0.34 s), heavy 130 (breaks
   blocks). Consecrating Strikes (self **Consecrating**: `hit_heal` 15 within 6 m per
   connecting step, 6 s), Twin Guard (parry 140° + internal `twin_guard_counter`),
-  Uplifting Blow (80 to the lowest ally within 10 m), Spinning Staves (3 radial
-  windows, `deflects`), Rush to Aid (7 m dash, Ward 100 to your side at the end),
-  Rebuke (0.8 s stagger). Capstones: **Radiant Rhythm** (`hit_pulse_heal`: every
+  Uplifting Blow (80 to the lowest ally within 10 m), Spinning Staves (one radial
+  window of 120 over the whole spin, `deflects`; 3 windows of 40 until 2026-12-13),
+  Rush to Aid (7 m dash, Ward 100 to your side at the end), Rebuke (0.8 s stagger). Capstones: **Radiant Rhythm** (`hit_pulse_heal`: every
   `count` 4th attack that connects heals 50 within 6 m; `Player.hit_counter`, a
   `HeavyCounter`; `MasteryNode.count`) and **Guarded Grace** (`parry_heal` 120 to you
   and your nearest ally, `World._parry_heal` from `_try_parry`).

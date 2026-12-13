@@ -819,13 +819,18 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `[ability_moves]` names (`[move_<id>]` sections; two moves can share a clip),
   else the heavy; `"guard"` = no move, the guard as if blocking (Riposte, Shield
   Charge's dash: running legs + the guard overlay); `"none"` (`NO_MOVE`) = no swing at
-  all, the body as without the attack (nothing uses it now). **Spins** (Whirlwind
-  Edge, Vortex, Talon Spin, Spinning Staves) play `[move_spin]` (`spin_attack`, in
-  `whole_body`; the old code-made model spin is gone). **Stabs** (the Riposte
+  all, the body as without the attack (nothing uses it now). **Spins:** Whirlwind
+  Edge and Spinning Staves (one heavy hit each) play `[move_spin]` (`spin_attack`, in
+  `whole_body`); Vortex and Talon Spin (3 hits) play `[move_fast_spin]`: the heavy
+  clip with the whole model turned in code (`spin_turns` over the hit windows after a
+  `spin_windback`; `PlayerAnimation.model_spin`/`spin_for`, added to `_model`'s yaw in
+  `Player._show`). **Stabs** (the Riposte
   counter, Perforate) play `[move_stab]`; its `per_window=true` stabs once per hit
   window (`PlayerAnimation.window_time`: each window plays `hit_start..hit_end`, the
-  gap after it plays that back), and a spear in a `LEVEL_THRUSTS` clip points
-  straight ahead of the body (`Player._hold_weapons`). **Vault** plays `[move_vault]`
+  gap after it plays that back), and a spear or sword in a `LEVEL_THRUSTS` clip points
+  straight ahead of the body, blade leading (`Player._hold_weapons`,
+  `CharacterModel.point_toward`). In the throw clip the spear (Javelin Cast) points
+  ahead and `[move_throw] spear_pitch` up, its point leading. **Vault** plays `[move_vault]`
   (`vault`, `HIPS_CAPPED`): the windup is the crouch and spring (start..hit_start);
   from the windup's end to the recovery a move with `air_top` is seeked by the drawn
   vertical speed, not ticks (`PlayerAnimation.flight_time`, like `jump_time`: the
@@ -841,7 +846,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   and leap clips' hips never rise above their start (`HIPS_CAPPED`: the sim or
   `leap_height` lifts the body). **Weapon guards** (`[weapon_blocks]`: spear →
   `block_spear`, dual weapons → `block_dual`, else the shield `block`): held still at
-  the clip's `hold`, standing or on the upper body (`upper_time`). **Upper-body overlay**
+  the clip's `hold`, standing or on the upper body (`upper_time`). The spear guard
+  gets a code correction (`CharacterModel.straighten_spear_guard`, by the clip's
+  weight, after the overlay): the chest turned upright and square (`[block_spear]
+  chest_lean`), then two-bone IK puts the hands on a level shaft across the body
+  (`hands_apart`/`hands_height`/`hands_ahead`; the shaft slides `shaft_slide` m toward
+  its butt in `_hold_weapons`). **Upper-body overlay**
   (`PlayerAnimation.upper`): blocking while walking or running plays the walk/run on the
   legs and the block clip's rotations on `mixamorig_Spine1` and every bone under it
   (`CharacterModel._show_upper`, after the AnimationPlayer's advance; eased in and out

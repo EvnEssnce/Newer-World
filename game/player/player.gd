@@ -984,9 +984,12 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	var ability := attack as AbilityParams
 	var ability_id := ability.id if ability else ""
 
-	# Spinning abilities turn the body round with their clip ([move_spin]).
+	# Whirlwind Edge and Spinning Staves turn the body round with their clip
+	# ([move_spin]); Vortex and Talon Spin also spin the whole model fast in
+	# code ([move_fast_spin], PlayerAnimation.model_spin).
 	var lift := ability.leap_lift(attack_tick) if ability else 0.0
-	_model.rotation.y = yaw
+	_model.rotation.y = yaw + PlayerAnimation.spin_for(view, attack, attack_tick,
+			PlayerAnimation.tuned())
 	_model.position = _draw_offset + Vector3.UP * lift
 	_animate_body(view, attack, attack_tick, dodge_progress,
 			PlayerAnimation.facing_velocity(Vector2(drawn_velocity.x, drawn_velocity.z), yaw),
@@ -1105,30 +1108,43 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 ## Puts every carried weapon back at its grip in its hand (after the _show_*
 ## functions' code-made poses). In a clip that holds one long weapon in both
 ## hands (PlayerAnimation.TWO_HANDED: the spear's thrust and guard), the spear
-## points from the right hand through the left instead; in a one-handed stab
-## (PlayerAnimation.LEVEL_THRUSTS) straight ahead. `plant` (0..1, Vault)
-## turns the spear to point straight down from the hand.
+## points from the right hand through the left instead, and in the guard its
+## shaft slides toward the butt ([block_spear] shaft_slide) so the hands hold
+## it nearer its middle. In a one-handed stab (PlayerAnimation.LEVEL_THRUSTS:
+## Perforate, the Riposte counter) the spear or sword points straight ahead
+## of the body, its point leading the thrust; in a throw (Javelin Cast) the
+## spear points ahead and a little up ([move_throw] spear_pitch), its point
+## leading toward the aim. `plant` (0..1, Vault) turns the spear to point
+## straight down from the hand.
 func _hold_weapons(plant := 0.0) -> void:
 	for pivot in _grips:
 		pivot.transform = _grips[pivot]
+	var timing := PlayerAnimation.tuned()
+	var ahead := -_model.global_transform.basis.z
 	var both := _character.two_hand_weight()
 	if both > 0.0 and _spear_pivot.visible:
 		var grip := _grips[_spear_pivot]
 		var aimed := CharacterModel.two_hand_aim(grip,
 				_right_hand.transform.affine_inverse() * _left_hand.transform.origin)
 		_spear_pivot.transform = Transform3D(grip.basis.slerp(aimed.basis, both), grip.origin)
+		var guard := _character.clip_weight([PlayerAnimation.BLOCK_SPEAR])
+		_spear_pivot.transform = CharacterModel.slide_along(_spear_pivot.transform,
+				timing.spear_guard_slide * guard)
 	var level := _character.clip_weight(PlayerAnimation.LEVEL_THRUSTS)
-	if level > 0.0 and _spear_pivot.visible:
-		# A one-handed stab (Perforate): the spear points straight ahead of the body.
-		var held := _spear_pivot.transform
-		var ahead := _right_hand.global_transform.basis.inverse() * -_model.global_transform.basis.z
-		var leveled := CharacterModel.two_hand_aim(held, held.origin + ahead)
-		_spear_pivot.transform = Transform3D(held.basis.slerp(leveled.basis, level), held.origin)
+	for pivot: Node3D in [_spear_pivot, _sword_pivot]:
+		if level > 0.0 and pivot.visible:
+			pivot.transform = CharacterModel.point_toward(pivot.transform,
+					_right_hand.global_transform.basis.inverse() * ahead, level)
+	var thrown := _character.clip_weight([PlayerAnimation.THROW])
+	if thrown > 0.0 and _spear_pivot.visible:
+		var pitch := deg_to_rad(timing.throw_spear_pitch)
+		var up := _model.global_transform.basis.y.normalized()
+		var lead := ahead.normalized() * cos(pitch) + up * sin(pitch)
+		_spear_pivot.transform = CharacterModel.point_toward(_spear_pivot.transform,
+				_right_hand.global_transform.basis.inverse() * lead, thrown)
 	if plant > 0.0 and _spear_pivot.visible:
-		var held := _spear_pivot.transform
 		var down := _right_hand.global_transform.basis.inverse() * Vector3.DOWN
-		var planted := CharacterModel.two_hand_aim(held, held.origin + down)
-		_spear_pivot.transform = Transform3D(held.basis.slerp(planted.basis, plant), held.origin)
+		_spear_pivot.transform = CharacterModel.point_toward(_spear_pivot.transform, down, plant)
 
 
 ## How planted Vault's spear is (0..1): fully while the drawn body rises at

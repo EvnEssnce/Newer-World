@@ -198,6 +198,7 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	if pick.upper_ease >= 0.0:
 		upper_blend = pick.upper_ease
 	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
+	straighten_spear_guard(timing)
 
 
 ## Blends pick.legs_blend over the legs (hips, legs, lowest spine bone) by
@@ -386,6 +387,99 @@ func _tracks_of(clip_name: String, anim: Animation) -> Array:
 	return _upper_tracks[clip_name]
 
 
+## The spear guard's code correction ([block_spear], by how much the arms
+## show the block_spear clip, standing or on the upper body): the clip leans
+## back and turns side-on with the shaft slanted, so the chest is turned
+## upright and square to the facing (chest_lean forward), then each arm
+## reaches (two-bone IK, elbows out and down) for its place on a level shaft
+## across the body (hands_apart, hands_height, hands_ahead). Player.
+## _hold_weapons then points the spear from the right hand through the left.
+func straighten_spear_guard(t: PlayerAnimation.Timing) -> void:
+	var weight := clip_weight([PlayerAnimation.BLOCK_SPEAR])
+	if weight <= 0.0 or skeleton == null:
+		return
+	var to_skeleton := (_model.transform * skeleton.transform).affine_inverse()
+	var lean := deg_to_rad(t.spear_guard_lean)
+	var up := to_skeleton.basis * Vector3(0.0, cos(lean), -sin(lean))
+	var forward := to_skeleton.basis * Vector3(0.0, -sin(lean), -cos(lean))
+	var chest := skeleton.find_bone(UPPER_SPINE)
+	var rest := skeleton.get_bone_global_rest(chest).basis.orthonormalized().inverse()
+	var turn := upright_turn(skeleton.get_bone_global_pose(chest).basis.orthonormalized(),
+			rest * Vector3.UP, rest * Vector3.BACK, up, forward)
+	_turn_bone(_upper_root, turn, weight)
+	var hands := t.spear_guard_hands
+	for right: bool in [true, false]:
+		var side := 1.0 if right else -1.0
+		var prefix := "mixamorig_Right" if right else "mixamorig_Left"
+		var arm := skeleton.find_bone(prefix + "Arm")
+		var fore := skeleton.find_bone(prefix + "ForeArm")
+		var hand := skeleton.find_bone(prefix + "Hand")
+		var target := to_skeleton * Vector3(side * hands.x * 0.5, hands.y, -hands.z)
+		var pole := to_skeleton.basis * Vector3(side, -1.0, 0.5)
+		var shoulder := skeleton.get_bone_global_pose(arm).origin
+		var elbow := skeleton.get_bone_global_pose(fore).origin
+		var wrist := skeleton.get_bone_global_pose(hand).origin
+		var bent := two_bone_elbow(shoulder, target, shoulder.distance_to(elbow),
+				elbow.distance_to(wrist), pole)
+		_turn_bone(arm, Basis(Quaternion((elbow - shoulder).normalized(),
+				(bent - shoulder).normalized())), weight)
+		elbow = skeleton.get_bone_global_pose(fore).origin
+		wrist = skeleton.get_bone_global_pose(hand).origin
+		_turn_bone(fore, Basis(Quaternion((wrist - elbow).normalized(),
+				(target - elbow).normalized())), weight)
+
+
+## Turns a bone (and everything under it) by `turn`, a rotation in skeleton
+## space about the bone's own origin, by `weight` (0..1).
+func _turn_bone(bone: int, turn: Basis, weight: float) -> void:
+	var by := Quaternion.IDENTITY.slerp(turn.get_rotation_quaternion(), clampf(weight, 0.0, 1.0))
+	var parent := skeleton.get_bone_parent(bone)
+	var parent_basis := (skeleton.get_bone_global_pose(parent).basis.orthonormalized()
+			if parent >= 0 else Basis.IDENTITY)
+	var global := skeleton.get_bone_global_pose(bone).basis.orthonormalized()
+	skeleton.set_bone_pose_rotation(bone,
+			(parent_basis.inverse() * Basis(by) * global).get_rotation_quaternion())
+
+
+## The rotation (same space as `current`) that turns a bone with basis
+## `current` so its `up_local` axis points along `up` and its `forward_local`
+## axis as near `forward` as it can (perpendicular to up). Pure.
+static func upright_turn(current: Basis, up_local: Vector3, forward_local: Vector3,
+		up: Vector3, forward: Vector3) -> Basis:
+	var from := _frame(current * up_local, current * forward_local)
+	var to := _frame(up, forward)
+	return to * from.inverse()
+
+
+## An orthonormal basis with y along `up` and z as near `forward` as it can be.
+static func _frame(up: Vector3, forward: Vector3) -> Basis:
+	var y := up.normalized()
+	var z := forward - y * forward.dot(y)
+	if z.length() < 0.0001:
+		z = y.cross(Vector3.RIGHT) if absf(y.x) < 0.9 else y.cross(Vector3.UP)
+	z = z.normalized()
+	return Basis(y.cross(z), y, z)
+
+
+## Where an elbow goes (two-bone IK) for a hand to reach `target` from a
+## `shoulder`, with upper and fore arm lengths `upper` and `fore`: in the
+## plane through the shoulder, the target and the `pole` direction, bent
+## toward the pole. A target out of reach is reached for in a straight line.
+## Pure.
+static func two_bone_elbow(shoulder: Vector3, target: Vector3, upper: float, fore: float,
+		pole: Vector3) -> Vector3:
+	var to_target := target - shoulder
+	var reach := clampf(to_target.length(), absf(upper - fore) + 0.0001, upper + fore - 0.0001)
+	var along := to_target.normalized() if to_target.length() > 0.0001 else Vector3.DOWN
+	var side := pole - along * pole.dot(along)
+	if side.length() < 0.0001:
+		side = along.cross(Vector3.RIGHT) if absf(along.x) < 0.9 else along.cross(Vector3.UP)
+	side = side.normalized()
+	var cos_a := clampf((upper * upper + reach * reach - fore * fore) / (2.0 * upper * reach),
+			-1.0, 1.0)
+	return shoulder + along * upper * cos_a + side * upper * sqrt(1.0 - cos_a * cos_a)
+
+
 ## How a carried weapon sits in a hand: HILT a handle through the fist (swords,
 ## axes, spears, staves, knives), FIST worn over the knuckles (talons, the
 ## Firebolts' wraps, the gauntlet, the crossbow's stock), BOW a bow's limb
@@ -452,6 +546,23 @@ static func two_hand_aim(right_grip: Transform3D, left: Vector3) -> Transform3D:
 	if absf(along.normalized().dot(up)) > 0.99:
 		up = right_grip.basis.z
 	return Transform3D(Basis.looking_at(along, up), right_grip.origin)
+
+
+## A held weapon turned (by `weight`, 0..1) so it points along `direction`
+## (in its hand's frame) from where it is held, its top kept as near as it can
+## be: a stab's blade leading the thrust, a thrown spear's point, Vault's
+## plant. Pure.
+static func point_toward(held: Transform3D, direction: Vector3, weight: float) -> Transform3D:
+	if weight <= 0.0 or direction.length() < 0.001:
+		return held
+	var pointed := two_hand_aim(held, held.origin + direction.normalized())
+	return Transform3D(held.basis.slerp(pointed.basis, clampf(weight, 0.0, 1.0)), held.origin)
+
+
+## A held weapon (pointing along its -Z) slid `metres` along its length toward
+## its butt (+Z): the hand then holds it that much nearer its point. Pure.
+static func slide_along(held: Transform3D, metres: float) -> Transform3D:
+	return Transform3D(held.basis, held.origin + held.basis.z.normalized() * metres)
 
 
 ## A hand bone's frame in the parent's space (m, unscaled): carried weapons

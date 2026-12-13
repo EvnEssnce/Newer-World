@@ -144,8 +144,13 @@ func test_a_vault_without_a_launch_uses_the_jump_speed() -> void:
 
 func test_the_real_clips_play_for_their_abilities() -> void:
 	var t := PlayerAnimation.tuned()
-	for id in ["whirlwind_edge", "vortex", "talon_spin", "spinning_staves"]:
+	for id in ["whirlwind_edge", "spinning_staves"]:
 		assert_eq(t.moves[t.ability_moves[id]].clip, PlayerAnimation.SPIN, id)
+		assert_eq(t.moves[t.ability_moves[id]].spin_turns, 0.0, "the clip's own slow turn: " + id)
+	for id in ["vortex", "talon_spin"]:
+		var fast := t.moves[t.ability_moves[id]]
+		assert_true(fast.spin_turns >= 1.0, "the fast code-made spin: " + id)
+		assert_true(fast.clip in t.whole_body, "spins the whole body, never over legs: " + id)
 	for id in ["riposte_counter", "perforate"]:
 		assert_eq(t.moves[t.ability_moves[id]].clip, PlayerAnimation.STAB, id)
 	assert_eq(t.moves[t.ability_moves["vault"]].clip, PlayerAnimation.VAULT)
@@ -168,4 +173,74 @@ func test_the_real_abilities_exist() -> void:
 			"perforate", "vault"]:
 		assert_true(found.has(id), id)
 	assert_true(found["perforate"].windows > 1, "Perforate has several windows")
+	for id in ["whirlwind_edge", "spinning_staves"]:
+		assert_eq(found[id].windows, 1, "one high-damage hit: " + id)
+	for id in ["vortex", "talon_spin"]:
+		assert_true(found[id].windows >= 3, "several hits over a short span: " + id)
+	var staves: AbilityParams = found["spinning_staves"]
+	assert_true(staves.deflects, "Spinning Staves deflects projectiles")
+	assert_true(staves.recovery_start_tick() >= 30, "its deflection (windup to the hit window's"
+			+ " end) still lasts the spin: %d ticks" % staves.recovery_start_tick())
 	assert_true(found["vault"].launch_height > 0.0, "Vault launches")
+
+
+## A fast spin ([move_fast_spin]) shape: Vortex's (windup 15, 3 windows 6 long every 12).
+func _vortex() -> AbilityParams:
+	var a := AbilityParams.new()
+	a.id = "vortex"
+	a.shape = AttackParams.SHAPE_RADIAL
+	a.windup_ticks = 15
+	a.active_ticks = 6
+	a.windows = 3
+	a.window_interval_ticks = 12
+	a.recovery_ticks = 27
+	return a
+
+
+func _fast_spin(turns: float, windback: float) -> PlayerAnimation.Move:
+	var m := PlayerAnimation.Move.create(PlayerAnimation.HEAVY, 0.0, Vector2(1.2, 1.4), -1.0)
+	m.spin_turns = turns
+	m.spin_windback = windback
+	return m
+
+
+func test_a_fast_spin_winds_back_then_turns_over_the_hit_windows() -> void:
+	var a := _vortex()
+	var m := _fast_spin(1.0, 0.6)
+	var strike := PlayerAnimation.strike_ticks(a)
+	assert_eq(strike, Vector2(15, 45), "first window to the last's end")
+	assert_almost(PlayerAnimation.model_spin(a, 0.0, m), 0.0, 0.0001, "starts facing ahead")
+	assert_almost(PlayerAnimation.model_spin(a, 15.0, m), 0.6, 0.0001, "wound back")
+	assert_almost(PlayerAnimation.model_spin(a, 7.5, m), 0.3, 0.0001, "half wound")
+	assert_almost(PlayerAnimation.model_spin(a, 30.0, m), 0.6 - (0.6 + TAU) * 0.5, 0.0001,
+			"halfway round")
+	assert_almost(PlayerAnimation.model_spin(a, 45.0, m), -TAU, 0.0001, "one whole turn")
+	assert_almost(PlayerAnimation.model_spin(a, 60.0, m), -TAU, 0.0001,
+			"held through the recovery: facing ahead again")
+
+
+func test_more_turns_spin_faster() -> void:
+	var a := _vortex()
+	assert_almost(PlayerAnimation.model_spin(a, 45.0, _fast_spin(3.0, 0.0)), -3.0 * TAU, 0.0001)
+	assert_almost(PlayerAnimation.model_spin(a, 20.0, _fast_spin(3.0, 0.0)), -0.5 * TAU, 0.0001)
+
+
+func test_moves_without_spin_turns_dont_spin_the_model() -> void:
+	var a := _vortex()
+	assert_eq(PlayerAnimation.model_spin(a, 30.0, _fast_spin(0.0, 0.6)), 0.0)
+	assert_eq(PlayerAnimation.model_spin(a, 30.0, null), 0.0)
+	assert_eq(PlayerAnimation.model_spin(a, -1.0, _fast_spin(1.0, 0.6)), 0.0, "not attacking")
+
+
+func test_spin_for_follows_the_ability_move() -> void:
+	timing.moves["fast_spin"] = _fast_spin(1.0, 0.0)
+	timing.moves["spin"] = PlayerAnimation.Move.create(PlayerAnimation.SPIN, 0.1,
+			Vector2(0.45, 1.1), 2.0)
+	timing.ability_moves["vortex"] = "fast_spin"
+	timing.ability_moves["whirlwind_edge"] = "spin"
+	var vortex := _vortex()
+	assert_almost(PlayerAnimation.spin_for(view, vortex, 45.0, timing), -TAU, 0.0001)
+	var whirlwind := _vortex()
+	whirlwind.id = "whirlwind_edge"
+	assert_eq(PlayerAnimation.spin_for(view, whirlwind, 30.0, timing), 0.0, "the clip turns it")
+	assert_eq(PlayerAnimation.spin_for(view, null, 30.0, timing), 0.0, "no attack")

@@ -139,6 +139,11 @@ class Move:
 	## seeked by the drawn vertical speed instead of ticks: take-off at hit.x,
 	## the top of the flight at air_top (s), touching down at hit.y (flight_time).
 	var air_top := -1.0
+	## A code-made spin (Vortex, Talon Spin; model_spin): whole turns the model
+	## makes over the hit windows (0 = none), on top of the clip's own turn,
+	## after winding back `spin_windback` radians over the windup.
+	var spin_turns := 0.0
+	var spin_windback := 0.0
 
 	static func create(clip_name: String, from: float, hit_span: Vector2, to: float) -> Move:
 		var m := Move.new()
@@ -222,6 +227,17 @@ class Timing:
 	var poke_times := Vector3(0.1, 0.06, 0.16)
 	## Seconds the upper body eases from the guard into the poke.
 	var poke_blend := 0.05
+	## The spear guard's code correction ([block_spear]; CharacterModel.
+	## straighten_spear_guard): degrees the chest leans forward of upright, the
+	## hands on the level shaft (m, model space: x apart, y height over the
+	## feet, z ahead of the body), and metres the shaft slides through them
+	## toward its butt (Player._hold_weapons).
+	var spear_guard_lean := 5.0
+	var spear_guard_hands := Vector3(0.6, 1.2, 0.35)
+	var spear_guard_slide := 0.35
+	## Degrees above level the spear points while it is thrown ([move_throw]
+	## spear_pitch: Javelin Cast, Player._hold_weapons).
+	var throw_spear_pitch := 8.0
 	## Clip name -> length in seconds.
 	var lengths: Dictionary[String, float] = {}
 
@@ -281,6 +297,9 @@ static func tuned() -> Timing:
 					_value(section, "end"))
 			move.per_window = Tuning.get_optional("animations", section, "per_window", false)
 			move.air_top = Tuning.get_optional("animations", section, "air_top", -1.0)
+			move.spin_turns = Tuning.get_optional("animations", section, "spin_turns", 0.0)
+			move.spin_windback = deg_to_rad(
+					Tuning.get_optional("animations", section, "spin_windback", 0.0))
 			_tuned.moves[section.trim_prefix("move_")] = move
 		for ability_id in Tuning.get_keys("animations", "ability_moves"):
 			var move_id: String = _value("ability_moves", ability_id)
@@ -316,6 +335,11 @@ static func tuned() -> Timing:
 		_tuned.poke_times = Vector3(_value("line_poke", "out_time"),
 				_value("line_poke", "hold_time"), _value("line_poke", "back_time"))
 		_tuned.poke_blend = _value("line_poke", "blend")
+		_tuned.spear_guard_lean = _value(BLOCK_SPEAR, "chest_lean")
+		_tuned.spear_guard_hands = Vector3(_value(BLOCK_SPEAR, "hands_apart"),
+				_value(BLOCK_SPEAR, "hands_height"), _value(BLOCK_SPEAR, "hands_ahead"))
+		_tuned.spear_guard_slide = _value(BLOCK_SPEAR, "shaft_slide")
+		_tuned.throw_spear_pitch = _value("move_throw", "spear_pitch")
 		_tuned.stagger_speed = _value("stagger", "speed")
 		_tuned.death_speed = _value("death", "speed")
 	return _tuned
@@ -681,6 +705,31 @@ static func move_time(attack: AttackParams, tick: float, move: Move, length: flo
 	if move.per_window and attack.windows > 1 and tick >= strike.x and tick < strike.y:
 		return clampf(window_time(attack, tick, move), 0.0, length)
 	return attack_time(attack, tick, move, length)
+
+
+## Radians the whole model turns (about its up axis, added to the facing) at
+## `tick` of `attack` playing `move`: none unless the move has spin_turns (the
+## code-made spin: Vortex, Talon Spin). It winds back spin_windback over the
+## windup, then turns spin_turns whole turns the other way (clockwise seen
+## from above) over the hit windows, and stays there (a whole turn = facing
+## ahead again) through the recovery. Pure.
+static func model_spin(attack: AttackParams, tick: float, move: Move) -> float:
+	if move == null or move.spin_turns <= 0.0 or tick < 0.0:
+		return 0.0
+	var strike := strike_ticks(attack)
+	var back := move.spin_windback
+	if tick < strike.x:
+		return back * tick / maxf(strike.x, 1.0)
+	var span := maxf(strike.y - strike.x, 1.0)
+	return back - (back + TAU * move.spin_turns) * minf(1.0, (tick - strike.x) / span)
+
+
+## The model's code-made spin (model_spin) for the drawn attack, by its move.
+static func spin_for(view: PlayerState, attack: AttackParams, attack_tick: float,
+		t: Timing) -> float:
+	if attack == null or attack_tick < 0.0:
+		return 0.0
+	return model_spin(attack, attack_tick, t.moves.get(move_of(view, attack, t)))
 
 
 ## Seconds into a flight move's clip (Move.air_top) for the drawn vertical
