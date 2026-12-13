@@ -135,9 +135,10 @@ Mixamo login) to find candidates for him to approve: scheduled runs don't downlo
 **Built (session 87, branch `claude/project-thread-5mij1k` from main `af83bf6`), needs
 its hand check (§4):** every item of the four 2026-12-13 feedback lists, the code-built
 gathering tools and rotation in crowded snapshots; also a fix for the flaky smoke trade
-check. Not built yet: the Broadsword combo and the streams; the clips downloaded on
-2026-12-13 (`af83bf6`: Lunge, Rising Cut, Diving Strike, the recall kneel, Tripwire's
-kneel) aren't wired (session 87's code versions came first).
+check. **Then (session 87 cont.), same branch:** the clips downloaded on 2026-12-13
+(`af83bf6`) wired in place of those code versions, the Broadsword 3-hit light combo and
+three shallow streams on Ashvale. Still open from the decisions: shield bash / kneel
+candidates (needs the developer's PC).
 The rest of the
 "Later" part of that list waits.
 
@@ -438,6 +439,27 @@ players and enemies per snapshot (replaced by session 87's rotation: check that 
   players: everyone in range stays drawn (none hidden or popping in and out), farther
   ones move a little less smoothly, party members stay smooth; corrections stay 0.
 - Nothing to check by hand for the smoke test's trade bots.
+
+**Session 87 cont. (same branch):**
+- **Clips from 2026-12-13 wired** (replacing the code versions above): Lunge plays
+  `lunge.fbx` whole body (does the step read as a lunge while the dash moves you?);
+  Rising Cut plays `rising_cut.fbx` (its follow-through turns the body ~190° and back in
+  the 0.4 s recovery: reads well?); Diving Strike plays `dive_strike.fbx` with the code's
+  head-first pitch and weapons leading (the slam and landing crouch); Tripwire kneels
+  down over the windup and up in the recovery (`[move_kneel]`, ~4× real speed to fit
+  0.3 s: too fast?); the recall kneels down, loops the prayer, and stands up after the
+  cast ends or is cancelled (moving cuts the stand-up short), seen by another player
+  too. Rising Cut and Tripwire are whole-body, so feet may glide if cast while moving.
+- **Broadsword light combo:** mash lights: three different swings (a cross-body cut, a
+  rising backhand, an overhead), damage 80, 85, 120, then step 1 again; dodge, block,
+  swap or a heavy mid-chain starts over at step 1; step 2 shouldn't look like Rising
+  Cut; step 3's overhead with sword and shield, standing and moving; the move from step
+  1's recovery into step 2 looks smooth. Spear and Dual Axes lights unchanged.
+- **Streams on Ashvale:** wade across LakeBrook (north ridge into Mirror Lake) and
+  EastBrook (east rise into the east pond): no stumbling or correction at the edges of
+  the finer mesh; the EastBrook road ford reads as a ford; LakeBrook meets Mirror Lake
+  cleanly; from above, the gravel edge is a jagged 1 m sawtooth (acceptable?); shallow
+  stream water looks pale; pull a camp across a stream: enemies wade through.
 
 **Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; hand checked 2026-12-13, see above):**
 - **Zones seen late:** two windows (`-NoBot`). Cast a long zone (Tripwire 30 s, Shield Wall,
@@ -817,6 +839,16 @@ Say "keep" or what to change.
   - **Vortex / Talon Spin:** one full turn (`[move_fast_spin] spin_turns` 1); more?
   - **Gather time:** ore and wood 2.5 → 3.0 s at level 1 so two swings aren't rushed
     (`data/gathering.cfg`).
+  - **Combo (session 87 cont.):** window 0.35 s; step 2: 85 damage, no stagger, 20 block
+    stamina, 0.15 / 0.12 / 0.3 s, 1.8 m; step 3: 120 damage, 0.2 s stagger, 30 block
+    stamina, 0.25 / 0.15 / 0.45 s, 2.0 m, move ×0.3. The chain's damage per second is
+    about the same as step 1 repeated (143 vs 140), so the finisher's stagger is the
+    reward: keep, or more damage? Clips: step 2 = `cross_slash`'s second cut, step 3 =
+    `gather_mine`'s overhead.
+  - **Streams:** widths 3 / 3 / 2.6 m, depth 0.45 m, reeds, downstream wave 0.9 m/s;
+    LakeBrook starts at the north ridge's foot (higher up its banks went over 40°) and
+    runs nearly flat at lake level for its last ~70 m; should wading slow players?
+  - **Clip speed:** Tripwire's kneel plays ~4× real speed (fits its 0.3 s windup).
   - **Test bots:** the smoke bot slots Vault in place of Skewer (to press Vault in the
     air); bots accept every trade request.
 
@@ -1249,6 +1281,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 86 | 2026-12-13 | Developer's hand playtest of main (`0f04a1c`) and the five stacked scheduled branches (sessions 80–85), written up from his notes in a task thread. Most passed; feedback to build in §4 "Playtest feedback to build (2026-12-13, ...)" (main, session 80, sessions 81-82, session 83 lists); unchecked items moved to §4's max-points and multiplayer playtest lists. Then, at his ask, every branch merged to main as a fast-forward (they stack: `claude/scheduled-2026-12-13-1324` holds them all) after unit tests (1251 pass) and the smoke test on the tip on Linux (default: first run failed the session 84 trade check again, the bot declined three requests while busy and the fourth came as it quit; rerun passed; `-Party` passed; 0 corrections). Watch the trade check. No code changed |
 | 86 (decisions) | 2026-12-13 | The developer's answers to the open design choices recorded in §4 "Decided by the developer (2026-12-13)": code-built gathering tools; a session on his PC finds shield bash / kneel clip candidates for him to approve; a 3-hit light combo on the Broadsword first; shallow wadeable streams; recall, trade and login limits kept as built; rotation in crowded snapshots in place of the entity cap (smaller entries later). No code changed, no tests run |
 | 87 | 2026-12-13 | Developer-requested build of the 2026-12-13 feedback on `claude/project-thread-5mij1k` (from main `af83bf6`; main fast-forwarded `bb35435` → `0c4f001` first, on his yes), five agents in worktrees, merged (conflicts in `player_animation.gd`, `player.gd`, `character_model.gd`, `animations.cfg`, CLAUDE.md: both sides kept). **Attack moves** (drawing only): Lunge's legs run the dash (`dash_legs`), Riposte's parry plays the old Rising Cut span (`[move_parry]`, `strike_ticks`), Rising Cut an uppercut with a spine bend (`[move_uppercut]`, `bend_windup`/`bend_strike`, `CharacterModel._bend`), Diving Strike a head-first straight dive (`[move_dive]`, `[dive]`, `leap_dive`, `RollPivot` pitch, weapons leading), the light the chop clip's cross-body cut, Twin Guard the guard. **Weapon poses:** Javelin point leads (`spear_pitch`, `point_toward`), spear guard upright with IK hands on a level shaft (`straighten_spear_guard`), sword blade leads stabs, Vortex/Talon Spin the code spin again (`[move_fast_spin]`, `model_spin`), Spinning Staves one 120 hit. **Vault ground only** (`_held_back`, buffered to landing; bot vaults in the air, `SUMMARY client vaults`, unchecked). **Recall kneel** (`GATHER_ANIMS` "recall", `[gather_recall]`, gather `clip`/`bounce` keys). **Gathering:** synced `gather_ticks` (packed index 21, `PACKED_WING_HEADER` 22), two whole swings per chop/mine (`swings`, `gather_speed`), ore/wood 3.0 s; code-built axe/pickaxe/sickle (`ToolMeshes`); bushy wood icon; Mouse 4/5 bindable. **Rotation** replaces the entity cap (`Interest.pick`, `skipped` list, `SnapshotGap` extrapolation; capped runs at 420/600 bytes with 2–4 bots passed, longest wait 2–3). **Smoke trade check** fixed (bots always answer, confirm with nothing of their own, both ask). 1309 tests (58 new); on the merge smoke default ×4 and `-Party` pass, trade completed=1 each, corrections 0 or the known 1. Needs the hand checks in §4 |
+| 87 (cont.) | 2026-12-13 | Same branch, three more agents in worktrees, merged clean. **Clips wired** (drawing only): the 8 clips Evan downloaded that morning (`af83bf6`) replace the code versions: `[move_lunge]` (whole body; `dash_legs` removed), `[move_uppercut]` = `rising_cut` (bend code removed), `[move_dive]` = `dive_strike` (code pitch and weapons leading kept), `[move_kneel]` for Tripwire (new move keys `recovery_clip`/`recovery_start`/`recovery_end`), recall kneel down → loop → stand-up (gather `in_*`/`out_*` keys, a draw-only stand-up timer in `Player`, `HIPS_CENTRED`; gather `bounce` removed). **Broadsword 3-hit light combo:** `[light_2]`, `[light_3]`, `[light_combo] window` in the weapon file (`WeaponParams.light_chain`), synced `light_step` and `combo_ticks` at the end of the packed header (`PACKED_WING_HEADER` 24; `light_step` in `view_array()`), reset on any other action or stagger; `[attack_light_2]`/`[attack_light_3]` moves from existing clips; bot chains, `SUMMARY abilities light_chains= light_finishers=` (no check). **Streams:** `Terrain/Streams` markers, a channel whose surface only falls along the flow and meets the pond's level, 1 m cells along each stream with crack-free fans to the 4 m grid (mesh and collider the same triangles), sloped depth-tinted surface with a downstream wave, reeds, decor kept off, `CameraClamp` covers them (`water_height_at`); LakeBrook, EastBrook (a road ford), WillowBrook; nav bake unchanged (~1 s), terrain +90 ms. 1337 tests (28 new); on the merge smoke default and `-Party` pass first time, 0 corrections, trade completed=1. Needs the hand checks in §4 |
 
 ---
 
