@@ -139,6 +139,10 @@ check. **Then (session 87 cont.), same branch:** the clips downloaded on 2026-12
 (`af83bf6`) wired in place of those code versions, the Broadsword 3-hit light combo and
 three shallow streams on Ashvale. Still open from the decisions: shield bash / kneel
 candidates (needs the developer's PC).
+**Built (session 88, scheduled, branch `claude/scheduled-2026-12-13-1803` on top of
+session 87's branch), needs its hand check (§4):** three items from Known issues and
+"Later": the enemy navmesh baked in 32 m tiles (a summoned wall rebakes only its tiles),
+ruin walls colliding as their broken tops, and a "Dedicated Server" export preset.
 The rest of the
 "Later" part of that list waits.
 
@@ -316,8 +320,9 @@ smaller entries (only what changed) or delta compression later.
   2026-12-13): yes, on the Broadsword only first**, then his hand check before any other
   weapon gets one.
 - Salvage, item levels beyond GS 140, perks with effects (not just stats).
-- A "Dedicated Server" export preset (`main.gd` already treats the feature tag like
-  `--server`), for hosting on a rented machine (§7).
+- **Built (session 88), needs its hand check (§4):** a "Dedicated Server" export preset
+  (`main.gd` already treats the feature tag like `--server`), for hosting on a rented
+  machine (§7): `tools/export_server.sh` / `.ps1`, HOSTING.md "Rented server".
 - **Built (session 84, trade window), hand checked (2026-12-13, §4):** **Dropping and trading items between players** (developer, session 69): without it
   there's no reason to craft weapons for other classes. Today drops are personal and
   only their owner sees them; a trade window (both confirm) or droppable bag items.
@@ -404,6 +409,24 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
 players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 88 (scheduled run, branch `claude/scheduled-2026-12-13-1803`, on top of session 87's `claude/project-thread-5mij1k`):**
+- **Navmesh tiles (Ashvale):** cast Shield Wall (or Sheltering Wings) in front of a Husk
+  or Thornling camp while they chase you: they walk round it almost at once (was ~1 s
+  late), and straight through again once it ends. Cast it a few times in different
+  spots (tile lines sit every 32 m from the map's corner, not at round coordinates).
+  Pull enemies across open ground and over the streams: no stalls, odd detours or
+  enemies stuck at an invisible line. Startup is a little faster (~0.65 s bake).
+- **Ruin walls:** at the north-east Seer ruins, RuinWall1 (117, −66; 6 m long, low point
+  ~1.2 m) and RuinWall2 (129, −78; 5 m, low point ~0.4 m): jump onto the low parts,
+  Vault over them, throw/shoot over the gaps, and check you never bump into air above
+  the broken top (or fall into stone); Seers still path around them. The walls' block
+  pattern looks a little different from before (new seeded layout).
+- **Dedicated Server export** (when you want a rented server): on Windows run
+  `tools\export_server.ps1` (needs the Linux export templates from the editor's
+  template manager): it should leave `build\export_server\NewerWorldServer.tar.gz`.
+  Verified on Linux only (exported, run on Ashvale and the test map, a bot logged in and
+  played with 0 corrections). Then, if you rent a VM, follow HOSTING.md "Rented server".
 
 **Session 87 (branch `claude/project-thread-5mij1k`, from main `af83bf6`; the 2026-12-13 feedback):**
 - **Lunge:** the legs run with the dash under the thrust; no sliding.
@@ -826,6 +849,16 @@ Each with what the developer said and the fix agreed on the call.
 
 Say "keep" or what to change.
 
+- **Decisions needed from Evan (session 88):**
+  - **Rented server tuning:** the exported server has `data/*.cfg` packed inside, so a
+    tuning change means a new export (or `--tune=` flags). Keep that, or have the server
+    read a `data/` folder beside the binary so values can be edited in place?
+  - **Rented server exposure:** on a public IP anyone with the address sees the login
+    screen (the login limits apply). Open it to the internet, or keep playtests on
+    Tailscale installed on the VM?
+  - **Ruin pillars:** collide as their full box (the drawn column is ~72% as wide, a few
+    cm of invisible wall at its sides). Give them a narrower column collider too?
+  - **Navmesh tile size:** 32 m (`[navmesh] tile_size`; 0 = one tile as before). Keep.
 - **Decisions needed from Evan (session 87):**
   - **Clips downloaded 2026-12-13** (`af83bf6`: Lunge, Rising Cut, Diving Strike, the
     recall kneel down/loop/up, Tripwire's kneel down/up) aren't wired: session 87 built
@@ -1033,13 +1066,16 @@ Gameplay:
 - Hostile players in PvP walk through Shield Wall (players share one collision mask).
 
 Maps (session 64):
-- The enemies' navmesh bake takes ~1.1 s on Ashvale (vs. a few ms on the test map):
-  fine at startup, but each enemy-blocking wall (Shield Wall, Sheltering Wings) is cut
-  out ~1 s late. Tiled baking (rebake only the tiles a wall touches) if it matters.
+- (Fixed in session 88: the navmesh is baked in 32 m tiles, `data/navigation.cfg
+  [navmesh] tile_size`; Ashvale startup ~0.65 s, a wall is cut out ~0.1 s after it goes
+  up instead of ~1 s. Edge connections are off on the navigation map; paths over
+  ~290 m can stop short at Godot's 4096-polygon search limit.) Ashvale's bake warns
+  "2 edge error(s)" since the streams' finer mesh (session 87), tiled or not; paths
+  still work.
 - Interest management: enemies and players appear at 60 m, which an open map shows
   more than the walled test map did (the fog starts at 90 m).
-- Ruin walls collide as full-height boxes where their broken tops are drawn lower (up
-  to ~1.2 m of invisible wall). The smoke test's gathering check failed once in
+- (Fixed in session 88: ruin walls collide as stepped boxes under their broken tops.
+  Ruin pillars still collide as their full box: the column is ~72% of its width.) The smoke test's gathering check failed once in
   session 75 (the bot's one gather cancelled, so nothing to craft; the test map has no
   props); the rerun passed.
 - No ambient sounds; roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
@@ -1282,6 +1318,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 86 (decisions) | 2026-12-13 | The developer's answers to the open design choices recorded in §4 "Decided by the developer (2026-12-13)": code-built gathering tools; a session on his PC finds shield bash / kneel clip candidates for him to approve; a 3-hit light combo on the Broadsword first; shallow wadeable streams; recall, trade and login limits kept as built; rotation in crowded snapshots in place of the entity cap (smaller entries later). No code changed, no tests run |
 | 87 | 2026-12-13 | Developer-requested build of the 2026-12-13 feedback on `claude/project-thread-5mij1k` (from main `af83bf6`; main fast-forwarded `bb35435` → `0c4f001` first, on his yes), five agents in worktrees, merged (conflicts in `player_animation.gd`, `player.gd`, `character_model.gd`, `animations.cfg`, CLAUDE.md: both sides kept). **Attack moves** (drawing only): Lunge's legs run the dash (`dash_legs`), Riposte's parry plays the old Rising Cut span (`[move_parry]`, `strike_ticks`), Rising Cut an uppercut with a spine bend (`[move_uppercut]`, `bend_windup`/`bend_strike`, `CharacterModel._bend`), Diving Strike a head-first straight dive (`[move_dive]`, `[dive]`, `leap_dive`, `RollPivot` pitch, weapons leading), the light the chop clip's cross-body cut, Twin Guard the guard. **Weapon poses:** Javelin point leads (`spear_pitch`, `point_toward`), spear guard upright with IK hands on a level shaft (`straighten_spear_guard`), sword blade leads stabs, Vortex/Talon Spin the code spin again (`[move_fast_spin]`, `model_spin`), Spinning Staves one 120 hit. **Vault ground only** (`_held_back`, buffered to landing; bot vaults in the air, `SUMMARY client vaults`, unchecked). **Recall kneel** (`GATHER_ANIMS` "recall", `[gather_recall]`, gather `clip`/`bounce` keys). **Gathering:** synced `gather_ticks` (packed index 21, `PACKED_WING_HEADER` 22), two whole swings per chop/mine (`swings`, `gather_speed`), ore/wood 3.0 s; code-built axe/pickaxe/sickle (`ToolMeshes`); bushy wood icon; Mouse 4/5 bindable. **Rotation** replaces the entity cap (`Interest.pick`, `skipped` list, `SnapshotGap` extrapolation; capped runs at 420/600 bytes with 2–4 bots passed, longest wait 2–3). **Smoke trade check** fixed (bots always answer, confirm with nothing of their own, both ask). 1309 tests (58 new); on the merge smoke default ×4 and `-Party` pass, trade completed=1 each, corrections 0 or the known 1. Needs the hand checks in §4 |
 | 87 (cont.) | 2026-12-13 | Same branch, three more agents in worktrees, merged clean. **Clips wired** (drawing only): the 8 clips Evan downloaded that morning (`af83bf6`) replace the code versions: `[move_lunge]` (whole body; `dash_legs` removed), `[move_uppercut]` = `rising_cut` (bend code removed), `[move_dive]` = `dive_strike` (code pitch and weapons leading kept), `[move_kneel]` for Tripwire (new move keys `recovery_clip`/`recovery_start`/`recovery_end`), recall kneel down → loop → stand-up (gather `in_*`/`out_*` keys, a draw-only stand-up timer in `Player`, `HIPS_CENTRED`; gather `bounce` removed). **Broadsword 3-hit light combo:** `[light_2]`, `[light_3]`, `[light_combo] window` in the weapon file (`WeaponParams.light_chain`), synced `light_step` and `combo_ticks` at the end of the packed header (`PACKED_WING_HEADER` 24; `light_step` in `view_array()`), reset on any other action or stagger; `[attack_light_2]`/`[attack_light_3]` moves from existing clips; bot chains, `SUMMARY abilities light_chains= light_finishers=` (no check). **Streams:** `Terrain/Streams` markers, a channel whose surface only falls along the flow and meets the pond's level, 1 m cells along each stream with crack-free fans to the 4 m grid (mesh and collider the same triangles), sloped depth-tinted surface with a downstream wave, reeds, decor kept off, `CameraClamp` covers them (`water_height_at`); LakeBrook, EastBrook (a road ford), WillowBrook; nav bake unchanged (~1 s), terrain +90 ms. 1337 tests (28 new); on the merge smoke default and `-Party` pass first time, 0 corrections, trade completed=1. Needs the hand checks in §4 |
+| 88 | 2026-12-13 | Scheduled run on `claude/scheduled-2026-12-13-1803` (from session 87's unmerged `claude/project-thread-5mij1k`), three agents in worktrees (they branched from main `af83bf6`; merged onto session 87's work, one CLAUDE.md conflict: both kept). Every feedback and decided item was already built, so this run took Known issues and Later. **Navmesh tiles:** `NavTiles` (pure, 11 tests), one NavigationMesh + region per 32 m tile (`[navmesh] tile_size`), a wall rebakes only the tiles it touches (Ashvale: ~920 → 15–30 ms, live ~0.1 s after it goes up), edge connections off; `SUMMARY nav tiles= tile_bakes= max_wall_bake_ms=`. **Ruin walls** collide as stepped boxes from the same integer layout the model draws (`PropMeshes.ruin_wall_layout`/`ruin_wall_blocks`, `MapProp.colliders`, 6 tests). **Dedicated Server preset** (Linux x86_64, visuals stripped; `tools/export_server.sh`/`.ps1`, HOSTING.md "Rented server"), exported and run here with the official templates, a bot played on it. 1354 tests pass; smoke default and `-Party` passed on Linux (0 corrections). Skipped: shield bash / kneel (needs the developer's PC), the design-research suggestions (not accepted yet), everything awaiting his hand check |
 
 ---
 
