@@ -340,7 +340,8 @@ addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and
                      platforms: copy their binaries from the release's addons.zip.
 tests/               test_*.gd unit tests; framework/ holds the runner and TestCase.
 tools/               PowerShell run scripts, unit test runner, smoke test; run_local_mac.sh
-                     (macOS/Linux: server + your window + a bot, like run_local_test.ps1).
+                     (macOS/Linux: server + your window + a bot, like run_local_test.ps1);
+                     export_server.ps1 / export_server.sh (the Linux dedicated server).
 ```
 
 ## Networking model
@@ -1952,5 +1953,22 @@ use the smoke test instead.
   `tools\host_playtest.ps1`: a visible server console + the developer's window, prints
   the Tailscale address; `-NoClassChange`). The developer's script: never run it from
   an agent.
-- A dedicated server export should use the "Dedicated Server" preset; `main.gd`
-  treats the `dedicated_server` feature tag like `--server`.
+- **Dedicated server**: the "Dedicated Server" preset (`platform="Linux"`,
+  x86_64, `dedicated_server=true`, `export_filter="customized"` with
+  `customized_files={"res://": "strip"}`: every resource's visuals stripped (textures,
+  meshes as placeholders); same include/exclude filters as the Windows preset, pack
+  embedded). `tools\export_server.ps1` (Windows, cross-exports; `tar.exe`) and
+  `tools/export_server.sh` (Linux/Mac, `GODOT` set) write `code_version.txt` like
+  `export_client.ps1`, export to `build/export_server/NewerWorldServer.x86_64` with
+  `libgdsqlite.linux.template_release.x86_64.so` beside it (Godot copies the
+  GDExtension's library; the scripts check it) and pack both into
+  `NewerWorldServer.tar.gz` (~33 MB). `main.gd` treats the `dedicated_server`
+  feature tag like `--server`, and the export starts headless by itself (`--headless`
+  harmless). Run: `./NewerWorldServer.x86_64 --headless -- --port=24565`; the default
+  database is `~/.local/share/godot/app_userdata/Newer World/newer_world.db`.
+  Tuning is the packed `data/*.cfg` (+ `--tune`). HOSTING.md "Rented server".
+  Verified on Linux (official 4.7.2 templates): the export ran Ashvale and
+  the test map with a `--bot` from the editor (same code version accepted, login,
+  gathering, a craft, 0 corrections). The release template prints "Attempt to
+  disconnect a nonexistent connection ... tree_exited" once per RPC node at quit,
+  after the SUMMARY lines: engine shutdown noise, harmless.

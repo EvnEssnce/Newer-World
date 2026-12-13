@@ -67,3 +67,39 @@ everyone gets the new values when they reconnect.
   internet is expected, a steady climb isn't.
 - Write down anything that felt laggy with roughly what you were doing; the server
   console prints joins and leaves.
+
+## Rented server (a Linux VM)
+
+To keep the server up without your PC, rent a small Linux x86_64 machine (e.g. a
+Hetzner VM) and run the **dedicated server** export there: no graphics, ~80 MB.
+
+1. Export it (needs the same export templates as above):
+   `powershell -ExecutionPolicy Bypass -File tools\export_server.ps1`
+   (on Linux or a Mac: `GODOT=/path/to/godot sh tools/export_server.sh`). It writes
+   `build\export_server\NewerWorldServer.tar.gz`: the server binary and the
+   godot-sqlite library, which must stay beside it.
+2. Copy it over and unpack it in a folder of its own:
+
+   ```sh
+   scp build/export_server/NewerWorldServer.tar.gz you@SERVER:
+   ssh you@SERVER
+   mkdir -p newer-world && tar -xzf NewerWorldServer.tar.gz -C newer-world
+   cd newer-world && chmod +x NewerWorldServer.x86_64
+   ./NewerWorldServer.x86_64 --headless -- --port=24565
+   ```
+
+   It always runs as a server (no `--server` needed). Run it inside `tmux` or
+   `screen` so it keeps going after you log out; stop it with Ctrl+C (it saves
+   everyone first).
+3. Open the UDP port: in the provider's firewall (Hetzner: *Firewalls*, an inbound
+   UDP rule for 24565) and on the VM if it runs one (`sudo ufw allow 24565/udp`).
+4. Friends type `SERVER_IP:24565` into the connect screen (or start with
+   `-- --address=SERVER_IP:24565`). No Tailscale needed, but anyone who knows the
+   address can reach the login screen.
+
+Accounts and characters live in
+`~/.local/share/godot/app_userdata/Newer World/newer_world.db` on the VM (back
+that file up; `--db=/path/file.db` puts it elsewhere). Its log is in `logs/` beside it.
+Tuning is packed into the export: after editing `data\*.cfg`, export and copy
+again, or override single values with `--tune=file/section/key=value` after `--`.
+After any code change, re-export **both** the server and the client zip.
