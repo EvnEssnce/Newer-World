@@ -80,7 +80,8 @@ static func draw_enemy(ci: CanvasItem, at: Vector2, size: float, dummy: bool) ->
 
 
 ## A gather node of `visual` (ore, wood, fiber): ore a cut stone, wood a
-## little pine, fiber a tuft of three thin blades; dimmed while depleted.
+## bushy tree crown on a short trunk, fiber a tuft of three thin blades;
+## dimmed while depleted.
 static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, available: bool) -> void:
 	var color: Color = NODE_COLORS.get(visual, Color(0.8, 0.8, 0.8))
 	var alpha := 1.0 if available else DEPLETED_ALPHA
@@ -93,10 +94,13 @@ static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, 
 	ci.draw_circle(at, r + 2.5, Color(BADGE, BADGE.a * alpha))
 	match visual:
 		"wood":
-			var tree := PackedVector2Array([at + Vector2(0, -r * 1.15), at + Vector2(r * 0.95, r * 0.7),
-					at + Vector2(-r * 0.95, r * 0.7)])
-			_outlined(ci, tree, color, outline)
-			ci.draw_line(at + Vector2(0, r * 0.7), at + Vector2(0, r * 1.1), outline, 2.0)
+			# The trunk first, so the crown sits over its top.
+			ci.draw_line(at + Vector2(0, r * 0.3), at + Vector2(0, r * 1.15), outline, 3.0)
+			ci.draw_line(at + Vector2(0, r * 0.3), at + Vector2(0, r * 1.05),
+					Color(0.55, 0.38, 0.22, alpha), 1.4)
+			_outlined(ci, crown_points(at + Vector2(0, -r * 0.2), r * 0.95), color, outline)
+			# A lighter lobe for a bit of depth.
+			ci.draw_circle(at + Vector2(-r * 0.3, -r * 0.5), r * 0.22, Color(color.lightened(0.35), alpha))
 		"fiber":
 			# A tuft: three thin pointed blades fanning up from one base, tied.
 			var base := at + Vector2(0, r * 0.95)
@@ -148,6 +152,22 @@ static func draw_camp(ci: CanvasItem, at: Vector2, size: float, alpha: float) ->
 	var d := r * 0.5
 	ci.draw_line(at + Vector2(-d, -d), at + Vector2(d, d), Color(CAMP, alpha), 1.6, true)
 	ci.draw_line(at + Vector2(d, -d), at + Vector2(-d, d), Color(CAMP, alpha), 1.6, true)
+
+
+## A bushy tree crown around `center`, about `radius` across from it: a
+## round outline of `lobes` bumps (scalloped like leaves), its bottom cut flat
+## at 0.6 of the radius where the trunk comes out. A simple polygon (each point
+## at its own angle from the center), closed by the draw. Pure.
+static func crown_points(center: Vector2, radius: float, lobes := 6, steps := 48) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in steps:
+		var angle := TAU * i / steps
+		var bump := sqrt(absf(sin(angle * lobes * 0.5)))
+		var reach := radius * (0.8 + 0.2 * bump)
+		var point := Vector2(cos(angle), sin(angle)) * reach
+		point.y = minf(point.y, radius * 0.6)
+		points.append(center + point)
+	return points
 
 
 static func _outlined(ci: CanvasItem, points: PackedVector2Array, color: Color, outline: Color) -> void:

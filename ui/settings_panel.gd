@@ -3,7 +3,8 @@ extends Control
 ## The Settings panel (O, client only, built in code). General tab: the UI
 ## scale, whether the minimap turns with the camera and whether it's square. Keys tab: every
 ## InputActions.KEY_BINDINGS action with its two keys; click one, press a key
-## (Esc cancels; right click clears a second key). A key another action has is
+## or a side mouse button (Mouse 4 / 5) (Esc cancels; right click clears a
+## second key). A key another action has is
 ## swapped (InputActions.assign); 1-9 and Esc are refused. Changes apply at
 ## once (InputActions.apply) and are saved on this machine (PlayerSettings,
 ## user://settings.cfg; keys as overrides only); nothing is sent. Defaults
@@ -268,6 +269,18 @@ func _input(event: InputEvent) -> void:
 			_bind(_capturing[0], _capturing[1], key)
 			InputActions.release_key(key, before)
 		return
+	if not _capturing.is_empty() and event is InputEventMouseButton \
+			and InputActions.BINDABLE_MOUSE.has((event as InputEventMouseButton).button_index):
+		# A side mouse button (Mouse 4 / 5) binds like a key; left and right
+		# click keep working the panel (attack and block are fixed).
+		get_viewport().set_input_as_handled()
+		if not (event as InputEventMouseButton).pressed:
+			return
+		var code := InputActions.mouse_code((event as InputEventMouseButton).button_index)
+		var before_mouse := InputActions.current()
+		_bind(_capturing[0], _capturing[1], code)
+		InputActions.release_key(code, before_mouse)
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		toggle()
 		get_viewport().set_input_as_handled()
@@ -279,7 +292,8 @@ func _start_capture(action: StringName, slot: int) -> void:
 	(_key_buttons[action][slot] as Button).text = "Press a key"
 	_key_message.remove_theme_color_override(&"font_color")
 	_key_message.add_theme_color_override(&"font_color", VALUE_COLOR)
-	_key_message.text = "Press a key for %s (Esc cancels)." % InputActions.ACTION_NAMES[action]
+	_key_message.text = "Press a key or a side mouse button for %s (Esc cancels)." \
+			% InputActions.ACTION_NAMES[action]
 
 
 func _cancel_capture() -> void:

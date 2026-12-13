@@ -213,6 +213,12 @@ class Timing:
 	## Gathering clips by name: the part looped (x start, y end, s into the
 	## clip) and its play speed (z, times the clip's own).
 	var gather_loops: Dictionary[String, Vector3] = {}
+	## Gathering clips by name: how many whole loops one gather plays (its
+	## speed then follows that gather's length, PlayerState.gather_ticks;
+	## 0 or missing = its own speed, gather_loops' z).
+	var gather_swings: Dictionary[String, int] = {}
+	## Seconds per sim tick (PlayerState.gather_ticks to seconds).
+	var tick_seconds := 1.0 / 60.0
 	## Seconds to crossfade into or out of a gathering clip.
 	var gather_blend := 0.3
 	## A Hold the Line poke ([line_poke]): the stab clip's times (s) where it
@@ -310,6 +316,8 @@ static func tuned() -> Timing:
 			var section := "gather_" + anim_name
 			_tuned.gather_loops[section] = Vector3(_value(section, "start"), _value(section, "end"),
 					_value(section, "speed"))
+			_tuned.gather_swings[section] = int(_value(section, "swings"))
+		_tuned.tick_seconds = 1.0 / float(Engine.physics_ticks_per_second)
 		_tuned.gather_blend = _value("gather", "blend")
 		_tuned.poke_clip = Vector4(_value("line_poke", "start"), _value("line_poke", "reach"),
 				_value("line_poke", "back_from"), _value("line_poke", "end"))
@@ -395,7 +403,9 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		# walk; the lock goes on).
 		a.clip = gather_clip(view, t)
 		a.seek = true
-		a.time = gather_loop_time(gather_time, t.gather_loops[a.clip])
+		var loop: Vector3 = t.gather_loops[a.clip]
+		a.time = gather_loop_time(gather_time, loop, gather_speed(loop,
+				t.gather_swings.get(a.clip, 0), view.gather_ticks * t.tick_seconds))
 	elif airborne:
 		a._jump_legs(ground_speed, vertical_speed, t)
 		if guarding:
@@ -604,13 +614,35 @@ static func gather_clip(view: PlayerState, t: Timing) -> String:
 
 
 ## Seconds into a gathering clip `elapsed` s after the gather began: from
-## loop.x, at loop.z times the clip's speed, wrapping back to loop.x at loop.y
-## (the chop and the strike loop for as long as the gather lasts). Pure.
-static func gather_loop_time(elapsed: float, loop: Vector3) -> float:
+## loop.x, at `speed` (default loop.z) times the clip's speed, wrapping back to
+## loop.x at loop.y (the chop and the strike loop for as long as the gather
+## lasts). Pure.
+static func gather_loop_time(elapsed: float, loop: Vector3, speed := -1.0) -> float:
 	var span := loop.y - loop.x
 	if span <= 0.0:
 		return loop.x
-	return loop.x + fposmod(maxf(elapsed, 0.0) * loop.z, span)
+	return loop.x + fposmod(maxf(elapsed, 0.0) * (loop.z if speed < 0.0 else speed), span)
+
+
+## The play speed that fits `swings` whole loops of `loop` (x start, y end)
+## into a gather of `length` s (tradeskill levels and class passives make it
+## shorter, so the swings speed up). `swings` 0 or no length: loop.z, the
+## clip's own speed. Pure.
+static func gather_speed(loop: Vector3, swings: int, length: float) -> float:
+	var span := loop.y - loop.x
+	if swings <= 0 or length <= 0.0 or span <= 0.0:
+		return loop.z
+	return swings * span / length
+
+
+## Seconds the drawn gather has already run when the body first shows it:
+## the owner's predicted state knows (gather_ticks less equip_left: the
+## gather started on the server a round trip before the snapshot that told
+## it); others' views have no equip_left and start it as drawn (0). Pure.
+static func gather_started_ago(view: PlayerState, tick_seconds: float) -> float:
+	if view.gather_anim <= 0 or view.equip_left <= 0 or view.gather_ticks < view.equip_left:
+		return 0.0
+	return (view.gather_ticks - view.equip_left) * tick_seconds
 
 
 ## Seconds to crossfade from the clip `from` into this pick's.

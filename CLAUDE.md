@@ -58,7 +58,8 @@ core/
                      the player's overrides on top (`register`, `apply`, `version`); rebinding
                      rules (`merged`, `assign`: a taken key swaps, 1-9 and Esc refused,
                      `overrides_of`; pure, unit tested). `key_label(action)` = the bound key:
-                     every hint that names a key uses it. Mouse buttons (attack, block) fixed.
+                     every hint that names a key uses it. Left/right click (attack, block) fixed;
+                     Mouse 4/5 bind like keys (`mouse_code`: 2^32 + button, `BINDABLE_MOUSE`).
                      `release_key`: the key pressed to rebind is released from `Input` for the
                      actions it had, so polled actions never see it. `key_token(action)` /
                      `fill_keys(text)`: the server writes `{key:<action>}` in a notice and the
@@ -277,7 +278,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      (MapImage: the map rendered once straight down by an orthographic
                      camera, then a texture; none headless) with map_source (MapSource: what
                      this client has: players/enemies in view, nodes, stations, shrines,
-                     camp marks), map_icons (MapIcons: the symbols) and minimap_math
+                     camp marks), map_icons (MapIcons: the symbols; wood a bushy crown, `crown_points`) and minimap_math
                      (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
                      unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
                      equipment_summary (top-right gear box: average gear score, a drawn symbol
@@ -741,9 +742,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   jump_held (owner-only; the jump bit on the last step, updated every step: a ground jump needs a fresh press unless movement.cfg `[jump] repeat_while_held`, and so does Second Wind's double jump, session 78), gear_stamina_milli,
   gear_regen_pm (gear's max stamina in thousandths of a point and stamina regen in
   thousandths, owner-only; `set_gear_stamina`), gather_anim (the gathering clip,
-  `GATHER_ANIMS` index, kept in `view_array()`), Wing cooldowns by pool
-  index without trailing zeros]`
-  (`PACKED_WING_HEADER` = 21; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
+  `GATHER_ANIMS` index, kept in `view_array()`), gather_ticks (that gather's whole
+  length, kept in `view_array()`: every machine fits the swings into it), Wing
+  cooldowns by pool index without trailing zeros]`
+  (`PACKED_WING_HEADER` = 22; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =
   ammo, a `PackedInt32Array` `[spent slot0, spent slot1, timer slot0, timer slot1,
   attack_ammo]` (Throwing Knives magazine; `attack_ammo` = knives a partial heavy took;
@@ -869,7 +871,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   turns from the two-handed guard to level with it. **Gathering** (`PlayerState.gather_anim`, after
   attacks, below death/roll/stagger, standing only: walking in range plays the walk):
   `gather_<name>` loops `[gather_<name>]` start..end at `speed` from when the drawn
-  gather began (`PlayerAnimation.gather_loop_time`), crossfading `[gather] blend`; the
+  gather began (`PlayerAnimation.gather_loop_time`), crossfading `[gather] blend`;
+  with `swings` (chop, mine: 2) the speed fits that many whole loops into the gather's
+  synced length (`PlayerState.gather_ticks`, `gather_speed`; the owner starts the clip
+  where its predicted lock is, `gather_started_ago`); the
   hands' weapons are hidden meanwhile (no tool models yet). **In the air** the jump clip (above) is the legs
   under any swing or guard, even standing still; landing blends out of it over
   `[jump] land_blend`. The overlay's `upper_time` >= 0 shows that time (a swing,
@@ -1641,7 +1646,7 @@ wheel scrolls don't recapture the mouse. I and K close each other
 other `modal_ui` panel is visible. 1–9 are reserved for later (consumables):
 don't bind them to anything else.
 **Every key above can be rebound** (O, Keys tab; saved per machine, `InputActions`),
-except Esc and the mouse buttons; 1–9 are refused. The client reads keys only through
+except Esc and left/right click (Mouse 4 and 5 can be bound too); 1–9 are refused. The client reads keys only through
 InputMap actions (`World` polls them; bots never do), and on-screen hints name the bound
 key (`InputActions.key_label`); server notices that name a key carry a
 `{key:<action>}` token the client fills in (`InputActions.key_token`/`fill_keys`; only

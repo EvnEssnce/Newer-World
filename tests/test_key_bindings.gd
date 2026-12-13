@@ -168,3 +168,71 @@ func test_fill_keys_replaces_tokens() -> void:
 	assert_eq(InputActions.fill_keys("No tokens (I).", label), "No tokens (I).")
 	assert_eq(InputActions.fill_keys("{key:nothing}", label), "?", "an unknown action")
 	assert_eq(InputActions.fill_keys("Broken {key:pickup", label), "Broken {key:pickup", "no closing brace")
+
+
+func test_side_mouse_buttons_bind_like_keys() -> void:
+	var mouse_4 := InputActions.mouse_code(MOUSE_BUTTON_XBUTTON1)
+	var mouse_5 := InputActions.mouse_code(MOUSE_BUTTON_XBUTTON2)
+	assert_true(InputActions.is_mouse_code(mouse_4))
+	assert_false(InputActions.is_mouse_code(KEY_SPACE), "a key isn't one")
+	assert_false(InputActions.is_mouse_code(KEY_F13 | KEY_MASK_SHIFT | KEY_MASK_CTRL), "nor a masked key")
+	assert_eq(InputActions.mouse_button_of(mouse_5), MOUSE_BUTTON_XBUTTON2)
+	assert_eq(InputActions.key_text(mouse_4), "Mouse 4")
+	assert_eq(InputActions.key_text(mouse_5), "Mouse 5")
+	var r := InputActions.assign(_table(), &"dodge", 1, mouse_4)
+	assert_eq(r["error"], "")
+	assert_eq(r["bindings"][&"dodge"], [KEY_SHIFT, mouse_4], "a second key")
+	var swapped := InputActions.assign(r["bindings"], &"jump", 0, mouse_4)
+	assert_eq(swapped["swapped"], &"dodge", "taken from another action like a key")
+	assert_eq(swapped["bindings"][&"jump"], [mouse_4])
+	assert_eq(swapped["bindings"][&"dodge"], [KEY_SHIFT, KEY_SPACE])
+
+
+func test_left_and_right_click_stay_attack_and_block() -> void:
+	for button in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		var code := InputActions.mouse_code(button)
+		assert_false(InputActions.is_bindable(code), "button %d" % button)
+		var r := InputActions.assign(_table(), &"jump", 0, code)
+		assert_true(r["error"] != "", "refused")
+		assert_eq(r["bindings"][&"jump"], [KEY_SPACE])
+	var m := InputActions.merged({"jump": [InputActions.mouse_code(MOUSE_BUTTON_LEFT)]})
+	assert_eq(m[&"jump"], [KEY_SPACE], "a hand-edited left click is dropped")
+
+
+func test_side_mouse_buttons_merge_save_and_load() -> void:
+	var mouse_5 := InputActions.mouse_code(MOUSE_BUTTON_XBUTTON2)
+	var m := InputActions.merged({"recall": [mouse_5]})
+	assert_eq(m[&"recall"], [mouse_5])
+	assert_eq(InputActions.overrides_of(m), {"recall": [mouse_5]})
+	var s := PlayerSettings.new()
+	s.key_overrides = {"recall": [mouse_5, KEY_V]}
+	s.save(PATH)
+	var back := PlayerSettings.load_from(PATH)
+	assert_eq(back.key_overrides, {"recall": [mouse_5, KEY_V]}, "saved as an int, loaded back")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func test_apply_puts_side_mouse_buttons_in_the_input_map() -> void:
+	var before := InputActions.current()
+	var mouse_4 := InputActions.mouse_code(MOUSE_BUTTON_XBUTTON1)
+	InputActions.apply(InputActions.merged({"jump": [mouse_4]}))
+	# A fixed mouse button (as attack's left click) must survive a re-apply.
+	var fixed := InputEventMouseButton.new()
+	fixed.button_index = MOUSE_BUTTON_MIDDLE
+	InputMap.action_add_event(&"jump", fixed)
+	var buttons := _mouse_events(&"jump")
+	assert_eq(buttons.size(), 2)
+	assert_true(buttons.any(func(e: InputEventMouseButton) -> bool:
+			return e.button_index == MOUSE_BUTTON_XBUTTON1), "Mouse 4 bound")
+	assert_eq(InputActions.key_label(&"jump"), "Mouse 4")
+	InputActions.apply(InputActions.defaults())
+	buttons = _mouse_events(&"jump")
+	assert_eq(buttons.size(), 1, "Mouse 4 replaced")
+	assert_eq((buttons[0] as InputEventMouseButton).button_index, MOUSE_BUTTON_MIDDLE, "the fixed one stays")
+	InputMap.action_erase_event(&"jump", fixed)
+	InputActions.apply(before)
+
+
+func _mouse_events(action: StringName) -> Array:
+	return InputMap.action_get_events(action).filter(
+			func(e: InputEvent) -> bool: return e is InputEventMouseButton)

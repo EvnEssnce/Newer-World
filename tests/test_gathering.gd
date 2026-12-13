@@ -362,7 +362,7 @@ func test_gather_anim_round_trips_and_others_see_it() -> void:
 	var state := PlayerState.new()
 	state.start_gather(30, 3)
 	var data := state.to_array()
-	assert_eq((data[34] as PackedInt32Array)[PlayerState.PACKED_WING_HEADER - 1], 3)
+	assert_eq((data[34] as PackedInt32Array)[20], 3, "gather_anim at index 20")
 	var copy := PlayerState.from_array(data)
 	assert_eq(copy.gather_anim, 3)
 	assert_true(copy.matches(state))
@@ -389,3 +389,30 @@ func test_node_animation_names_are_checked() -> void:
 	assert_eq(params.validate(db).size(), 1, "unknown animation")
 	params.animation = "pick"
 	assert_eq(params.validate(db), PackedStringArray())
+
+
+func test_gather_ticks_is_the_whole_gather_and_others_see_it() -> void:
+	var state := PlayerState.new()
+	state.start_gather(150, 1)
+	assert_eq(state.gather_ticks, 150)
+	var data := state.to_array()
+	assert_eq((data[34] as PackedInt32Array)[21], 150, "gather_ticks at index 21")
+	var copy := PlayerState.from_array(data)
+	assert_eq(copy.gather_ticks, 150)
+	copy.gather_ticks = 140
+	assert_false(copy.matches(state), "compared for reconciliation")
+	var view := PlayerState.from_array(state.view_array())
+	assert_eq(view.gather_ticks, 150, "others fit the swings into it too")
+	var p := PlayerParams.new()
+	for i in 150:
+		state.step(Vector2.ZERO, 0, 0.0, true, p, 1.0 / 60.0)
+	assert_eq(state.gather_ticks, 0, "cleared as the lock runs out")
+	state.start_gather(30, 0)
+	assert_eq(state.gather_ticks, 0, "no clip (crafting, Recall): nothing to fit")
+	state.cancel_equip()
+	state.start_gather(30, 2)
+	state.cancel_equip()
+	assert_eq(state.gather_ticks, 0, "cancelled")
+	state.start_gather(30, 2)
+	state.kill()
+	assert_eq(state.gather_ticks, 0, "defeated")

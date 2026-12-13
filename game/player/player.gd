@@ -1083,10 +1083,10 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	if staggered and not _drawn_staggered:
 		_stagger_since = now
 	_drawn_staggered = staggered
-	if view.gather_anim != _drawn_gather:
-		_gather_since = now
-	_drawn_gather = view.gather_anim
 	var timing := PlayerAnimation.tuned()
+	if view.gather_anim != _drawn_gather:
+		_gather_since = now - roundi(PlayerAnimation.gather_started_ago(view, timing.tick_seconds) * 1000.0)
+	_drawn_gather = view.gather_anim
 	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
 			vertical_speed, -1.0 if view.on_floor else (now - _air_since) / 1000.0,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),

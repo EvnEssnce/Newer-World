@@ -165,6 +165,11 @@ var equip_left := 0
 ## sides) or is cancelled. Drawing only, but synced to everyone (others see
 ## the gather): index 20 of the packed header.
 var gather_anim := 0
+## The whole length (ticks) of the gather that gather_anim plays (start_gather's
+## `ticks`; 0 with no gathering clip), so every machine can fit whole swings
+## into it (PlayerAnimation.gather_speed). Set and cleared with gather_anim;
+## synced to everyone: index 21 of the packed header.
+var gather_ticks := 0
 
 ## gather_anim values by name (data/gathering.cfg `animation`): index 0 is none.
 const GATHER_ANIMS: Array[String] = ["", "chop", "mine", "pick"]
@@ -336,6 +341,7 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 		equip_left -= 1
 		if equip_left == 0:
 			gather_anim = 0
+			gather_ticks = 0
 
 	beam_pitch = 0
 	if attack_tick >= 0 and attack_params(params).aimed_beam:
@@ -425,6 +431,7 @@ func kill() -> void:
 	swap_buffer = 0
 	equip_left = 0
 	gather_anim = 0
+	gather_ticks = 0
 	stagger_ticks = 0
 	statuses.clear()
 	force.stop()
@@ -603,6 +610,7 @@ func start_equip(ticks: int) -> bool:
 		return false
 	equip_left = ticks
 	gather_anim = 0
+	gather_ticks = 0
 	blocking = false
 	server_events += 1
 	return true
@@ -623,6 +631,7 @@ func start_gather(ticks: int, anim := 0, face_yaw := NAN) -> bool:
 	if not start_equip(ticks):
 		return false
 	gather_anim = anim if anim > 0 and anim < GATHER_ANIMS.size() else 0
+	gather_ticks = ticks if gather_anim > 0 else 0
 	if not is_nan(face_yaw):
 		yaw = face_yaw
 	return true
@@ -639,6 +648,7 @@ func cancel_equip() -> void:
 	if equip_left > 0:
 		equip_left = 0
 		gather_anim = 0
+		gather_ticks = 0
 		server_events += 1
 
 
@@ -1619,9 +1629,9 @@ static func from_array(data: Array) -> PlayerState:
 ## C slot, equip_left, free_move_mask, charge_mask, spare_charges,
 ## decoy_active (0/1), beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
 ## bonus_ember_cut_pm, air_jumps, air_jumps_used, jump_held (0/1),
-## gear_stamina_milli, gear_regen_pm, gather_anim, then Wing cooldowns by
-## pool index, without trailing zeros].
-const PACKED_WING_HEADER := 21
+## gear_stamina_milli, gear_regen_pm, gather_anim, gather_ticks, then Wing
+## cooldowns by pool index, without trailing zeros].
+const PACKED_WING_HEADER := 22
 
 
 func _pack_ember_wings() -> PackedInt32Array:
@@ -1629,7 +1639,7 @@ func _pack_ember_wings() -> PackedInt32Array:
 			wing_slots[0], wing_slots[1], equip_left, free_move_mask, charge_mask, spare_charges,
 			1 if decoy_active else 0, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm, bonus_ember_cut_pm,
 			air_jumps, air_jumps_used, 1 if jump_held else 0, gear_stamina_milli, gear_regen_pm,
-			gather_anim])
+			gather_anim, gather_ticks])
 	var last := wing_cooldowns.size() - 1
 	while last >= 0 and wing_cooldowns[last] == 0:
 		last -= 1
@@ -1659,6 +1669,7 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 	gear_stamina_milli = packed[18]
 	gear_regen_pm = packed[19]
 	gather_anim = packed[20]
+	gather_ticks = packed[21]
 	wing_cooldowns.fill(0)
 	for i in mini(packed.size() - PACKED_WING_HEADER, wing_cooldowns.size()):
 		wing_cooldowns[i] = packed[PACKED_WING_HEADER + i]
@@ -1673,7 +1684,7 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 ## which costs a byte or two in NetCodec, and keeps them private. Everything
 ## drawing reads stays: attack and ability timeline, dodge, block, swap,
 ## stagger, death and Rebirth progress, forced-movement ticks, statuses, weapons
-## and Wing set, facing, the gathering clip (gather_anim). A new field is sent unless it's added here.
+## and Wing set, facing, the gathering clip (gather_anim, gather_ticks). A new field is sent unless it's added here.
 func view_array() -> Array:
 	var view := copy()
 	view.stamina = 0.0
@@ -1746,6 +1757,7 @@ func matches(other: PlayerState) -> bool:
 			and attack_ammo == other.attack_ammo and decoy_active == other.decoy_active
 			and swap_tick == other.swap_tick
 			and equip_left == other.equip_left and gather_anim == other.gather_anim
+			and gather_ticks == other.gather_ticks
 			and free_move_mask == other.free_move_mask
 			and charge_mask == other.charge_mask and spare_charges == other.spare_charges
 			and bonus_move_pm == other.bonus_move_pm and bonus_dodge_cut_pm == other.bonus_dodge_cut_pm
