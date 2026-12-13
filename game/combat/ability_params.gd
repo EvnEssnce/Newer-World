@@ -48,6 +48,10 @@ var iframe_end_tick := 0
 var leap_height := 0.0
 ## Fraction of the dash at which the leap is highest (0.5 = a symmetric arc).
 var leap_peak := 0.5
+## Cosmetic: after the peak the leap comes down in a straight line to where
+## the dash ends (a dive: Diving Strike), not an arc. Its height falls with
+## the ground the dash still has to cover (eased-in dashes cover most late).
+var leap_dive := false
 ## A real jump (sim, unlike leap_height): launch_tick after the start the user
 ## is thrown upward fast enough to rise launch_height meters (Updraft). 0 = none.
 var launch_height := 0.0
@@ -148,7 +152,8 @@ func dash_speed_at(tick: int) -> float:
 
 ## Cosmetic height (meters) of a leap at this (fractional) ability tick: rises
 ## to leap_height at leap_peak of the dash, then falls back, each half a
-## parabola. 0 outside the dash or without a leap.
+## parabola; with leap_dive the fall is a straight line to the dash's end.
+## 0 outside the dash or without a leap.
 func leap_lift(tick: float) -> float:
 	if leap_height <= 0.0 or dash_speed <= 0.0:
 		return 0.0
@@ -156,8 +161,17 @@ func leap_lift(tick: float) -> float:
 	if p < 0.0 or p > 1.0:
 		return 0.0
 	var peak := clampf(leap_peak, 0.01, 0.99)
+	if leap_dive and p >= peak:
+		var at_peak := dash_covered(peak)
+		return leap_height * (1.0 - (dash_covered(p) - at_peak) / (1.0 - at_peak))
 	var off := (peak - p) / peak if p < peak else (p - peak) / (1.0 - peak)
 	return leap_height * (1.0 - off * off)
+
+
+## The fraction (0..1) of the dash's distance covered `p` (0..1) of the way
+## through its time: p, or p squared eased in (dash_speed_at).
+func dash_covered(p: float) -> float:
+	return p * p if dash_ease_in else p
 
 
 ## The fraction (0..1) of dash_distance a dash started at this camera pitch
@@ -211,6 +225,7 @@ static func ability_from_tuning(file: String, ability_id: String, tps: float) ->
 			a.aim_zero_pitch = deg_to_rad(Tuning.get_value(file, section, "aim_zero_pitch"))
 	a.leap_height = Tuning.get_optional(file, section, "leap_height", 0.0)
 	a.leap_peak = Tuning.get_optional(file, section, "leap_peak", 0.5)
+	a.leap_dive = Tuning.get_optional(file, section, "leap_dive", false)
 	a.swap_places = Tuning.get_optional(file, section, "swap_places", false)
 	a.needs_decoy = Tuning.get_optional(file, section, "needs_decoy", false)
 	a.channel_dodge = Tuning.get_optional(file, section, "channel_dodge", a.windows > 1)

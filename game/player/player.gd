@@ -309,6 +309,13 @@ var _right_hand: Node3D
 var _left_hand: Node3D
 ## Each carried weapon pivot -> its transform in its hand.
 var _grips: Dictionary[Node3D, Transform3D] = {}
+## The carried weapons held by a handle (Grip.HILT): a dive points them ahead.
+var _hilt_pivots: Array[Node3D] = []
+## How far a dive points the weapons ahead (0..1, _hold_weapons): its pitch
+## over [dive] pitch.
+var _dive_lead := 0.0
+## The last drawn pick played a gathering loop (PlayerAnimation.gathering).
+var _drawn_gathering := false
 ## When the drawn death / stagger began (ms; client): their clips play from it.
 var _dead_since := 0
 var _stagger_since := 0
@@ -407,6 +414,8 @@ func _attach_to_body() -> void:
 		var pivot: Node3D = entry[0]
 		pivot.reparent(_right_hand if entry[1] else _left_hand, false)
 		_grips[pivot] = CharacterModel.grip(entry[2], entry[1])
+		if entry[2] == HILT:
+			_hilt_pivots.append(pivot)
 	var back := _character.mount(CharacterModel.UPPER_SPINE)
 	for wing in _wing_pivots:
 		wing.reparent(back, false)
@@ -1023,7 +1032,7 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_show_hammer(model == "war_hammer", attack, view.attack_type, ability_id, attack_tick, lowered)
 	_show_assassin(model, attack, view.attack_type, ability_id, attack_tick, lowered)
 	_show_ranger(model, attack, attack_tick, lowered)
-	_hold_weapons(_vault_plant(attack, ability_id, attack_tick, drawn_velocity.y))
+	_hold_weapons(_vault_plant(attack, ability_id, attack_tick, drawn_velocity.y), _dive_lead)
 
 	var line := _beam_line(view, attack, yaw)
 	_show_hitbox(attack, attack_tick, line)
@@ -1093,11 +1102,17 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 			timing, _attack_on_move, (now - _gather_since) / 1000.0,
 			(now - _poke_at) / 1000.0 if _poke_at >= 0 else -1.0)
 	_attack_on_move = pick.attack_on_move
-	_character.show_pick(pick, pick.blend_from(_character.clip, timing), timing.upper_blend)
+	_character.show_pick(pick, pick.blend_from(_character.clip, timing, _drawn_gathering),
+			timing.upper_blend)
+	_drawn_gathering = pick.gathering
+	# A dive pitches the whole body forward about its middle (Diving Strike),
+	# the weapons pointing ahead of the head.
+	_roll_pivot.rotation.x = -deg_to_rad(pick.pitch)
+	_dive_lead = clampf(pick.pitch / timing.dive_pitch, 0.0, 1.0) if timing.dive_pitch > 0.0 else 0.0
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
 	# Weapons are put away while a gathering clip plays (no tool models yet).
-	var gathering := timing.gather_loops.has(pick.clip)
+	var gathering := pick.gathering
 	_right_hand.visible = not view.dead and not gathering
 	_left_hand.visible = not view.dead and not gathering
 
@@ -1107,8 +1122,10 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 ## hands (PlayerAnimation.TWO_HANDED: the spear's thrust and guard), the spear
 ## points from the right hand through the left instead; in a one-handed stab
 ## (PlayerAnimation.LEVEL_THRUSTS) straight ahead. `plant` (0..1, Vault)
-## turns the spear to point straight down from the hand.
-func _hold_weapons(plant := 0.0) -> void:
+## turns the spear to point straight down from the hand; `lead` (0..1, a
+## dive) turns every handled weapon to point the way the head does (down the
+## dive, ahead of the hands).
+func _hold_weapons(plant := 0.0, lead := 0.0) -> void:
 	for pivot in _grips:
 		pivot.transform = _grips[pivot]
 	var both := _character.two_hand_weight()
@@ -1129,6 +1146,16 @@ func _hold_weapons(plant := 0.0) -> void:
 		var down := _right_hand.global_transform.basis.inverse() * Vector3.DOWN
 		var planted := CharacterModel.two_hand_aim(held, held.origin + down)
 		_spear_pivot.transform = Transform3D(held.basis.slerp(planted.basis, plant), held.origin)
+	if lead > 0.0:
+		var ahead_world := _roll_pivot.global_transform.basis.y.normalized()
+		for pivot in _hilt_pivots:
+			if not pivot.visible:
+				continue
+			var hand := pivot.get_parent() as Node3D
+			var held := pivot.transform
+			var ahead := hand.global_transform.basis.inverse() * ahead_world
+			var aimed := CharacterModel.two_hand_aim(held, held.origin + ahead)
+			pivot.transform = Transform3D(held.basis.slerp(aimed.basis, lead), held.origin)
 
 
 ## How planted Vault's spear is (0..1): fully while the drawn body rises at

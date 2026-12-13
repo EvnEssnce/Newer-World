@@ -22,6 +22,8 @@ const HIPS := "mixamorig_Hips"
 ## play another clip over the legs' one (PlayerAnimation.upper: blocking or
 ## attacking while walking).
 const UPPER_ROOT := "mixamorig_Spine1"
+## The spine bones a move's bend (PlayerAnimation.bend) is spread over.
+const SPINE_BONES: Array[String] = ["mixamorig_Spine", "mixamorig_Spine1", "mixamorig_Spine2"]
 
 static var _library: AnimationLibrary
 static var _scene: PackedScene
@@ -62,6 +64,7 @@ var _upper_span := Vector2.ZERO
 var _lower_bones: PackedInt32Array
 var _lower_tracks: Dictionary[String, Array] = {}
 var _hips := -1
+var _spine: PackedInt32Array
 ## The second legs clip showing and its weight (eased toward the pick's).
 var _legs_clip := ""
 var _legs_weight := 0.0
@@ -144,6 +147,8 @@ func _ready() -> void:
 		else:
 			_lower_bones.append(bone)
 	_hips = skeleton.find_bone(HIPS)
+	for bone_name in SPINE_BONES:
+		_spine.append(skeleton.find_bone(bone_name))
 	var parent := skeleton.get_bone_parent(_upper_root)
 	while parent >= 0:
 		_upper_root_parents.insert(0, parent)
@@ -198,6 +203,18 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	if pick.upper_ease >= 0.0:
 		upper_blend = pick.upper_ease
 	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
+	_bend(pick.bend)
+
+
+## Bends the upper body forward `degrees` (negative: back) on top of the
+## clip, spread evenly over the spine bones, each about its own sideways axis.
+func _bend(degrees: float) -> void:
+	if is_zero_approx(degrees):
+		return
+	var turn := Quaternion(Vector3.RIGHT, deg_to_rad(degrees) / _spine.size())
+	for bone in _spine:
+		if bone >= 0:
+			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone) * turn)
 
 
 ## Blends pick.legs_blend over the legs (hips, legs, lowest spine bone) by

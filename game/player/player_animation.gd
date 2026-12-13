@@ -122,6 +122,16 @@ var legs_weight := 0.0
 ## Seconds the upper body takes to ease into this pick's `upper` (-1: the
 ## caller's usual blend): a Hold the Line poke's quick stab.
 var upper_ease := -1.0
+## Degrees the upper body bends forward at the waist on top of the clip (a
+## move's bend: Rising Cut low into its windup, leaning back at the top;
+## negative = back). CharacterModel spreads it over the spine.
+var bend := 0.0
+## Degrees the whole body pitches forward about its middle (a dive: Diving
+## Strike, head first down its path). Player tilts the model by it.
+var pitch := 0.0
+## True while it plays a gathering loop (gather_anim, standing at the node),
+## not just a gathering clip (the light attack swings the chop's).
+var gathering := false
 
 
 ## A part of a clip one attack plays: the windup plays start..hit.x, the hit
@@ -139,6 +149,15 @@ class Move:
 	## seeked by the drawn vertical speed instead of ticks: take-off at hit.x,
 	## the top of the flight at air_top (s), touching down at hit.y (flight_time).
 	var air_top := -1.0
+	## A dive (Diving Strike): seeked by how far through its dash the leap is,
+	## not the attack's windup and hit windows (dive_time): the take-off plays
+	## start..hit.x, the dive holds hit.x, the slam plays hit.x..hit.y
+	## (touching down as the dash ends), the recovery the rest.
+	var dive := false
+	## Degrees the upper body bends forward (negative: back) at hit.x (x) and
+	## at hit.y (y), eased in from the move's start and out by its end
+	## (move_bend). Zero: none.
+	var bend := Vector2.ZERO
 
 	static func create(clip_name: String, from: float, hit_span: Vector2, to: float) -> Move:
 		var m := Move.new()
@@ -204,6 +223,17 @@ class Timing:
 	## Highest legs play speed (times the clip's own) under a dashing guard
 	## ability (Shield Charge): the feet keep up with the dash.
 	var dash_max_play_speed := 4.5
+	## Dashing abilities (ids) whose move plays on the upper body over running
+	## legs while the dash moves the body (Lunge), at the dash's speed like
+	## Shield Charge's; other dashes swing with the whole body.
+	var dash_legs: Array[String] = []
+	## A dive (Move.dive, [dive]): degrees the body pitches forward down its
+	## path; the fractions of the dash between which it tips over into it (x
+	## to y; the arms are up by y), and from which it rights itself into the
+	## slam (Move.dive's hit.x..hit.y) as the dash ends.
+	var dive_pitch := 0.0
+	var dive_tip := Vector2(0.3, 0.5)
+	var dive_upright := 0.8
 	## Seconds to blend out of a jump clip on landing.
 	var land_blend := 0.15
 	## Playback speed of the stagger clip from the moment a stagger starts.
@@ -265,23 +295,19 @@ static func tuned() -> Timing:
 			_tuned.whole_body.append(clip_name)
 		_tuned.hips_follow = _value("attack_moving", "hips_follow")
 		_tuned.dash_max_play_speed = _value("attack_moving", "dash_max_play_speed")
-		_tuned.moves[LIGHT_MOVE] = Move.create(LIGHT, 0.0, Vector2(
-				_value("attack_light", "hit_start"), _value("attack_light", "hit_end")), -1.0)
-		_tuned.moves[HEAVY_MOVE] = Move.create(HEAVY, 0.0, Vector2(
-				_value("attack_heavy", "hit_start"), _value("attack_heavy", "hit_end")), -1.0)
+		for ability_id: String in Tuning.get_optional("animations", "attack_moving", "dash_legs", []):
+			_tuned.dash_legs.append(ability_id)
+		_tuned.dive_pitch = _value("dive", "pitch")
+		_tuned.dive_tip = Vector2(_value("dive", "tip_start"), _value("dive", "tip_end"))
+		_tuned.dive_upright = _value("dive", "upright_from")
+		_tuned.moves[LIGHT_MOVE] = _load_move("attack_light", LIGHT)
+		_tuned.moves[HEAVY_MOVE] = _load_move("attack_heavy", HEAVY)
 		for section in Tuning.get_sections("animations"):
 			if not section.begins_with("move_"):
 				continue
-			var clip_name: String = _value(section, "clip")
-			if clip_name not in CLIPS:
-				push_error("animations.cfg [%s]: no clip %s" % [section, clip_name])
-				continue
-			var move := Move.create(clip_name, _value(section, "start"),
-					Vector2(_value(section, "hit_start"), _value(section, "hit_end")),
-					_value(section, "end"))
-			move.per_window = Tuning.get_optional("animations", section, "per_window", false)
-			move.air_top = Tuning.get_optional("animations", section, "air_top", -1.0)
-			_tuned.moves[section.trim_prefix("move_")] = move
+			var move := _load_move(section, "")
+			if move:
+				_tuned.moves[section.trim_prefix("move_")] = move
 		for ability_id in Tuning.get_keys("animations", "ability_moves"):
 			var move_id: String = _value("ability_moves", ability_id)
 			if move_id not in [GUARD_MOVE, NO_MOVE] and not _tuned.moves.has(move_id):
@@ -323,6 +349,26 @@ static func tuned() -> Timing:
 
 static func _value(section: String, key: String) -> Variant:
 	return Tuning.get_value("animations", section, key)
+
+
+## A move from its animations.cfg section: `clip` (else `default_clip`),
+## `start` (else 0), `hit_start`, `hit_end`, `end` (else -1: the clip's end)
+## and the optional per_window, air_top, dive, bend_windup, bend_strike. Null
+## (logged) for a clip that isn't in CLIPS.
+static func _load_move(section: String, default_clip: String) -> Move:
+	var clip_name: String = Tuning.get_optional("animations", section, "clip", default_clip)
+	if clip_name not in CLIPS:
+		push_error("animations.cfg [%s]: no clip %s" % [section, clip_name])
+		return null
+	var move := Move.create(clip_name, Tuning.get_optional("animations", section, "start", 0.0),
+			Vector2(_value(section, "hit_start"), _value(section, "hit_end")),
+			Tuning.get_optional("animations", section, "end", -1.0))
+	move.per_window = Tuning.get_optional("animations", section, "per_window", false)
+	move.air_top = Tuning.get_optional("animations", section, "air_top", -1.0)
+	move.dive = Tuning.get_optional("animations", section, "dive", false)
+	move.bend = Vector2(Tuning.get_optional("animations", section, "bend_windup", 0.0),
+			Tuning.get_optional("animations", section, "bend_strike", 0.0))
+	return move
 
 
 ## The clip and its time for one drawn frame. `attack`/`attack_tick` and
@@ -372,15 +418,23 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.time = minf(stagger_time * t.stagger_speed, t.length(STAGGER))
 	elif move != null:
 		var time := move_time(attack, attack_tick, move, t.length(move.clip), vertical_speed, t)
+		a.bend = move_bend(move, time, t.length(move.clip))
+		var ability := attack as AbilityParams
+		if move.dive and ability:
+			a.pitch = dive_pitch(attack_tick, ability, t)
 		# A flight (Vault's dive) is the whole body's, like a dash.
-		if move.air_top < 0.0 and swings_on_the_move(attack, ground_speed, attack_on_move,
-				airborne, t, move.clip):
+		if move.air_top < 0.0 and not move.dive and swings_on_the_move(attack, ground_speed,
+				attack_on_move, airborne, t, move.clip):
 			# The legs walk or run (the way the body moves: it faces the aim
 			# while attacking), or jump, and the move plays on the upper body.
 			if airborne:
 				a._jump_legs(ground_speed, vertical_speed, t)
 			else:
 				a._move_legs(ground_velocity, true, t)
+				if ability and ability.id in t.dash_legs:
+					# A dash run on its legs (Lunge): the feet keep up.
+					a.speed = clampf(ground_speed / a._foot_speed(t), t.min_play_speed,
+							maxf(t.max_play_speed, t.dash_max_play_speed))
 			a.upper = move.clip
 			a.upper_seek = true
 			a.upper_time = time
@@ -396,6 +450,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.clip = gather_clip(view, t)
 		a.seek = true
 		a.time = gather_loop_time(gather_time, t.gather_loops[a.clip])
+		a.gathering = true
 	elif airborne:
 		a._jump_legs(ground_speed, vertical_speed, t)
 		if guarding:
@@ -455,13 +510,14 @@ static func poke_time(elapsed: float, t: Timing) -> float:
 ## Whether an attack plays over walking legs at `ground_speed` (m/s):
 ## from attack_move_from, and down to attack_move_below once it does
 ## (`before`); or over the jump clip while `airborne`. Never an ability that
-## moves its user (a dash, a leap, a teleport), nor a move whose clip spins
-## the body round (`clip` in [attack_moving] whole_body): the whole body plays
-## the move through it.
+## moves its user (a dash, a leap, a teleport) unless its dash runs on its
+## legs (Timing.dash_legs: Lunge), nor a move whose clip spins the body round
+## (`clip` in [attack_moving] whole_body): the whole body plays the move
+## through it.
 static func swings_on_the_move(attack: AttackParams, ground_speed: float, before: bool,
 		airborne: bool, t: Timing, clip_name := "") -> bool:
 	var ability := attack as AbilityParams
-	if ability and ability.moves_user():
+	if ability and ability.moves_user() and ability.id not in t.dash_legs:
 		return false
 	if clip_name in t.whole_body:
 		return false
@@ -613,9 +669,10 @@ static func gather_loop_time(elapsed: float, loop: Vector3) -> float:
 	return loop.x + fposmod(maxf(elapsed, 0.0) * loop.z, span)
 
 
-## Seconds to crossfade from the clip `from` into this pick's.
-func blend_from(from: String, t: Timing) -> float:
-	if (clip != from) and (t.gather_loops.has(clip) or t.gather_loops.has(from)):
+## Seconds to crossfade from the clip `from` into this pick's
+## (`from_gathering`: whether `from` played as a gathering loop, not as a swing).
+func blend_from(from: String, t: Timing, from_gathering := true) -> float:
+	if (clip != from) and (gathering or (from_gathering and t.gather_loops.has(from))):
 		return t.gather_blend
 	if from == ROLL and clip != ROLL:
 		return t.roll_blend_out
@@ -624,10 +681,12 @@ func blend_from(from: String, t: Timing) -> float:
 	return t.blend
 
 ## The ticks (from the attack's start) its strike covers: the first hit
-## window's start to the last's end; for an attack without a hitbox, the tick
-## its projectile or zone goes out (else the end of its windup).
+## window's start to the last's end (also a parry's window: Riposte); for an
+## attack without a hitbox, the tick its projectile or zone goes out (else the
+## end of its windup).
 static func strike_ticks(attack: AttackParams) -> Vector2:
-	if attack.shape != AttackParams.SHAPE_NONE:
+	var ability := attack as AbilityParams
+	if attack.shape != AttackParams.SHAPE_NONE or (ability and ability.is_parry()):
 		return Vector2(attack.windup_ticks, attack.recovery_start_tick())
 	var at := attack.windup_ticks
 	if not attack.projectile.is_empty():
@@ -659,12 +718,15 @@ static func attack_time(attack: AttackParams, tick: float, move: Move, length: f
 
 
 ## Seconds into a move's clip for `tick` of `attack`, by the move's own rule:
-## a flight (move.air_top) follows the drawn `vertical_speed` (m/s) while in
-## the air (flight_time), a per-window move strikes once per hit window
-## (window_time), anything else attack_time.
+## a dive (move.dive) follows the leap's phase (dive_time), a flight
+## (move.air_top) follows the drawn `vertical_speed` (m/s) while in the air
+## (flight_time), a per-window move strikes once per hit window (window_time),
+## anything else attack_time.
 static func move_time(attack: AttackParams, tick: float, move: Move, length: float,
 		vertical_speed: float, t: Timing) -> float:
 	var strike := strike_ticks(attack)
+	if move.dive and attack is AbilityParams and (attack as AbilityParams).dash_speed > 0.0:
+		return dive_time(attack as AbilityParams, tick, move, length, t)
 	if move.air_top >= 0.0:
 		var landed := float(attack.recovery_start_tick())
 		if tick >= strike.x and tick < landed:
@@ -715,3 +777,72 @@ static func window_time(attack: AttackParams, tick: float, move: Move) -> float:
 	if within < forward:
 		return lerpf(move.hit.x, move.hit.y, within / forward)
 	return lerpf(move.hit.y, move.hit.x, clampf((within - forward) / (interval - forward), 0.0, 1.0))
+
+
+## Degrees a move bends the upper body forward at `time` s into its clip
+## (Move.bend; negative: back): from 0 at the move's start, eased to bend.x
+## at hit.x (the windup), on to bend.y at hit.y (the strike), eased back to 0
+## by its end (`length`: the clip's, for an end of -1). Pure.
+static func move_bend(move: Move, time: float, length: float) -> float:
+	if move.bend == Vector2.ZERO:
+		return 0.0
+	var end := move.end if move.end >= 0.0 else length
+	if time <= move.start or time >= end:
+		return 0.0
+	if time < move.hit.x:
+		return move.bend.x * smoothstep(move.start, move.hit.x, time)
+	if time < move.hit.y:
+		return lerpf(move.bend.x, move.bend.y, inverse_lerp(move.hit.x, move.hit.y, time))
+	return move.bend.y * (1.0 - smoothstep(move.hit.y, end, time))
+
+
+## How far through a leap's dash (0..1) `tick` of `ability` is.
+static func dash_phase(ability: AbilityParams, tick: float) -> float:
+	var span := float(ability.dash_end_tick - ability.dash_start_tick)
+	if span <= 0.0:
+		return 1.0
+	return (tick - ability.dash_start_tick) / span
+
+
+## Seconds into a dive move's clip (Move.dive) for `tick` of `ability` (a
+## leap: Diving Strike), by how far through its dash it is: before the dash,
+## start; up to t.dive_tip.y of it, start..hit.x (the take-off, the arms going
+## up); then held at hit.x (diving, arms leading) until t.dive_upright; from
+## there to the dash's end hit.x..hit.y (righting itself into the slam,
+## touching down as the dash ends); after it the recovery, hit.y..end. Pure.
+static func dive_time(ability: AbilityParams, tick: float, move: Move, length: float,
+		t: Timing) -> float:
+	var end := move.end if move.end >= 0.0 else length
+	var phase := dash_phase(ability, tick)
+	var arms_up := clampf(t.dive_tip.y, 0.01, 1.0)
+	var upright := clampf(t.dive_upright, arms_up, 0.99)
+	var time := end
+	if phase < 0.0:
+		time = move.start
+	elif phase < arms_up:
+		time = lerpf(move.start, move.hit.x, phase / arms_up)
+	elif phase < upright:
+		time = move.hit.x
+	elif phase < 1.0:
+		time = lerpf(move.hit.x, move.hit.y, (phase - upright) / (1.0 - upright))
+	else:
+		var landing := float(ability.dash_end_tick)
+		var total := float(ability.total_ticks())
+		if total > landing:
+			time = lerpf(move.hit.y, end, clampf((tick - landing) / (total - landing), 0.0, 1.0))
+	return clampf(time, 0.0, length)
+
+
+## Degrees the body pitches forward at `tick` of a dive (Move.dive), by how
+## far through its dash it is: upright, tipping over to t.dive_pitch from
+## t.dive_tip.x to t.dive_tip.y (over the top of the leap), held down the
+## dive, and righting itself from t.dive_upright to the dash's end (the slam
+## lands upright). Pure.
+static func dive_pitch(tick: float, ability: AbilityParams, t: Timing) -> float:
+	var phase := dash_phase(ability, tick)
+	if phase <= 0.0 or phase >= 1.0:
+		return 0.0
+	var weight := smoothstep(t.dive_tip.x, maxf(t.dive_tip.y, t.dive_tip.x + 0.001), phase)
+	if phase > t.dive_upright:
+		weight = minf(weight, 1.0 - smoothstep(t.dive_upright, 1.0, phase))
+	return t.dive_pitch * weight
