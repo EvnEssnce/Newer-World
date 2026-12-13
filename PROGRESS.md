@@ -768,6 +768,24 @@ From the developer's hand check of `claude/scheduled-2026-12-12-0610` (session 8
 - Later (once the world is bigger than one zone): a screen graphic when a recall covers a
   very long distance (see "Later").
 
+### To build (developer's decisions, 2026-12-13)
+
+Answers to session 88's questions (decisions in "Decided by the developer (2026-12-13)").
+Build these with the playtest feedback lists above.
+
+- **Ruin pillar colliders:** pillars collide as their full box today, but the drawn
+  column is ~72% as wide, leaving a few cm of invisible wall at its sides. Give them a
+  collider that fits the column (plinth, drums, the fallen drum where there is one), from
+  the same layout the model draws, as session 88 did for ruin walls
+  (`PropMeshes.ruin_wall_layout`/`ruin_wall_blocks`, `MapProp.colliders`); same rules:
+  box or hex prism shapes only, sizes rounded so every machine builds the same, unit
+  tested against the model.
+- **Rented server reads `data/` beside its binary:** the Dedicated Server export packs
+  `data/*.cfg` inside; have the server load a `data/` folder next to the executable when
+  one is there (falling back to the packed files), and have `tools/export_server.sh`/`.ps1`
+  copy `data/` beside the export. Clients still get the server's tuning on connect as
+  today. Update HOSTING.md "Rented server" (and keep it on Tailscale: see the decision).
+
 ### Playtest feedback to build (session 77)
 
 Each with what the developer said and the fix agreed on the call.
@@ -850,14 +868,8 @@ Each with what the developer said and the fix agreed on the call.
 Say "keep" or what to change.
 
 - **Decisions needed from Evan (session 88):**
-  - **Rented server tuning:** the exported server has `data/*.cfg` packed inside, so a
-    tuning change means a new export (or `--tune=` flags). Keep that, or have the server
-    read a `data/` folder beside the binary so values can be edited in place?
-  - **Rented server exposure:** on a public IP anyone with the address sees the login
-    screen (the login limits apply). Open it to the internet, or keep playtests on
-    Tailscale installed on the VM?
-  - **Ruin pillars:** collide as their full box (the drawn column is ~72% as wide, a few
-    cm of invisible wall at its sides). Give them a narrower column collider too?
+  - (Rented server tuning, rented server exposure and ruin pillars: answered 2026-12-13,
+    see "Decided by the developer (2026-12-13)".)
   - **Navmesh tile size:** 32 m (`[navmesh] tile_size`; 0 = one tile as before). Keep.
 - **Decisions needed from Evan (session 87):**
   - **Clips downloaded 2026-12-13** (`af83bf6`: Lunge, Rising Cut, Diving Strike, the
@@ -1016,6 +1028,14 @@ Say "keep" or what to change.
   of combat only).
 - **Login limits** (session 83): keep as built (5 failures in 60 s lock the name for 60 s,
   20 per address, 300 s to log in).
+- **Rented server tuning** (session 88): the dedicated server reads a `data/` folder beside
+  its binary, so tuning is edited in place with no new export (developer: better in the
+  long run). To build: see "To build (developer's decisions, 2026-12-13)".
+- **Rented server exposure** (session 88): keep playtests on **Tailscale**, installed on the
+  VM; don't open the server to the internet for now.
+- **Ruin pillars** (session 88): give them a **narrower collider** fitted to the drawn
+  column, like the ruin walls got in session 88. To build: see "To build (developer's
+  decisions, 2026-12-13)".
 - **Built (session 87).** **Entity cap per snapshot** (session 85): **replace the cap with rotation** (developer:
   visibility by distance only, never hiding anyone, e.g. 20 players within a few metres).
   When a crowd doesn't fit one packet, each snapshot carries the nearest entries plus a
@@ -1075,7 +1095,8 @@ Maps (session 64):
 - Interest management: enemies and players appear at 60 m, which an open map shows
   more than the walled test map did (the fog starts at 90 m).
 - (Fixed in session 88: ruin walls collide as stepped boxes under their broken tops.
-  Ruin pillars still collide as their full box: the column is ~72% of its width.) The smoke test's gathering check failed once in
+  Ruin pillars still collide as their full box: the column is ~72% of its width; a
+  fitted collider is decided, see "To build (developer's decisions, 2026-12-13)".) The smoke test's gathering check failed once in
   session 75 (the bot's one gather cancelled, so nothing to craft; the test map has no
   props); the rerun passed.
 - No ambient sounds; roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
