@@ -99,6 +99,16 @@ var attack_speed_carry := 0.0
 var attack_serial := 0
 ## Ticks the attack button has been held, or HOLD_RELEASED / HOLD_SPENT.
 var attack_hold := HOLD_RELEASED
+## Light combo (WeaponParams.light_chain, the Broadsword's 3 lights): the step
+## (0-based) of the light attack running now, else of the next light: past 0
+## only while combo_ticks runs. Kept in view_array() (which swing to draw).
+var light_step := 0
+## Ticks left in which a light continues the combo after a step ended
+## (WeaponParams.combo_window_ticks + 1: the end tick itself takes a press
+## buffered during the recovery). 0 = closed: the next light is step 0. A
+## dodge, heavy, ability, Wing ability, block, swap, stagger, forced move,
+## death, gear change or loadout change closes it (_reset_combo).
+var combo_ticks := 0
 ## An attack waiting to start (pressed mid-attack or mid-roll), and ticks it stays queued.
 var queued_attack := ATTACK_NONE
 var queued_attack_ticks := 0
@@ -297,6 +307,10 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 	for i in wing_cooldowns.size():
 		if wing_cooldowns[i] > 0:
 			wing_cooldowns[i] -= 1
+	if combo_ticks > 0:
+		combo_ticks -= 1
+		if combo_ticks == 0:
+			light_step = 0
 	_step_ammo()
 	_refill_charges()
 	_step_ember_and_rebirth(params)
@@ -322,7 +336,10 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 		if landing and landing.lands_into_recovery(attack_tick, on_floor):
 			attack_tick = landing.recovery_start_tick()
 		if attack_tick >= attack_params(params).total_ticks():
+			var finished_light := light_step if attack_type == ATTACK_LIGHT else -1
 			_end_attack()
+			if finished_light >= 0:
+				_open_combo(finished_light, params)
 	if stagger_ticks > 0:
 		stagger_ticks -= 1
 	blocking = false
@@ -336,6 +353,8 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 	# Attacking and dodging take priority; holding block resumes the guard after.
 	blocking = ((buttons & BUTTON_BLOCK) != 0 and can_act() and dodge_tick < 0
 			and attack_tick < 0 and swap_tick < 0 and equip_left == 0)
+	if blocking:
+		_reset_combo()
 	# After the inputs: on the step equipping ends nothing has started yet, so the
 	# server can change the loadout right after it (Player.equip_finished).
 	if equip_left > 0:
@@ -613,6 +632,7 @@ func start_equip(ticks: int) -> bool:
 	gather_anim = 0
 	gather_ticks = 0
 	blocking = false
+	_reset_combo()
 	server_events += 1
 	return true
 
@@ -693,6 +713,7 @@ func reset_for_class_change(params: PlayerParams) -> void:
 	queued_ability_slot = -1
 	swap_buffer = 0
 	attack_speed_carry = 0.0
+	_reset_combo()
 	_fill_ammo()
 	server_events += 1
 
@@ -724,6 +745,7 @@ func set_loadout(new_weapons: PackedStringArray, new_slots: PackedInt32Array) ->
 	ammo_timer = new_timer
 	if queued_attack == ATTACK_ABILITY:
 		queued_attack = ATTACK_NONE
+	_reset_combo()
 	server_events += 1
 
 
@@ -931,6 +953,7 @@ func _handle_swap_input(buttons: int, params: PlayerParams) -> void:
 	swap_buffer = 0
 	equipped = 1 - equipped
 	swap_tick = 0
+	_reset_combo()
 	# A queued press was meant for the other weapon (Wing presses aren't).
 	if queued_attack != ATTACK_WING:
 		queued_attack = ATTACK_NONE
@@ -1159,7 +1182,7 @@ func _handle_dodge_input(move: Vector2, buttons: int, on_floor: bool, params: Pl
 	dodge_buffer -= 1
 	if not can_dodge(on_floor, params):
 		return
-	_cancel_attack(params)
+	_cancel_attack(params)  # also starts a light combo over
 	queued_attack = ATTACK_NONE
 	dodge_tick = 0
 	dodge_buffer = 0
@@ -1202,7 +1225,7 @@ func attack_params(params: PlayerParams) -> AttackParams:
 		return weapon(params).ability(ability)
 	if attack_type == ATTACK_WING:
 		return wings(params).ability(ability)
-	return weapon(params).attack(attack_type)
+	return weapon(params).attack(attack_type, light_step)
 
 
 ## The current attack's (or ability's) params, or null when not attacking.
@@ -1372,8 +1395,12 @@ func _handle_attack_input(move: Vector2, buttons: int, aim_yaw: float, aim_pitch
 			_start_ability(wing_index, aim_yaw, aim_pitch, params, move, true)
 			queued_attack = ATTACK_NONE
 			return
-	elif can_attack() and _pay_ammo(w.attack(queued_attack), params):
+	elif can_attack() and _pay_ammo(w.attack(queued_attack, light_step), params):
 		# Too few shots in the magazine: the press stays buffered.
+		if queued_attack == ATTACK_LIGHT:
+			combo_ticks = 0  # light_step is this light's step (0 unless the combo is open)
+		else:
+			_reset_combo()
 		attack_type = queued_attack
 		attack_tick = 0
 		attack_serial += 1
@@ -1407,6 +1434,7 @@ func ability_ready_for(a: AbilityParams, params: PlayerParams) -> bool:
 ## Starts its cooldown and spends its Ember cost.
 func _start_ability(index: int, aim_yaw: float, aim_pitch: float, params: PlayerParams,
 		move := Vector2.ZERO, wing := false) -> void:
+	_reset_combo()
 	attack_type = ATTACK_WING if wing else ATTACK_ABILITY
 	ability = index
 	attack_tick = 0
@@ -1495,12 +1523,32 @@ func _attack_turn_speed(params: PlayerParams) -> float:
 	return a.turn_speed if a else weapon(params).attack_turn_speed
 
 
+## A light combo step (0-based) ended at its own end: the next light within
+## the window is the next step; after the last, the combo starts over.
+func _open_combo(finished_step: int, params: PlayerParams) -> void:
+	var w := weapon(params)
+	if finished_step + 1 < w.light_steps():
+		light_step = finished_step + 1
+		combo_ticks = w.combo_window_ticks + 1
+	else:
+		_reset_combo()
+
+
+## The next light is the combo's first step.
+func _reset_combo() -> void:
+	light_step = 0
+	combo_ticks = 0
+
+
+## Ends the current attack (any way). A light combo goes back to its first
+## step unless _open_combo opens the next.
 func _end_attack() -> void:
 	attack_tick = -1
 	attack_type = ATTACK_NONE
 	ability = -1
 	attack_speed_carry = 0.0
 	attack_ammo = 0
+	_reset_combo()
 
 
 ## How many projectiles the current attack releases: its projectile_count, or
@@ -1634,9 +1682,10 @@ static func from_array(data: Array) -> PlayerState:
 ## C slot, equip_left, free_move_mask, charge_mask, spare_charges,
 ## decoy_active (0/1), beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
 ## bonus_ember_cut_pm, air_jumps, air_jumps_used, jump_held (0/1),
-## gear_stamina_milli, gear_regen_pm, gather_anim, gather_ticks, then Wing
-## cooldowns by pool index, without trailing zeros].
-const PACKED_WING_HEADER := 22
+## gear_stamina_milli, gear_regen_pm, gather_anim, gather_ticks, light_step,
+## combo_ticks (owner-only), then Wing cooldowns by pool index, without
+## trailing zeros].
+const PACKED_WING_HEADER := 24
 
 
 func _pack_ember_wings() -> PackedInt32Array:
@@ -1644,7 +1693,7 @@ func _pack_ember_wings() -> PackedInt32Array:
 			wing_slots[0], wing_slots[1], equip_left, free_move_mask, charge_mask, spare_charges,
 			1 if decoy_active else 0, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm, bonus_ember_cut_pm,
 			air_jumps, air_jumps_used, 1 if jump_held else 0, gear_stamina_milli, gear_regen_pm,
-			gather_anim, gather_ticks])
+			gather_anim, gather_ticks, light_step, combo_ticks])
 	var last := wing_cooldowns.size() - 1
 	while last >= 0 and wing_cooldowns[last] == 0:
 		last -= 1
@@ -1675,6 +1724,8 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 	gear_regen_pm = packed[19]
 	gather_anim = packed[20]
 	gather_ticks = packed[21]
+	light_step = packed[22]
+	combo_ticks = packed[23]
 	wing_cooldowns.fill(0)
 	for i in mini(packed.size() - PACKED_WING_HEADER, wing_cooldowns.size()):
 		wing_cooldowns[i] = packed[PACKED_WING_HEADER + i]
@@ -1701,6 +1752,7 @@ func view_array() -> Array:
 	view.queued_attack_ticks = 0
 	view.queued_ability_slot = -1
 	view.attack_hold = HOLD_RELEASED
+	view.combo_ticks = 0
 	view.attack_speed_carry = 0.0
 	view.server_events = 0
 	view.ability_slots.fill(-1)
@@ -1752,6 +1804,7 @@ func matches(other: PlayerState) -> bool:
 			and dead == other.dead
 			and server_events == other.server_events
 			and attack_hold == other.attack_hold
+			and light_step == other.light_step and combo_ticks == other.combo_ticks
 			and blocking == other.blocking
 			and on_floor == other.on_floor
 			and weapons == other.weapons

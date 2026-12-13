@@ -160,6 +160,10 @@ var _ability_uses := 0
 var _ability_hits := 0
 var _parries := 0
 var _swaps := 0
+## Light combo steps after the first started (light_chains=), and of them the
+## combo's last step (light_finishers=).
+var _light_chains := 0
+var _light_finishers := 0
 # Statuses (for the smoke test summary)
 ## Statuses applied by the server (debuffs from hits, on-hit bleeds), and how
 ## many of those landed on enemies.
@@ -346,6 +350,9 @@ var _bot_held_presses := 0
 var _bot_next_weapon_msec := 0
 ## Bot fight turn: when (s, like _bot_input's t) its last heavy hold began, or -1.
 var _bot_heavy_at := -1.0
+## Bot: the attack_serial of the last light it continued into a combo step
+## (_bot_chain_input), so each step gets one tap.
+var _bot_chain_serial := -1
 ## Bot: it has been moved by force / had a status from a Husk's hit since
 ## joining (_bot_invites_husk_hit).
 var _bot_seen_forced := false
@@ -769,6 +776,7 @@ func _client_ready() -> void:
 	player.attack_stepped.connect(_on_attack_stepped)
 	player.ability_started.connect(_on_ability_started)
 	player.weapon_swapped.connect(func(_p: Player) -> void: _swaps += 1)
+	player.light_chained.connect(_on_light_chained)
 	player.projectile_released.connect(_projectiles.server_fire)
 	player.projectile_released.connect(_knife_flurry)
 	player.dodged.connect(_parting_shot)
@@ -825,6 +833,13 @@ func _on_peer_left(peer_id: int) -> void:
 ## stops at its first contact), but everything its hitbox touches on the step it
 ## reaches the limit is still hit, and so is everything within its impact_radius
 ## then, so a charge into a group hits the whole group.
+## Server: a light combo's later step started (counted for SUMMARY abilities).
+func _on_light_chained(player: Player) -> void:
+	_light_chains += 1
+	if player.state.light_step == player.state.weapon(player.params).light_steps() - 1:
+		_light_finishers += 1
+
+
 func _on_attack_stepped(attacker: Player) -> void:
 	var attack := _with_range_upgrade(attacker, attacker.state.current_attack(attacker.params))
 	if _target_limit_reached(attacker, attack):
@@ -3335,6 +3350,7 @@ func _bot_input() -> Array:
 			else:
 				buttons |= _bot_attack_turn(t, turn_time, flat.length(), false,
 						crossed.call(turn_start + 1.35) or crossed.call(turn_start + 1.75))
+				buttons |= _bot_chain_input()
 			# The duel is only heavies, lights and a guard.
 			if not duel:
 				if phase >= 4.0 or (turn_time >= 0.0 and turn_time < 2.0):
@@ -3395,6 +3411,19 @@ func _bot_attack_turn(t: float, turn_time: float, distance: float, duel: bool,
 	if t - _bot_heavy_at < 0.3:
 		return PlayerState.BUTTON_ATTACK  # held 0.3 s: heavy
 	return PlayerState.BUTTON_ATTACK if light else 0  # one tick: light on release
+
+
+## Bot, on its fight turn: one tap in the recovery of each of its lights that
+## has a combo step after it (the Broadsword's), so its lights chain through
+## the combo (SUMMARY abilities light_chains=). Returns the buttons.
+func _bot_chain_input() -> int:
+	var state := _local_player.state
+	if (state.attack_type != PlayerState.ATTACK_LIGHT or state.attack_serial == _bot_chain_serial
+			or not state.is_attack_recovering(_local_player.params)
+			or state.light_step + 1 >= state.weapon(_local_player.params).light_steps()):
+		return 0
+	_bot_chain_serial = state.attack_serial
+	return PlayerState.BUTTON_ATTACK  # one tick: a light on release, buffered
 
 
 ## Bot, the duel's attacker once the other's guard is down: holds attack 0.3 s
@@ -4092,9 +4121,9 @@ func print_summary() -> void:
 		print("SUMMARY party formed=%d parties=%d pvp_hits=%d ally_hits_ignored=%d shield_wall_covers=%d" % [
 				party.rules.formed_count, party.rules.party_count(), _pvp_hits, _ally_hits_ignored,
 				_shield_wall_covers])
-		print("SUMMARY abilities uses=%d ability_hits=%d parries=%d swaps=%d builds=%d builds_refused=%d line_pokes=%d" % [
+		print("SUMMARY abilities uses=%d ability_hits=%d parries=%d swaps=%d builds=%d builds_refused=%d line_pokes=%d light_chains=%d light_finishers=%d" % [
 				_ability_uses, _ability_hits, _parries, _swaps, _builds.accepted, _builds.rejected,
-				_line_pokes])
+				_line_pokes, _light_chains, _light_finishers])
 		print("SUMMARY statuses applied=%d on_enemies=%d self_buffs=%d dot_ticks=%d dot_damage=%d ally_refused=%d ally_applied=%d" % [
 				_statuses_applied, _statuses_on_enemies, _self_buffs, _status_ticks,
 				roundi(_status_damage), _ally_statuses_refused, _ally_statuses_applied])

@@ -116,7 +116,8 @@ game/
                              Wing set, Ember/Rebirth, loaded once.
   combat/attack_params.gd    One attack's tuning (phases, hit windows, damage, hitbox). Players and enemies.
   combat/ability_params.gd   An ability: AttackParams + cooldown, dash, parry/counter, ember_cost.
-  combat/weapon_params.gd    One weapon: light/heavy attacks, ability pool (data/weapon_<id>.cfg).
+  combat/weapon_params.gd    One weapon: light/heavy attacks, light combo steps (`light_chain`,
+                             `light(step)`), ability pool (data/weapon_<id>.cfg).
   combat/wing_params.gd      A class's Wing ability pool (data/wings_<class>.cfg).
   combat/melee_hitbox.gd     Box/radial/cone hitbox vs capsule test, frontal arc. Pure math, unit tested.
   combat/force_params.gd     An attack's forced movement (force_* keys): knockback/pull/push, launch.
@@ -760,9 +761,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   gear_regen_pm (gear's max stamina in thousandths of a point and stamina regen in
   thousandths, owner-only; `set_gear_stamina`), gather_anim (the gathering clip,
   `GATHER_ANIMS` index, kept in `view_array()`), gather_ticks (that gather's whole
-  length, kept in `view_array()`: every machine fits the swings into it), Wing
-  cooldowns by pool index without trailing zeros]`
-  (`PACKED_WING_HEADER` = 22; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
+  length, kept in `view_array()`: every machine fits the swings into it),
+  light_step (the light combo step, kept in `view_array()`: which swing to draw),
+  combo_ticks (the combo window, owner-only), Wing cooldowns by pool index
+  without trailing zeros]`
+  (`PACKED_WING_HEADER` = 24; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =
   ammo, a `PackedInt32Array` `[spent slot0, spent slot1, timer slot0, timer slot1,
   attack_ammo]` (Throwing Knives magazine; `attack_ammo` = knives a partial heavy took;
@@ -835,7 +838,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `hit_start..hit_end`, recovery → the rest up to end (`PlayerAnimation.attack_time`),
   so retuning an attack keeps the swing on its hit window. Light and heavy are
   `[attack_light]`/`[attack_heavy]` (same keys as a move; the light is
-  `gather_chop`'s flat cross-body swing, no pirouette); an ability or Wing ability plays the move
+  `gather_chop`'s flat cross-body swing, no pirouette; a light combo's step N
+  plays `[attack_light_N]` (move `light_N`) if there is one, else the light:
+  the Broadsword's step 2 the cross slash's rising backhand, step 3
+  `gather_mine`'s overhead strike; `PlayerAnimation.move_of`); an ability or Wing ability plays the move
   `[ability_moves]` names (`[move_<id>]` sections; two moves can share a clip),
   else the heavy; `"guard"` = no move, the guard as if blocking (Twin Guard, Shield
   Charge's dash: running legs + the guard overlay); `"none"` (`NO_MOVE`) = no swing at
@@ -1038,7 +1044,19 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
 - Tap left click = light (fires on release), hold left click `heavy_hold_time` = heavy
   (fires while held). Hold right click = block. Attacks: windup → active (hitbox live)
   → recovery, all in ticks from the weapon file. A dodge or weapon/Wing ability press during a light/heavy windup **cancels** it (no damage, nothing released, knife ammo refunded); during its recovery it skips the rest; during the protected part (hit windows, projectile release, zone placement) it stays buffered (`PlayerState.attack_cancel_phase` is the one rule). Abilities can only be dodged in recovery (or during their windows with `channel_dodge`), and abilities never cancel abilities.
-  Presses during an attack or roll are buffered. Facing starts at `aim_yaw` and tracks
+  Presses during an attack or roll are buffered. **Light combo** (Broadsword only so
+  far, the developer's hand check decides other weapons): a weapon file's `[light_2]`,
+  `[light_3]` (same keys as `[light]`, `WeaponParams.light_chain`) and `[light_combo]
+  window` make lights a chain: a light pressed during a step's recovery (buffered) or
+  within `window` s after it ends is the next step; after the last, past the window,
+  or on a dodge, heavy, ability, Wing ability, block, swap, stagger, forced move,
+  death, gear change or loadout change it starts over. Sim state:
+  `PlayerState.light_step` (the step running, else the next one) and `combo_ticks`
+  (packed header, see `to_array()`); `attack_params` gives the step's params, so hits,
+  modifiers ("light" in the trees), cancels and drawing all follow the step. A weapon
+  without `[light_2]` is unchanged. `SUMMARY abilities ... light_chains=
+  light_finishers=` (no check; the bot taps once in each of its lights' recovery on
+  its fight turn, `World._bot_chain_input`). Facing starts at `aim_yaw` and tracks
   it at `turn_speed` (weapon file) for the whole attack; the facing aims at the
   crosshair's line at the attack's reach (`AimRay.attack_facing`, `AttackParams.aim_reach`,
   `camera.cfg [aim] melee_reach_fraction`/`melee_min_reach`; block still faces `aim_yaw`),
