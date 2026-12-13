@@ -93,31 +93,34 @@ list with each fix is §4 "Playtest feedback to build (session 77)". Order, one 
 each, a hand check after each. **First, a short hand check of player model round 3**
 (merged after the playtest: §4 "Still open"), since it may already fix Lunge and Shield
 Charge.
-1. **Built (session 78), needs its hand check (§4):** **Collision:** gather node colliders (pines, ore), the house steps' ramps, the
+1. **Built (session 78), hand checked (2026-12-13, §4):** **Collision:** gather node colliders (pines, ore), the house steps' ramps, the
    palisade's 6 m colliders, the map edge walls' height.
-2. **Built (session 78), needs its hand check (§4):** **Camera:** the drop under the map from under water; stop at the water surface.
-3. **Built (session 78), needs its hand check (§4):** **Small fixes:** FPS on the HUD, Tripwire's leftover arm, lily pads, grass, F3 Vortex
+2. **Built (session 78), hand checked (2026-12-13, §4):** **Camera:** the drop under the map from under water; stop at the water surface.
+3. **Built (session 78), hand checked (2026-12-13, §4):** **Small fixes:** FPS on the HUD, Tripwire's leftover arm, lily pads, grass, F3 Vortex
    at 7 m, spare-charge pips, bigger gathering icons.
-4. **Built (session 78), needs its hand check (§4):** **Combat text** (no overlaps, 20% smaller) and **Seeker Spark** smoothing.
-5. **Built (session 79), needs its hand check (§4):** **Attacks on the move:** spinning
+4. **Built (session 78), hand checked (2026-12-13, §4):** **Combat text** (no overlaps, 20% smaller) and **Seeker Spark** smoothing.
+5. **Built (session 79), hand checked (2026-12-13, §4):** **Attacks on the move:** spinning
    clips whole-body, hips following the light, Shield Charge's running legs (round 3
    had them, but sliding: now at the dash's speed), the guard diagonals' blend.
-6. **Built (session 78), needs its hand check (§4):** **Second Wind double jump** (Ranger Wings).
-7. **Built (session 79), needs its hand check (§4):** **Vault as a real launch** (needs 1's palisade colliders).
+6. **Built (session 78), hand checked (2026-12-13, §4):** **Second Wind double jump** (Ranger Wings).
+7. **Built (session 79), hand checked (2026-12-13, §4):** **Vault as a real launch** (needs 1's palisade colliders).
 (Session 80, scheduled: jump on a fresh press, stamina gear stats, the Seer cast-range fix and the `-Party` quit timing; then the spin, stab and vault clips wired; shield bash and kneel rejected, still to find; hand checks in §4.)
 Then the Mixamo downloads (`design/animations.md`: shield bash, spin, vault, kneel, gathering clips; the
 developer approves each), gathering animations, and back to item 5.2 / 6 below.
-**Built (session 81), needs its hand check (§4):** gathering animations (chop, mine, pick;
+**Built (session 81), hand checked (2026-12-13, §4):** gathering animations (chop, mine, pick;
 no tool models yet: the developer decides tool art), plus two Later items: full map zoom
-and a settings panel (O: UI scale, minimap turning). **Built (session 82), needs its hand
-check (§4):** rebindable keys (O → Keys), a Hold the Line poke animation, and reliable
-events culled by interest. **Built (session 83), needs its hand check (§4):** recall to
+and a settings panel (O: UI scale, minimap turning). **Built (session 82), hand checked
+(2026-12-13, §4):** rebindable keys (O → Keys), a Hold the Line poke animation, and reliable
+events culled by interest. **Built (session 83), hand checked (2026-12-13, §4):** recall to
 town (B), a failed-login limit and login timeout, a square minimap option, the rebinding
 key leak and key names in server notices. **Built (session 84), needs its hand check
 (§4):** a trade window between players (G), a snapshot string table, and enemy telegraph,
 hit flash and dead grey on every part of a look. **Built (session 85), needs its hand check
 (§4):** zones already out sent to late arrivals, drops kept out of props, and a cap on
-entities per snapshot. **Next up (developer, 2026-12-13): the playtest
+entities per snapshot. **Merged (2026-12-13):** after the developer's hand check of main and every scheduled
+branch, all of them (sessions 78–85, stacked) went to main as a fast-forward; new work
+branches from main again. What wasn't checked by hand is in §4's max-points and
+multiplayer lists. **Next up (developer, 2026-12-13): the playtest
 feedback** (§4 "Playtest feedback to build (2026-12-13, main)": Lunge, Vault on the
 ground only, Rising Cut, Javelin Cast, Diving Strike, the spear guard, the light; and
 "(2026-12-13, session 80 branch)": the two spin speeds and hit counts, the Riposte stab's
@@ -292,18 +295,18 @@ max snapshot 626 → 496 bytes in the smoke test), **built (session 85): a cap o
 `max_enemies` 7, `cap_margin`, and a `max_snapshot_bytes` trim); delta compression if ever needed.
 
 **Later / unscheduled**
-- **Built (session 81), needs its hand check (§4):** UI scale setting (session 62, Mac
+- **Built (session 81), hand checked (2026-12-13, §4):** UI scale setting (session 62, Mac
   feedback), in the new O settings panel.
-- **Built (session 80), needs its hand check (§4):** stamina gear stats (Ferocity,
+- **Built (session 80), hand checked (2026-12-13, §4):** stamina gear stats (Ferocity,
   Rage) as synced `PlayerState` values, affixes back on.
 - Light attack combo chain (New World-style 3-hit string)?
 - Salvage, item levels beyond GS 140, perks with effects (not just stats).
 - A "Dedicated Server" export preset (`main.gd` already treats the feature tag like
   `--server`), for hosting on a rented machine (§7).
-- **Built (session 84, trade window), needs its hand check (§4):** **Dropping and trading items between players** (developer, session 69): without it
+- **Built (session 84, trade window), hand checked (2026-12-13, §4):** **Dropping and trading items between players** (developer, session 69): without it
   there's no reason to craft weapons for other classes. Today drops are personal and
   only their owner sees them; a trade window (both confirm) or droppable bag items.
-- **Built (session 83), needs its hand check (§4):** **Recall to the nearest town** (developer, session 69): a key that takes you to the
+- **Built (session 83), hand checked (2026-12-13, §4):** **Recall to the nearest town** (developer, session 69): a key that takes you to the
   nearest town centre by distance, chosen automatically (may become a choice later).
   On Ashvale that's only the town at (0, 105): the three shrines are respawn points,
   not towns. Needs a town marker group on maps (like `PlayerSpawns`), and a cast time
@@ -369,6 +372,14 @@ limit. Recall played: it needs a cast pose (feedback below); its defaults and ho
 to a second window weren't judged. Moved, not yet checked: the login timeout (to the next
 multiplayer playtest, a friend over Tailscale).
 
+**Session 84 branch hand checked (developer, 2026-12-13, `claude/scheduled-2026-12-12-1810`):**
+passed: the trade window (looks and works well), enemy tint on every part (better than
+before; the developer expects to remove it eventually), the snapshot string table (nothing
+looks different).
+
+**Session 85 (`claude/scheduled-2026-12-13-1324`):** all three checks moved to the next
+multiplayer playtest (below).
+
 **For the developer's max-points session** (`data/testing.cfg [progression] full_points`
 on): F3 Vortex at 7 m with Maelstrom, Second Step's pips, Second Wind (session 78 checks
 below), the Hold the Line poke (session 82, below); node icons in the same session.
@@ -376,9 +387,10 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 **For the next multiplayer playtest (with friends):** events only to who can see them
 (session 82, below: players 80+ m apart, walking into a fight, a party split far apart);
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
-trips it).
+trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
+players and enemies per snapshot.
 
-**Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; not yet hand checked):**
+**Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; hand checked 2026-12-13, see above):**
 - **Zones seen late:** two windows (`-NoBot`). Cast a long zone (Tripwire 30 s, Shield Wall,
   Sanctified Ground) and start the second client right after: it appears with the time left
   (not a fresh full duration) and ends with the original. On Ashvale with the second player
@@ -401,7 +413,7 @@ trips it).
   Defaults to confirm: 5 other players and 7 enemies (worst case ~1,340 bytes), party members
   count first.
 
-**Session 84 (scheduled run, branch `claude/scheduled-2026-12-12-1810`, on top of session 83; not yet hand checked):**
+**Session 84 (scheduled run, branch `claude/scheduled-2026-12-12-1810`, on top of session 83; hand checked 2026-12-13, see above):**
 - **Trade window (G):** two windows (`run_local_test.ps1 -NoBot`), stand within 6 m, aim at
   the other player, G: they see "X wants to trade with you, [Y] Trade [N] Decline" (with a
   party invite pending, the party prompt comes first). In the panel offer gear and
@@ -421,7 +433,7 @@ trips it).
   eyes, orb and fists stop glowing. Is the all-red windup on the Seer and Cragmaw too much
   (could tint parts only partway)? Any hitch on a first windup or death?
 
-**Session 83 (scheduled run, branch `claude/scheduled-2026-12-12-0610`, on top of session 82; not yet hand checked):**
+**Session 83 (scheduled run, branch `claude/scheduled-2026-12-12-0610`, on top of session 82; hand checked 2026-12-13, see above):**
 - **Recall to town (B):** on Ashvale far out (the north Cragmaw ridge), out of combat, press
   B and stand still: "Recalling to Ashvale Hold" for 8 s, then you stand on the town plaza
   by the spawn brazier, on the ground, Corrections 0. Each cancel (walk, jump, dodge, a hit,
@@ -449,7 +461,7 @@ trips it).
 - **Key names in notices:** rebind Inventory, fill the bag, press F on a drop: "Discard
   something (<your key>) to make room."
 
-**Session 82 (developer-requested run, branch `claude/scheduled-2026-12-11-1803`, on top of session 81; not yet hand checked):**
+**Session 82 (developer-requested run, branch `claude/scheduled-2026-12-11-1803`, on top of session 81; hand checked 2026-12-13, see above):**
 - **Rebindable keys (O → Keys):** rebind an ability (Q → G): the HUD slot, the K panel and
   F1 show G and G casts it; Jump → F swaps with Interact (Space picks up, "[Space] Pick
   up"); 1–9 refused, Esc cancels the capture; a restart keeps the keys, Reset keys
@@ -468,7 +480,7 @@ trips it).
   arrow at the edge of view flies and ends cleanly; a party split far apart keeps frames
   and hit flashes; the dummy's DPS readout; Ricochet/Seeker Spark at range.
 
-**Session 81 (scheduled run, branch `claude/scheduled-2026-12-11-1803`, built on session 80's branch; not yet hand checked):**
+**Session 81 (scheduled run, branch `claude/scheduled-2026-12-11-1803`, built on session 80's branch; hand checked 2026-12-13, see above):**
 - **Gathering animations:** gather a Windbent Pine (chop), a Rustvein Deposit (mine) and a
   Thistlebrush (pick, kneels): the right clip, the body turned to the node, weapons hidden
   and back when the gather ends or is cancelled (no tool models yet: say what tools you
@@ -486,7 +498,7 @@ trips it).
   with the camera" (north stays up), kept after a restart; Defaults; O/Esc close it, I/K
   close it and the other way round; aiming still lands on the crosshair at 75% and 150%.
 
-**Session 80 (scheduled run, branch `claude/scheduled-2026-12-11-1305`, built from main; not yet hand checked):**
+**Session 80 (scheduled run, branch `claude/scheduled-2026-12-11-1305`, built from main; hand checked 2026-12-13, see above):**
 - **Jump needs a fresh press:** hold Space and land: no second jump; release and press
   again: it jumps. Holding Space through a roll, an attack or a stun no longer jumps when
   it ends (press again). Ranger with Second Wind: the double jump as before. Want the old
@@ -520,7 +532,7 @@ trips it).
   ends kneeling) deleted; search terms for alternatives in `design/animations.md`. Chop,
   mine and pick are approved, for the gathering animations session.
 
-**Session 79 (feedback item 5, attacks on the move; not yet hand checked):**
+**Session 79 (feedback item 5, attacks on the move; hand checked 2026-12-13, see above):**
 - **Heavy on the move:** plays on the whole body now (`[attack_moving] whole_body`): no
   spine twist; the feet step through the spin while the body moves, like a dash.
 - **Light on the move:** the hips (and so the legs) take 40% of the swing's turn
@@ -535,7 +547,7 @@ trips it).
   `[foot_phases]`); also turning the camera with A/D held. Walk↔run and ahead↔sideways
   switches now start the new clip in step (no hitch in the stride).
 
-**Session 78 (feedback items 1, 3, 4; built by three agents, not yet hand checked):**
+**Session 78 (feedback items 1, 3, 4; built by three agents, hand checked 2026-12-13, see above):**
 - **Collision:** walk around and gather from every side of ore and wood nodes (the ore
   prism is round-ish, the rock isn't); arrows now stop at them; Husks/Thornlings path
   around them; walk up a house's front step (feet sink a little at its front edge);
@@ -1085,6 +1097,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 83 | 2026-12-12 | Scheduled run on `claude/scheduled-2026-12-12-0610` (from session 82's unmerged `claude/scheduled-2026-12-11-1803`, the newest work), three agents in worktrees, merged clean. **Recall to town** (Later list): B (rebindable) asks the server, which picks the nearest `Towns` marker (new map group, `metadata/name`; Ashvale Hold at (0, 105), the test map's Test Yard), runs an 8 s stand-still cast on the busy lock (cancelled by moving, damage, stagger, death, combat), then teleports 3 m around it (`note_teleport`, predicted without a correction) and starts a 300 s cooldown per character (`data/recall.cfg`, `RecallRules` pure, `World/Recall`); `--bot-recall` on the smoke restart bot, `SUMMARY recall` checked. **Accounts:** `LoginThrottle` (pure; failures per connection, account name and IP; lockout before any hash) and a 300 s login timeout with a reason shown on the address screen (`_receive_disconnect_reason`; `data/accounts.cfg [login]`). **UI:** a square minimap option (O → General; `MinimapMath` square clamps), the key pressed to rebind no longer reaches the game (`InputActions.release_key`), `{key:<action>}` in server notices shows the bound key. 1203 tests (35 new); smoke default and `-Party` pass first time on the merge, 0 corrections, recall done=1. Needs the hand checks in §4 |
 | 84 | 2026-12-12 | Scheduled run on `claude/scheduled-2026-12-12-1810` (from session 83's unmerged `claude/scheduled-2026-12-12-0610`), three agents in worktrees, merged clean. **Trade window** (Later list): `TradeRules` (pure: requests, offers by uid/count, confirms tied to the offer's version, room checks, atomic swap), `World/Trade` (`TradeSystem`, server-checked RPCs, cancels on range/combat/death/leave/panel close, both saved at once via `SaveService.save_now`), `ui/trade_panel.gd`, G (rebindable), `data/trade.cfg`; bots trade one ore, `SUMMARY trade` checked. **Snapshot string table** (network headroom): `NetStrings` from the shared tuning's file names (weapons, classes/Wing sets, enemy kinds), NetCodec tags `TABLE_STRING`/`TABLE_STRING_ARRAY`; other player entry 166 → 145 bytes, max snapshot 626 → 496. **Enemy tint on every look part** (known issue): `EnemyLook.apply_tint` over every material it made (telegraph, flash, dead), per-enemy copies of the scene's shared materials, the Cragmaw's fist heat combined. 1229 tests (26 new); smoke default and `-Party` pass first time on the merge, 0 corrections, trade completed=1. Needs the hand checks in §4 |
 | 85 | 2026-12-13 | Scheduled run on `claude/scheduled-2026-12-13-1324` (from session 84's unmerged `claude/scheduled-2026-12-12-1810`), three agents in worktrees, merged (one conflict: comments in `core/interest.gd`/CLAUDE.md, both kept). **Zones seen late** (known issue): `ZoneSystem.server_catch_up()` after each snapshot sends every live zone to a client that would get it if placed now and hasn't (`Zone.catch_up`, `Interest.late_recipients`, pure), with its age, trap arming and growth (`_receive_zone` trailing default args); `SUMMARY zones late_sent=`. **Drops out of props** (known issue): `DropSpot` (pure) tries `spot_attempts` directions at the scatter distance then half, rejecting spots whose probe sphere touches layer 1 or whose line from the body is blocked, falling back to the body (`loot.cfg [drops]`); an Ashvale check by a crate: 60/400 inside before, 0 after. **Entity cap per snapshot** (network headroom): `Interest` keeps at most `max_players` 5 / `max_enemies` 7 nearest (party always, counted first; `cap_margin` 5 m hysteresis), then `trim` drops the farthest until under `max_snapshot_bytes` 1360; `SUMMARY net capped_players= capped_enemies= trimmed=`. 1251 tests (22 new); on the merge smoke default and `-Party` pass first time, 0 corrections; `-Class mage` passed 3 of 4 (one failed the session 84 trade check: the request was never answered; base passed 2 of 2, so watch it; a Mage run before the cap merge, with agents running alongside, failed a bot's dodge count); agents' capped runs (max_enemies 3, a 420-byte budget, `-Bots 3` with max_players 1) passed with capping and trimming happening; `-Bots 6` failed the known 4-core quit timing (not rerun on base). Needs the hand checks in §4 |
+| 86 | 2026-12-13 | Developer's hand playtest of main (`0f04a1c`) and the five stacked scheduled branches (sessions 80–85), written up from his notes in a task thread. Most passed; feedback to build in §4 "Playtest feedback to build (2026-12-13, ...)" (main, session 80, sessions 81-82, session 83 lists); unchecked items moved to §4's max-points and multiplayer playtest lists. Then, at his ask, every branch merged to main as a fast-forward (they stack: `claude/scheduled-2026-12-13-1324` holds them all) after unit tests (1251 pass) and the smoke test on the tip on Linux (default: first run failed the session 84 trade check again, the bot declined three requests while busy and the fourth came as it quit; rerun passed; `-Party` passed; 0 corrections). Watch the trade check. No code changed |
 
 ---
 
