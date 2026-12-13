@@ -815,11 +815,19 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   windup → start..`hit_start`, the hit windows (or the projectile/zone tick) →
   `hit_start..hit_end`, recovery → the rest up to end (`PlayerAnimation.attack_time`),
   so retuning an attack keeps the swing on its hit window. Light and heavy are
-  `[attack_light]`/`[attack_heavy]`; an ability or Wing ability plays the move
+  `[attack_light]`/`[attack_heavy]` (same keys as a move; the light is
+  `gather_chop`'s flat cross-body swing, no pirouette); an ability or Wing ability plays the move
   `[ability_moves]` names (`[move_<id>]` sections; two moves can share a clip),
-  else the heavy; `"guard"` = no move, the guard as if blocking (Riposte, Shield
+  else the heavy; `"guard"` = no move, the guard as if blocking (Twin Guard, Shield
   Charge's dash: running legs + the guard overlay); `"none"` (`NO_MOVE`) = no swing at
-  all, the body as without the attack (nothing uses it now). **Spins** (Whirlwind
+  all, the body as without the attack (nothing uses it now). A parry's window counts as
+  its strike (`strike_ticks`: Riposte's `[move_parry]` sweeps up over it). Optional
+  `bend_windup`/`bend_strike` bend the spine forward/back on top of the clip
+  (`move_bend` → `pick.bend` → `CharacterModel._bend`: Rising Cut's `[move_uppercut]`).
+  **Dives** (`dive=true`, `[move_dive]`: Diving Strike) are seeked by how far through the
+  dash the leap is (`dive_time`) and pitch the body forward about `RollPivot`
+  (`dive_pitch` → `pick.pitch`, `[dive]`; the hilted weapons point ahead of the head,
+  `Player._dive_lead`); its `leap_dive` comes down in a straight line (`leap_lift`). **Spins** (Whirlwind
   Edge, Vortex, Talon Spin, Spinning Staves) play `[move_spin]` (`spin_attack`, in
   `whole_body`; the old code-made model spin is gone). **Stabs** (the Riposte
   counter, Perforate) play `[move_stab]`; its `per_window=true` stabs once per hit
@@ -855,7 +863,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   in the whole-body clip whatever the legs' hips do (`CharacterModel._upper_pose`;
   Mixamo's swings turn the hips and the chest back). Abilities that move their user
   (`AbilityParams.moves_user`: dashes, leaps, teleports) and clips in `whole_body`
-  (they spin the body round: the heavy) always swing the whole body. The anchored
+  (they spin the body round: the heavy) always swing the whole body, except the ids in
+  `dash_legs` (Lunge: running legs at the dash's speed under the thrust). The anchored
   swing's hips (and legs) take `hips_follow` of the clip's own hips turn since the
   move's start, less whole turns spread over the move (`CharacterModel._follow_swing`,
   `swing_turn`; `upper_span` = the move's span). A dashing guard ability (Shield
@@ -1328,7 +1337,8 @@ charges are cross-class).
 - **Fighter Wings** (`data/wings_fighter.cfg`): Ember Mantle (25 Ember, Warded −40% 4 s),
   Wingbeat Surge (25, Empowered +20% 6 s), Pyre Heart (30, heals 200 over 5 s), Diving
   Strike (20, 5 m dive: steep rise, then an eased-in swoop whose 2.5 m radial hit
-  window covers the second half and the landing; height cosmetic). Defaults: Z Ember Mantle,
+  window covers the second half and the landing; height cosmetic, a straight head-first
+  dive after the peak: `leap_dive`, animations.cfg `[dive]`). Defaults: Z Ember Mantle,
   C Wingbeat Surge.
 - **Juggernaut Wings** (`data/wings_juggernaut.cfg`, tree branches Tempest Wings and
   Anchor, 22 points): Gale Burst (20 Ember, 12 s: 4 m radial, 60 damage, knockback
