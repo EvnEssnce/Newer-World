@@ -167,7 +167,8 @@ game/
   items/equipment.gd         Equipped gear: equip slots, class locks, weapon items following the
                              loadout, stat totals (Equipment.Stats). Pure logic, unit tested.
   items/ground_loot.gd       Personal drops on the ground: owner, reach, expiry, partial
-                             pickups. Pure logic, unit tested.
+                             pickups. Pure logic, unit tested. drop_spot.gd: DropSpot,
+                             a drop's candidate spots and the first free one (pure, tested).
   items/loot_system.gd       World/Loot: kill rolls, drop/pickup/discard/equip RPCs, inventories
                              and equipment; client drop visuals, pickup prompt, bot pickups/equips.
   items/loot_drop_visual.gd  Client look of a drop: sack, rarity beam, best item's name.
@@ -1647,7 +1648,12 @@ key (`InputActions.key_label`); server notices that name a key carry a
   `[drops] own_class_weight` 3 for weapons/Wing Enhancements their class can use,
   `other_class_weight` 0.1 for other classes', armor unchanged),
   (snapped to the ground), seen only by its owner, gone after `[drops] lifetime`. No
-  party loot rules needed.
+  party loot rules needed. **Its spot** (`LootSystem._drop_spot`, `DropSpot`: pure,
+  unit tested): `[drops] spot_attempts` directions from a random start at `scatter` m,
+  then at half; the first whose snapped spot has no layer-1 collider in a
+  `spot_probe_radius` sphere resting on it and a clear line from the body at that height
+  wins (never in/on a crate, house, tree, rock, node or past a wall), else the body's
+  own spot. `SUMMARY loot ... drop_spots_moved= drop_spots_fallback=` (no checks).
 - **Pickup** (F): the server moves the sender's drops within `[drops] pickup_range`
   (horizontal, its own positions; not while dead) into their `Inventory`, nearest
   first; a full inventory (`[inventory] slots`) leaves the rest on the ground with a

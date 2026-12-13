@@ -62,6 +62,12 @@ var _pickup_range := 2.5
 var _tick := 0
 var _lifetime_ticks := 0
 var _scatter := 1.0
+var _spot_attempts := 8
+var _spot_probe := SphereShape3D.new()
+## Drops whose first spot was blocked and that landed on another (or the body).
+var _spots_moved := 0
+## Of those, drops that fell back to the body's own spot.
+var _spots_fallback := 0
 var _slots := 0
 var _ground := GroundLoot.new()
 var _inventories: Dictionary[int, Inventory] = {}
@@ -111,6 +117,8 @@ func _ready() -> void:
 				* Engine.physics_ticks_per_second)
 		_slots = Tuning.get_value("loot", "inventory", "slots")
 		_scatter = Tuning.get_value("loot", "drops", "scatter")
+		_spot_attempts = Tuning.get_value("loot", "drops", "spot_attempts")
+		_spot_probe.radius = Tuning.get_value("loot", "drops", "spot_probe_radius")
 		_rng.randomize()
 		_verbose = LaunchArgs.has_flag("verbose")
 		Net.peer_left.connect(_on_peer_left)
@@ -233,9 +241,7 @@ func on_enemy_killed(enemy: Enemy) -> void:
 	for peer: int in loot:
 		var items: Array[Item] = []
 		items.assign(loot[peer])
-		var angle := _rng.randf() * TAU
-		var position := _ground_below(enemy.global_position
-				+ Vector3(cos(angle), 0.0, sin(angle)) * _scatter)
+		var position := _drop_spot(enemy.global_position, _rng.randf() * TAU)
 		var drop := _ground.add(peer, position, items, _tick, _lifetime_ticks)
 		_drops += 1
 		_items_dropped += items.size()
@@ -569,6 +575,36 @@ func _ground_below(from: Vector3) -> Vector3:
 	return hit["position"] if not hit.is_empty() else from
 
 
+## A drop's spot around a body at `center` (DropSpot): on the ground, not
+## inside or on top of a world collider, and in sight of the body, so it never
+## lands in a crate or past a wall. Always returns a spot.
+func _drop_spot(center: Vector3, first_angle: float) -> Vector3:
+	var space := players.get_world_3d().direct_space_state
+	var lift := Vector3.UP * _spot_probe.radius
+	var body := _ground_below(center)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _spot_probe
+	query.collision_mask = 1
+	var spots: Dictionary[int, Vector3] = {}
+	var points := DropSpot.candidates(center, first_angle, _scatter, _spot_attempts)
+	var blocked := func(point: Vector3) -> bool:
+		var spot := _ground_below(point)
+		spots[points.find(point)] = spot
+		# Resting on the ground, nudged up so the ground itself isn't touched.
+		query.transform = Transform3D(Basis.IDENTITY, spot + lift * 1.1)
+		if not space.intersect_shape(query, 1).is_empty():
+			return true
+		var sight := PhysicsRayQueryParameters3D.create(body + lift, spot + lift, 1)
+		return not space.intersect_ray(sight).is_empty()
+	var index := DropSpot.choose(points, blocked)
+	if index != 0:
+		_spots_moved += 1
+	if index < 0:
+		_spots_fallback += 1
+		return body
+	return spots[index]
+
+
 func _on_peer_left(peer: int) -> void:
 	_inventories.erase(peer)
 	_equipment.erase(peer)
@@ -580,9 +616,9 @@ func print_summary() -> void:
 	var rarities := PackedStringArray()
 	for id in _db.rarity_order:
 		rarities.append("%s:%d" % [id, _dropped_by_rarity.get(id, 0)])
-	print("SUMMARY loot kills_rolled=%d drops=%d items_dropped=%d pickups=%d items_picked=%d expired=%d full=%d discards=%d rarities=%s" % [
+	print("SUMMARY loot kills_rolled=%d drops=%d items_dropped=%d pickups=%d items_picked=%d expired=%d full=%d discards=%d rarities=%s drop_spots_moved=%d drop_spots_fallback=%d" % [
 			_kills_rolled, _drops, _items_dropped, _pickups, _items_picked, _expired,
-			_full_refusals, _discards, ",".join(rarities)])
+			_full_refusals, _discards, ",".join(rarities), _spots_moved, _spots_fallback])
 	print("SUMMARY gear equips=%d unequips=%d" % [_equips, _unequips])
 
 
