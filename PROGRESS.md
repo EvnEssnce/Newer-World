@@ -121,7 +121,8 @@ entities per snapshot. **Next up (developer, 2026-12-13): the playtest
 feedback** (§4 "Playtest feedback to build (2026-12-13, main)": Lunge, Vault on the
 ground only, Rising Cut, Javelin Cast, Diving Strike, the spear guard, the light; and
 "(2026-12-13, session 80 branch)": the two spin speeds and hit counts, the Riposte stab's
-blade angle), then
+blade angle; "(2026-12-13, sessions 81-82 branch)": two full gather swings, the wood icon,
+mouse buttons 4 and 5 in the Keys tab), then
 tool models (developer's call), a shield bash / kneel replacement clip. The
 "Later" part of that list waits.
 
@@ -353,6 +354,20 @@ the vault clip ("WAY better": the main-branch "Vault start" feedback is dropped)
 Whirlwind Edge and Spinning Staves on the new spin clip. Still to check on that branch:
 the stamina gear (Ferocity, Rage), Perforate's five stabs. Needs work: §4 "Playtest
 feedback to build (2026-12-13, session 80 branch)" below.
+
+**Sessions 81-82 branch hand checked (developer, 2026-12-13, `claude/scheduled-2026-12-11-1803`):**
+passed: the fiber gathering clip, full map zoom, the settings panel, rebindable keys (they
+hold). The chop and mine clips cut off mid swing (feedback below). Moved, not yet checked:
+the Hold the Line poke (to the max-points check) and events only to who can see them (to
+the next multiplayer playtest), both listed just below. Needs work: §4 "Playtest feedback
+to build (2026-12-13, sessions 81-82 branch)" below.
+
+**For the developer's max-points session** (`data/testing.cfg [progression] full_points`
+on): F3 Vortex at 7 m with Maelstrom, Second Step's pips, Second Wind (session 78 checks
+below), the Hold the Line poke (session 82, below); node icons in the same session.
+
+**For the next multiplayer playtest (with friends):** events only to who can see them
+(session 82, below: players 80+ m apart, walking into a fight, a party split far apart).
 
 **Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; not yet hand checked):**
 - **Zones seen late:** two windows (`-NoBot`). Cast a long zone (Tripwire 30 s, Shield Wall,
@@ -612,6 +627,21 @@ Build these with the main-branch list above.
   deflection still covers the spin).
 - **Riposte stab:** the `stab_one_hand` counter reads as smashing the enemy with the hilt:
   angle the sword so the blade points at the target and leads the thrust.
+
+### Playtest feedback to build (2026-12-13, sessions 81-82 branch)
+
+From the developer's hand check of `claude/scheduled-2026-12-11-1803` (sessions 81 and 82).
+
+- **Two full swings per gather (wood and ore):** today a chop is 2.0 s and a mine strike
+  1.9 s (`data/animations.cfg [gather_chop]`/`[gather_mine]` at `speed` 1.2) against a
+  2.5 s gather (`data/gathering.cfg` `gather_time`), so it ends mid swing. Set the gather
+  time and clip speed so each harvest plays exactly two whole swings; tradeskill levels
+  shorten the gather, so the clip speed should follow the real gather time (the fiber
+  clip looks great: leave it).
+- **Wood icon:** on the minimap and full map, a bush shape in place of the triangle
+  (`MapIcons`).
+- **Mouse buttons 4 and 5:** the Keys tab (O) should accept the side mouse buttons (MB4,
+  MB5) for actions. Left and right click stay fixed to attack and block.
 
 ### Playtest feedback to build (session 77)
 
