@@ -1005,6 +1005,57 @@ Housekeeping:
   by animation and VFX).
 - This repo has a local git `user.name`/`user.email` (no global identity configured).
 
+### Design research (2026-12-12)
+
+Source: Claude Doc "Newer World: MMO world design research" (https://claude.ai/artifact/2mGSB14BU96TwDotYwjgmK).
+Research across New World (dev ended Oct 2025, servers close 31 Jan 2027), WoW, GW2, ESO, FFXIV, Albion,
+Valheim, Ghost of Tsushima, Breath of the Wild, Skyrim and Star Wars Galaxies.
+This part does not change the build order in §3. Items below are suggestions for Evan to accept,
+reorder or drop; once accepted, they join the build order one at a time under the §3 rule.
+
+Key findings:
+- New World's biggest world complaint was travel: long empty runs, no mounts, paid and capped fast travel.
+  Mounts (Oct 2023) were its most praised fix.
+- Several New World launch problems were spawn and node rules: duplicate mass spawns, last-hit or
+  last-skin credit, and single-gatherer nodes that groups raced for. Fixed node routes fed bots.
+- Stylized art ages better than realism; identity comes from colour, silhouette and landmarks.
+- Successful large worlds are hybrid: hand-placed layout, roads, camps and nodes, with rule-based
+  scatter for grass, trees and detail.
+- Place something that pulls the player on every 30-40 s of travel; one tall landmark per region
+  visible from town.
+
+Suggested next steps (suggestions, not yet accepted):
+Now:
+1. Lock movement metrics: run speed, Second Wind, vault, wing reach. Test palisade, ruins and leash
+   zones against the full movement kit before more world building.
+2. Capped server spawners: per-spawner slot count and live cap; point test bots at the caps.
+3. Leash never reaches town: camp-to-wall distance > leash radius + margin; leash measured from the
+   spawn anchor; on evade, return invulnerable, full heal, no re-aggro.
+4. Placement validation tests: every node and spawn point reachable on the navmesh, outside
+   colliders and outside the palisade.
+5. Node sharing and respawn pools: wood and fiber per-player or multi-tap, rare ore shared; respawn
+   at a random point from a hand-placed pool with jittered timers.
+6. Minimap node rules: show only discovered or nearby nodes, distinct icon per type and rarity.
+Next:
+7. Shared tagging and credit for everyone who contributed.
+8. Danger gradient from the gate: Husks near town, Thornlings mid-ring, Cinder Seers at the Seer
+   circle and north-east ruins, rare resources near elites.
+9. Gameplay colour reserve: one glow colour per enemy family, outlined telegraphs matching hit areas,
+   node glint; keep those hues out of environment art.
+10. Landmarks on a 30-40 s rhythm; log time between points of interest with bot runs.
+11. Colour script per place (Mirror Lake, meadows, ruins).
+12. Free fast travel at shrine braziers, unlocked by discovery.
+Later:
+13. Modular town kit (grid pieces, centred pivots, one trim sheet, step height tied to the controller).
+14. Hybrid terrain pipeline (hand layout + rule scatter with exclusion masks).
+15. Instanced home behind a town door (teleport point, storage, trophy buffs).
+
+Starting numbers to tune:
+- Node respawn: New World 8-12 min (common) to 24-34 min (rare); Albion tier 2: 9 charges, 5-15 min.
+- Mob respawn: WoW about 15 min standard, about 1 min when heavily farmed; about 5 s passive after spawn.
+- Shared credit: WoW lets up to 5 ungrouped players share a mob; GW2 events scale to about 10 players.
+- Kit grid: 3 m pieces, 1.5 m snap, 0.2 m step example.
+
 ---
 
 ## 5. How to work in this repo
