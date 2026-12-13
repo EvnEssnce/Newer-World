@@ -5,12 +5,22 @@ extends RefCounted
 
 ## Abilities per weapon, at most. PlayerState keeps a cooldown per pool entry.
 const MAX_ABILITIES := 8
+## Light combo steps per weapon, at most ([light] plus [light_2] ... [light_<N>]).
+const MAX_LIGHT_STEPS := 5
 
 var id := ""
 var display_name := ""
 ## Placeholder model to draw ("sword_shield", "dual_axes"). Cosmetic only.
 var model := ""
+## The light attack: a light combo's first step.
 var light_attack: AttackParams
+## A light combo's later steps ([light_2], [light_3]... in the weapon file):
+## light_chain[0] is step 2. Empty = no combo, every light is light_attack.
+var light_chain: Array[AttackParams] = []
+## Ticks after a combo step's recovery ends in which a light still starts the
+## next step ([light_combo] window; a press buffered during the recovery always
+## does). 0 without a chain.
+var combo_window_ticks := 0
 var heavy_attack: AttackParams
 var attack_buffer_ticks := 0
 ## Radians per second the facing tracks the aim during an attack.
@@ -30,14 +40,27 @@ var reload_ticks := 0
 var refill_ticks := 0
 
 
-## The params for PlayerState.ATTACK_LIGHT / ATTACK_HEAVY, or null.
-func attack(attack_type: int) -> AttackParams:
+## The params for PlayerState.ATTACK_LIGHT (combo step `light_step`, 0-based)
+## / ATTACK_HEAVY, or null.
+func attack(attack_type: int, light_step := 0) -> AttackParams:
 	match attack_type:
 		PlayerState.ATTACK_LIGHT:
-			return light_attack
+			return light(light_step)
 		PlayerState.ATTACK_HEAVY:
 			return heavy_attack
 	return null
+
+
+## Light combo step `step` (0 = the first, light_attack); past the last, the last.
+func light(step: int) -> AttackParams:
+	if step <= 0 or light_chain.is_empty():
+		return light_attack
+	return light_chain[mini(step, light_chain.size()) - 1]
+
+
+## Steps in the light combo: 1 = no combo.
+func light_steps() -> int:
+	return 1 + light_chain.size()
 
 
 func ability(index: int) -> AbilityParams:
@@ -60,6 +83,14 @@ static func from_tuning(weapon_id: String, tps: float) -> WeaponParams:
 	w.block_stamina_multiplier = Tuning.get_value(file, "weapon", "block_stamina_multiplier")
 	w.light_attack = AttackParams.from_tuning(file, "light", tps)
 	w.heavy_attack = AttackParams.from_tuning(file, "heavy", tps)
+	var sections := Tuning.get_sections(file)
+	while ("light_%d" % (w.light_steps() + 1)) in sections:
+		if w.light_steps() >= MAX_LIGHT_STEPS:
+			push_error("%s.cfg: more than %d light combo steps" % [file, MAX_LIGHT_STEPS])
+			break
+		w.light_chain.append(AttackParams.from_tuning(file, "light_%d" % (w.light_steps() + 1), tps))
+	if not w.light_chain.is_empty():
+		w.combo_window_ticks = maxi(0, roundi(Tuning.get_value(file, "light_combo", "window") * tps))
 	w.attack_buffer_ticks = roundi(Tuning.get_value(file, "attacks", "buffer") * tps)
 	w.attack_turn_speed = deg_to_rad(Tuning.get_value(file, "attacks", "turn_speed"))
 	w.heavy_hold_ticks = roundi(Tuning.get_value(file, "attacks", "heavy_hold_time") * tps)
@@ -73,7 +104,7 @@ static func from_tuning(weapon_id: String, tps: float) -> WeaponParams:
 			push_error("%s.cfg: more than %d abilities" % [file, MAX_ABILITIES])
 			break
 		w.abilities.append(AbilityParams.ability_from_tuning(file, ability_id, tps))
-	for a: AttackParams in [w.light_attack, w.heavy_attack] + w.abilities:
+	for a: AttackParams in [w.light_attack, w.heavy_attack] + w.light_chain + w.abilities:
 		if w.ammo > 0 and a.ammo_cost > w.ammo:
 			push_error("%s.cfg: an ammo_cost above [weapon] ammo can never be paid" % file)
 	return w

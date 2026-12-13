@@ -141,6 +141,22 @@ func test_light_attack_lines_its_hit_window_up_with_the_clip() -> void:
 	assert_almost(_pick(swing, 30.0).time, 1.0, 0.001, "the clip's end")
 
 
+func test_a_light_combo_step_plays_its_own_move() -> void:
+	timing.moves["light_2"] = PlayerAnimation.Move.create(PlayerAnimation.CROSS_SLASH,
+			0.5, Vector2(0.7, 0.9), 1.5)
+	view.attack_type = PlayerState.ATTACK_LIGHT
+	view.light_step = 1
+	assert_eq(PlayerAnimation.move_of(view, swing, timing), "light_2")
+	var a := _pick(swing, 10.0)
+	assert_eq(a.clip, PlayerAnimation.CROSS_SLASH)
+	assert_almost(a.time, 0.7, 0.001, "its hit window opens as step 2 connects")
+	view.light_step = 2
+	assert_eq(PlayerAnimation.move_of(view, swing, timing), PlayerAnimation.LIGHT_MOVE,
+			"a step without its own move plays the light")
+	view.light_step = 0
+	assert_eq(_pick(swing, 10.0).clip, PlayerAnimation.LIGHT)
+
+
 func test_a_retuned_windup_keeps_the_swing_on_the_hit_window() -> void:
 	view.attack_type = PlayerState.ATTACK_LIGHT
 	swing.windup_ticks = 20

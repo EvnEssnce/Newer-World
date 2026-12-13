@@ -331,6 +331,12 @@ static func tuned() -> Timing:
 		_tuned.dive_upright = _value("dive", "upright_from")
 		_tuned.moves[LIGHT_MOVE] = _load_move("attack_light", LIGHT)
 		_tuned.moves[HEAVY_MOVE] = _load_move("attack_heavy", HEAVY)
+		# A light combo's later steps: [attack_light_2] = move "light_2", ...
+		for section in Tuning.get_sections("animations"):
+			if section.begins_with("attack_light_"):
+				var step_move := _load_move(section, LIGHT)
+				if step_move:
+					_tuned.moves[section.trim_prefix("attack_")] = step_move
 		for section in Tuning.get_sections("animations"):
 			if not section.begins_with("move_"):
 				continue
@@ -624,11 +630,13 @@ static func legs_clip(way: String, running: bool) -> String:
 	return GUARD_CLIPS[way][1 if running else 0]
 
 
-## The move an attack plays: "light", "heavy", or an ability's from
+## The move an attack plays: "light" (a light combo's step N > 1: "light_N",
+## [attack_light_N], when it has one), "heavy", or an ability's from
 ## [ability_moves] ("heavy" when it isn't listed; "guard" = the block; "none" = no move).
 static func move_of(view: PlayerState, attack: AttackParams, t: Timing) -> String:
 	if view.attack_type == PlayerState.ATTACK_LIGHT:
-		return LIGHT_MOVE
+		var step_move := "%s_%d" % [LIGHT_MOVE, view.light_step + 1]
+		return step_move if view.light_step > 0 and t.moves.has(step_move) else LIGHT_MOVE
 	var ability := attack as AbilityParams
 	if ability and view.attack_type != PlayerState.ATTACK_HEAVY:
 		return t.ability_moves.get(ability.id, HEAVY_MOVE)

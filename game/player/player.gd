@@ -23,6 +23,9 @@ signal attack_stepped(player: Player)
 signal ability_started(player: Player)
 ## Server only: emitted on the sim step a weapon swap starts.
 signal weapon_swapped(player: Player)
+## Server only: emitted on the sim step a light combo's later step (2, 3...)
+## starts (PlayerState.light_step > 0).
+signal light_chained(player: Player)
 ## Server only: the step that finished putting on or taking off gear
 ## (PlayerState.equip_left reached 0); LootSystem applies the change.
 signal equip_finished(player: Player)
@@ -480,6 +483,8 @@ func _simulate(move: Vector2, buttons: int, aim_yaw: float, aim_pitch: float, de
 				ability_started.emit(self)
 		else:
 			attacks += 1
+			if server and state.attack_type == PlayerState.ATTACK_LIGHT and state.light_step > 0:
+				light_chained.emit(self)
 	var current := state.current_attack(params)
 	if current and current.releases_projectile_at(state.attack_tick):
 		projectile_released.emit(self)
