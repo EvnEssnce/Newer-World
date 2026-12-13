@@ -685,30 +685,79 @@ func test_each_gather_kind_plays_its_clip() -> void:
 			assert_true(t.gather_clips["gather_" + anim_name] in PlayerAnimation.CLIPS, anim_name)
 
 
-func test_the_recall_cast_kneels_in_another_clip() -> void:
-	timing.gather_loops["gather_recall"] = Vector3(0.1, 0.6, 0.25)
-	timing.gather_clips["gather_recall"] = PlayerAnimation.GATHER_PICK
-	timing.gather_bounce["gather_recall"] = true
-	var a := _gathering(PlayerState.gather_anim_index("recall"), 1.0)
-	assert_eq(a.clip, PlayerAnimation.GATHER_PICK, "the plant clip's kneel")
+func _recall_timing() -> int:
+	timing.gather_loops["gather_recall"] = Vector3(0.0, 2.0, 1.0)
+	timing.gather_clips["gather_recall"] = PlayerAnimation.RECALL_LOOP
+	timing.gather_in["gather_recall"] = PlayerAnimation.Part.create(PlayerAnimation.RECALL_DOWN,
+			0.6, 2.0, 1.4)
+	timing.gather_out["gather_recall"] = PlayerAnimation.Part.create(PlayerAnimation.RECALL_UP,
+			2.3, 6.3, 2.5)
+	return PlayerState.gather_anim_index("recall")
+
+
+func test_the_recall_cast_kneels_down_then_loops() -> void:
+	var recall := _recall_timing()
+	var a := _gathering(recall, 0.5)
+	assert_eq(a.clip, PlayerAnimation.RECALL_DOWN, "going down on the knees")
 	assert_true(a.gathering, "weapons away")
-	assert_almost(a.time, 0.35, 0.0001, "0.25 s of clip in")
-	assert_almost(_gathering(PlayerState.gather_anim_index("recall"), 2.4).time, 0.5, 0.0001,
-			"past the end (0.6 at 2 s): back the other way")
-	assert_eq(PlayerAnimation.gather_clip(view, timing), PlayerAnimation.GATHER_PICK)
+	assert_almost(a.time, 1.3, 0.0001, "0.7 s of clip in")
+	assert_eq(_gathering(recall, 0.99).clip, PlayerAnimation.RECALL_DOWN)
+	var kneeling := _gathering(recall, 1.5)
+	assert_eq(kneeling.clip, PlayerAnimation.RECALL_LOOP, "down (1 s): the kneel loops")
+	assert_almost(kneeling.time, 0.5, 0.0001)
+	assert_almost(_gathering(recall, 3.5).time, 0.5, 0.0001, "a loop (2 s) later, the same")
+	assert_eq(PlayerAnimation.gather_clip(view, timing), PlayerAnimation.RECALL_LOOP)
 	assert_eq(PlayerAnimation.gather_section(view, timing), "gather_recall")
+	var pose := PlayerAnimation.gather_pose("gather_recall", 0.0, 8.0, timing)
+	assert_eq(pose, [PlayerAnimation.RECALL_DOWN, 0.6], "starts standing")
 	var real := PlayerAnimation.tuned()
 	assert_true(real.gather_loops.has("gather_recall"), "tuned in animations.cfg")
+	assert_eq(real.gather_clips["gather_recall"], PlayerAnimation.RECALL_LOOP)
+	assert_eq(real.gather_in["gather_recall"].clip, PlayerAnimation.RECALL_DOWN)
+	assert_eq(real.gather_out["gather_recall"].clip, PlayerAnimation.RECALL_UP)
+	assert_true(PlayerAnimation.RECALL_LOOP in PlayerAnimation.LOOPED)
+	for clip in [PlayerAnimation.RECALL_DOWN, PlayerAnimation.RECALL_LOOP, PlayerAnimation.RECALL_UP]:
+		assert_true(clip in PlayerAnimation.HIPS_CENTRED, clip)
 
 
-func test_a_bouncing_loop_goes_forward_then_back() -> void:
-	var loop := Vector3(1.0, 2.0, 1.0)
-	assert_almost(PlayerAnimation.gather_loop_time(0.0, loop, true), 1.0, 0.0001)
-	assert_almost(PlayerAnimation.gather_loop_time(0.5, loop, true), 1.5, 0.0001)
-	assert_almost(PlayerAnimation.gather_loop_time(1.0, loop, true), 2.0, 0.0001, "the end")
-	assert_almost(PlayerAnimation.gather_loop_time(1.25, loop, true), 1.75, 0.0001, "back")
-	assert_almost(PlayerAnimation.gather_loop_time(2.0, loop, true), 1.0, 0.0001, "the start again")
-	assert_almost(PlayerAnimation.gather_loop_time(1.25, loop), 1.25, 0.0001, "no bounce: wraps")
+## A stand-up pick: `anim` ended `elapsed` s ago, moving at `speed` (m/s).
+func _standing(anim: int, elapsed: float, speed := 0.0) -> PlayerAnimation:
+	view.gather_anim = 0
+	return PlayerAnimation.pick(view, null, -1.0, -1.0, Vector2(0.0, speed), 0.0, -1.0,
+			0.0, 0.0, 0.0, timing, false, 0.0, -1.0, anim, elapsed)
+
+
+func test_the_recall_kneel_stands_up_after_the_cast() -> void:
+	var recall := _recall_timing()
+	var a := _standing(recall, 0.0)
+	assert_eq(a.clip, PlayerAnimation.RECALL_UP, "getting up as the cast ends")
+	assert_true(a.standing_up)
+	assert_true(a.gathering, "weapons still away")
+	assert_almost(a.time, 2.3, 0.0001)
+	assert_almost(_standing(recall, 0.8).time, 4.3, 0.0001, "rising")
+	assert_false(_standing(recall, 1.6).standing_up, "up (4 s of clip at 2.5): over")
+	assert_eq(_standing(recall, 1.6).clip, PlayerAnimation.IDLE)
+	assert_eq(_standing(recall, -1.0).clip, PlayerAnimation.IDLE, "none")
+	assert_eq(_standing(0, 0.2).clip, PlayerAnimation.IDLE, "nothing to get up from")
+	assert_eq(_standing(1, 0.2).clip, PlayerAnimation.IDLE, "a chop has no way out")
+	assert_eq(_standing(recall, 0.2, 1.0).clip, PlayerAnimation.WALK, "walking off cuts it short")
+	view.blocking = true
+	assert_false(_standing(recall, 0.2).standing_up, "the guard wins")
+	view.blocking = false
+	view.dead = true
+	assert_eq(_standing(recall, 0.2).clip, PlayerAnimation.DEATH)
+	view.dead = false
+	var rising := PlayerAnimation.stand_up(recall, 0.4, timing)
+	assert_eq(rising[0], PlayerAnimation.RECALL_UP)
+	assert_almost(rising[1], 3.3, 0.0001)
+	assert_eq(PlayerAnimation.stand_up(recall, 2.0, timing), [], "over")
+	timing.blend = 0.1
+	timing.gather_blend = 0.3
+	assert_almost(_standing(recall, 1.6).blend_from(PlayerAnimation.RECALL_UP, timing), 0.3,
+			0.0001, "out of the stand-up slowly")
+	var part := PlayerAnimation.Part.create(PlayerAnimation.RECALL_UP, 2.0, 4.0, 2.0)
+	assert_almost(part.duration(), 1.0, 0.0001)
+	assert_almost(part.time_at(5.0), 4.0, 0.0001, "held at its end")
 
 
 func test_a_gather_clip_loops_its_span_at_its_speed() -> void:

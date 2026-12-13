@@ -338,8 +338,9 @@ assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_b
                      strafe_left/right, run_back, run_strafe_left/right; jump,
                      jump_running; ability moves: thrust_two_hand, thrust_slash,
                      cross_slash, throw, leap_attack, spin_attack, stab_one_hand,
-                     vault; guards: block_spear, block_dual; downloaded, not wired:
-                     gather_chop, gather_mine, gather_pick).
+                     vault, lunge, rising_cut, dive_strike, kneel_down, kneel_up;
+                     guards: block_spear, block_dual; gathering: gather_chop,
+                     gather_mine, gather_pick; recall_kneel_down/loop/up).
                      Exported (imported resources, `all_resources`); not in CodeVersion.
 addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and Linux x86_64
                      and macOS (universal) binaries (`gdsqlite.gdextension` lists them). Other
@@ -839,10 +840,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   else the heavy; `"guard"` = no move, the guard as if blocking (Twin Guard, Shield
   Charge's dash: running legs + the guard overlay); `"none"` (`NO_MOVE`) = no swing at
   all, the body as without the attack (nothing uses it now). A parry's window counts as
-  its strike (`strike_ticks`: Riposte's `[move_parry]` sweeps up over it). Optional
-  `bend_windup`/`bend_strike` bend the spine forward/back on top of the clip
-  (`move_bend` → `pick.bend` → `CharacterModel._bend`: Rising Cut's `[move_uppercut]`).
-  **Dives** (`dive=true`, `[move_dive]`: Diving Strike) are seeked by how far through the
+  its strike (`strike_ticks`: Riposte's `[move_parry]` sweeps up over it). A move's
+  optional `recovery_clip` (`recovery_start`/`recovery_end`) plays another clip over the
+  recovery (`PlayerAnimation.move_clip`: Tripwire's `[move_kneel]`, `kneel_down` then
+  `kneel_up`, whole body). Lunge (`[move_lunge]`, `lunge`), Rising Cut
+  (`[move_uppercut]`, `rising_cut`, whole body) have their own clips (2026-12-13).
+  **Dives** (`dive=true`, `[move_dive]`: Diving Strike, `dive_strike`, hips capped) are seeked by how far through the
   dash the leap is (`dive_time`) and pitch the body forward about `RollPivot`
   (`dive_pitch` → `pick.pitch`, `[dive]`; the hilted weapons point ahead of the head,
   `Player._dive_lead`); its `leap_dive` comes down in a straight line (`leap_lift`). **Spins:** Whirlwind
@@ -891,8 +894,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   in the whole-body clip whatever the legs' hips do (`CharacterModel._upper_pose`;
   Mixamo's swings turn the hips and the chest back). Abilities that move their user
   (`AbilityParams.moves_user`: dashes, leaps, teleports) and clips in `whole_body`
-  (they spin the body round: the heavy) always swing the whole body, except the ids in
-  `dash_legs` (Lunge: running legs at the dash's speed under the thrust). The anchored
+  (they spin the body round: the heavy) always swing the whole body. The anchored
   swing's hips (and legs) take `hips_follow` of the clip's own hips turn since the
   move's start, less whole turns spread over the move (`CharacterModel._follow_swing`,
   `swing_turn`; `upper_span` = the move's span). A dashing guard ability (Shield
@@ -906,15 +908,19 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   turns from the two-handed guard to level with it. **Gathering** (`PlayerState.gather_anim`, after
   attacks, below death/roll/stagger, standing only: walking in range plays the walk):
   `[gather_<name>]`'s `clip` (default `gather_<name>`) loops start..end at `speed` from
-  when the drawn gather began (`PlayerAnimation.gather_loop_time`; `bounce=true` plays
-  it forward and back), crossfading `[gather] blend`; with `swings` (chop, mine: 2) the
+  when the drawn gather began (`PlayerAnimation.gather_loop_time`, `gather_pose`; an
+  optional `in_clip` part plays first), crossfading `[gather] blend`; with `swings` (chop, mine: 2) the
   speed fits that many whole loops into the gather's synced length
   (`PlayerState.gather_ticks`, `gather_speed`; the owner starts the clip where its
   predicted lock is, `gather_started_ago`); the hands' weapons are hidden meanwhile
   (`PlayerAnimation.gathering`) and the right hand holds the clip's tool
   (`ToolMeshes.kind_for_gather_anim`, `Player._tool_hand`; drawing only). The recall
-  cast is one (`GATHER_ANIMS` "recall"): the plant clip's kneeling opening, a slow
-  bounce, no tool. **In the air** the jump clip (above) is the legs
+  cast is one (`GATHER_ANIMS` "recall", no tool): `recall_kneel_down` (in), then
+  `recall_kneel_loop`; when gather_anim goes back to 0 the `out_clip` (`recall_kneel_up`)
+  plays from that moment on every machine (`Player._stand_anim`/`_stand_since` →
+  `PlayerAnimation.stand_up`, `pick.standing_up`; drawing only, no synced state), cut
+  short by moving, a guard, an attack or death. The three are `HIPS_CENTRED` (hips
+  pinned at x/z 0: their opening and loop stand apart). **In the air** the jump clip (above) is the legs
   under any swing or guard, even standing still; landing blends out of it over
   `[jump] land_blend`. The overlay's `upper_time` >= 0 shows that time (a swing,
   anchored when `upper_seek`; a weapon guard's hold), -1 loops on.
