@@ -1,9 +1,9 @@
 @tool
 class_name MapWater
 extends Node3D
-## A map's ponds and lakes (the Terrain's Waters markers carve their beds):
-## each one's surface (WaterMeshes, the rippling flat-shaded water shader)
-## and its reeds and lily pads. Visual only: no collider, so players and
+## A map's ponds, lakes and streams (the Terrain's Waters and Streams
+## markers carve their beds): each one's surface (WaterMeshes, the rippling
+## flat-shaded water shader) and its reeds and lily pads. Visual only: no collider, so players and
 ## enemies wade through (the beds are at most `depth` m deep and walkable;
 ## the enemies' navmesh follows the ground). Built on every machine when the
 ## map loads, and in the editor (Rebuild after moving a Waters marker and
@@ -56,6 +56,24 @@ func rebuild() -> void:
 			node.name = "Plants%d" % i
 			node.mesh = plants
 			plants.surface_set_material(0, _plant())
+			node.position = terrain.position
+			_add(node)
+	for i in shape.streams.size():
+		var surface := WaterMeshes.stream_surface(shape, i)
+		if surface != null:
+			var water := MeshInstance3D.new()
+			water.name = "Stream%d" % i
+			water.mesh = surface
+			surface.surface_set_material(0, surface_material())
+			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			water.position = terrain.position
+			_add(water)
+		var reeds := WaterMeshes.stream_plants(shape, i, seed_value * 1000 + 500 + i)
+		if reeds != null:
+			var node := MeshInstance3D.new()
+			node.name = "StreamPlants%d" % i
+			node.mesh = reeds
+			reeds.surface_set_material(0, _plant())
 			node.position = terrain.position
 			_add(node)
 	set_process(not _built.is_empty() and not Engine.is_editor_hint()

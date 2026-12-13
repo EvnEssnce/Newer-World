@@ -25,6 +25,14 @@ extends StaticBody3D
 ##   radius, default 0.2). Its level is the lowest ground at its centre and
 ##   around its bank, or position.y with metadata/fixed_height = true. Keep it
 ##   off flats, roads and markers.
+## - Streams/<Node3D>/<Marker3D>...: a shallow stream along its markers in
+##   order, from the source down to the mouth (its surface only ever goes
+##   down that way; into a pond, it ends at the pond's surface). On the
+##   stream node: metadata/width (m of water, default 3), metadata/depth (m
+##   in the middle, default 0.45: wadeable), metadata/bank (m, default 2),
+##   metadata/blend (m, default 5), metadata/wobble (fraction of the half
+##   width, default 0.3). The ground along it is split into 1 m cells.
+##   Keep it off flats and markers; roads may cross it (fords).
 ##
 ## Markers under the map's EnemySpawns, GatherNodes, Stations, PlayerSpawns and Towns
 ## are snapped onto this ground when the map loads (GameMap).
@@ -99,16 +107,30 @@ func make_shape() -> TerrainShape:
 	var roads := get_node_or_null("Roads")
 	if roads:
 		for road: Node in roads.get_children():
-			var points := PackedVector2Array()
-			for marker: Node in road.get_children():
-				if marker is Node3D:
-					var p: Vector3 = (road as Node3D).position + (marker as Node3D).position \
-							if road is Node3D else (marker as Node3D).position
-					points.append(Vector2(p.x, p.z))
+			var points := _line(road)
 			if points.size() >= 2:
 				s.roads.append([points, float(road.get_meta("width", 4.0))])
+	var streams := get_node_or_null("Streams")
+	if streams:
+		for stream: Node in streams.get_children():
+			var points := _line(stream)
+			if points.size() >= 2:
+				s.streams.append([points, float(stream.get_meta("width", 3.0)),
+						float(stream.get_meta("depth", 0.45)), float(stream.get_meta("bank", 2.0)),
+						float(stream.get_meta("blend", 5.0)), float(stream.get_meta("wobble", 0.3))])
 	s.build()
 	return s
+
+
+## The x/z of a road's or stream's markers, in order (map coordinates).
+func _line(node: Node) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for marker: Node in node.get_children():
+		if marker is Node3D:
+			var p: Vector3 = (node as Node3D).position + (marker as Node3D).position \
+					if node is Node3D else (marker as Node3D).position
+			points.append(Vector2(p.x, p.z))
+	return points
 
 
 func _markers(group: String) -> Array[Node3D]:

@@ -74,11 +74,11 @@ game/
                      data/world.cfg names; marker groups, snapping, spawn points),
                      test_map.tscn (60 x 60 m, the smoke test's), ashvale.tscn (the zone,
                      400 x 400 m blockout), terrain.gd + terrain_shape.gd (TerrainShape:
-                     heights, the exact collision surface, colours, water beds; pure,
-                     unit tested), water.gd (MapWater: the ponds' surfaces and plants,
-                     visual only; prewarms water.gdshader) + water_meshes.gd
-                     (WaterMeshes: surface over the ground below the water, depth tint,
-                     reeds and lily pads; unit tested),
+                     heights, the exact collision surface, colours, water beds, stream
+                     channels and their fine cells; pure, unit tested), water.gd (MapWater:
+                     the ponds' and streams' surfaces and plants, visual only; prewarms
+                     water.gdshader) + water_meshes.gd (WaterMeshes: surface over the
+                     ground below the water, depth tint, reeds and lily pads; unit tested),
                      decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested),
                      decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
                      models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
@@ -1559,15 +1559,16 @@ charges are cross-class).
   `Hills` markers (y = height, `metadata/radius`), edge mountains (`edge_start`,
   `edge_height`) and `Flats` markers (level areas: town, camps, spawn shrines;
   `metadata/radius`/`blend`/`ground`, height = the ground's own at the centre unless
-  `metadata/fixed_height`), `Waters` markers (ponds, see "Water"), plus `Roads`
-  (colour only). One flat-shaded mesh and one
+  `metadata/fixed_height`), `Waters` markers (ponds, see "Water"), `Streams` (see
+  "Streams"), plus `Roads` (colour only). One flat-shaded mesh and one
   `ConcavePolygonShape3D` from the same triangles; invisible walls on the edge (top at
   least 6 m over the highest edge ground, `TerrainShape.edge_height_range`).
   **Gather nodes collide** (session 78): ore and wood are hex prisms on layer 1
   (`gathering.cfg` `collider_radius`/`collider_height`; 0 = none: fiber), built by
   `GatheringSystem` on every machine before the navmesh bakes, depleted or not.
   **Same on every machine:** no trig in heights, every vertex height a multiple of 1/64
-  m, decor seeded with positions/sizes only (hex prism colliders, no rotation), the
+  m (1/256 on a fine cell's side against a coarse one), decor seeded with
+  positions/sizes only (hex prism colliders, no rotation), the
   palisade's corners rounded to 1/4096: prediction depends on identical collision.
   `GameMap` snaps every marker and `Props` child onto the ground at load (their y in the
   scene is ignored; `metadata/keep_y` keeps a prop's). `@tool`: the editor shows the
@@ -1627,7 +1628,35 @@ charges are cross-class).
   `MapWater` draws one invisible triangle in front of the camera for 3 frames
   (prewarm). A test keeps Ashvale's waters off markers, props, flats and roads,
   walkable (< 40°) and never drawn over a dry hollow past the bank (a pond on a slope
-  needs a wider `blend`).
+  needs a wider `blend`; a stream's channel through the bank is allowed).
+- **Streams** (2026-12-13): `Terrain/Streams/<Node3D>/<Marker3D>...`, the centre line
+  from the source down to the mouth (like a road; on the stream node `metadata/width`
+  3, `depth` 0.45 (wadeable, no swimming), `bank` 2, `blend` 5, `wobble` 0.3).
+  `TerrainShape._build_stream` samples the surface every ≤ `STREAM_SAMPLE` m: the ground
+  (flats + ponds) on the line less `STREAM_DROP` (0.375), a running minimum from the
+  source (never rises downstream; it digs through rises), quantized, and never below the
+  surface of the pond its mouth is in (it ends exactly there; inside a pond's shoreline
+  + bank it only digs). `_stream_bed`: level ground (surface + drop) blended in over
+  `blend`, widened to `STREAM_CUT_BLEND` (4) × the cut or fill on the line, a blend out
+  to either side and round the source (hillsides stay < 40°); the bank falls the drop
+  to a waterline wobbled by noise (`STREAM_EDGE_WAVELENGTH`); the bed a parabola to
+  `depth`. Where along the line a point is (`stream_nearest`) blends the parts of the
+  line within `STREAM_BEND_BLEND` m of the nearest, so nothing jumps inside a bend.
+  **Fine cells:** every grid cell the channel + bank (+ `FINE_MARGIN`) may reach is
+  split `FINE_SPLIT` × `FINE_SPLIT` (1 m), heights quantized like the rest; a fine
+  cell's side against a coarse cell lies on that side's line (heights interpolated,
+  multiples of 1/256 m) and the coarse triangle owning the side is cut into a coplanar
+  fan through those points (`cell_triangles`, `_fan`): no T-junctions, `surface_height`
+  unchanged there, the collider is the same triangles (a test checks every inner edge
+  has two triangles). `water_height_at` (camera clamp) covers streams; decor keeps
+  `water_margin` past their banks; colours: bed, gravel at the waterline, damp banks.
+  The surface (`WaterMeshes.stream_triangles`, visual only) sits at the stream's own
+  surface at each vertex (slopes downstream), over fine triangles within its bank that
+  dip below it (a pond's shoreline + bank is the pond's); its UV is (m along it, 1)
+  and `water.gdshader` runs a wave downstream (`flow_wavelength`, `flow_speed`); reed
+  clumps along the banks a noise picks (`STREAM_REEDS_PER_METER`,
+  `STREAM_REED_PATCHES`), never at a road (fords). Enemies wade (navmesh from the
+  ground; Ashvale's bake unchanged, ~1.0 s). Tests: `tests/test_streams.gd`.
 - **Ashvale** (session 64, blockout, `ashvale.tscn`; north = −Z gets harder): town at
   (0, 105) (palisade r 34 with east/west/north gates, 6 houses, the Forge at (9, 95),
   the training dummy at (−13, 95), a spawn brazier on the plaza); spawn shrines west
@@ -1638,7 +1667,11 @@ charges are cross-class).
   31 gather nodes (10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
   and on hills; session 69 added the last 9); 4 waters (session 76): Mirror Lake
   (−32, −16, r 16) in the middle, ponds east (76, −80), under the north-east
-  mountains (128, −128) and south-west (−108, 132). Roads from the town's gates to the shrines and camps. The
+  mountains (128, −128) and south-west (−108, 132); 3 streams (2026-12-13): LakeBrook
+  from the north ridge's foot (−18, −116) south into Mirror Lake (89 m), EastBrook from
+  the east rise (140, −36) across the east road (a ford) into the east pond (78 m),
+  WillowBrook from the south-west mountains' foot (−153, 159) into Willow Pond (53 m,
+  2.6 m wide). Roads from the town's gates to the shrines and camps. The
   enemies' navmesh takes ~1.1 s to bake here (startup, and in the background for each
   enemy-blocking wall).
 - **Minimap and full map (M)** (build order 5.2.3, client only: never sends anything, no

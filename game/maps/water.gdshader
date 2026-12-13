@@ -1,7 +1,8 @@
-// Ponds and lakes (MapWater): a flat-shaded low-poly surface that ripples.
-// Visual only (nothing collides with it). The vertex colours (linear, from
-// WaterMeshes) carry the tint and opacity by depth; alpha 0 is the prewarm
-// triangle (drawn invisible).
+// Ponds, lakes and streams (MapWater): a flat-shaded low-poly surface that
+// ripples. Visual only (nothing collides with it). The vertex colours
+// (linear, from WaterMeshes) carry the tint and opacity by depth; alpha 0 is
+// the prewarm triangle (drawn invisible). A stream's UV is (meters along it
+// from its source, 1): one more wave runs down it (ponds have UV 0).
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
 
@@ -10,6 +11,10 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
 uniform float wave_height = 0.04;
 // How fast the waves move (1 = their normal pace).
 uniform float wave_speed = 1.0;
+// A stream's downstream wave: meters between its crests, and how fast they
+// run downstream (m/s).
+uniform float flow_wavelength = 2.6;
+uniform float flow_speed = 0.9;
 // What the surface reflects at grazing angles (linear colour).
 uniform vec3 sky_color = vec3(0.34, 0.48, 0.6);
 // The water's colour in the minimap's top-down picture (linear), at the shore
@@ -20,8 +25,12 @@ uniform vec3 map_deep = vec3(0.05, 0.17, 0.34);
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = TIME * wave_speed;
-	VERTEX.y += wave_height * (sin(w.x * 0.8 + t * 1.1) + sin(w.z * 0.95 - t * 0.9)
-			+ sin((w.x - w.z) * 1.6 + t * 1.7)) / 3.0;
+	float waves = sin(w.x * 0.8 + t * 1.1) + sin(w.z * 0.95 - t * 0.9)
+			+ sin((w.x - w.z) * 1.6 + t * 1.7);
+	if (UV.y > 0.5) {
+		waves = waves * 0.6 + 1.6 * sin((UV.x - TIME * flow_speed) * 6.2831853 / flow_wavelength);
+	}
+	VERTEX.y += wave_height * waves / 3.0;
 }
 
 void fragment() {

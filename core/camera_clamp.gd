@@ -28,15 +28,14 @@ static func min_height(ground: float, water: float, ground_clearance: float,
 
 ## The lowest the camera may be at map (x, z) over terrain `shape` (its
 ## heights shifted by `height_offset`, the Terrain node's y): see min_height.
-## The water is the nearest one whose ground (bank and blend) reaches there
-## (TerrainShape.water_index): past its shoreline the bank is higher than
-## its surface anyway.
+## The water is the nearest pond whose ground (bank and blend) reaches there,
+## else a stream within its bank (TerrainShape.water_height_at): past the
+## waterline the bank is higher than the surface anyway.
 static func floor_on(shape: TerrainShape, height_offset: float, x: float, z: float,
 		ground_clearance: float, water_clearance: float) -> float:
-	var water := NAN
-	var i := shape.water_index(x, z)
-	if i >= 0:
-		water = shape.water_surface(i) + height_offset
+	var water := shape.water_height_at(x, z)
+	if not is_nan(water):
+		water += height_offset
 	return min_height(shape.surface_height(x, z) + height_offset, water,
 			ground_clearance, water_clearance)
 

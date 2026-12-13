@@ -205,5 +205,8 @@ func test_ashvale_waters_keep_clear() -> void:
 		for p in WaterMeshes.surface_triangles(s, i):
 			var corner := fposmod(p.x + s.size / 2.0, s.cell) == 0.0 and fposmod(p.z + s.size / 2.0, s.cell) == 0.0
 			if corner and s.surface_height(p.x, p.z) < s.water_surface(i):
-				assert_true(s.shore_offset(i, p.x, p.z) < 1.0, "%s: water over dry ground at %s" % [label, p])
+				var in_stream := false  # a stream's channel cut through the bank
+				for j in s.streams.size():
+					in_stream = in_stream or s.stream_offset(j, p.x, p.z) < 0.0
+				assert_true(s.shore_offset(i, p.x, p.z) < 1.0 or in_stream, "%s: water over dry ground at %s" % [label, p])
 	map.free()
