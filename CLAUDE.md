@@ -156,8 +156,15 @@ game/
                              every kind).
   enemy/damage_meter.gd      Damage/DPS of one fight (the training dummy's readout). Unit tested.
   enemy/enemy_path.gd        EnemyPath: following a nav path, re-path rules. Pure, unit tested.
-  enemy/enemy_navigation.gd  World/EnemyNav (server): navmesh baked at startup from layer 1,
-                             re-baked in the background when an enemy-blocking wall goes up/down.
+  enemy/enemy_navigation.gd  World/EnemyNav (server): navmesh baked at startup from layer 1
+                             in square tiles (navigation.cfg [navmesh] tile_size, 32 m; one
+                             NavigationMesh + region each, `filter_baking_aabb` + `border_size`
+                             so tiles share their edges exactly; edge connections off); an
+                             enemy-blocking wall going up/down rebakes only the tiles its
+                             footprint + agent_radius touches, in the background, swapped in
+                             together. nav_tiles.gd: NavTiles, the grid and which tiles a box
+                             touches (pure, unit tested). `SUMMARY nav ... tiles= startup_bake_ms=
+                             max_wall_bake_ms= max_wall_tiles=`.
   items/item_database.gd     Rarity, item, affix and loot table definitions; validate().
   items/item.gd              One rolled item (plain data, to_dict/from_dict).
   items/loot_roller.gd       Rolls loot tables and items (and a kill: one roll per contributor).
@@ -1592,8 +1599,10 @@ charges are cross-class).
   and on hills; session 69 added the last 9); 4 waters (session 76): Mirror Lake
   (−32, −16, r 16) in the middle, ponds east (76, −80), under the north-east
   mountains (128, −128) and south-west (−108, 132). Roads from the town's gates to the shrines and camps. The
-  enemies' navmesh takes ~1.1 s to bake here (startup, and in the background for each
-  enemy-blocking wall).
+  enemies' navmesh takes ~0.65 s to bake here at startup (169 tiles); an enemy-blocking
+  wall rebakes its 1–4 tiles in ~15–30 ms and is live on the map ~0.1 s after it goes up
+  (it was a ~1 s whole-map rebake). Paths over ~290 m can stop short (Godot's
+  default 4096-polygon search limit), far past any leash.
 - **Minimap and full map (M)** (build order 5.2.3, client only: never sends anything, no
   `PlayerState`, not built on the server): `MapImage` renders `World/Map` once, 2
   frames after it loads, from straight above (orthographic, square around every
