@@ -46,11 +46,14 @@ core/
                      net_strings.gd: NetStrings, its string table (weapon/class/enemy ids
                      from the data file names; `current()` follows Tuning.version).
   position_history.gd  PositionHistory: a body's recent positions per tick (lag compensation). Pure.
-  interest.gd        Interest: which players/enemies each client's snapshots carry (radius with
-                     hysteresis, always-visible ids, view caps, byte trim), and which clients
+  interest.gd        Interest: which players/enemies each client has in view (radius with
+                     hysteresis, always-visible ids), which ride a snapshot when a crowd
+                     doesn't fit one packet (`pick`: rotation), and which clients
                      get a reliable gameplay event (`event_recipients`; `late_recipients`:
                      zones catching up a client). Pure, unit tested.
   correction_smoothing.gd  CorrectionSmoothing: the local player's drawn offset after a correction. Pure.
+  snapshot_gap.gd    SnapshotGap: a remote body past its newest sample carries on at its last
+                     velocity for `[client] extrapolate_max` s (a skipped or lost snapshot). Pure.
   camera_clamp.gd    CameraClamp: how far the camera may sit along its arm so it stays above the
                      terrain's exact heights and any water (camera.cfg [clearance]);
                      `Player._place_camera` runs it every frame after the spring arm. Pure, unit tested.
@@ -365,26 +368,30 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   simulates at most `max_inputs_per_tick` per tick. **One input = one sim step**; a
   player with no queued input doesn't move. That keeps server and client in lockstep.
 - **Server → each client**, `snapshot_rate` times per second, `World._receive_snapshot`
-  (unreliable ordered, channel 2): `tick` and `NetCodec` bytes of `[players, enemies]`,
+  (unreliable ordered, channel 2): `tick` and `NetCodec` bytes of `[players, enemies,
+  skipped]` (`skipped`: a PackedInt32Array, see rotation below),
   built per recipient (`World._broadcast_snapshot`). **Interest management**
   (`Interest`, network.cfg `[interest]`, session 63): a recipient gets only the players
   and enemies within `enter_radius` (60 m, horizontal) of its server position, kept
   until past `exit_radius` (70 m), plus itself and its party members (`are_allies`)
   wherever they are (party frames read their health from the snapshot). A client drops
-  a missing id (left the game or out of view; `out_of_view=` on its summary) and
-  spawns it fresh when it comes back (enemies: a dummy's DPS readout restarts).
-  **View caps** (session 85, a crowd in one spot): after the radius, at most
-  `max_players` (5) other players and `max_enemies` (7) enemies, nearest first; party
-  members are always kept and take player slots first (past the cap if need be); one
-  already in view ranks `cap_margin` (5 m) nearer, so two near the cut-off don't swap
-  every snapshot. 0 = no cap. Sized so the largest measured entries fit: own 220 +
-  5 × 160 + 7 × 45 + ~6 bytes of headers ≈ 1,341. Then the byte guard
-  (`Interest.trim`, `max_snapshot_bytes` 1360): an encoded snapshot still over it
-  loses its farthest non-party entries until it fits (entry sizes are known; the
-  dropped ones leave the view, so events and hysteresis follow). `SUMMARY net ...
-  capped_players= capped_enemies= trimmed=` (per recipient per snapshot; no checks:
-  a capped smoke run, `max_enemies=3 max_snapshot_bytes=420`, `-Bots 3 max_players=1`,
-  passed).
+  an id that is in neither list (left the game or out of view; `out_of_view=` on its
+  summary) and spawns it fresh when it comes back (enemies: a dummy's DPS readout
+  restarts). **Rotation** (2026-12-13, replacing session 85's caps; developer: visibility
+  by distance only, never hide anyone in range): when a recipient's view doesn't fit
+  `max_snapshot_bytes` (1360), `Interest.pick` fills the snapshot in this order while it
+  fits: itself and its party (always, past the budget if need be), anything new in view
+  (the client needs an entry to spawn it), anything skipped `max_skipped` (2) snapshots
+  in a row, the nearest `nearest_players` (2) other players and `nearest_enemies` (3)
+  enemies, then the rest, longest waiting first (one that doesn't fit is skipped; smaller
+  ones after it may still fit). The rest are listed by id in `skipped` (their bytes
+  count), so the client keeps them as they are (`skipped_kept=` on its summary); every
+  snapshot states the whole view, so a lost one loses no departure. Being in view (events,
+  zone catch-up) doesn't depend on riding a snapshot. `SUMMARY net ... rotated=
+  skipped= longest_wait=` (snapshots that rotated, entries skipped, the longest run of
+  skips; no checks). Capped smoke runs passed: `max_snapshot_bytes=420` (2 bots: 80% of
+  snapshots rotated, max 416 bytes, longest_wait 2), `-Bots 4` at 600 (max 596, wait 2)
+  and 420 (max 416, wait 3), corrections 0 apart from the known stray one.
   **Reliable gameplay events are culled too** (`World.event_recipients` →
   `Interest.event_recipients`): a client gets a hit, shock ring, projectile or zone
   event if it is one of the event's ids (attacker/target/owner: always its own) or
@@ -430,7 +437,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   other caller see the same values. Saves ~22 bytes per player entry (two weapon ids
   and the Wing set) and 3–6 per enemy (its kind). A field that only drawing needs stays in
   `view_array()`; one only the owner needs is reset there.
-  Snapshots also drive spawning/despawning on clients: new id → spawn, missing id → remove.
+  Snapshots also drive spawning/despawning on clients: new id → spawn, an id in neither
+  list → remove.
 - **Local player**: applies each input immediately and remembers the predicted position
   and `PlayerState` per seq (keeping the latest acknowledged one, since two snapshots
   can acknowledge the same seq). On a snapshot, if the server's position or state for
@@ -718,7 +726,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
 - **Remote players**: drawn `interpolation_delay` seconds in the past, interpolated
   between snapshots on a render clock synced to server ticks. Roll and i-frame visuals
   come from the interpolated `PlayerState`. A teleport between two snapshots snaps
-  instead of gliding (`PlayerState.ticks_since_teleport`).
+  instead of gliding (`PlayerState.ticks_since_teleport`). Past its newest sample (a
+  rotated or lost snapshot) a remote player or enemy carries on at the last two samples'
+  velocity for up to `[client] extrapolate_max` (0.1) s, unless faster than
+  `extrapolate_max_speed` (`SnapshotGap`), so it neither freezes nor flips to idle.
 - **ENet's packet throttle is off** (`Net._disable_packet_throttle`, both directions).
   Left on, it drops unreliable packets (inputs, snapshots) in bursts whenever ping
   spikes, e.g. while several clients start at once; enough to defeat input
@@ -757,8 +768,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   test with 2 bots: max 496–513 bytes (626 before; the 2-player entries the same run
   measured: own 224 → 202, other 166 → 145), `-Bots 6` on Linux: max 1,058 (1,228–1,277
   before; Godot's Variant encoding was ~1.4 KB for 2 players). About 7 players and 8
-  enemies **in view** fit one packet; interest management keeps the rest out, and the
-  view caps and byte guard (above) keep a crowd in one spot under 1360 bytes.
+  enemies **in view** fit one packet; interest management keeps the rest out, and
+  rotation (above) keeps a crowd in one spot under 1360 bytes.
   Enemy snapshots: `[id, kind, position, yaw, mode, attack_tick, health, dead,
   statuses (same packing)]`.
 - **I-frames**: `PlayerState.is_invulnerable(params)`: a dodge's window, or an ability's
@@ -1397,7 +1408,7 @@ charges are cross-class).
   Drop chances were halved in session 62 (Husk 30%, Thornling 22.5%, Seer 30%,
   Cragmaw 50% × 2 items), rarity weights unchanged. Only enemies within a client's view radius are in
   its snapshots (interest management, session 63): a map can hold many camps as long
-  as about 8 are near any one spot (`-Bots 6` with all 8 in view: 1277 of 1360 bytes, 1,058 with the string table); past that the view caps keep the nearest 7.
+  as about 8 are near any one spot (`-Bots 6` with all 8 in view: 1277 of 1360 bytes, 1,058 with the string table); past that they rotate (see "Networking model").
 - **Camps**: a marker's `metadata/camp` (a name). When an enemy starts fighting
   (IDLE → CHASE: `EnemyBrain.pulled`, cleared by `take_pulled`), `World._alert_camp`
   has its idle campmates `alert` (proximity threat on the same player, then chase).

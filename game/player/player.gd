@@ -254,6 +254,9 @@ var _draw_offset := Vector3.ZERO
 
 # Remote client
 var _snapshots: Array[Array] = []  # [server_time, pos, PlayerState]
+## The last sample interpolate() dropped (before _snapshots[0]): with it, a
+## body past its newest sample carries on (SnapshotGap).
+var _dropped: Array = []
 var distance_seen := 0.0
 ## The state currently being drawn (remote players only); the test bot reads it.
 var view_state := PlayerState.new()
@@ -877,11 +880,14 @@ func push_snapshot(server_time: float, pos: Vector3, state_data: Array) -> void:
 		_snapshots.pop_front()
 
 
-func interpolate(render_time: float) -> void:
+## `max_ahead`: seconds it may be drawn past its newest sample, carrying on at
+## its last velocity if under `max_speed` m/s (a skipped or lost snapshot:
+## SnapshotGap).
+func interpolate(render_time: float, max_ahead := 0.0, max_speed := 0.0) -> void:
 	if _snapshots.is_empty():
 		return
 	while _snapshots.size() >= 2 and _snapshots[1][0] <= render_time:
-		_snapshots.pop_front()
+		_dropped = _snapshots.pop_front()
 	var from: Array = _snapshots[0]
 	var from_state: PlayerState = from[2]
 	var new_pos: Vector3 = from[1]
@@ -907,6 +913,10 @@ func interpolate(render_time: float) -> void:
 		if (from_state.is_attacking() and to_state.attack_serial == from_state.attack_serial
 				and to_state.attack_tick > from_state.attack_tick):
 			attack_tick = lerpf(from_state.attack_tick, to_state.attack_tick, weight)
+	elif render_time > from[0] and not _dropped.is_empty() \
+			and from_state.ticks_since_teleport(_dropped[2], params) < 0:
+		drawn_velocity = SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1])
+		new_pos = SnapshotGap.position(from[0], from[1], drawn_velocity, render_time, max_ahead, max_speed)
 	distance_seen += global_position.distance_to(new_pos)
 	global_position = new_pos
 	view_state = from_state

@@ -47,94 +47,189 @@ func test_zero_radius_means_off() -> void:
 	assert_eq(interest.update(1, Vector3.ZERO, {2: Vector3(9999, 0, 0)}), [2] as Array[int])
 
 
-# --- Caps (max_players, max_enemies, cap_margin) and the byte guard (trim) ---
-
-func _capped(players: int, enemies: int, margin := 0.0) -> Interest:
-	var capped := Interest.new(50.0, 60.0)
-	capped.set_caps(players, enemies, margin)
-	return capped
-
-
-func test_caps_keep_the_nearest_players_and_enemies() -> void:
-	var capped := _capped(2, 1)
-	var seen := capped.update(1, Vector3.ZERO, {1: Vector3.ZERO, 2: Vector3(30, 0, 0),
-			3: Vector3(10, 0, 0), 4: Vector3(0, 0, 20), -1: Vector3(40, 0, 0), -2: Vector3(5, 0, 0)}, [1])
-	assert_eq(seen, [1, 3, 4, -2] as Array[int], "itself + the 2 nearest others + the nearest enemy")
-	assert_eq(capped.last_capped_players, 1)
-	assert_eq(capped.last_capped_enemies, 1)
-
-
-func test_caps_apply_after_the_radius() -> void:
-	var capped := _capped(5, 5)
-	assert_eq(capped.update(1, Vector3.ZERO, {2: Vector3(10, 0, 0), 3: Vector3(99, 0, 0)}),
-			[2] as Array[int], "out of range stays out; under the cap nothing is capped")
-	assert_eq(capped.last_capped_players, 0)
-
-
-func test_zero_cap_is_off() -> void:
-	var capped := _capped(0, 0)
-	var many := {}
+func test_nothing_in_range_is_left_out() -> void:
+	var many := {1: Vector3.ZERO}
 	for i in 20:
-		many[i + 2] = Vector3(i, 0, 0)
-		many[-i - 1] = Vector3(0, 0, i)
-	assert_eq(capped.update(1, Vector3.ZERO, many).size(), 40)
+		many[i + 2] = Vector3(i * 0.2, 0, 0)
+		many[-i - 1] = Vector3(0, 0, i * 0.2)
+	assert_eq(interest.update(1, Vector3.ZERO, many, [1]).size(), 41, "20 players and 20 enemies a few metres away")
 
 
-func test_party_is_always_kept_and_counts_first() -> void:
-	var capped := _capped(2, 1)
-	var entities := {1: Vector3.ZERO, 7: Vector3(500, 0, 0), 2: Vector3(3, 0, 0), 3: Vector3(4, 0, 0)}
-	assert_eq(capped.update(1, Vector3.ZERO, entities, [1, 7]), [1, 7, 2] as Array[int],
-			"far party member kept and takes a slot: one stranger left")
-	capped = _capped(1, 1)
-	entities[8] = Vector3(600, 0, 0)
-	assert_eq(capped.update(1, Vector3.ZERO, entities, [1, 7, 8]), [1, 7, 8] as Array[int],
-			"a party bigger than the cap: all of it, no strangers")
-	assert_eq(capped.last_capped_players, 2)
+# --- Rotation (pick) ---
+
+## A crowd: viewer 1 at the origin, players 2..(players+1) and enemies
+## -1..-enemies along a line, 1 m apart; entry sizes like the real ones.
+func _crowd(players: int, enemies: int) -> Dictionary:
+	var positions := {1: Vector3.ZERO}
+	for i in players:
+		positions[i + 2] = Vector3(i + 1, 0, 0)
+	for i in enemies:
+		positions[-i - 1] = Vector3(0, 0, i + 1)
+	return positions
 
 
-func test_one_in_view_keeps_its_place_within_the_margin() -> void:
-	var capped := _capped(1, 1, 3.0)
-	assert_eq(capped.update(1, Vector3.ZERO, {2: Vector3(10, 0, 0), 3: Vector3(12, 0, 0)}), [2] as Array[int])
-	assert_eq(capped.update(1, Vector3.ZERO, {2: Vector3(12, 0, 0), 3: Vector3(10, 0, 0)}), [2] as Array[int],
-			"the newcomer is 2 m nearer, inside the 3 m margin: no swap")
-	assert_eq(capped.update(1, Vector3.ZERO, {2: Vector3(10, 0, 0), 3: Vector3(10, 0, 0)}), [2] as Array[int],
-			"equal distance: the one in view wins")
-	assert_eq(capped.update(1, Vector3.ZERO, {2: Vector3(14, 0, 0), 3: Vector3(10, 0, 0)}), [3] as Array[int],
-			"4 m nearer: past the margin, it swaps")
-	assert_eq(capped.update(1, Vector3.ZERO, {-1: Vector3(8, 0, 0), -2: Vector3(10, 0, 0)}), [-1] as Array[int])
-	assert_eq(capped.update(1, Vector3.ZERO, {-1: Vector3(10, 0, 0), -2: Vector3(8, 0, 0)}), [-1] as Array[int],
-			"enemies too")
+func _sizes(positions: Dictionary) -> Dictionary:
+	var sizes := {}
+	for id: int in positions:
+		sizes[id] = 220 if id == 1 else (160 if id > 0 else 45)
+	return sizes
 
 
-func test_capped_out_entity_is_not_seen() -> void:
-	var capped := _capped(1, 1)
-	capped.update(1, Vector3.ZERO, {2: Vector3(5, 0, 0), 3: Vector3(6, 0, 0)})
-	assert_true(capped.sees(1, 2))
-	assert_false(capped.sees(1, 3), "events follow the capped view")
-
-
-func test_trim_drops_the_farthest_until_it_fits() -> void:
+func _rotating(players := 2, enemies := 3, skipped := 2) -> Interest:
 	var view := Interest.new(50.0, 60.0)
-	var positions := {1: Vector3.ZERO, 2: Vector3(40, 0, 0), 3: Vector3(10, 0, 0), 9: Vector3(45, 0, 0),
-			-1: Vector3(30, 0, 0), -2: Vector3(5, 0, 0)}
-	var ids := view.update(1, Vector3.ZERO, positions, [1, 9])
-	var sizes := {1: 200, 2: 150, 3: 150, 9: 150, -1: 40, -2: 40}
-	var kept := view.trim(1, Vector3.ZERO, ids, positions, sizes, 736, 560, [1, 9])
-	assert_eq(kept, [1, 3, 9, -2] as Array[int], "2 (40 m) then -1 (30 m) went; party member 9 at 45 m stays")
-	assert_eq(view.last_trimmed, 2)
-	assert_false(view.sees(1, 2), "dropped ones are no longer in view")
-	assert_true(view.sees(1, 3))
-	assert_eq(view.trim(1, Vector3.ZERO, kept, positions, sizes, 546, 600, [1, 9]), kept, "fits: unchanged")
-	assert_eq(view.last_trimmed, 0)
-	assert_eq(view.trim(1, Vector3.ZERO, ids, positions, sizes, 736, 0, [1, 9]), ids, "budget 0: off")
+	view.set_rotation(players, enemies, skipped)
+	return view
 
 
-func test_trim_never_drops_self_or_party() -> void:
-	var view := Interest.new(50.0, 60.0)
-	var positions := {1: Vector3.ZERO, 9: Vector3(500, 0, 0)}
-	var ids := view.update(1, Vector3.ZERO, positions, [1, 9])
-	assert_eq(view.trim(1, Vector3.ZERO, ids, positions, {1: 900, 9: 900}, 1800, 1000, [1, 9]),
-			[1, 9] as Array[int], "still over, but nothing it may drop")
+## Bytes of a pick: headers + carried entries + 5 per skipped id.
+func _bytes(pick: Interest.Pick, sizes: Dictionary, fixed: int) -> int:
+	var total := fixed
+	for id in pick.carried:
+		total += sizes[id]
+	return total + 5 * pick.skipped.size()
+
+
+func test_everything_rides_when_it_fits() -> void:
+	var view := _rotating()
+	var positions := _crowd(3, 3)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	var pick := view.pick(1, Vector3.ZERO, ids, positions, _sizes(positions), {}, 10, 1360, [1])
+	assert_eq(pick.carried, ids)
+	assert_eq(pick.skipped, [] as Array[int])
+	assert_eq(view.last_skipped, 0)
+	positions = _crowd(30, 0)
+	ids = view.update(1, Vector3.ZERO, positions, [1])
+	pick = view.pick(1, Vector3.ZERO, ids, positions, _sizes(positions), {}, 10, 0, [1])
+	assert_eq(pick.skipped.size(), 0, "budget 0: off")
+
+
+func test_a_crowd_rotates_within_the_budget_and_everyone_stays_in_view() -> void:
+	var view := _rotating()
+	var positions := _crowd(19, 0)  # 20 players within 20 m
+	var sizes := _sizes(positions)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	for snapshot in 12:
+		var pick := view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 10, 1360, [1])
+		assert_eq(pick.carried.size() + pick.skipped.size(), 20, "every one carried or listed")
+		assert_true(pick.carried.has(1), "itself every time")
+		assert_true(_bytes(pick, sizes, 10) <= 1360, "snapshot %d within the budget" % snapshot)
+		for id in ids:
+			assert_true(view.sees(1, id), "in view whether carried or not")
+
+
+func test_everyone_is_updated_within_a_few_snapshots() -> void:
+	var view := _rotating()
+	var positions := _crowd(19, 0)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	var carried := {}
+	for snapshot in 12:
+		var pick := view.pick(1, Vector3.ZERO, ids, positions, _sizes(positions), {}, 10, 1360, [1])
+		for id in pick.carried:
+			carried[id] = carried.get(id, 0) + 1
+	for id in ids:
+		assert_true(carried.get(id, 0) >= 3, "%d carried in 3+ of 12 snapshots" % id)
+	assert_true(view.longest_wait <= 3, "nobody waited more than 3 in a row (%d)" % view.longest_wait)
+
+
+func test_rotation_is_fair() -> void:
+	var view := _rotating(0, 0, 0)
+	var positions := _crowd(9, 0)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	# Room for itself and 3 others a snapshot (and the skipped ids).
+	var counts := {}
+	for snapshot in 30:
+		var pick := view.pick(1, Vector3.ZERO, ids, positions, _sizes(positions), {}, 0, 220 + 3 * 160 + 6 * 5, [1])
+		assert_eq(pick.carried.size(), 4)
+		for id in pick.carried:
+			counts[id] = counts.get(id, 0) + 1
+	for id in ids:
+		if id != 1:
+			assert_eq(counts[id], 10, "9 others, 3 a snapshot: each every 3rd")
+
+
+func test_nearest_ride_every_snapshot_and_overdue_ones_come_first() -> void:
+	var view := _rotating(2, 1, 2)
+	var positions := _crowd(8, 4)
+	var sizes := _sizes(positions)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	var budget := 220 + 4 * 160 + 2 * 45 + 9 * 5
+	view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 100000, [1])  # all sent once
+	var near_waits := 0
+	for snapshot in 9:
+		var pick := view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, budget, [1])
+		if not (pick.carried.has(2) and pick.carried.has(3) and pick.carried.has(-1)):
+			near_waits += 1
+		assert_true(view.longest_wait <= 2, "nothing waits past max_skipped when the budget allows")
+	assert_true(near_waits < 9, "the nearest ride most snapshots")
+	for id in ids:
+		assert_true(view.wait_of(1, id) <= 2)
+
+
+func test_party_rides_every_snapshot_past_the_budget() -> void:
+	var view := _rotating()
+	var positions := _crowd(10, 0)
+	positions[90] = Vector3(500, 0, 0)
+	var sizes := _sizes(positions)
+	sizes[90] = 160
+	var ids := view.update(1, Vector3.ZERO, positions, [1, 90])
+	for snapshot in 5:
+		var pick := view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 300, [1, 90])
+		assert_true(pick.carried.has(1) and pick.carried.has(90), "itself and its far party member")
+		assert_eq(pick.carried.size(), 2, "no room for anyone else")
+
+
+func test_new_ones_come_first_so_the_client_can_draw_them() -> void:
+	var view := _rotating(0, 0, 0)
+	var positions := _crowd(6, 0)
+	var sizes := _sizes(positions)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 100000, [1])
+	view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 220 + 160 + 7 * 5, [1])
+	positions[50] = Vector3(40, 0, 0)  # far, but new
+	sizes[50] = 160
+	ids = view.update(1, Vector3.ZERO, positions, [1])
+	var pick := view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 220 + 160 + 7 * 5, [1])
+	assert_eq(pick.carried, [1, 50] as Array[int])
+
+
+func test_skipped_ids_count_toward_the_budget() -> void:
+	var view := _rotating(0, 0, 0)
+	var positions := _crowd(4, 0)
+	var sizes := _sizes(positions)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	var skip := {2: 50, 3: 50, 4: 50, 5: 50}
+	# Itself 220 + one other 160 + three skipped ids at 50 = 530.
+	var pick := view.pick(1, Vector3.ZERO, ids, positions, sizes, skip, 0, 530, [1])
+	assert_eq(pick.carried.size(), 2)
+	pick = view.pick(1, Vector3.ZERO, ids, positions, sizes, skip, 0, 529, [1])
+	assert_eq(pick.carried, [1] as Array[int], "a byte short: just itself")
+
+
+func test_smaller_entries_fill_what_a_big_one_leaves() -> void:
+	var view := _rotating(0, 0, 0)
+	var positions := {1: Vector3.ZERO, 2: Vector3(1, 0, 0), -1: Vector3(2, 0, 0)}
+	var sizes := _sizes(positions)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	var pick := view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 220 + 45 + 5, [1])
+	assert_eq(pick.carried, [1, -1] as Array[int], "the player doesn't fit, the enemy does")
+	assert_eq(pick.skipped, [2] as Array[int])
+
+
+func test_departures_are_just_no_longer_listed() -> void:
+	var view := _rotating(0, 0, 0)
+	var positions := _crowd(5, 0)
+	var sizes := _sizes(positions)
+	var ids := view.update(1, Vector3.ZERO, positions, [1])
+	view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 100000, [1])
+	view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 220 + 160 + 4 * 5, [1])
+	positions[6] = Vector3(100, 0, 0)  # walked away
+	positions.erase(5)  # left the game
+	ids = view.update(1, Vector3.ZERO, positions, [1])
+	var pick := view.pick(1, Vector3.ZERO, ids, positions, sizes, {}, 0, 220 + 160 + 4 * 5, [1])
+	for id in [5, 6]:
+		assert_false(pick.carried.has(id) or pick.skipped.has(id), "%d neither carried nor listed" % id)
+		assert_eq(view.wait_of(1, id), 0)
+	assert_false(view.sees(1, 6), "events follow the view")
 
 
 # --- Events (event_recipients) ---
