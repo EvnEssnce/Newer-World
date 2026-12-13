@@ -48,6 +48,9 @@ const BOT_ENEMY_RANGE := 15.0
 const BOT_BUFF_REACH := 2.0
 ## Ability phase: the first press waits (briefly) until the target is this close.
 const BOT_ABILITY_REACH := 2.5
+## Bot: ms after its Vault press in the air (_bot_vault_input) during which
+## it presses no other ability, so the buffered press fires on landing.
+const BOT_VAULT_WAIT_MS := 500
 ## Bot: throws a projectile ability at a target at least this far away
 ## (meters), and within this fraction of the projectile's reach.
 const BOT_THROW_MIN := 3.0
@@ -357,6 +360,16 @@ var _bot_dummy_push_msec := -1
 var _bot_dummy_swapped := false
 ## Bot: how long its dummy push holds attack (ms; 0 for a knockback ability).
 var _bot_dummy_hold := 0
+## Bot: its Vault test (_bot_vault_input): 0 = not yet, 1 = jumped, 2 = pressed;
+## when it jumped or pressed (ms); the press on this tick's buttons; waiting to
+## jump; presses made in the air and Vaults started.
+var _bot_vault_step := 0
+var _bot_vault_msec := 0
+var _bot_vault_press := 0
+var _bot_vault_armed := false
+var _bot_vaults_pressed_in_air := 0
+var _bot_vaults_started := 0
+var _bot_was_vaulting := false
 var _verbose := false
 var _log_timer := 0.0
 var _last_screenshot_slot := -1
@@ -3188,6 +3201,7 @@ func _bot_input() -> Array:
 	if phase < 4.0:
 		_bot_first_ability_pressed = false
 	_bot_note_husk_hits()
+	_bot_note_vault()
 	# --bot-recall: stands still and recalls to town right after joining, first.
 	var recalling: Variant = recall.bot_step(_local_player)
 	if recalling != null:
@@ -3282,8 +3296,14 @@ func _bot_input() -> Array:
 						and (flat.length() <= BOT_ABILITY_REACH or phase >= 4.3 + offset)):
 					_bot_first_ability_pressed = true
 					buttons |= _bot_ability_button(cycle * 2, true)
-				elif crossed.call(5.0 + offset):
-					buttons |= _bot_ability_button(cycle * 2 + 1, false)
+				else:
+					# A ground-only launch (Vault) slotted: a jump in place of the
+					# second press, then the press while falling (_bot_vault_input).
+					var vault := _bot_vault_input(crossed.call(5.0 + offset))
+					if vault != 0:
+						buttons |= vault
+					elif crossed.call(5.0 + offset):
+						buttons |= _bot_ability_button(cycle * 2 + 1, false)
 			elif turn_time < 0.0 or turn_time >= 2.0:
 				# Guard up for the whole off turn: other players are drawn ~0.1 s in
 				# the past, too late to react to a light attack's windup.
@@ -3321,6 +3341,12 @@ func _bot_input() -> Array:
 	else:
 		buttons |= _bot_held_presses
 		_bot_held_presses = 0
+	# The Vault press waits in the buffer for the landing: no other ability or
+	# Wing press replaces it meanwhile (_bot_vault_input).
+	if (_bot_vault_step == 2 and _bot_vaults_started == 0
+			and Time.get_ticks_msec() - _bot_vault_msec < BOT_VAULT_WAIT_MS):
+		buttons = (buttons & ~ABILITY_BUTTONS) | _bot_vault_press
+	_bot_vault_press = 0
 	_bot_last_phase = phase
 	return [move, buttons, aim_yaw]
 
@@ -3487,8 +3513,8 @@ func _bot_ability_button(turn: int, first: bool = false) -> int:
 	var farthest := 0.0
 	for slot in PlayerState.ABILITY_SLOTS:
 		var ability := weapon.ability(state.slot_ability(slot))
-		if ability == null:
-			continue
+		if ability == null or ability.launch_from_ground:
+			continue  # (Vault: only from its jump, _bot_vault_input)
 		filled.append(slot)
 		if ability.self_status.is_empty() and state.cooldown_left(state.slot_ability(slot)) == 0:
 			hitting.append(slot)
@@ -3518,6 +3544,62 @@ func _bot_ability_button(turn: int, first: bool = false) -> int:
 	var pool := hitting if not hitting.is_empty() else filled
 	var slot := pool[(turn + multiplayer.get_unique_id()) % pool.size()]
 	return PlayerState.BUTTON_ABILITY_1 << slot
+
+
+## Bot, in the ability phase with a ground-only launch (Vault) slotted on the
+## weapon out (BuildService.bot_slot_status_abilities), once a run: at `start`
+## (its second ability press) it jumps instead, then presses the launch while
+## falling, so the press is held back in the air and fires on landing
+## (PlayerState._held_back): the smoke test predicts both. Returns the buttons,
+## 0 when it isn't vaulting (then the usual press).
+func _bot_vault_input(start: bool) -> int:
+	if _bot_vault_step >= 2:
+		return 0
+	var state := _local_player.state
+	var weapon := state.weapon(_local_player.params)
+	var slot := -1
+	for s in PlayerState.ABILITY_SLOTS:
+		var ability := weapon.ability(state.slot_ability(s))
+		if ability != null and ability.launch_from_ground:
+			slot = s
+	if slot < 0:
+		_bot_vault_step = 0
+		return 0
+	var now := Time.get_ticks_msec()
+	if _bot_vault_step == 0:
+		# From `start` on, as soon as it can (not mid-ability).
+		_bot_vault_armed = _bot_vault_armed or start
+		if (_bot_vault_armed and state.on_floor and state.can_attack()
+				and state.cooldown_left(state.slot_ability(slot)) == 0):
+			_bot_vault_step = 1
+			_bot_vault_msec = now
+			return PlayerState.BUTTON_JUMP
+		return 0
+	if not state.on_floor and _local_player.velocity.y < -2.0:
+		_bot_vault_step = 2
+		_bot_vault_msec = now
+		_bot_vaults_pressed_in_air += 1
+		if _verbose:
+			print("[client] presses Vault in the air")
+		_bot_vault_press = PlayerState.BUTTON_ABILITY_1 << slot
+		return _bot_vault_press
+	if now - _bot_vault_msec > 1500:
+		_bot_vault_step = 0  # the jump didn't happen (e.g. staggered): next cycle
+	return 0
+
+
+## Bot: counts its Vault starts (a ground-only launch beginning, predicted).
+func _bot_note_vault() -> void:
+	var state := _local_player.state if _local_player else null
+	if state == null:
+		return
+	var ability := state.current_ability(_local_player.params)
+	var vaulting := ability != null and ability.launch_from_ground
+	if vaulting and not _bot_was_vaulting:
+		_bot_vaults_started += 1
+		if _verbose:
+			print("[client] vaults (on_floor=%s)" % state.on_floor)
+	_bot_was_vaulting = vaulting
 
 
 ## Bot, on its own fight turn and in the ability phase: a ready self-buff
@@ -4024,6 +4106,9 @@ func print_summary() -> void:
 				multiplayer.get_unique_id(),
 				_summary_party_members if _summary_party_members >= 0 else party.member_count(),
 				_local_player.air_jumps])
+		if _bot:
+			print("SUMMARY client=%d vaults pressed_in_air=%d started=%d" % [
+					multiplayer.get_unique_id(), _bot_vaults_pressed_in_air, _bot_vaults_started])
 	var seen := _departed_seen.duplicate()
 	for player: Player in _players.get_children():
 		if not player.is_local:

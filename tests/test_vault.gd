@@ -3,8 +3,9 @@ extends TestCase
 ## (launch_from_ground), a dash timed to the flight, landing ends it
 ## (ends_on_landing). Flight maths, the landing rule in PlayerState, and the
 ## whole jump through PlayerMovement on a small physics scene: distance, peak,
-## clearing a 3 m wall, not a 6 m one, root and the air. Fixed params, not the
-## data files.
+## clearing a 3 m wall, not a 6 m one, root and the air. Ground only: a press
+## in the air (or rooted) stays buffered and fires on landing. Fixed params,
+## not the data files.
 
 const Q := PlayerState.BUTTON_ABILITY_1
 const DELTA := 1.0 / 60.0
@@ -104,6 +105,50 @@ func test_iframes_on_the_first_part_only() -> void:
 	for i in 30:
 		state.step(Vector2.ZERO, 0, 0.0, false, params, DELTA)
 	assert_false(state.is_invulnerable(params), "later in the flight: can be hit")
+
+
+func test_air_press_does_not_start_or_spend_the_cooldown() -> void:
+	state.step(Vector2.ZERO, Q, 0.0, false, params, DELTA)
+	assert_false(state.is_attacking(), "not started in the air")
+	assert_eq(state.cooldown_left(0), 0, "no cooldown spent")
+	assert_eq(state.queued_attack, PlayerState.ATTACK_ABILITY, "stays buffered")
+
+
+func test_air_press_fires_on_landing_within_the_buffer() -> void:
+	state.step(Vector2.ZERO, Q, 0.0, false, params, DELTA)
+	for i in params.ability_buffer_ticks - 1:
+		state.step(Vector2.ZERO, 0, 0.0, false, params, DELTA)
+	assert_false(state.is_attacking())
+	state.step(Vector2.ZERO, 0, 0.0, true, params, DELTA)  # landed
+	assert_true(state.is_using_ability(), "fires on landing")
+	assert_eq(state.attack_tick, 0)
+	assert_eq(state.cooldown_left(0), vault.cooldown_ticks, "cooldown from the landing")
+
+
+func test_air_press_expires_after_the_buffer() -> void:
+	state.step(Vector2.ZERO, Q, 0.0, false, params, DELTA)
+	for i in params.ability_buffer_ticks:
+		state.step(Vector2.ZERO, 0, 0.0, false, params, DELTA)
+	state.step(Vector2.ZERO, 0, 0.0, true, params, DELTA)  # landed too late
+	assert_false(state.is_attacking(), "the press ran out")
+	assert_eq(state.queued_attack, PlayerState.ATTACK_NONE)
+	assert_eq(state.cooldown_left(0), 0)
+
+
+func test_ground_press_starts_at_once() -> void:
+	state.on_floor = true
+	assert_true(state.ability_ready_for(vault, params))
+	state.step(Vector2.ZERO, Q, 0.0, true, params, DELTA)
+	assert_true(state.is_using_ability())
+	assert_eq(state.cooldown_left(0), vault.cooldown_ticks)
+	state.on_floor = false
+	assert_false(state.ability_ready_for(vault, params), "the bot's and HUD's check")
+
+
+func test_updraft_rule_starts_in_the_air() -> void:
+	vault.launch_from_ground = false
+	state.step(Vector2.ZERO, Q, 0.0, false, params, DELTA)
+	assert_true(state.is_using_ability())
 
 
 # --- Physics ---
@@ -224,19 +269,24 @@ func test_rooted_vault_does_not_launch() -> void:
 	var peak := _vault(body)
 	assert_true(peak < 0.05, "no launch: %s" % peak)
 	assert_true(body.global_position.distance_to(start) < 0.1, "and no dash")
-	assert_false(state.is_attacking(), "on the floor after its launch tick: over")
+	assert_false(state.is_attacking(), "held back while rooted")
+	assert_eq(state.cooldown_left(0), 0, "no cooldown spent")
 	_cleanup()
 
 
-func test_vault_in_the_air_does_not_launch() -> void:
-	var body := _player(Vector3(0.0, 20.0, 0.0))
+func test_vault_pressed_in_the_air_launches_on_landing() -> void:
+	params.ability_buffer_ticks = 18  # 0.3 s, as in the data
+	_box(Vector3(0.0, -0.5, 0.0), Vector3(60.0, 1.0, 60.0))
+	var body := _player(Vector3(0.0, 1.25, 0.0))  # 0.3 m up: ~11 ticks of fall
 	state.on_floor = false
 	PlayerMovement.step(body, state, Vector2.ZERO, Q, 0.0, params, DELTA)
-	for i in 5:
+	assert_false(state.is_attacking(), "not in the air")
+	var peak := 0.0
+	for i in 80:
 		PlayerMovement.step(body, state, Vector2.ZERO, 0, 0.0, params, DELTA)
-	assert_true(state.is_using_ability(), "it still starts")
-	assert_true(body.velocity.y < 0.0, "falling, not launched: %s" % body.velocity)
-	assert_true(body.velocity.z > 3.0, "the dash still carries it: %s" % body.velocity)
+		peak = maxf(peak, body.global_position.y - 0.95)
+	assert_almost(peak, HEIGHT, 0.2, "launched from the landing: %s" % peak)
+	assert_true(body.global_position.z > 2.0, "and dashed backward: %s" % body.global_position)
 	_cleanup()
 
 

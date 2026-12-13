@@ -1114,7 +1114,7 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	_dive_lead = clampf(pick.pitch / timing.dive_pitch, 0.0, 1.0) if timing.dive_pitch > 0.0 else 0.0
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
-	# Weapons are put away while a gathering clip plays (no tool models yet).
+	# Weapons are put away while a gathering pose (or the recall kneel) plays.
 	var gathering := pick.gathering
 	_right_hand.visible = not view.dead and not gathering
 	_left_hand.visible = not view.dead and not gathering

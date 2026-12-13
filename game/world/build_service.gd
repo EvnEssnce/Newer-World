@@ -346,7 +346,8 @@ func bot_respec(weapon_id: String, cycle: int) -> void:
 ## self-buffs like Bloodlust and Rampage, then those with applies_status),
 ## keeping one slot for a projectile ability if the weapon has one, then its
 ## other slotted ones, so the bot places zones, applies statuses, buffs itself
-## and throws projectiles. Keeps the allocation.
+## and throws projectiles (and the Spear's Vault in place of Skewer). Keeps the
+## allocation.
 func bot_slot_status_abilities(params: PlayerParams) -> void:
 	if local_build == null:
 		return
@@ -369,6 +370,19 @@ func bot_slot_status_abilities(params: PlayerParams) -> void:
 						and not ability.id in throws and not str(ability.get(key)).is_empty()
 						and slots.size() < status_room):
 					slots.append(ability.id)
+		# A ground-only launch (the Spear's Vault) in place of the first
+		# applies_status pick when there are two (Skewer; Perforate's bleed
+		# stays), so the bot's ability phase vaults once (World._bot_vault_input).
+		var weapon := params.weapon(weapon_id)
+		var status_picks: Array[int] = []
+		for i in slots.size():
+			if not weapon.ability(weapon.ability_index(slots[i])).applies_status.is_empty():
+				status_picks.append(i)
+		for ability in weapon.abilities:
+			if (ability.launch_from_ground and ability.id in unlocked and not ability.internal
+					and not ability.id in slots and status_picks.size() >= 2):
+				slots[status_picks[0]] = ability.id
+				break
 		for ability_id in throws:
 			if not ability_id in slots:
 				slots.append(ability_id)

@@ -46,8 +46,10 @@ const SPIN := "spin_attack"
 const STAB := "stab_one_hand"
 ## A crouch, a long dive through the air and a combat landing (Vault).
 const VAULT := "vault"
-## Gathering (PlayerState.gather_anim: "gather_" + its GATHER_ANIMS name):
-## an axe chop (wood), an overhead strike (ore), kneeling to pull a plant (fiber).
+## Gathering (PlayerState.gather_anim: the section "gather_" + its
+## GATHER_ANIMS name, whose `clip` defaults to that name): an axe chop (wood),
+## an overhead strike (ore), kneeling to pull a plant (fiber); the recall cast
+## kneels in the plant clip's opening ([gather_recall]).
 const GATHER_CHOP := "gather_chop"
 const GATHER_MINE := "gather_mine"
 const GATHER_PICK := "gather_pick"
@@ -129,8 +131,9 @@ var bend := 0.0
 ## Degrees the whole body pitches forward about its middle (a dive: Diving
 ## Strike, head first down its path). Player tilts the model by it.
 var pitch := 0.0
-## True while it plays a gathering loop (gather_anim, standing at the node),
-## not just a gathering clip (the light attack swings the chop's).
+## A gathering pose (PlayerState.gather_anim, any clip, standing at the node,
+## or the recall kneel), not just a gathering clip (the light attack swings the
+## chop's): the hands' weapons are put away (Player._animate_body).
 var gathering := false
 
 
@@ -245,9 +248,13 @@ class Timing:
 	var stagger_speed := 1.0
 	## Playback speed of the death clip (it stands a moment before falling).
 	var death_speed := 1.0
-	## Gathering clips by name: the part looped (x start, y end, s into the
-	## clip) and its play speed (z, times the clip's own).
+	## Gathering poses by section ("gather_" + a GATHER_ANIMS name): the part
+	## looped (x start, y end, s into the clip) and its play speed (z, times the
+	## clip's own); the clip each plays (its `clip`, else the section's name);
+	## the sections that play their span forward and back (`bounce`).
 	var gather_loops: Dictionary[String, Vector3] = {}
+	var gather_clips: Dictionary[String, String] = {}
+	var gather_bounce: Dictionary[String, bool] = {}
 	## Seconds to crossfade into or out of a gathering clip.
 	var gather_blend := 0.3
 	## A Hold the Line poke ([line_poke]): the stab clip's times (s) where it
@@ -352,6 +359,13 @@ static func tuned() -> Timing:
 			var section := "gather_" + anim_name
 			_tuned.gather_loops[section] = Vector3(_value(section, "start"), _value(section, "end"),
 					_value(section, "speed"))
+			var clip_name: String = Tuning.get_optional("animations", section, "clip", section)
+			if clip_name not in CLIPS:
+				push_error("animations.cfg [%s]: no clip %s" % [section, clip_name])
+				clip_name = IDLE
+			_tuned.gather_clips[section] = clip_name
+			if Tuning.get_optional("animations", section, "bounce", false):
+				_tuned.gather_bounce[section] = true
 		_tuned.gather_blend = _value("gather", "blend")
 		_tuned.poke_clip = Vector4(_value("line_poke", "start"), _value("line_poke", "reach"),
 				_value("line_poke", "back_from"), _value("line_poke", "end"))
@@ -468,13 +482,15 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 			a.clip = move.clip
 			a.seek = true
 			a.time = time
-	elif gather_clip(view, t) != "" and not airborne and ground_speed < t.idle_below:
+	elif gather_section(view, t) != "" and not airborne and ground_speed < t.idle_below:
 		# Gathering, standing at the node (walking within its range plays the
-		# walk; the lock goes on).
-		a.clip = gather_clip(view, t)
+		# walk; the lock goes on), or kneeling for a recall.
+		var section := gather_section(view, t)
+		a.clip = t.gather_clips.get(section, section)
 		a.seek = true
-		a.time = gather_loop_time(gather_time, t.gather_loops[a.clip])
 		a.gathering = true
+		a.time = gather_loop_time(gather_time, t.gather_loops[section],
+				t.gather_bounce.get(section, false))
 	elif airborne:
 		a._jump_legs(ground_speed, vertical_speed, t)
 		if guarding:
@@ -674,29 +690,39 @@ static func is_stride(clip_name: String, t: Timing) -> bool:
 	return t.foot_phases.has(clip_name)
 
 
-## The gathering clip for view.gather_anim, or "" (none, or no [gather_*]
-## tuning for it).
-static func gather_clip(view: PlayerState, t: Timing) -> String:
+## The [gather_*] section for view.gather_anim, or "" (none, or no tuning
+## for it).
+static func gather_section(view: PlayerState, t: Timing) -> String:
 	if view.gather_anim <= 0 or view.gather_anim >= PlayerState.GATHER_ANIMS.size():
 		return ""
-	var clip_name := "gather_" + PlayerState.GATHER_ANIMS[view.gather_anim]
-	return clip_name if t.gather_loops.has(clip_name) else ""
+	var section := "gather_" + PlayerState.GATHER_ANIMS[view.gather_anim]
+	return section if t.gather_loops.has(section) else ""
+
+
+## The clip view.gather_anim plays, or "" (gather_section).
+static func gather_clip(view: PlayerState, t: Timing) -> String:
+	var section := gather_section(view, t)
+	return t.gather_clips.get(section, section) if section != "" else ""
 
 
 ## Seconds into a gathering clip `elapsed` s after the gather began: from
 ## loop.x, at loop.z times the clip's speed, wrapping back to loop.x at loop.y
-## (the chop and the strike loop for as long as the gather lasts). Pure.
-static func gather_loop_time(elapsed: float, loop: Vector3) -> float:
+## (the chop and the strike loop for as long as the gather lasts), or with
+## `bounce` back from loop.y to loop.x and so on (the recall kneel's slow
+## breath). Pure.
+static func gather_loop_time(elapsed: float, loop: Vector3, bounce := false) -> float:
 	var span := loop.y - loop.x
 	if span <= 0.0:
 		return loop.x
-	return loop.x + fposmod(maxf(elapsed, 0.0) * loop.z, span)
+	var into := fposmod(maxf(elapsed, 0.0) * loop.z, span * (2.0 if bounce else 1.0))
+	return loop.x + (span - absf(into - span) if bounce else into)
 
 
 ## Seconds to crossfade from the clip `from` into this pick's
-## (`from_gathering`: whether `from` played as a gathering loop, not as a swing).
+## (`from_gathering`: whether `from` played as a gathering pose, not as a swing).
 func blend_from(from: String, t: Timing, from_gathering := true) -> float:
-	if (clip != from) and (gathering or (from_gathering and t.gather_loops.has(from))):
+	if (clip != from) and (gathering or (from_gathering
+			and (t.gather_clips.values().has(from) or t.gather_loops.has(from)))):
 		return t.gather_blend
 	if from == ROLL and clip != ROLL:
 		return t.roll_blend_out

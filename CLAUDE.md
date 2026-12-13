@@ -544,7 +544,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   notice) with no town on the map, dead, the cooldown running ("Recall ready in 3:12."),
   in combat (`combat_ticks` > 0, `data/recall.cfg [recall] out_of_combat`), or busy
   (a lock, attack/ability, roll, swap, stagger, forced move); else
-  `PlayerState.start_gather(cast ticks)` (the walk-only equip lock, anim 0) and the
+  `PlayerState.start_gather(cast ticks, recall.cfg animation)` (the walk-only equip
+  lock; gather_anim "recall": everyone sees it kneel, `[gather_recall]`) and the
   owner's busy bar "Recalling to <town>" (`LootSystem.show_busy_bar`). Moving, jumping,
   dodging (`CraftProgress.is_moving` on `Player.last_move`/`last_buttons`), losing
   health, stagger/stun/force, death or entering combat cancels it (`cancel_equip`, no
@@ -887,9 +888,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   again; `CharacterModel.clip_weight` counts the overlay's crossfade, so the spear
   turns from the two-handed guard to level with it. **Gathering** (`PlayerState.gather_anim`, after
   attacks, below death/roll/stagger, standing only: walking in range plays the walk):
-  `gather_<name>` loops `[gather_<name>]` start..end at `speed` from when the drawn
-  gather began (`PlayerAnimation.gather_loop_time`), crossfading `[gather] blend`; the
-  hands' weapons are hidden meanwhile (no tool models yet). **In the air** the jump clip (above) is the legs
+  `[gather_<name>]`'s `clip` (default `gather_<name>`) loops start..end at `speed` from
+  when the drawn gather began (`PlayerAnimation.gather_loop_time`; `bounce=true` plays
+  it forward and back), crossfading `[gather] blend`; the hands' weapons are hidden
+  meanwhile (`PlayerAnimation.gathering`; no tool models yet). The recall cast is one
+  (`GATHER_ANIMS` "recall"): the plant clip's kneeling opening, a slow bounce. **In the air** the jump clip (above) is the legs
   under any swing or guard, even standing still; landing blends out of it over
   `[jump] land_blend`. The overlay's `upper_time` >= 0 shows that time (a swing,
   anchored when `upper_seek`; a weapon guard's hold), -1 loops on.
@@ -1070,7 +1073,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   Crashing Leap, the fraction stored as the length of `PlayerState.ability_dir`, so
   `to_array()` didn't change; cosmetic `leap_height` peaks at `leap_peak` of the dash,
   `AbilityParams.leap_lift`), a real launch (`launch_height` on `launch_time`, predicted:
-  Updraft; `launch_from_ground`: only from the floor and not rooted; `ends_on_landing`:
+  Updraft; `launch_from_ground`: only from the floor and not rooted, a press in the air
+  or rooted is held back in the buffer (`PlayerState._held_back`, no cooldown) and fires
+  on landing; `ends_on_landing`:
   landing after it skips to the recovery, `AbilityParams.lands_into_recovery`, and the dash
   lasts the flight at `dash_distance` / `AbilityParams.flight_time`, no `dash_end`: Vault,
   a 3.6 m jump that clears 3 m walls, never the 6 m palisade), ability i-frames (`iframe_start`/`iframe_end`:
@@ -1869,7 +1874,10 @@ Spear, Dual Axes, Broadsword; `BuildService.bot_weapons_for_cycle`); see
 `World._bot_input`; it aims like a player, with the crosshair line (shoulder offset) through its target, so attack facing points at it. On joining it slots its status abilities first, self-buffs before
 `applies_status` ones, keeping one slot for a projectile ability
 (`BuildService.bot_slot_status_abilities`: Broadsword Shield Wall + Opening Strike, Dual
-Axes Bloodlust + Rampage, Spear Skewer + Perforate); it uses a self-buff (the first
+Axes Bloodlust + Rampage, Spear Vault (in Skewer's place) + Perforate); with Vault
+slotted, the ability phase's second press is a jump and Vault pressed while falling
+(held in the buffer, it fires on landing: `World._bot_vault_input`, once a run;
+`SUMMARY client=N vaults pressed_in_air= started=`, no check); it uses a self-buff (the first
 ready one) as soon as its target is
 within 2 m on its own turn or in the ability phase, then a hitting ability; the ability
 phase's first press prefers a knockback ability, then a self-buff, then a status ability.
