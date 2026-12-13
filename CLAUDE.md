@@ -1625,6 +1625,14 @@ charges are cross-class).
   and at most `OUTSIDE` m past its sides (awnings, fallen blocks), seeded by position.
   A brazier adds its fire (unshaded vertex colours, a flicker in `_process`) and an
   OmniLight. Give small ones `metadata/clearance` ~1.5 (decor keep-out).
+  **Ruin walls collide as their broken top** (`MapProp.colliders`): which blocks
+  stand is `PropMeshes.ruin_wall_layout` (integers in 1/64 m from `size` and the
+  position seed, its own RNG stream via `randi_range` only), drawn by the model and
+  turned into colliders by `ruin_wall_blocks`: the length cut where the standing
+  stone's height changes, each piece a box from the ground to 1/64 m under the
+  highest block over it (unit tested: inside the footprint, whole 1/64 m, no gap at
+  the base, never above the drawn top). Every other kind is one box of `size`
+  (a ruin pillar's top is drawn at most ~0.45 m under it on one side).
 - **Palisade** (session 74): wall segments (box colliders between corners rounded to
   1/4096, `WALL_COLLIDER_HEIGHT` 6 m tall over the ~3.2 m stakes: never vaulted over) are left out where `in_gate`; each run of left-out segments
   (`Palisade.openings`) gets a gatehouse with **colliders** for its two posts and two
