@@ -220,3 +220,20 @@ func test_icon_scale_grows_slower_than_the_zoom_and_is_capped() -> void:
 	assert_almost(MinimapMath.icon_scale(4.0, 0.5, 3.0), 2.0, 0.0001, "4x at growth 0.5: twice")
 	assert_almost(MinimapMath.icon_scale(4.0, 0.5, 1.5), 1.5, 0.0001, "capped")
 	assert_almost(MinimapMath.icon_scale(4.0, 0.0, 2.0), 1.0, 0.0001, "growth 0: never grows")
+
+
+func test_the_wood_icon_is_a_bushy_crown() -> void:
+	var center := Vector2(10.0, 20.0)
+	var crown := MapIcons.crown_points(center, 8.0)
+	assert_eq(crown.size(), 48)
+	var bottom := -INF
+	var nearest := INF
+	var farthest := 0.0
+	for point in crown:
+		bottom = maxf(bottom, point.y - center.y)
+		nearest = minf(nearest, point.distance_to(center))
+		farthest = maxf(farthest, point.distance_to(center))
+	assert_almost(bottom, 4.8, 0.001, "a flat base where the trunk comes out")
+	assert_true(farthest <= 8.0 + 0.001, "within its radius")
+	assert_true(nearest >= 4.8 - 0.001 and nearest < 8.0 * 0.85, "scalloped: dips between the bumps")
+	assert_false(Geometry2D.triangulate_polygon(crown).is_empty(), "a simple polygon that fills")

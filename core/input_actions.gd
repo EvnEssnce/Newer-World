@@ -4,8 +4,10 @@ class_name InputActions
 ## player can rebind keys in the settings panel (O), saved as overrides in
 ## PlayerSettings and applied here (`register`, `apply`). Hints that name a key
 ## read it with `key_label(action)`. The rebinding rules (`merged`, `assign`)
-## are pure, unit tested (tests/test_key_bindings.gd). The mouse buttons
-## (attack, block) are fixed.
+## are pure, unit tested (tests/test_key_bindings.gd). Left and right click
+## (attack, block) are fixed; the side mouse buttons (Mouse 4 and 5) can be
+## bound like keys: in a binding they are `mouse_code(button)`, past every
+## keycode, so one list of ints holds both (and saves as before).
 
 const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"move_forward": [KEY_W, KEY_UP],
@@ -96,6 +98,12 @@ const ACTION_NAMES: Dictionary[StringName, String] = {
 ## the mouse and closes panels: Godot's ui_cancel).
 const RESERVED_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7,
 		KEY_8, KEY_9, KEY_ESCAPE]
+## Mouse buttons an action can take in place of a key (the side buttons, shown
+## as Mouse 4 and Mouse 5).
+const BINDABLE_MOUSE: Array[MouseButton] = [MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
+## A mouse button in a binding is this plus its MouseButton index: far past
+## any keycode (modifier masks included), so the two never meet.
+const MOUSE_CODE_BASE := 1 << 32
 ## Keys per action the settings panel offers (a primary and a second one).
 const MAX_KEYS := 2
 ## How a key token starts (key_token, fill_keys).
@@ -119,21 +127,55 @@ static func register(overrides: Dictionary = {}) -> void:
 	apply(merged(overrides))
 
 
-## Puts `bindings` (action -> keycodes) into the InputMap, replacing each
-## action's keys; its mouse buttons stay.
+## Puts `bindings` (action -> keycodes and mouse codes) into the InputMap,
+## replacing each action's keys and side mouse buttons; attack and block's
+## mouse buttons stay.
 static func apply(bindings: Dictionary) -> void:
 	for action: StringName in KEY_BINDINGS:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
 		for event in InputMap.action_get_events(action):
-			if event is InputEventKey:
+			if event is InputEventKey or (event is InputEventMouseButton
+					and BINDABLE_MOUSE.has((event as InputEventMouseButton).button_index)):
 				InputMap.action_erase_event(action, event)
 		for key: int in bindings.get(action, KEY_BINDINGS[action]):
-			var event := InputEventKey.new()
-			event.physical_keycode = key as Key
-			InputMap.action_add_event(action, event)
+			InputMap.action_add_event(action, event_for(key))
 	_current = bindings.duplicate(true)
 	version += 1
+
+
+## The InputMap event for a binding's int: a side mouse button for a
+## mouse_code, else a physical key.
+static func event_for(code: int) -> InputEvent:
+	if is_mouse_code(code):
+		var button := InputEventMouseButton.new()
+		button.button_index = mouse_button_of(code)
+		return button
+	var event := InputEventKey.new()
+	event.physical_keycode = code as Key
+	return event
+
+
+## A mouse button as a binding's int (MOUSE_CODE_BASE + its index).
+static func mouse_code(button: MouseButton) -> int:
+	return MOUSE_CODE_BASE + int(button)
+
+
+static func is_mouse_code(code: int) -> bool:
+	return code > MOUSE_CODE_BASE and code < MOUSE_CODE_BASE + 256
+
+
+## The MouseButton of a mouse_code (MOUSE_BUTTON_NONE for a key).
+static func mouse_button_of(code: int) -> MouseButton:
+	return (code - MOUSE_CODE_BASE) as MouseButton if is_mouse_code(code) else MOUSE_BUTTON_NONE
+
+
+## Whether an action may take `code`: a key that isn't reserved (1-9, Esc) or
+## a side mouse button (left and right click belong to attack and block).
+static func is_bindable(code: int) -> bool:
+	if is_mouse_code(code):
+		return BINDABLE_MOUSE.has(mouse_button_of(code))
+	return code > 0 and code < MOUSE_CODE_BASE and not is_reserved(code)
 
 
 static func _add(action: StringName, event: InputEvent) -> void:
@@ -173,7 +215,7 @@ static func merged(overrides: Dictionary) -> Dictionary:
 			if not (key is int or key is float):
 				continue
 			var k := int(key)
-			if k <= 0 or is_reserved(k) or keys.has(k) or taken.has(k) or keys.size() >= MAX_KEYS:
+			if not is_bindable(k) or keys.has(k) or taken.has(k) or keys.size() >= MAX_KEYS:
 				continue
 			keys.append(k)
 		if keys.is_empty():
@@ -281,6 +323,12 @@ static func assign(bindings: Dictionary, action: StringName, slot: int, key: int
 	if is_reserved(key):
 		result["error"] = "1-9 are kept for consumables."
 		return result
+	if is_mouse_code(key) and not is_bindable(key):
+		result["error"] = "Left and right click are fixed: attack and block."
+		return result
+	if not is_bindable(key):
+		result["error"] = "That key can't be bound."
+		return result
 	var out := bindings.duplicate(true)
 	var mine: Array = out[action]
 	slot = mini(slot, mine.size())  # a second key with no first one becomes the first
@@ -337,11 +385,30 @@ static func key_labels(action: StringName) -> PackedStringArray:
 	return names
 
 
-## A physical keycode's name on this keyboard's layout (AZERTY's A for Q).
+## A physical keycode's name on this keyboard's layout (AZERTY's A for Q), or
+## a side mouse button's ("Mouse 4", "Mouse 5").
 static func key_text(key: int) -> String:
+	if is_mouse_code(key):
+		return mouse_text(mouse_button_of(key))
 	var shown := key
 	if DisplayServer.get_name() != "headless":
 		var layout := int(DisplayServer.keyboard_get_keycode_from_physical(key as Key))
 		if layout != 0:
 			shown = layout
 	return OS.get_keycode_string(shown as Key)
+
+
+## A mouse button's name: the side buttons as players count them (Mouse 4, 5).
+static func mouse_text(button: MouseButton) -> String:
+	match button:
+		MOUSE_BUTTON_LEFT:
+			return "Left click"
+		MOUSE_BUTTON_RIGHT:
+			return "Right click"
+		MOUSE_BUTTON_MIDDLE:
+			return "Middle click"
+		MOUSE_BUTTON_XBUTTON1:
+			return "Mouse 4"
+		MOUSE_BUTTON_XBUTTON2:
+			return "Mouse 5"
+	return "Mouse %d" % int(button)

@@ -307,6 +307,12 @@ var _attack_on_move := false
 var _joint_material: StandardMaterial3D
 var _right_hand: Node3D
 var _left_hand: Node3D
+## Follows the right hand while a gathering clip plays, holding that clip's
+## tool (ToolMeshes: axe, pickaxe, sickle) at its grip; the weapons are put
+## away meanwhile.
+var _tool_hand: Node3D
+var _tool: MeshInstance3D
+var _tool_kind := ""
 ## Each carried weapon pivot -> its transform in its hand.
 var _grips: Dictionary[Node3D, Transform3D] = {}
 ## The carried weapons held by a handle (Grip.HILT): a dive points them ahead.
@@ -396,6 +402,13 @@ func _attach_to_body() -> void:
 	_left_hand = Node3D.new()
 	_roll_pivot.add_child(_right_hand)
 	_roll_pivot.add_child(_left_hand)
+	_tool_hand = Node3D.new()
+	_tool_hand.visible = false
+	_roll_pivot.add_child(_tool_hand)
+	_tool = MeshInstance3D.new()
+	_tool.material_override = ToolMeshes.material()
+	_tool.transform = CharacterModel.grip(CharacterModel.Grip.HILT, true)
+	_tool_hand.add_child(_tool)
 	const HILT := CharacterModel.Grip.HILT
 	const FIST := CharacterModel.Grip.FIST
 	var held := [
@@ -1081,7 +1094,7 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 
 ## The rigged body's clip for this frame (PlayerAnimation) and the hands'
 ## followers. Weapons are hidden while dead (the body lies, they'd stand) and
-## while a gathering clip plays.
+## while a gathering clip plays (the right hand holds its tool instead).
 func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		dodge_progress: float, ground_velocity: Vector2, vertical_speed: float) -> void:
 	var now := Time.get_ticks_msec()
@@ -1095,10 +1108,10 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	if staggered and not _drawn_staggered:
 		_stagger_since = now
 	_drawn_staggered = staggered
-	if view.gather_anim != _drawn_gather:
-		_gather_since = now
-	_drawn_gather = view.gather_anim
 	var timing := PlayerAnimation.tuned()
+	if view.gather_anim != _drawn_gather:
+		_gather_since = now - roundi(PlayerAnimation.gather_started_ago(view, timing.tick_seconds) * 1000.0)
+	_drawn_gather = view.gather_anim
 	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
 			vertical_speed, -1.0 if view.on_floor else (now - _air_since) / 1000.0,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
@@ -1114,10 +1127,18 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	_dive_lead = clampf(pick.pitch / timing.dive_pitch, 0.0, 1.0) if timing.dive_pitch > 0.0 else 0.0
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
-	# Weapons are put away while a gathering pose (or the recall kneel) plays.
+	# Weapons are put away while a gathering pose (or the recall kneel) plays;
+	# a gathering clip's tool comes out.
 	var gathering := pick.gathering
 	_right_hand.visible = not view.dead and not gathering
 	_left_hand.visible = not view.dead and not gathering
+	var tool := ToolMeshes.kind_for_gather_anim(view.gather_anim) if gathering and not view.dead else ""
+	_tool_hand.visible = tool != ""
+	if tool != "":
+		_tool_hand.transform = _right_hand.transform
+		if tool != _tool_kind:
+			_tool.mesh = ToolMeshes.mesh(tool)
+			_tool_kind = tool
 
 
 ## Puts every carried weapon back at its grip in its hand (after the _show_*

@@ -722,6 +722,44 @@ func test_a_gather_clip_loops_its_span_at_its_speed() -> void:
 			"an empty span holds")
 
 
+func test_two_whole_swings_fill_the_gather_whatever_its_length() -> void:
+	timing.tick_seconds = 1.0 / 60.0
+	timing.gather_swings[PlayerAnimation.GATHER_CHOP] = 2
+	timing.gather_swings[PlayerAnimation.GATHER_MINE] = 2
+	timing.gather_swings[PlayerAnimation.GATHER_PICK] = 0
+	for ticks in [180, 108, 30]:
+		view.gather_ticks = ticks
+		var length: float = ticks / 60.0
+		# Halfway through the gather: one whole swing done, back at the start.
+		assert_almost(_gathering(1, length * 0.5 + 0.01).time, 0.048 / length, 0.0001,
+				"chop, one swing in: the second starts")
+		assert_almost(_gathering(1, length * 0.25).time, 1.2, 0.0001, "chop, mid first swing")
+		assert_almost(_gathering(2, length * 0.75).time, 1.0, 0.0001, "mine, mid second swing")
+		# Just before the end the second swing is nearly over.
+		assert_true(_gathering(1, length - 0.001).time > 2.39, "chop, the second swing ends")
+	view.gather_ticks = 90
+	assert_almost(_gathering(3, 1.5).time, 3.3, 0.0001, "the pick keeps its own speed")
+	assert_almost(PlayerAnimation.gather_speed(Vector3(0.0, 2.4, 1.2), 2, 3.0), 1.6, 0.0001)
+	assert_almost(PlayerAnimation.gather_speed(Vector3(0.0, 2.4, 1.2), 2, 0.0), 1.2, 0.0001,
+			"no length known: its own speed")
+	assert_almost(PlayerAnimation.gather_speed(Vector3(0.0, 2.4, 1.2), 0, 3.0), 1.2, 0.0001)
+
+
+func test_the_owner_starts_its_gather_clip_where_the_server_is() -> void:
+	var state := PlayerState.new()
+	state.start_gather(180, 1)
+	assert_almost(PlayerAnimation.gather_started_ago(state, 1.0 / 60.0), 0.0, 0.0001)
+	state.equip_left = 168
+	assert_almost(PlayerAnimation.gather_started_ago(state, 1.0 / 60.0), 0.2, 0.0001,
+			"a round trip late: 12 ticks in")
+	var other := PlayerState.from_array(state.view_array())
+	assert_almost(PlayerAnimation.gather_started_ago(other, 1.0 / 60.0), 0.0, 0.0001,
+			"others start it as drawn")
+	state.cancel_equip()
+	state.start_equip(30)
+	assert_almost(PlayerAnimation.gather_started_ago(state, 1.0 / 60.0), 0.0, 0.0001, "no gather")
+
+
 func test_gathering_yields_to_death_stagger_moving_and_the_air() -> void:
 	view.stagger_ticks = 5
 	assert_eq(_gathering(1, 0.5).clip, PlayerAnimation.STAGGER)
