@@ -141,3 +141,24 @@ func test_arrival_is_on_the_ring_around_the_town() -> void:
 		var p := RecallRules.arrival(town, angle, 3.0)
 		assert_almost(p.y, 7.5, 0.0001, "the town's ground height")
 		assert_almost(Vector2(p.x - town.x, p.z - town.z).length(), 3.0)
+
+
+func test_the_cast_kneels_for_everyone_until_it_ends() -> void:
+	var state := _ready_state()
+	var params := PlayerParams.new()
+	var kneel := PlayerState.gather_anim_index("recall")
+	assert_true(kneel > 0, "a pose of its own")
+	assert_true(state.start_gather(3, kneel))
+	assert_eq(state.gather_anim, kneel)
+	assert_eq(state.view_array()[34][20], kneel, "others see it")
+	state.cancel_equip()
+	assert_eq(state.gather_anim, 0, "a cancel stands up")
+	assert_true(state.start_gather(2, kneel))
+	for i in 2:
+		state.step(Vector2.ZERO, 0, 0.0, true, params, 1.0 / TPS)
+	assert_eq(state.gather_anim, 0, "the end of the cast stands up")
+
+
+func test_the_data_names_a_real_pose() -> void:
+	var anim := str(Tuning.get_optional("recall", "recall", "animation", ""))
+	assert_true(PlayerState.gather_anim_index(anim) >= 0, anim)

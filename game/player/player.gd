@@ -1096,8 +1096,8 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing), timing.upper_blend)
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
-	# Weapons are put away while a gathering clip plays (no tool models yet).
-	var gathering := timing.gather_loops.has(pick.clip)
+	# Weapons are put away while a gathering pose (or the recall kneel) plays.
+	var gathering := pick.gathering
 	_right_hand.visible = not view.dead and not gathering
 	_left_hand.visible = not view.dead and not gathering
 

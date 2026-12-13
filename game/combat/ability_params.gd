@@ -53,7 +53,9 @@ var leap_peak := 0.5
 var launch_height := 0.0
 var launch_tick := 0
 ## The launch needs the floor under the user and no root (Vault plants the
-## spear); in the air or rooted it stays on its path. Updraft launches anywhere.
+## spear): a press in the air or rooted doesn't start it and stays buffered
+## (PlayerState._held_back), so it fires on landing; leaving the floor during
+## its windup still skips the launch. Updraft launches anywhere.
 var launch_from_ground := false
 ## With a launch: once in the air after launch_tick, landing skips straight
 ## to the recovery (and ends the dash), so the ability lasts the flight

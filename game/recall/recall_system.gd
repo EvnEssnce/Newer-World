@@ -46,6 +46,9 @@ var _is_client := false
 # Server
 var _verbose := false
 var _cast_ticks := 1
+## The pose the body takes while casting (a PlayerState.GATHER_ANIMS index,
+## data/recall.cfg `animation`; 0 = none), seen by everyone.
+var _cast_anim := 0
 var _cooldown_ticks := 0
 var _out_of_combat := true
 ## Peer -> [town id, health at start].
@@ -78,6 +81,8 @@ func _ready() -> void:
 		_verbose = LaunchArgs.has_flag("verbose")
 		var tps := Engine.physics_ticks_per_second
 		_cast_ticks = maxi(1, roundi(float(Tuning.get_value("recall", "recall", "cast_time")) * tps))
+		_cast_anim = maxi(0, PlayerState.gather_anim_index(
+				str(Tuning.get_optional("recall", "recall", "animation", ""))))
 		_cooldown_ticks = maxi(0, roundi(float(Tuning.get_value("recall", "recall", "cooldown")) * tps))
 		_out_of_combat = bool(Tuning.get_value("recall", "recall", "out_of_combat"))
 		Net.peer_left.connect(func(peer: int) -> void: _active.erase(peer))
@@ -116,7 +121,7 @@ func _request_recall() -> void:
 	var error := RecallRules.start_error(player.state, not towns.is_empty(), left,
 			Engine.physics_ticks_per_second, _active.has(peer), _out_of_combat)
 	var town := RecallRules.nearest_town(towns, player.global_position)
-	if error.is_empty() and not player.state.start_gather(_cast_ticks):
+	if error.is_empty() and not player.state.start_gather(_cast_ticks, _cast_anim):
 		error = RecallRules.BUSY
 	if not error.is_empty():
 		_refused += 1

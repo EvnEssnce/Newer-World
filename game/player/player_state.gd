@@ -166,8 +166,9 @@ var equip_left := 0
 ## the gather): index 20 of the packed header.
 var gather_anim := 0
 
-## gather_anim values by name (data/gathering.cfg `animation`): index 0 is none.
-const GATHER_ANIMS: Array[String] = ["", "chop", "mine", "pick"]
+## gather_anim values by name (data/gathering.cfg `animation`, data/recall.cfg
+## `animation`): index 0 is none. Append only (the index is synced).
+const GATHER_ANIMS: Array[String] = ["", "chop", "mine", "pick", "recall"]
 
 # Build flags the server puts into the sim (CharacterBuild.apply_to_state)
 ## Bit per weapon slot: with that weapon out, light and heavy attacks don't
@@ -326,7 +327,7 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 	# Presses while staggered stay buffered and fire when the stagger ends.
 	_handle_dodge_input(move, buttons, on_floor, params)
 	_handle_swap_input(buttons, params)
-	_handle_attack_input(move, buttons, aim_yaw, aim_pitch, params)
+	_handle_attack_input(move, buttons, aim_yaw, aim_pitch, on_floor, params)
 	# Attacking and dodging take priority; holding block resumes the guard after.
 	blocking = ((buttons & BUTTON_BLOCK) != 0 and can_act() and dodge_tick < 0
 			and attack_tick < 0 and swap_tick < 0 and equip_left == 0)
@@ -1295,7 +1296,7 @@ func cooldown_left(index: int) -> int:
 
 
 func _handle_attack_input(move: Vector2, buttons: int, aim_yaw: float, aim_pitch: float,
-		params: PlayerParams) -> void:
+		grounded: bool, params: PlayerParams) -> void:
 	var w := weapon(params)
 	var requested := ATTACK_NONE
 	if buttons & BUTTON_ATTACK:
@@ -1336,7 +1337,8 @@ func _handle_attack_input(move: Vector2, buttons: int, aim_yaw: float, aim_pitch
 			queued_attack = ATTACK_NONE  # empty slot
 			return
 		if ((can_attack() or cancel) and cooldown_left(index) == 0 and can_afford(w.ability(index))
-				and not statuses.silenced(params.statuses) and not _held_back(w.ability(index), params)):
+				and not statuses.silenced(params.statuses)
+				and not _held_back(w.ability(index), grounded, params)):
 			if cancel:
 				_cancel_attack(params)
 			if _pay_ammo(w.ability(index), params):
@@ -1354,7 +1356,7 @@ func _handle_attack_input(move: Vector2, buttons: int, aim_yaw: float, aim_pitch
 		if ((can_attack() or cancel)
 				and (wing_cooldowns[wing_index] == 0 or has_spare_charge(1 + wing_index))
 				and can_afford(wing) and not statuses.silenced(params.statuses)
-				and not _held_back(wing, params)):
+				and not _held_back(wing, grounded, params)):
 			if cancel:
 				_cancel_attack(params)
 			_start_ability(wing_index, aim_yaw, aim_pitch, params, move, true)
@@ -1375,16 +1377,19 @@ func _handle_attack_input(move: Vector2, buttons: int, aim_yaw: float, aim_pitch
 
 ## True if ability `a` can't start now for a reason of its own, like an
 ## unaffordable one (the press stays buffered; no cooldown or Ember spent): a
-## teleport while rooted (Blink, Ashstep), or needs_decoy without the decoy out
-## (Shadow Swap).
-func _held_back(a: AbilityParams, params: PlayerParams) -> bool:
-	return (a.is_teleport() and not can_move(params)) or (a.needs_decoy and not decoy_active)
+## teleport while rooted (Blink, Ashstep), needs_decoy without the decoy out
+## (Shadow Swap), or a launch_from_ground one (Vault) in the air or rooted, so
+## a press in the air fires on landing within the buffer. `grounded`: on the
+## floor as of the last step (step()'s on_floor).
+func _held_back(a: AbilityParams, grounded: bool, params: PlayerParams) -> bool:
+	return ((a.is_teleport() and not can_move(params)) or (a.needs_decoy and not decoy_active)
+			or (a.launch_from_ground and not (grounded and can_move(params))))
 
 
 ## True if ability `a` could start now as far as _held_back goes (for the HUD
 ## and the bot).
 func ability_ready_for(a: AbilityParams, params: PlayerParams) -> bool:
-	return a != null and not _held_back(a, params)
+	return a != null and not _held_back(a, on_floor, params)
 
 
 ## move: this step's movement input (world XZ), for dashes that follow it.
