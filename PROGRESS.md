@@ -127,7 +127,12 @@ ground only, Rising Cut, Javelin Cast, Diving Strike, the spear guard, the light
 blade angle; "(2026-12-13, sessions 81-82 branch)": two full gather swings, the wood icon,
 mouse buttons 4 and 5 in the Keys tab; "(2026-12-13, session 83 branch)": a recall cast
 pose), then
-tool models (developer's call), a shield bash / kneel replacement clip. The
+what the developer decided (2026-12-13, §4 "Decided by the developer"): simple
+gathering tools built in code, a 3-hit light combo on the Broadsword only, shallow
+wadeable streams on Ashvale, and rotation in crowded snapshots in place of the entity
+cap. A shield bash / kneel replacement waits for a session on the developer's PC (his
+Mixamo login) to find candidates for him to approve: scheduled runs don't download clips.
+The rest of the
 "Later" part of that list waits.
 
 1. **Done: playtest with real people** (developer, session 71: both playtests' feedback
@@ -265,8 +270,8 @@ tool models (developer's call), a shield bash / kneel replacement clip. The
          crates, barrels, fences, market stalls; new stalls, crates, barrels and a pen
          in town). **Built (session 76): water** (`MapWater`, `WaterMeshes`,
          `water.gdshader`: four ponds carved into the terrain, wadeable, reeds and lily
-         pads). Next: the developer's pick (streams need a finer mesh or a ford/bridge
-         design). More stations in town when more station kinds exist.
+         pads). Next (developer, 2026-12-13): **shallow streams**, wadeable like the ponds and
+         crossed anywhere on foot (no bridges; a finer ground mesh along each stream). More stations in town when more station kinds exist.
       3. **Built (session 76): the minimap** (bottom right, turns with the camera) and a
          full map on M (camps with GS, nodes, stations, shrines; `ui/minimap.gd`,
          `map_panel.gd`, `MapImage`, `data/minimap.cfg`). **Larger view radius measured,
@@ -299,7 +304,9 @@ max snapshot 626 → 496 bytes in the smoke test), **built (session 85): a cap o
   feedback), in the new O settings panel.
 - **Built (session 80), hand checked (2026-12-13, §4):** stamina gear stats (Ferocity,
   Rage) as synced `PlayerState` values, affixes back on.
-- Light attack combo chain (New World-style 3-hit string)?
+- Light attack combo chain (New World-style 3-hit string): **decided (developer,
+  2026-12-13): yes, on the Broadsword only first**, then his hand check before any other
+  weapon gets one.
 - Salvage, item levels beyond GS 140, perks with effects (not just stats).
 - A "Dedicated Server" export preset (`main.gd` already treats the feature tag like
   `--server`), for hosting on a rented machine (§7).
@@ -868,6 +875,35 @@ Say "keep" or what to change.
   characters are saved at once in one transaction after a trade. One-sided gifts allowed;
   an item mid-equip isn't locked (traded away, the equip just ends).
 
+**Decided by the developer (2026-12-13)** (the scheduled runs skipped these until now):
+- **Gathering tools:** build a simple low-poly axe, pickaxe and sickle in code (like the
+  weapons, `MeshBuilder`), held in the hand while the chop, mine and pick clips play.
+  The developer's own models may replace them later.
+- **Shield bash and kneel clips** (rejected 2026-12-11): a session on the developer's PC
+  searches Mixamo with his login (`design/animations.md` search terms) and shows pose
+  strips for him to approve, as on 2026-12-10/11. Scheduled runs don't download clips;
+  until then Shield Charge keeps the guard and Tripwire the heavy.
+- **Light attack combo:** a New World-style 3-hit light chain, **Broadsword only** first
+  (timings in `data/weapon_broadsword.cfg`, the chain step as synced sim state); his hand
+  check decides whether other weapons get one.
+- **Streams on Ashvale:** shallow and wadeable like the ponds, crossed anywhere on foot,
+  no bridges (needs a finer ground mesh along each stream).
+- **Recall** (session 83): keep 8 s cast, 300 s cooldown, out of combat only.
+- **Trade window** (session 84): keep as built (6 m, 10 slots a side, 20 s requests, out
+  of combat only).
+- **Login limits** (session 83): keep as built (5 failures in 60 s lock the name for 60 s,
+  20 per address, 300 s to log in).
+- **Entity cap per snapshot** (session 85): **replace the cap with rotation** (developer:
+  visibility by distance only, never hiding anyone, e.g. 20 players within a few metres).
+  When a crowd doesn't fit one packet, each snapshot carries the nearest entries plus a
+  turn for the rest, so everyone in `enter_radius` stays drawn and the farther ones update
+  every 2nd or 3rd snapshot (interpolation covers the gaps; party members every snapshot;
+  a client must keep an entity that skipped a snapshot, removing it only when the server
+  says it left view).
+  `max_players`/`max_enemies` stop hiding entities. Later: smaller entries (only what
+  changed since the client's last acknowledged snapshot, tighter positions, ~30-50 bytes a
+  player) so a crowd fits without rotating.
+
 **Decided for Milestone 3 (session 45):**
 - **Gathering key: F**, the same as loot pickup (one interact key; the prompt says
   which it will do).
@@ -1098,6 +1134,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 84 | 2026-12-12 | Scheduled run on `claude/scheduled-2026-12-12-1810` (from session 83's unmerged `claude/scheduled-2026-12-12-0610`), three agents in worktrees, merged clean. **Trade window** (Later list): `TradeRules` (pure: requests, offers by uid/count, confirms tied to the offer's version, room checks, atomic swap), `World/Trade` (`TradeSystem`, server-checked RPCs, cancels on range/combat/death/leave/panel close, both saved at once via `SaveService.save_now`), `ui/trade_panel.gd`, G (rebindable), `data/trade.cfg`; bots trade one ore, `SUMMARY trade` checked. **Snapshot string table** (network headroom): `NetStrings` from the shared tuning's file names (weapons, classes/Wing sets, enemy kinds), NetCodec tags `TABLE_STRING`/`TABLE_STRING_ARRAY`; other player entry 166 → 145 bytes, max snapshot 626 → 496. **Enemy tint on every look part** (known issue): `EnemyLook.apply_tint` over every material it made (telegraph, flash, dead), per-enemy copies of the scene's shared materials, the Cragmaw's fist heat combined. 1229 tests (26 new); smoke default and `-Party` pass first time on the merge, 0 corrections, trade completed=1. Needs the hand checks in §4 |
 | 85 | 2026-12-13 | Scheduled run on `claude/scheduled-2026-12-13-1324` (from session 84's unmerged `claude/scheduled-2026-12-12-1810`), three agents in worktrees, merged (one conflict: comments in `core/interest.gd`/CLAUDE.md, both kept). **Zones seen late** (known issue): `ZoneSystem.server_catch_up()` after each snapshot sends every live zone to a client that would get it if placed now and hasn't (`Zone.catch_up`, `Interest.late_recipients`, pure), with its age, trap arming and growth (`_receive_zone` trailing default args); `SUMMARY zones late_sent=`. **Drops out of props** (known issue): `DropSpot` (pure) tries `spot_attempts` directions at the scatter distance then half, rejecting spots whose probe sphere touches layer 1 or whose line from the body is blocked, falling back to the body (`loot.cfg [drops]`); an Ashvale check by a crate: 60/400 inside before, 0 after. **Entity cap per snapshot** (network headroom): `Interest` keeps at most `max_players` 5 / `max_enemies` 7 nearest (party always, counted first; `cap_margin` 5 m hysteresis), then `trim` drops the farthest until under `max_snapshot_bytes` 1360; `SUMMARY net capped_players= capped_enemies= trimmed=`. 1251 tests (22 new); on the merge smoke default and `-Party` pass first time, 0 corrections; `-Class mage` passed 3 of 4 (one failed the session 84 trade check: the request was never answered; base passed 2 of 2, so watch it; a Mage run before the cap merge, with agents running alongside, failed a bot's dodge count); agents' capped runs (max_enemies 3, a 420-byte budget, `-Bots 3` with max_players 1) passed with capping and trimming happening; `-Bots 6` failed the known 4-core quit timing (not rerun on base). Needs the hand checks in §4 |
 | 86 | 2026-12-13 | Developer's hand playtest of main (`0f04a1c`) and the five stacked scheduled branches (sessions 80–85), written up from his notes in a task thread. Most passed; feedback to build in §4 "Playtest feedback to build (2026-12-13, ...)" (main, session 80, sessions 81-82, session 83 lists); unchecked items moved to §4's max-points and multiplayer playtest lists. Then, at his ask, every branch merged to main as a fast-forward (they stack: `claude/scheduled-2026-12-13-1324` holds them all) after unit tests (1251 pass) and the smoke test on the tip on Linux (default: first run failed the session 84 trade check again, the bot declined three requests while busy and the fourth came as it quit; rerun passed; `-Party` passed; 0 corrections). Watch the trade check. No code changed |
+| 86 (decisions) | 2026-12-13 | The developer's answers to the open design choices recorded in §4 "Decided by the developer (2026-12-13)": code-built gathering tools; a session on his PC finds shield bash / kneel clip candidates for him to approve; a 3-hit light combo on the Broadsword first; shallow wadeable streams; recall, trade and login limits kept as built; rotation in crowded snapshots in place of the entity cap (smaller entries later). No code changed, no tests run |
 
 ---
 
