@@ -28,8 +28,12 @@ extends Node
 ## party invite is waiting (the party's prompt goes first). An open trade shows
 ## the TradePanel (modal_ui: the mouse is free); closing it (Esc, its Cancel)
 ## cancels the trade. With --bot: the lower peer id asks the nearest other
-## player once it has a resource stack in its bag; each bot offers one unit of
-## a resource and confirms once the other has offered too; one trade per bot.
+## player once it has a resource stack in its bag (the higher one too, after
+## BOT_HIGHER_ASKS_MS, in case the lower one never holds a resource: asking
+## back accepts); a bot accepts every request, even with nothing to give (a
+## crafted-away bag declined every request: the smoke trade flake); each offers
+## one unit of a resource if it has one and confirms once its own offer is in
+## (or it has none) and something is on the table; one trade per bot.
 
 ## Bot: milliseconds between trade steps, before its first request (after the
 ## local player appears), and before asking again after a refusal/expiry.
@@ -38,6 +42,8 @@ const BOT_START_MS := 2500
 const BOT_RETRY_MS := 3000
 ## Bot: cancels a trade that hasn't completed this long after it opened.
 const BOT_TRADE_TIMEOUT_MS := 8000
+## Bot: the higher peer id also asks this long after its first chance (ms).
+const BOT_HIGHER_ASKS_MS := 6000
 ## The request prompt's colour.
 const PROMPT_COLOR := Color(0.55, 0.95, 0.7)
 
@@ -532,14 +538,13 @@ func _bot_step(local: Player) -> void:
 			_request_cancel.rpc_id(1)
 			_bot_trade_msec = now
 			_bot_retry_msec = now + BOT_RETRY_MS
-		elif (_view["mine"] as Dictionary).is_empty():
-			if resource:
-				offer(resource.uid, 1)
-		elif not _view["my_confirmed"] and not (_view["theirs"] as Dictionary).is_empty():
+		elif (_view["mine"] as Dictionary).is_empty() and resource:
+			offer(resource.uid, 1)
+		elif not _view["my_confirmed"] and bot_should_confirm(_view, resource != null):
 			confirm(true)
 		return
 	if _view["request_from"] != 0:
-		_request_answer.rpc_id(1, resource != null)
+		_request_answer.rpc_id(1, true)
 		return
 	if resource == null or _view["outgoing"] != 0 or now < _bot_retry_msec:
 		return
@@ -549,9 +554,20 @@ func _bot_step(local: Player) -> void:
 				local.global_position) < other.global_position.distance_to(local.global_position)):
 			other = player
 	# Only the lower id asks, so two bots don't ask each other at once.
-	if other and multiplayer.get_unique_id() < other.peer_id:
+	if other and (multiplayer.get_unique_id() < other.peer_id
+			or now >= _bot_start_msec + BOT_HIGHER_ASKS_MS):
 		_request_trade.rpc_id(1, other.peer_id)
 		_bot_retry_msec = now + BOT_RETRY_MS
+
+
+## Bot: whether to confirm the trade `view` shows: our own offer is in (or
+## we have nothing to give) and at least one side offers something. Pure.
+static func bot_should_confirm(view: Dictionary, has_resource: bool) -> bool:
+	var mine := view["mine"] as Dictionary
+	var theirs := view["theirs"] as Dictionary
+	if mine.is_empty() and has_resource:
+		return false
+	return not mine.is_empty() or not theirs.is_empty()
 
 
 ## --trade-panel: the panel with our first bag item offered and a copy of the
