@@ -122,7 +122,8 @@ feedback** (§4 "Playtest feedback to build (2026-12-13, main)": Lunge, Vault on
 ground only, Rising Cut, Javelin Cast, Diving Strike, the spear guard, the light; and
 "(2026-12-13, session 80 branch)": the two spin speeds and hit counts, the Riposte stab's
 blade angle; "(2026-12-13, sessions 81-82 branch)": two full gather swings, the wood icon,
-mouse buttons 4 and 5 in the Keys tab), then
+mouse buttons 4 and 5 in the Keys tab; "(2026-12-13, session 83 branch)": a recall cast
+pose), then
 tool models (developer's call), a shield bash / kneel replacement clip. The
 "Later" part of that list waits.
 
@@ -362,12 +363,20 @@ the Hold the Line poke (to the max-points check) and events only to who can see 
 the next multiplayer playtest), both listed just below. Needs work: §4 "Playtest feedback
 to build (2026-12-13, sessions 81-82 branch)" below.
 
+**Session 83 branch hand checked (developer, 2026-12-13, `claude/scheduled-2026-12-12-0610`):**
+passed: the square minimap, key names in notices, the rebinding leak fix, the failed-login
+limit. Recall played: it needs a cast pose (feedback below); its defaults and how it looks
+to a second window weren't judged. Moved, not yet checked: the login timeout (to the next
+multiplayer playtest, a friend over Tailscale).
+
 **For the developer's max-points session** (`data/testing.cfg [progression] full_points`
 on): F3 Vortex at 7 m with Maelstrom, Second Step's pips, Second Wind (session 78 checks
 below), the Hold the Line poke (session 82, below); node icons in the same session.
 
 **For the next multiplayer playtest (with friends):** events only to who can see them
-(session 82, below: players 80+ m apart, walking into a fight, a party split far apart).
+(session 82, below: players 80+ m apart, walking into a fight, a party split far apart);
+the login timeout with a friend over Tailscale (session 83, below: a normal login never
+trips it).
 
 **Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; not yet hand checked):**
 - **Zones seen late:** two windows (`-NoBot`). Cast a long zone (Tripwire 30 s, Shield Wall,
@@ -643,6 +652,16 @@ From the developer's hand check of `claude/scheduled-2026-12-11-1803` (sessions 
 - **Mouse buttons 4 and 5:** the Keys tab (O) should accept the side mouse buttons (MB4,
   MB5) for actions. Left and right click stay fixed to attack and block.
 
+### Playtest feedback to build (2026-12-13, session 83 branch)
+
+From the developer's hand check of `claude/scheduled-2026-12-12-0610` (session 83).
+
+- **Recall cast pose:** a crouching or sitting animation while the recall casts (there
+  is no cast animation now). Needs a clip (Mixamo; `design/animations.md`, the developer
+  approves it) or a code pose; seen by others too, like `gather_anim`.
+- Later (once the world is bigger than one zone): a screen graphic when a recall covers a
+  very long distance (see "Later").
+
 ### Playtest feedback to build (session 77)
 
 Each with what the developer said and the fix agreed on the call.
@@ -710,6 +729,8 @@ Each with what the developer said and the fix agreed on the call.
 - **Built (session 81, clips only; tool models not built):** gathering animations: chopping (axe), mining (pickaxe), picking/shearing (sickle) clips,
   the tools built in code, and a synced gather kind so others see it.
 - Diving Strike landing: a dust kick-up (art polish).
+- A screen graphic (a transition) when a recall covers a very long distance, once the
+  world is bigger than Ashvale (developer, 2026-12-13).
 - Mixamo downloads (`design/animations.md`; the developer approves each; round 3
   already brought jumps, a thrust, rising and cross slashes, a throw, a leap attack and
   the spear and dual guards): a shield bash, per-weapon sets (two-handers, bow,
