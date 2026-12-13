@@ -47,9 +47,9 @@ core/
                      from the data file names; `current()` follows Tuning.version).
   position_history.gd  PositionHistory: a body's recent positions per tick (lag compensation). Pure.
   interest.gd        Interest: which players/enemies each client's snapshots carry (radius with
-                     hysteresis, always-visible ids), and which clients get a reliable gameplay
-                     event (`event_recipients`; `late_recipients`: zones catching up a
-                     client). Pure, unit tested.
+                     hysteresis, always-visible ids, view caps, byte trim), and which clients
+                     get a reliable gameplay event (`event_recipients`; `late_recipients`:
+                     zones catching up a client). Pure, unit tested.
   correction_smoothing.gd  CorrectionSmoothing: the local player's drawn offset after a correction. Pure.
   camera_clamp.gd    CameraClamp: how far the camera may sit along its arm so it stays above the
                      terrain's exact heights and any water (camera.cfg [clearance]);
@@ -373,6 +373,18 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   wherever they are (party frames read their health from the snapshot). A client drops
   a missing id (left the game or out of view; `out_of_view=` on its summary) and
   spawns it fresh when it comes back (enemies: a dummy's DPS readout restarts).
+  **View caps** (session 85, a crowd in one spot): after the radius, at most
+  `max_players` (5) other players and `max_enemies` (7) enemies, nearest first; party
+  members are always kept and take player slots first (past the cap if need be); one
+  already in view ranks `cap_margin` (5 m) nearer, so two near the cut-off don't swap
+  every snapshot. 0 = no cap. Sized so the largest measured entries fit: own 220 +
+  5 × 160 + 7 × 45 + ~6 bytes of headers ≈ 1,341. Then the byte guard
+  (`Interest.trim`, `max_snapshot_bytes` 1360): an encoded snapshot still over it
+  loses its farthest non-party entries until it fits (entry sizes are known; the
+  dropped ones leave the view, so events and hysteresis follow). `SUMMARY net ...
+  capped_players= capped_enemies= trimmed=` (per recipient per snapshot; no checks:
+  a capped smoke run, `max_enemies=3 max_snapshot_bytes=420`, `-Bots 3 max_players=1`,
+  passed).
   **Reliable gameplay events are culled too** (`World.event_recipients` →
   `Interest.event_recipients`): a client gets a hit, shock ring, projectile or zone
   event if it is one of the event's ids (attacker/target/owner: always its own) or
@@ -745,8 +757,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   test with 2 bots: max 496–513 bytes (626 before; the 2-player entries the same run
   measured: own 224 → 202, other 166 → 145), `-Bots 6` on Linux: max 1,058 (1,228–1,277
   before; Godot's Variant encoding was ~1.4 KB for 2 players). About 7 players and 8
-  enemies **in view** fit one packet; interest management keeps the rest out (a crowd
-  in one spot can still overflow: nothing caps the count in view yet).
+  enemies **in view** fit one packet; interest management keeps the rest out, and the
+  view caps and byte guard (above) keep a crowd in one spot under 1360 bytes.
   Enemy snapshots: `[id, kind, position, yaw, mode, attack_tick, health, dead,
   statuses (same packing)]`.
 - **I-frames**: `PlayerState.is_invulnerable(params)`: a dodge's window, or an ability's
@@ -1385,7 +1397,7 @@ charges are cross-class).
   Drop chances were halved in session 62 (Husk 30%, Thornling 22.5%, Seer 30%,
   Cragmaw 50% × 2 items), rarity weights unchanged. Only enemies within a client's view radius are in
   its snapshots (interest management, session 63): a map can hold many camps as long
-  as about 8 are near any one spot (`-Bots 6` with all 8 in view: 1277 of 1360 bytes, 1,058 with the string table).
+  as about 8 are near any one spot (`-Bots 6` with all 8 in view: 1277 of 1360 bytes, 1,058 with the string table); past that the view caps keep the nearest 7.
 - **Camps**: a marker's `metadata/camp` (a name). When an enemy starts fighting
   (IDLE → CHASE: `EnemyBrain.pulled`, cleared by `take_pulled`), `World._alert_camp`
   has its idle campmates `alert` (proximity threat on the same player, then chase).

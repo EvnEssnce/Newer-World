@@ -113,6 +113,13 @@ var _interest := Interest.new()
 ## Server: entries left out of snapshots by interest management (players, enemies).
 var _hidden_players := 0
 var _hidden_enemies := 0
+## Server: of those, left out by the caps on how many are in view (network.cfg
+## [interest] max_players/max_enemies), and entries dropped to fit
+## max_snapshot_bytes (Interest.trim).
+var _capped_players := 0
+var _capped_enemies := 0
+var _trimmed_entries := 0
+var _max_snapshot_bytes := 0
 ## Server: reliable gameplay events (hits, projectiles, zones, shock rings) sent
 ## to a client, and left out because it couldn't see them (event_recipients).
 var _events_sent := 0
@@ -400,6 +407,10 @@ func _ready() -> void:
 		_interest = Interest.new(Tuning.get_value("network", "interest", "enter_radius"),
 				Tuning.get_value("network", "interest", "exit_radius"),
 				Tuning.get_value("network", "interest", "event_margin"))
+		_interest.set_caps(Tuning.get_value("network", "interest", "max_players"),
+				Tuning.get_value("network", "interest", "max_enemies"),
+				Tuning.get_value("network", "interest", "cap_margin"))
+		_max_snapshot_bytes = Tuning.get_value("network", "interest", "max_snapshot_bytes")
 		_max_input_buffer = Tuning.get_value("network", "server", "max_input_buffer")
 		_max_inputs_per_tick = Tuning.get_value("network", "server", "max_inputs_per_tick")
 		_lag_comp = Tuning.get_value("network", "lag_compensation", "enabled")
@@ -565,7 +576,9 @@ func _note_lag_hit(attacker: Player, attack: AttackParams, beam: PackedVector3Ar
 ## kinds go as table indices). Every entry is encoded once and reused for every
 ## recipient.
 ## Interest management: a recipient gets only the players and enemies near it,
-## itself and its party members (Interest; clients drop what's left out).
+## itself and its party members (Interest; clients drop what's left out), at
+## most max_players others and max_enemies enemies (nearest first, party
+## first), and still over max_snapshot_bytes: the farthest dropped (trim).
 func _broadcast_snapshot() -> void:
 	var table := NetStrings.current()
 	var full := {}
@@ -588,28 +601,52 @@ func _broadcast_snapshot() -> void:
 			if other != peer_id and are_allies(peer_id, other):
 				always.append(other)
 		var in_view := _interest.update(peer_id, positions[peer_id], positions, always)
-		var seen_players: Array[int] = []
-		var seen_enemies: Array[int] = []
+		_capped_players += _interest.last_capped_players
+		_capped_enemies += _interest.last_capped_enemies
+		var data := _snapshot_bytes_for(peer_id, in_view, full, views, enemy_entries)
+		if _max_snapshot_bytes > 0 and data.size() > _max_snapshot_bytes:
+			var sizes := {}
+			for id in in_view:
+				if id < 0:
+					sizes[id] = enemy_entries[id].size()
+				else:
+					sizes[id] = (full[id] if id == peer_id else views[id]).size()
+			in_view = _interest.trim(peer_id, positions[peer_id], in_view, positions, sizes,
+					data.size(), _max_snapshot_bytes, always)
+			_trimmed_entries += _interest.last_trimmed
+			data = _snapshot_bytes_for(peer_id, in_view, full, views, enemy_entries)
+		var seen_players := 0
 		for id in in_view:
 			if id > 0:
-				seen_players.append(id)
-			else:
-				seen_enemies.append(id)
-		_hidden_players += views.size() - seen_players.size()
-		_hidden_enemies += enemy_entries.size() - seen_enemies.size()
-		var buffer := StreamPeerBuffer.new()
-		NetCodec.write_array_header(buffer, 2)
-		NetCodec.write_array_header(buffer, seen_players.size())
-		for id in seen_players:
-			buffer.put_data(full[id] if id == peer_id else views[id])
-		NetCodec.write_array_header(buffer, seen_enemies.size())
-		for id in seen_enemies:
-			buffer.put_data(enemy_entries[id])
-		var data := buffer.data_array
+				seen_players += 1
+		_hidden_players += views.size() - seen_players
+		_hidden_enemies += enemy_entries.size() - (in_view.size() - seen_players)
 		_snapshots_sent += 1
 		_snapshot_bytes += data.size()
 		_snapshot_bytes_max = maxi(_snapshot_bytes_max, data.size())
 		_receive_snapshot.rpc_id(peer_id, _tick, data)
+
+
+## One recipient's snapshot bytes: `[players, enemies]` of the ids in view
+## (its own player's full entry, the others' view entries).
+func _snapshot_bytes_for(peer_id: int, in_view: Array[int], full: Dictionary, views: Dictionary,
+		enemy_entries: Dictionary) -> PackedByteArray:
+	var seen_players: Array[int] = []
+	var seen_enemies: Array[int] = []
+	for id in in_view:
+		if id > 0:
+			seen_players.append(id)
+		else:
+			seen_enemies.append(id)
+	var buffer := StreamPeerBuffer.new()
+	NetCodec.write_array_header(buffer, 2)
+	NetCodec.write_array_header(buffer, seen_players.size())
+	for id in seen_players:
+		buffer.put_data(full[id] if id == peer_id else views[id])
+	NetCodec.write_array_header(buffer, seen_enemies.size())
+	for id in seen_enemies:
+		buffer.put_data(enemy_entries[id])
+	return buffer.data_array
 
 
 func _note_entry_size(kind: int, size: int) -> void:
@@ -3961,10 +3998,11 @@ func print_summary() -> void:
 		saves.print_summary()
 		print("SUMMARY gear_combat gear_crits=%d armored_hits=%d armor_stopped=%d" % [
 				_gear_crits, _armored_hits, roundi(_armor_stopped)])
-		print("SUMMARY net snapshots_sent=%d bytes_avg=%d bytes_max=%d own_entry_max=%d other_entry_max=%d enemy_entry_max=%d hidden_players=%d hidden_enemies=%d events_sent=%d events_culled=%d" % [
+		print("SUMMARY net snapshots_sent=%d bytes_avg=%d bytes_max=%d own_entry_max=%d other_entry_max=%d enemy_entry_max=%d hidden_players=%d hidden_enemies=%d capped_players=%d capped_enemies=%d trimmed=%d events_sent=%d events_culled=%d" % [
 				_snapshots_sent, _snapshot_bytes / maxi(1, _snapshots_sent), _snapshot_bytes_max,
 				_entry_bytes_max[0], _entry_bytes_max[1], _entry_bytes_max[2],
-				_hidden_players, _hidden_enemies, _events_sent, _events_culled])
+				_hidden_players, _hidden_enemies, _capped_players, _capped_enemies,
+				_trimmed_entries, _events_sent, _events_culled])
 		print("SUMMARY lag_comp enabled=%s rewound_tests=%d rewind_ticks_avg=%.1f rewind_ticks_max=%d saved_hits=%d" % [
 				_lag_comp, _lag_rewound_tests, _lag_rewind_ticks / maxf(1.0, _lag_rewound_tests),
 				_lag_rewind_ticks_max, _lag_saved_hits])

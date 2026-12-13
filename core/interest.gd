@@ -16,12 +16,32 @@ extends RefCounted
 ## view (or about itself), or one that happens within event_radius() of it.
 ## Lasting things (zones) catch up a client that joins or comes within range
 ## later (late_recipients).
+##
+## Caps (a crowd in one spot): after the radius choice a viewer keeps at most
+## max_players other players and max_enemies enemies, nearest first. Its party
+## members (the other `always` players) are always kept and count first, so a
+## party of 5 leaves max_players - 4 slots for strangers. One already in view
+## ranks cap_margin m nearer than it is, so two near the cut-off don't swap
+## places every snapshot. Then trim() is the byte guard: if the encoded
+## snapshot is still over a budget, the farthest entries that aren't `always`
+## go until it fits.
 
 var enter_radius := 0.0
 var exit_radius := 0.0
 ## Meters past enter_radius within which a client still gets events by place
 ## (network.cfg [interest] event_margin).
 var event_margin := 0.0
+## Most other players / enemies one viewer is sent (0 = no cap). Party members
+## count first and are kept past it.
+var max_players := 0
+var max_enemies := 0
+## Meters an entity already in view ranks nearer for the caps (hysteresis).
+var cap_margin := 0.0
+## Players / enemies the caps left out in the last update(), and entries the
+## last trim() dropped (for SUMMARY net).
+var last_capped_players := 0
+var last_capped_enemies := 0
+var last_trimmed := 0
 ## Viewer peer id -> {entity id: true} in view after the last update.
 var _in_view: Dictionary[int, Dictionary] = {}
 
@@ -30,6 +50,13 @@ func _init(enter: float = 0.0, exit: float = 0.0, margin: float = 0.0) -> void:
 	enter_radius = enter
 	exit_radius = maxf(enter, exit)
 	event_margin = maxf(0.0, margin)
+
+
+## Sets the caps (see the top); 0 = no cap.
+func set_caps(players: int, enemies: int, margin: float) -> void:
+	max_players = maxi(0, players)
+	max_enemies = maxi(0, enemies)
+	cap_margin = maxf(0.0, margin)
 
 
 ## How far (horizontal) from a client an event's place may be and still reach it.
@@ -88,16 +115,94 @@ func _cares(viewer: int, ids: Array) -> bool:
 ## The ids of `entities` (id -> position) that `viewer` (a peer id, standing at
 ## viewer_pos) sees this snapshot, in the order given; remembers them for the
 ## next call. An enter_radius of 0 or less means everything (off).
+## Then the caps (max_players, max_enemies; see the top).
 func update(viewer: int, viewer_pos: Vector3, entities: Dictionary, always: Array = []) -> Array[int]:
 	var before: Dictionary = _in_view.get(viewer, {})
+	var players: Array[int] = []  # in range, not `always`
+	var enemies: Array[int] = []
+	var party := 0  # `always` players other than the viewer
+	for id: int in entities:
+		if id in always:
+			if id > 0 and id != viewer:
+				party += 1
+		elif enter_radius <= 0.0 or _near(viewer_pos, entities[id],
+				exit_radius if before.has(id) else enter_radius):
+			if id > 0:
+				players.append(id)
+			else:
+				enemies.append(id)
+	var kept := {}
+	last_capped_players = _keep_nearest(players, max_players > 0, max_players - party,
+			viewer_pos, entities, before, kept)
+	last_capped_enemies = _keep_nearest(enemies, max_enemies > 0, max_enemies,
+			viewer_pos, entities, before, kept)
 	var now := {}
 	var result: Array[int] = []
 	for id: int in entities:
-		if enter_radius <= 0.0 or id in always or _near(viewer_pos, entities[id],
-				exit_radius if before.has(id) else enter_radius):
+		if id in always or kept.has(id):
 			now[id] = true
 			result.append(id)
 	_in_view[viewer] = now
+	return result
+
+
+## Marks in `kept` the nearest `cap` of `ids` (all of them if not `capped`);
+## returns how many were left out.
+func _keep_nearest(ids: Array[int], capped: bool, cap: int, viewer_pos: Vector3,
+		entities: Dictionary, before: Dictionary, kept: Dictionary) -> int:
+	var limit := ids.size()
+	var ranked := ids
+	if capped and ids.size() > maxi(0, cap):
+		limit = maxi(0, cap)
+		ranked = ids.duplicate()
+		ranked.sort_custom(func(a: int, b: int) -> bool:
+			var ra := _rank(a, viewer_pos, entities, before)
+			var rb := _rank(b, viewer_pos, entities, before)
+			return ra < rb or (ra == rb and absi(a) < absi(b)))
+	for i in limit:
+		kept[ranked[i]] = true
+	return ids.size() - limit
+
+
+## Distance for the caps: horizontal, cap_margin less if already in view.
+func _rank(id: int, viewer_pos: Vector3, entities: Dictionary, before: Dictionary) -> float:
+	var d := _flat(viewer_pos, entities[id])
+	return d - cap_margin if before.has(id) else d
+
+
+## The byte guard: `ids` is what update() just gave `viewer`, `sizes` each
+## one's encoded entry bytes, `total` the whole snapshot's. While total is over
+## `budget` (0 or less = off), the farthest id that isn't in `always` goes (its
+## size off the total; headers only shrink). Returns the ids kept, in order,
+## and forgets the dropped ones as seen (so they must come back through the
+## enter radius and the caps). last_trimmed = how many went.
+func trim(viewer: int, viewer_pos: Vector3, ids: Array[int], positions: Dictionary,
+		sizes: Dictionary, total: int, budget: int, always: Array = []) -> Array[int]:
+	last_trimmed = 0
+	if budget <= 0 or total <= budget:
+		return ids
+	var droppable: Array[int] = []
+	for id in ids:
+		if not id in always:
+			droppable.append(id)
+	droppable.sort_custom(func(a: int, b: int) -> bool:
+		var da := _flat(viewer_pos, positions[a])
+		var db := _flat(viewer_pos, positions[b])
+		return da > db or (da == db and absi(a) > absi(b)))
+	var dropped := {}
+	for id in droppable:
+		if total <= budget:
+			break
+		dropped[id] = true
+		total -= int(sizes.get(id, 0))
+	last_trimmed = dropped.size()
+	var seen: Dictionary = _in_view.get(viewer, {})
+	var result: Array[int] = []
+	for id in ids:
+		if dropped.has(id):
+			seen.erase(id)
+		else:
+			result.append(id)
 	return result
 
 
@@ -112,4 +217,8 @@ func forget(viewer: int) -> void:
 
 
 static func _near(a: Vector3, b: Vector3, radius: float) -> bool:
-	return Vector2(a.x - b.x, a.z - b.z).length() <= radius
+	return _flat(a, b) <= radius
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
