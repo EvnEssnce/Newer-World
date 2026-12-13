@@ -591,8 +591,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   offer. Equipped gear isn't in the bag, so it can't be offered. Y/N answer a trade
   request only while no party invite waits. Closing the panel any way (Esc, Cancel,
   another `modal_ui` panel) cancels the trade. `--bot`: the lower peer id asks the
-  nearest player once it holds a resource; each offers 1 of a resource and confirms
-  once the other has offered; one trade per bot (bots never open the panel: it would
+  nearest player once it holds a resource (the higher one too after 6 s,
+  `BOT_HIGHER_ASKS_MS`); a bot accepts every request, offers 1 of a resource if it has
+  one and confirms once either side has offered (`TradeSystem.bot_should_confirm`), so
+  a bot with an empty bag still completes a trade; one trade per bot (bots never open the panel: it would
   close their Forge panel). `SUMMARY trade requested= completed= cancelled=
   items_moved=` (server; the smoke test checks a completed trade, with `range` 100 and
   `out_of_combat` off) and `SUMMARY client=N trade completed=`.

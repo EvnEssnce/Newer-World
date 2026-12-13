@@ -132,6 +132,12 @@ gathering tools built in code, a 3-hit light combo on the Broadsword only, shall
 wadeable streams on Ashvale, and rotation in crowded snapshots in place of the entity
 cap. A shield bash / kneel replacement waits for a session on the developer's PC (his
 Mixamo login) to find candidates for him to approve: scheduled runs don't download clips.
+**Built (session 87, branch `claude/project-thread-5mij1k` from main `af83bf6`), needs
+its hand check (§4):** every item of the four 2026-12-13 feedback lists, the code-built
+gathering tools and rotation in crowded snapshots; also a fix for the flaky smoke trade
+check. Not built yet: the Broadsword combo and the streams; the clips downloaded on
+2026-12-13 (`af83bf6`: Lunge, Rising Cut, Diving Strike, the recall kneel, Tripwire's
+kneel) aren't wired (session 87's code versions came first).
 The rest of the
 "Later" part of that list waits.
 
@@ -296,8 +302,9 @@ snapshots carry only the players and enemies within 60 m of it (kept to 70 m), p
 itself and its party (`core/interest.gd`, network.cfg `[interest]`). Next if a crowd in
 one spot overflows a packet: **built (session 84): a string table** (`NetStrings`: weapon,
 class/Wing set and enemy kind ids as 2-byte indices; ~21 bytes less per other player,
-max snapshot 626 → 496 bytes in the smoke test), **built (session 85): a cap on entities in view** (`[interest] max_players` 5,
-`max_enemies` 7, `cap_margin`, and a `max_snapshot_bytes` trim); delta compression if ever needed.
+max snapshot 626 → 496 bytes in the smoke test), **built (session 85): a cap on entities in view**, **replaced (session 87) by rotation**
+(developer: never hide anyone in range; `Interest.pick`, CLAUDE.md "Networking model");
+smaller entries (only what changed) or delta compression later.
 
 **Later / unscheduled**
 - **Built (session 81), hand checked (2026-12-13, §4):** UI scale setting (session 62, Mac
@@ -395,7 +402,42 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 (session 82, below: players 80+ m apart, walking into a fight, a party split far apart);
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
-players and enemies per snapshot.
+players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 87 (branch `claude/project-thread-5mij1k`, from main `af83bf6`; the 2026-12-13 feedback):**
+- **Lunge:** the legs run with the dash under the thrust; no sliding.
+- **Vault in the air:** press it while jumping or falling: nothing happens and no cooldown
+  is spent; it fires as you land if that's within 0.3 s (`[abilities] buffer`). Rooted:
+  the same, it fires once the root ends within the buffer. On the ground it's as before.
+- **Built (session 87).** **Rising Cut:** an upward slash with the chest bending forward, then back over the
+  strike. **Riposte's parry** now plays Rising Cut's old slash over the parry window.
+- **Built (session 87).** **Javelin Cast:** the point leads through the throw (`[move_throw] spear_pitch`).
+- **Diving Strike:** rises steeply, then dives head first in a straight line onto the
+  target, weapons out ahead (`[dive]`, `[move_dive]`; height is drawing only).
+- **Built (session 87).** **Spear guard:** standing upright, the shaft level across the body, standing still and
+  walking with the guard up (`[block_spear]` `chest_lean`, `hands_*`, `shaft_slide`).
+- **Light:** every weapon's light is now a cross-body cut (the chop clip's swing), no
+  spin; check the ranged weapons' lights too (bows, staves, gauntlet: they cut as well).
+- **Spins:** Vortex and Talon Spin turn fast again (one full code-made turn after a short
+  wind back, 3 hits); Whirlwind Edge and Spinning Staves keep the slower spin clip, one
+  hit each. Spinning Staves is one 120-damage hit and still deflects projectiles for as
+  long as before.
+- **Riposte counter and Perforate:** the blade points at the target and leads the stab.
+- **Gathering:** a wood or ore gather plays exactly two whole swings (3.0 s at level 1);
+  at a higher tradeskill level the gather is shorter and the swings speed up to fit;
+  another player sees the same. The right hand holds an axe (wood), pickaxe (ore) or
+  sickle (fiber) while gathering, weapons put away.
+- **Built (session 87).** **Wood icon:** a bushy tree on the minimap and full map.
+- **Mouse 4 and 5:** O → Keys accepts the side mouse buttons for any action; left and
+  right click still can't be rebound.
+- **Recall cast:** the character kneels with a slow rocking loop while the cast runs,
+  weapons away; another player sees it.
+- **Rotation** (for the next multiplayer playtest): nothing changes in normal play
+  (`SUMMARY net rotated=0`). To see it, give the server and every client
+  `--tune=network/interest/max_snapshot_bytes=420` and stand by a camp with 2+ other
+  players: everyone in range stays drawn (none hidden or popping in and out), farther
+  ones move a little less smoothly, party members stay smooth; corrections stay 0.
+- Nothing to check by hand for the smoke test's trade bots.
 
 **Session 85 (scheduled run, branch `claude/scheduled-2026-12-13-1324`, on top of session 84; hand checked 2026-12-13, see above):**
 - **Zones seen late:** two windows (`-NoBot`). Cast a long zone (Tripwire 30 s, Shield Wall,
@@ -620,10 +662,10 @@ Still open:
 
 From the developer's hand check of main (`0f04a1c`). Build these first, before new items.
 
-- **Lunge slides:** still reads as the body sliding across the ground (round 3's
+- **Built (session 87).** **Lunge slides:** still reads as the body sliding across the ground (round 3's
   two-handed thrust over the dash). Needs feet that step or run with the dash, like
   Shield Charge's running legs, or a lunge clip.
-- **Vault in the air does nothing but uses the cooldown:** make Vault ground only: in the
+- **Built (session 87).** **Vault in the air does nothing but uses the cooldown:** make Vault ground only: in the
   air the press doesn't start it (no cooldown spent) and stays buffered, so it fires on
   landing if still within the buffer (developer: "Maybe we allow the user to buffer
   it?"). Today it starts in the air as only the 5 m drift.
@@ -631,11 +673,11 @@ From the developer's hand check of main (`0f04a1c`). Build these first, before n
   more of an uppercut, an upward slash.
 - **Javelin Cast:** the throw clip is good, but the spear faces the wrong way as it's
   thrown: turn it in the hand during the throw so the point leads.
-- **Diving Strike:** should look like an eagle diving at its prey (a steep, committed
+- **Built (session 87).** **Diving Strike:** should look like an eagle diving at its prey (a steep, committed
   dive onto the target).
 - **Spear guard:** the body leans too far back and the spear is too slanted: stand
   upright with the shaft level across the body, blocking with the shaft.
-- **Light attack:** replace the 420° pirouette with a cross-body swing (the developer
+- **Built (session 87).** **Light attack:** replace the 420° pirouette with a cross-body swing (the developer
   expects the 3-hit combo to change it, but it's a bad movement now; the combo is only an
   idea in "Later").
 
@@ -644,7 +686,7 @@ From the developer's hand check of main (`0f04a1c`). Build these first, before n
 From the developer's hand check of `claude/scheduled-2026-12-11-1305` (session 80).
 Build these with the main-branch list above.
 
-- **Two kinds of spin:** Vortex (Greataxe) and Talon Spin (Dual Talons) are meant as a
+- **Built (session 87).** **Two kinds of spin:** Vortex (Greataxe) and Talon Spin (Dual Talons) are meant as a
   full multi-spin and should turn faster: give them back the old fast code-made spin
   (session 80 removed `Player._spin_offset`; the old one "worked well for it"), with
   several hits over a short span (both have 3 windows now: keep that or add more).
@@ -653,14 +695,14 @@ Build these with the main-branch list above.
   Whirlwind Edge already is (1 window, 120 damage); Spinning Staves has 3 windows of 40:
   make it one hit (the damage is a tuning call for the developer; check its projectile
   deflection still covers the spin).
-- **Riposte stab:** the `stab_one_hand` counter reads as smashing the enemy with the hilt:
+- **Built (session 87).** **Riposte stab:** the `stab_one_hand` counter reads as smashing the enemy with the hilt:
   angle the sword so the blade points at the target and leads the thrust.
 
 ### Playtest feedback to build (2026-12-13, sessions 81-82 branch)
 
 From the developer's hand check of `claude/scheduled-2026-12-11-1803` (sessions 81 and 82).
 
-- **Two full swings per gather (wood and ore):** today a chop is 2.0 s and a mine strike
+- **Built (session 87).** **Two full swings per gather (wood and ore):** today a chop is 2.0 s and a mine strike
   1.9 s (`data/animations.cfg [gather_chop]`/`[gather_mine]` at `speed` 1.2) against a
   2.5 s gather (`data/gathering.cfg` `gather_time`), so it ends mid swing. Set the gather
   time and clip speed so each harvest plays exactly two whole swings; tradeskill levels
@@ -668,14 +710,14 @@ From the developer's hand check of `claude/scheduled-2026-12-11-1803` (sessions 
   clip looks great: leave it).
 - **Wood icon:** on the minimap and full map, a bush shape in place of the triangle
   (`MapIcons`).
-- **Mouse buttons 4 and 5:** the Keys tab (O) should accept the side mouse buttons (MB4,
+- **Built (session 87).** **Mouse buttons 4 and 5:** the Keys tab (O) should accept the side mouse buttons (MB4,
   MB5) for actions. Left and right click stay fixed to attack and block.
 
 ### Playtest feedback to build (2026-12-13, session 83 branch)
 
 From the developer's hand check of `claude/scheduled-2026-12-12-0610` (session 83).
 
-- **Recall cast pose:** a crouching or sitting animation while the recall casts (there
+- **Built (session 87).** **Recall cast pose:** a crouching or sitting animation while the recall casts (there
   is no cast animation now). Needs a clip (Mixamo; `design/animations.md`, the developer
   approves it) or a code pose; seen by others too, like `gather_anim`.
 - Later (once the world is bigger than one zone): a screen graphic when a recall covers a
@@ -761,6 +803,22 @@ Each with what the developer said and the fix agreed on the call.
 ### Decisions to confirm (defaults that were built)
 
 Say "keep" or what to change.
+
+- **Decisions needed from Evan (session 87):**
+  - **Clips downloaded 2026-12-13** (`af83bf6`: Lunge, Rising Cut, Diving Strike, the
+    recall kneel down/loop/up, Tripwire's kneel down/up) aren't wired: session 87 built
+    code versions first (running legs, an uppercut with a spine bend, a head-first dive,
+    a kneel from the plant clip). After the hand check, say which clips to swap in.
+  - **Diving Strike:** the steep dive is drawing only, over the same path; a truly
+    steeper dive needs the sim's dash timing changed (the body's real path).
+  - **Light:** every weapon's light shares the chop clip's cross-body cut until the
+    Broadsword combo / per-weapon clips; ranged lights cut too.
+  - **Spinning Staves:** one hit of 120 damage, block stamina 36 (was 3 × 40 / 12).
+  - **Vortex / Talon Spin:** one full turn (`[move_fast_spin] spin_turns` 1); more?
+  - **Gather time:** ore and wood 2.5 → 3.0 s at level 1 so two swings aren't rushed
+    (`data/gathering.cfg`).
+  - **Test bots:** the smoke bot slots Vault in place of Skewer (to press Vault in the
+    air); bots accept every trade request.
 
 - **Loot and gear:** F takes every drop in reach at once (no loot window), not while
   defeated; a discarded item is deleted. Damage over time earns a loot roll; a Husk that
@@ -876,7 +934,7 @@ Say "keep" or what to change.
   an item mid-equip isn't locked (traded away, the equip just ends).
 
 **Decided by the developer (2026-12-13)** (the scheduled runs skipped these until now):
-- **Gathering tools:** build a simple low-poly axe, pickaxe and sickle in code (like the
+- **Built (session 87).** **Gathering tools:** build a simple low-poly axe, pickaxe and sickle in code (like the
   weapons, `MeshBuilder`), held in the hand while the chop, mine and pick clips play.
   The developer's own models may replace them later.
 - **Shield bash and kneel clips** (rejected 2026-12-11): a session on the developer's PC
@@ -893,7 +951,7 @@ Say "keep" or what to change.
   of combat only).
 - **Login limits** (session 83): keep as built (5 failures in 60 s lock the name for 60 s,
   20 per address, 300 s to log in).
-- **Entity cap per snapshot** (session 85): **replace the cap with rotation** (developer:
+- **Built (session 87).** **Entity cap per snapshot** (session 85): **replace the cap with rotation** (developer:
   visibility by distance only, never hiding anyone, e.g. 20 players within a few metres).
   When a crowd doesn't fit one packet, each snapshot carries the nearest entries plus a
   turn for the rest, so everyone in `enter_radius` stays drawn and the farther ones update
@@ -928,6 +986,10 @@ Gameplay:
 - Newly equipped weapons start with cooldowns at 0.
 - The greataxe model is mostly hidden behind the body from the follow camera.
 - (Fixed in session 85: drops no longer land inside crates or behind walls; `[drops] spot_*`.)
+- (Fixed in session 87: the smoke test's trade check failed about one run in three: a bot
+  with no resource left in its bag declined every request and never confirmed, and only
+  the lower peer id asked. Bots now accept every request, confirm once either side has
+  offered, and the higher id asks too after 6 s; 3 of 3 runs completed a trade.)
 - (Fixed in session 80: holding Space no longer keeps jumping; `[jump] repeat_while_held`.)
 - Saving (session 51): a killed server (Ctrl+C, a crash) loses up to `[save] interval`
   (60 s); closing it normally or `--quit-after` saves everyone. Leaving mid-craft loses
@@ -1186,6 +1248,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 85 | 2026-12-13 | Scheduled run on `claude/scheduled-2026-12-13-1324` (from session 84's unmerged `claude/scheduled-2026-12-12-1810`), three agents in worktrees, merged (one conflict: comments in `core/interest.gd`/CLAUDE.md, both kept). **Zones seen late** (known issue): `ZoneSystem.server_catch_up()` after each snapshot sends every live zone to a client that would get it if placed now and hasn't (`Zone.catch_up`, `Interest.late_recipients`, pure), with its age, trap arming and growth (`_receive_zone` trailing default args); `SUMMARY zones late_sent=`. **Drops out of props** (known issue): `DropSpot` (pure) tries `spot_attempts` directions at the scatter distance then half, rejecting spots whose probe sphere touches layer 1 or whose line from the body is blocked, falling back to the body (`loot.cfg [drops]`); an Ashvale check by a crate: 60/400 inside before, 0 after. **Entity cap per snapshot** (network headroom): `Interest` keeps at most `max_players` 5 / `max_enemies` 7 nearest (party always, counted first; `cap_margin` 5 m hysteresis), then `trim` drops the farthest until under `max_snapshot_bytes` 1360; `SUMMARY net capped_players= capped_enemies= trimmed=`. 1251 tests (22 new); on the merge smoke default and `-Party` pass first time, 0 corrections; `-Class mage` passed 3 of 4 (one failed the session 84 trade check: the request was never answered; base passed 2 of 2, so watch it; a Mage run before the cap merge, with agents running alongside, failed a bot's dodge count); agents' capped runs (max_enemies 3, a 420-byte budget, `-Bots 3` with max_players 1) passed with capping and trimming happening; `-Bots 6` failed the known 4-core quit timing (not rerun on base). Needs the hand checks in §4 |
 | 86 | 2026-12-13 | Developer's hand playtest of main (`0f04a1c`) and the five stacked scheduled branches (sessions 80–85), written up from his notes in a task thread. Most passed; feedback to build in §4 "Playtest feedback to build (2026-12-13, ...)" (main, session 80, sessions 81-82, session 83 lists); unchecked items moved to §4's max-points and multiplayer playtest lists. Then, at his ask, every branch merged to main as a fast-forward (they stack: `claude/scheduled-2026-12-13-1324` holds them all) after unit tests (1251 pass) and the smoke test on the tip on Linux (default: first run failed the session 84 trade check again, the bot declined three requests while busy and the fourth came as it quit; rerun passed; `-Party` passed; 0 corrections). Watch the trade check. No code changed |
 | 86 (decisions) | 2026-12-13 | The developer's answers to the open design choices recorded in §4 "Decided by the developer (2026-12-13)": code-built gathering tools; a session on his PC finds shield bash / kneel clip candidates for him to approve; a 3-hit light combo on the Broadsword first; shallow wadeable streams; recall, trade and login limits kept as built; rotation in crowded snapshots in place of the entity cap (smaller entries later). No code changed, no tests run |
+| 87 | 2026-12-13 | Developer-requested build of the 2026-12-13 feedback on `claude/project-thread-5mij1k` (from main `af83bf6`; main fast-forwarded `bb35435` → `0c4f001` first, on his yes), five agents in worktrees, merged (conflicts in `player_animation.gd`, `player.gd`, `character_model.gd`, `animations.cfg`, CLAUDE.md: both sides kept). **Attack moves** (drawing only): Lunge's legs run the dash (`dash_legs`), Riposte's parry plays the old Rising Cut span (`[move_parry]`, `strike_ticks`), Rising Cut an uppercut with a spine bend (`[move_uppercut]`, `bend_windup`/`bend_strike`, `CharacterModel._bend`), Diving Strike a head-first straight dive (`[move_dive]`, `[dive]`, `leap_dive`, `RollPivot` pitch, weapons leading), the light the chop clip's cross-body cut, Twin Guard the guard. **Weapon poses:** Javelin point leads (`spear_pitch`, `point_toward`), spear guard upright with IK hands on a level shaft (`straighten_spear_guard`), sword blade leads stabs, Vortex/Talon Spin the code spin again (`[move_fast_spin]`, `model_spin`), Spinning Staves one 120 hit. **Vault ground only** (`_held_back`, buffered to landing; bot vaults in the air, `SUMMARY client vaults`, unchecked). **Recall kneel** (`GATHER_ANIMS` "recall", `[gather_recall]`, gather `clip`/`bounce` keys). **Gathering:** synced `gather_ticks` (packed index 21, `PACKED_WING_HEADER` 22), two whole swings per chop/mine (`swings`, `gather_speed`), ore/wood 3.0 s; code-built axe/pickaxe/sickle (`ToolMeshes`); bushy wood icon; Mouse 4/5 bindable. **Rotation** replaces the entity cap (`Interest.pick`, `skipped` list, `SnapshotGap` extrapolation; capped runs at 420/600 bytes with 2–4 bots passed, longest wait 2–3). **Smoke trade check** fixed (bots always answer, confirm with nothing of their own, both ask). 1309 tests (58 new); on the merge smoke default ×4 and `-Party` pass, trade completed=1 each, corrections 0 or the known 1. Needs the hand checks in §4 |
 
 ---
 
