@@ -178,3 +178,137 @@ func test_other_props_collide_as_their_whole_box() -> void:
 	assert_eq(boxes.size(), 1)
 	assert_eq(boxes[0], AABB(Vector3(-0.45, 0.0, -0.35), Vector3(0.9, 0.8, 0.7)))
 	assert_eq(MapProp.colliders("ruin_wall", Vector3(6, 2.4, 0.8), 4), PropMeshes.ruin_wall_blocks(Vector3(6, 2.4, 0.8), 4))
+
+
+# --- Ruin pillar colliders -----------------------------------------------------
+
+const PILLAR_SIZES: Array[Vector3] = [Vector3(1.0, 3.4, 1.0), Vector3(1.0, 2.2, 1.0),
+	Vector3(1.4, 4.5, 1.2), Vector3(0.7, 1.6, 0.8)]
+
+
+## The nearest triangle of `verts` a ray from `from` along `dir` hits, or INF.
+func _first_hit(verts: PackedVector3Array, from: Vector3, dir: Vector3) -> float:
+	var nearest := INF
+	for i in range(0, verts.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, dir, verts[i], verts[i + 1], verts[i + 2])
+		if hit != null:
+			nearest = minf(nearest, ((hit as Vector3) - from).length())
+	return nearest
+
+
+## Each point of `hull` (nudged `inset` m toward the axis line through
+## `a` and `b`, off the shape's own end faces) lies no farther from that axis
+## than the first stone the model draws in its direction.
+func _assert_inside_model(verts: PackedVector3Array, hull: PackedVector3Array, a: Vector3, b: Vector3,
+		label: String) -> void:
+	var axis := (b - a).normalized()
+	var length := (b - a).length()
+	for p in hull:
+		var t := clampf((p - a).dot(axis), 0.01, length - 0.01)
+		var on_axis := a + axis * t
+		var out := p - a - axis * (p - a).dot(axis)
+		var drawn := _first_hit(verts, on_axis, out.normalized())
+		assert_true(out.length() <= drawn + 0.5 / PropMeshes.Q,
+				"%s: %s is %.3f out, stone at %.3f" % [label, p, out.length(), drawn])
+
+
+func test_ruin_pillar_colliders_are_on_whole_steps_and_repeat() -> void:
+	for size in PILLAR_SIZES:
+		for seed_value in RUIN_SEEDS:
+			var label := "%s seed %d" % [size, seed_value]
+			var plinth := PropMeshes.ruin_pillar_plinth(size, seed_value)
+			for value in [plinth.position.x, plinth.position.z, plinth.size.x, plinth.size.y, plinth.size.z]:
+				assert_true(_whole_q(value), "%s plinth: %f" % [label, value])
+			for hull in PropMeshes.ruin_pillar_hulls(size, seed_value):
+				assert_eq(hull.size(), 12, label)
+				for p in hull:
+					for axis in 3:
+						assert_true(_whole_q(p[axis]), "%s: %s in whole 1/Q m" % [label, p])
+			assert_eq(PropMeshes.ruin_pillar_hulls(size, seed_value), PropMeshes.ruin_pillar_hulls(size, seed_value))
+
+
+func test_ruin_pillar_plinth_collider_fits_the_drawn_plinth() -> void:
+	for size in PILLAR_SIZES:
+		var plinth := PropMeshes.ruin_pillar_plinth(size, 4)
+		assert_eq(plinth.position.y, 0.0)
+		assert_true(plinth.position.x >= -size.x / 2.0 and plinth.end.x <= size.x / 2.0, "x")
+		assert_true(plinth.position.z >= -size.z / 2.0 and plinth.end.z <= size.z / 2.0, "z")
+		assert_true(plinth.size.x >= size.x - 2.0 / PropMeshes.Q, "nearly the whole width")
+		assert_almost(plinth.end.y, float(PropMeshes.PILLAR_PLINTH) / PropMeshes.Q, 0.0001)
+		# The drawn plinth's top is that high.
+		var top := 0.0
+		for p in _vertices(PropMeshes.build("ruin_pillar", size, 4)):
+			if absf(p.x) > size.x / 2.0 - 0.01 and absf(p.z) <= size.z / 2.0 + 0.001:
+				top = maxf(top, p.y)
+		assert_almost(top, plinth.end.y, 0.0001, "drawn plinth top")
+
+
+func test_ruin_pillar_column_stays_inside_the_drawn_stone() -> void:
+	for size in PILLAR_SIZES:
+		for seed_value in RUIN_SEEDS:
+			var verts := _vertices(PropMeshes.build("ruin_pillar", size, seed_value))
+			var hulls := PropMeshes.ruin_pillar_hulls(size, seed_value)
+			for k in 2:
+				var hull := hulls[k]
+				var a := Vector3(0, hull[0].y, 0)
+				var b := Vector3(0, hull[6].y, 0)
+				_assert_inside_model(verts, hull, a, b, "%s seed %d hex %d" % [size, seed_value, k])
+
+
+func test_ruin_pillar_column_fits_the_drums_closely() -> void:
+	# About a quarter of the radius at most (a hex in an octagon) outside the column collider anywhere.
+	for size in PILLAR_SIZES:
+		var hull := PropMeshes.ruin_pillar_hulls(size, 3)[1]
+		var apothem := Vector2(hull[0].x, hull[0].z).length() * 0.866
+		var r := float(PropMeshes.ruin_pillar_layout(size, 3).radius) / PropMeshes.Q
+		assert_true(r - apothem <= 0.27 * r, "%s: %.3f inside %.3f" % [size, apothem, r])
+		# And up into the broken drum, under its lowest point.
+		assert_true(hull[6].y >= size.y - 0.5, "%s: column top %.3f" % [size, hull[6].y])
+
+
+func test_ruin_pillar_column_stops_under_the_break() -> void:
+	for size in PILLAR_SIZES:
+		for seed_value in RUIN_SEEDS:
+			var top := PropMeshes.ruin_pillar_hulls(size, seed_value)[1][6].y
+			var lowest_break := INF
+			for p in _vertices(PropMeshes.build("ruin_pillar", size, seed_value)):
+				if p.y > size.y - 0.48 and Vector2(p.x, p.z).length() < 0.5:
+					lowest_break = minf(lowest_break, p.y)
+			assert_true(top <= lowest_break, "%s seed %d: %.3f under %.3f" % [size, seed_value, top, lowest_break])
+
+
+func test_odd_seeds_have_a_fallen_drum_collider_inside_the_drawn_one() -> void:
+	for size in PILLAR_SIZES:
+		for seed_value in RUIN_SEEDS:
+			var hulls := PropMeshes.ruin_pillar_hulls(size, seed_value)
+			var label := "%s seed %d" % [size, seed_value]
+			assert_eq(hulls.size(), 3 if seed_value % 2 != 0 else 2, label)
+			if hulls.size() < 3:
+				continue
+			var hull := hulls[2]
+			var a := Vector3.ZERO
+			var b := Vector3.ZERO
+			for i in 6:
+				a += hull[i] / 6.0
+				b += hull[i + 6] / 6.0
+			assert_true(a.y > 0.0 and absf(a.y - b.y) < 0.001, label + ": lying level")
+			var lowest := INF
+			for p in hull:
+				lowest = minf(lowest, p.y)
+			assert_true(lowest >= 0.0 and lowest < 0.1, label + ": on the ground (%.3f)" % lowest)
+			var verts := _vertices(PropMeshes.build("ruin_pillar", size, seed_value))
+			_assert_inside_model(verts, hull, a, b, label + " fallen drum")
+
+
+func test_fallen_drums_lie_in_several_directions() -> void:
+	var directions := {}
+	for seed_value in range(1, 80, 2):
+		directions[PropMeshes.ruin_pillar_layout(Vector3(1, 3.4, 1), seed_value).fallen] = true
+	assert_true(directions.size() >= 6, "%d directions" % directions.size())
+
+
+func test_ruin_pillars_collide_as_plinth_and_hulls() -> void:
+	var size := Vector3(1, 3.4, 1)
+	assert_eq(MapProp.colliders("ruin_pillar", size, 5), [PropMeshes.ruin_pillar_plinth(size, 5)])
+	assert_eq(MapProp.hulls("ruin_pillar", size, 5), PropMeshes.ruin_pillar_hulls(size, 5))
+	assert_eq(MapProp.hulls("crate", Vector3.ONE, 5).size(), 0)
