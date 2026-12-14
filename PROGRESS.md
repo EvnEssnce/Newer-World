@@ -113,7 +113,7 @@ CLAUDE.md "Maps"). The smoke test runs the test map, so check Ashvale-size chang
 bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections).
 
 **Design first (one short step):**
-- **F1. A tier plan, `design/progression.md`** (no code): one table that the rest of this
+- **Built (session 90, needs its hand check).** **F1. A tier plan, `design/progression.md`** (no code): one table that the rest of this
   list follows. Per tier (1 = today's Ashvale, 2, 3): the region it lives in, enemy gear
   score band (today 120-185), node level requirement per gathering skill, the raw and
   refined material names (original; tier 1 = Rustvein Ore, Pine Log, Thistle Fiber and
