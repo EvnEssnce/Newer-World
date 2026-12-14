@@ -240,13 +240,13 @@ they change T1 and T3 where they differ:**
   every node, spawn, station and town marker on level, walkable ground, outside colliders,
   reachable on the enemy navmesh from the region's shrine; camps' leash never reaches the
   outpost.
-- **F9. Region 3 (tier 3).** **Changed (Evan kept `design/world.md` decision 5,
+- **Built (session 93, needs its hand check).** **F9. Region 3 (tier 3).** **Changed (Evan kept `design/world.md` decision 5,
   2026-12-14):** Emberwaste stays tier 3 but moves north-east, outside today's map, so
   it waits for the map to grow (after G1). Today's north-east strip
   (`[region_emberwaste]`, x 100..400, z −200..−600) becomes **Sunfall Vale**, tier 2
   (band 200-299, golden river farmland gone grey with ash; outpost Lanternford, landmark
   the Harvest Sundial; `design/world.md`): rename the region, its tier and band, a
-  palette, and tier 2 camps and nodes in the same pattern as F8. The tier 3 nodes placed
+  palette, and tier 2 camps and nodes in the same pattern as F8. (Session 93: no tier 3 nodes were actually placed; their kinds wait for Emberwaste.) The tier 3 nodes placed
   in session 90 stay where they are for now.
 
 **After Evan's answers on F1:** salvage (gear back into materials, from the Later list)
@@ -316,7 +316,7 @@ Evan accepts them.
     nothing in `PlayerState`, snapshots or collision changes, the server never builds
     them, remote players' wings follow their interpolated state. Check by eye with the pose-grid scene in
     `build/` (folded, idle, run, jump, fall, ability, roll) and a screenshot run.
-  - **G1b. Lighting pass and quality presets.** `data/graphics.cfg`: AgX tonemap, SSAO,
+  - **Built (session 93, needs its hand check).** **G1b. Lighting pass and quality presets.** `data/graphics.cfg`: AgX tonemap, SSAO,
     glow, SMAA or MSAA 2x, fog, sun shadow distance, sky colours; Low/Medium/High in the
     O panel's General tab (`PlayerSettings`, `user://settings.cfg`), applied to the
     map's WorldEnvironment and viewport on the client only.
@@ -688,6 +688,27 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
 players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 93 (scheduled run, branch `claude/scheduled-2026-12-14-1810`, on top of session 92's `claude/project-thread-e6wv6h` + `claude/project-thread-3afgow`):**
+- **Lighting and quality presets (G1b):** O → General → "Graphics quality": switch Low / Medium / High on
+  the town plaza: it changes at once, no restart. High: soft contact shadows (SSAO) under crates, houses and
+  the palisade, a glow on the braziers, smooth edges (MSAA 2x + SMAA), crisp shadows to ~150 m. Low: no
+  contact shadows or glow, shadows end ~60 m out. Medium between. FPS on the HUD for each at 1440p (High
+  should hold 60; only software rendering could be measured here, ~133 ms a frame on every preset). Defaults
+  resets to High. The look overall (AgX tonemap, bluer sky, warmer sun): too dark, too bright, right? The
+  plaza ground still reads very pale. Minimap and M picture as before. Values: `data/graphics.cfg`
+  `[look]`, `[preset_low/medium/high]`; the maps' own Environment values now only show in the editor.
+- **Sunfall Vale (F9):** leave Ashvale by EastPass and go north over the new SunfallPass (290, −200): the
+  banner reads "Sunfall Vale / Tier 2 GS 200-299", the ground turns straw-gold and the trees golden over
+  ~40 m, and the 15 m Harvest Sundial (255, −392) with its gold sun disc shows ahead (also from DividePass).
+  Cross the Sunfall River at the ford between two lantern braziers into Lanternford (240, −310): Forge at
+  (228, −303), B recalls to "Lanternford" when nearest, dying nearby respawns you there. Camps (nameplate
+  GS, harder north, no pull reaching Lanternford): Sunfall Fields Husks 205 (172, −334), Hedgerow Thornlings
+  215 (330, −330), Granary ruins Seers 235 (175, −405), Ashfield Thornlings 245 (335, −440), Millrace Husks +
+  a Gloamwarden 260 (190, −488), Barrowfield Cragmaws 285 (320, −520), Stubble Knoll Cragmaw 295 (245, −550).
+  Walk round and bump the Sundial (you stop at the stone). Wade Goldmere (172, −273) and the river: any seam
+  where they meet? 18 tier 2 nodes greyed below level 20. Frame rate at Lanternford (3 brazier lights).
+  Measured here: server map load 2.7 s, startup nav bake 4.0 s (72.1k polygons), 0 corrections.
 
 **Session 92 (dev run, branch `claude/project-thread-e6wv6h`, on top of `claude/project-thread-v64jqy`, which holds sessions 90-91 and the world plan; the tier plan T1-T7 from §3):**
 - **Bands (T1, T6):** walk Ashvale → NorthPass → Coldmarch: the region banner reads "Ashvale / Tier 1 GS
@@ -1273,6 +1294,23 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Decisions needed from Evan (session 93)** (every value is in `data/`; say "keep" or what to change):
+  1. **Default graphics preset (G1b):** High (built: your RTX 5070 at 1440p) or Medium (safer on friends'
+     unknown PCs)?
+  2. **Anti-aliasing on High:** MSAA 2x + SMAA (built), SMAA only (cheaper), or MSAA 4x (crisper edges)?
+  3. **Brightness:** the plaza ground reads very pale under AgX: lower `[look]` exposure 1.1 → 1.0, or leave
+     it for G1c's terrain textures?
+  4. **Sunfall Vale names (F9):** Lanternford, the Harvest Sundial, the Sunfall River, Goldmere, SunfallPass,
+     and the camps Sunfall Fields, Hedgerow, Granary ruins, Ashfield, Millrace, Barrowfield, Stubble Knoll:
+     keep or rename?
+  5. **Sunfall colours:** golden as built, more ash-grey, or greener farmland? (Tree trunks come out reddish:
+     the tint covers trunks and leaves alike.)
+  6. **The Gloamwarden at Millrace:** keep it (a winter keeper in Coldmarch's story) or a fourth Husk until a
+     Sunfall-themed kind exists?
+  7. **Tier 2 node looks:** Sunfall's nodes keep Coldmarch's frost-blue look and names (Frostbark Fir,
+     Silkreed): one look per tier, or per-region variants?
+  8. **The Sundial:** a column with a sun disc (built) or a true slanted gnomon (stepped box colliders)?
+  9. **Water:** one river and one pond (built), or a wider river / a second pond for "river farmland"?
 - **Decisions needed from Evan (session 92)** (every value is in `data/`; say "keep" or what to change):
   1. **Loot tier unlock (T3, placeholder):** until zone quests exist, tier 2 loot unlocks once the
      matching crafting skill reaches 20 (Weaponforging for weapons, Armorcraft for armor, the higher one
@@ -1851,6 +1889,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 91 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-1210` (from session 90's `claude/scheduled-2026-12-14-0609`), two agents in worktrees, merged clean. **F5** tiered gear: tier 2/3 weapon, armor (Ringmail/Wayfarer, Ashplate/Ashbloom) and Wing Enhancement families in items.cfg (`tier`, optional `affix_weights` lean), the roller swaps each picked item for the same kind at the drop's tier by enemy GS (`loot.cfg [tiers]`, 20% one tier lower; tier 1 kills draw nothing extra from the RNG), "T2"/"Tier 2" in bag and tooltips, `roll_loot.ps1 -GearScore`. **F4** crafting bands per tier (`tradeskills.cfg [crafting]` tier bands and start levels; a recipe's tier = its output's), 45 tier 2/3 gear recipes, Forge rows show tier and GS. **F8** Coldmarch: Coldmarch Watch outpost (−45, −285) with Forge, town and spawn, 8 camps (20 enemies, GS 195-295), 18 tier 2 nodes, 2 ponds, Frostfang Stones landmark, roads, a region palette (`regions.cfg` ground/decor tint, pine share, 40 m blend), placement tests incl. a real navmesh bake. 1424 unit tests pass; on the merge smoke default (0 corrections) and `-Party` (0/1) pass; each agent saw one failure that passed on rerun (a -Party ally hit, a client that never logged in: not investigated). Ashvale bot run: 0 corrections, no errors, nav bake ~6.2 s (676 tiles, 70.9k polygons). Skipped: F9 (would collide with F8's map edits; next run), salvage/perks (wait on Evan's F1 answers). Hand checks and decisions in §4 |
 | 91 (decisions) | 2026-12-14 | Evan's answers to the session 90 and 91 tier questions recorded in §4 under each question, with build items T1-T5 in §3 (gear score bands 120-199 / 200-299 / 300-399 for enemies and crafting, tier 2/3 nodes gathering like tier 1, loot tier capped by what the player can get, a blue/silver Coldmarch, the Gloamwarden) and his direction after them (graphics quality before the map grows, Mixamo enemy animations, enemy levels later, hovering tier 3 enemies, one large world). The crafted unlock levels (40 / 75) are still open. No code changed, no tests run |
 | 92 | 2026-12-14 | Dev run on `claude/project-thread-e6wv6h` (from `claude/project-thread-v64jqy`: sessions 90-91, the world plan), Evan's tier plan T1-T7 (§3). **T1/T6** five GS bands 100-199 … 500-599 (`ItemDatabase.tier_band`/`clamp_to_tier`: no drop or craft leaves its band), regions Ashvale 100-199 / Coldmarch 200-299 / Emberwaste 300-399, Frostgate Husks 195 → 200, loot `min_enemy_gear_score` [0, 200, 300], `max_gear_score` 599. **T2** tier 2/3 nodes gather and respawn like tier 1. **T3** loot tier capped per player by `LootRules.unlocked_tier` (placeholder: crafting skill 20 / 45), `roll_loot.ps1 -UnlockedTier`. **T7** tradeskill cap 200, tier starts [1, 20, 45, 80, 130], node and recipe levels moved, crafted GS climbs each tier's band over that tier's levels, per-level gathering effects halved. **T4** Coldmarch palette blue/silver (checked with screenshots). **T5** the Gloamwarden: enemy zone casts (`EnemyCasts`, `[cast_<id>]`), `ZoneSystem.reaches` for enemy-owned zones, Gloamward and Chilled statuses, look, loot table, placed at Frostgate and Rimewood (and the test map). 1446 unit tests pass; smoke default passes (0 corrections) and `-Party` passed 2 of 3 (one run's Seers died before throwing: the enemy projectile check is luck-dependent there); a smoke run with the Gloamwarden pulled to the bots: 6 casts, 44 statuses from its rings. Hand checks and decisions in §4 |
+| 93 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-1810` (from session 92's `claude/project-thread-e6wv6h`, with `claude/project-thread-3afgow`'s PROGRESS notes merged: one conflict, both kept), two agents in worktrees, merged clean. **G1b** lighting pass and quality presets: `GraphicsQuality` (pure `resolve`: fallbacks → `graphics.cfg [look]` → `[preset_<name>]`, type checks, clamps, drops what the renderer lacks; `apply` to the map's WorldEnvironment, sky, sun and the viewport, client only, again on the server's tuning), AgX, SSAO, glow, SMAA/MSAA, shadow distance per preset, Low/Medium/High in O → General (`PlayerSettings` `[graphics] preset`, default High); Compatibility has no SSAO or screen-space AA (turned off, logged). Software rendering only here (lavapipe, ~133 ms a frame on every preset: no real perf numbers). **F9** Sunfall Vale: `[region_emberwaste]` → `[region_sunfall_vale]` (tier 2, GS 200-299, golden palette), SunfallPass (290, −200), Lanternford outpost (240, −310: town, shrine, Forge, 3 houses, lantern braziers), the Harvest Sundial (new `sundial` prop kind, box colliders in 1/64 m), the Sunfall River and Goldmere, 7 camps (19 enemies, GS 205-295, a Gloamwarden at Millrace), 18 tier 2 nodes, shared `RegionTestCase` placement checks (Coldmarch's, now for both). Ashvale: server map load 2.7 s, nav bake 4.0 s, 0 corrections. No tier 3 nodes were on the map after all (session 90's note was wrong). 1465 unit tests pass; smoke and smoke `-Party` pass on Linux, 0 corrections. Hand checks and decisions in §4. Next: G1c (terrain texture shader) |
 
 ---
 
