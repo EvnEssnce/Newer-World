@@ -287,7 +287,7 @@ if (-not $enemySummary -or [int]$enemySummary.Matches[0].Groups[1].Value -lt 1) 
 # bots never visit the camps; the Seers come to them (aggro tuned up above), so
 # enemy projectiles are checked too.
 $kindSummary = Select-String -Path (Join-Path $logDir 'server.log') -Pattern '^SUMMARY enemy_kinds spawned=(\S+)'
-$missingKinds = @('husk', 'dummy', 'thorn', 'seer', 'crag') | Where-Object {
+$missingKinds = @('husk', 'dummy', 'thorn', 'seer', 'crag', 'warden') | Where-Object {
     -not ($kindSummary -and $kindSummary.Matches[0].Groups[1].Value -match "(^|,)${_}:[1-9]") }
 if ($missingKinds) {
     Write-Host "FAIL enemy kinds: never spawned: $($missingKinds -join ', ') ($($kindSummary.Line))" -ForegroundColor Red

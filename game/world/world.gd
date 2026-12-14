@@ -140,6 +140,8 @@ var _guard_breaks := 0
 var _kills_by_kind: Dictionary[String, int] = {}
 ## Campmates that joined a fight because one of their camp was pulled.
 var _camp_alerts := 0
+## Server: zones enemies put down ([cast_<id>], the Gloamwarden).
+var _enemy_zone_casts := 0
 ## Where each living player stands as enemies see it (_enemy_targets), this tick.
 var _enemy_view: Dictionary = {}
 ## Enemy swings that connected with a player (including blocked ones).
@@ -2524,6 +2526,7 @@ func _spawn_enemies() -> void:
 		enemy.placed_gear_score = placed_gear_score(enemy.enemy_id)
 		enemy.attack_stepped.connect(_on_enemy_attack_stepped)
 		enemy.projectile_released.connect(_on_enemy_projectile)
+		enemy.zone_cast.connect(_on_enemy_zone_cast)
 		_enemies.add_child(enemy)
 		next_id -= 1
 
@@ -2570,6 +2573,14 @@ func _on_enemy_projectile(enemy: Enemy) -> void:
 	if _enemy_view.has(enemy.brain.target_id):
 		aim = _enemy_view[enemy.brain.target_id]
 	_projectiles.server_fire_enemy(enemy, enemy.params.attack, aim + Vector3.UP * enemy.params.aim_height)
+
+
+## Server: an enemy's [cast_<id>] is due (EnemyCasts): its zone goes down at
+## its feet, owned by the enemy (ZoneSystem: an enemy's "ally" zone reaches
+## enemies, its "hostile" one players).
+func _on_enemy_zone_cast(enemy: Enemy, zone_kind: String) -> void:
+	if zones.server_spawn(zone_kind, enemy.enemy_id, enemy.global_position, enemy.brain.yaw) != null:
+		_enemy_zone_casts += 1
 
 
 ## Server: brings a dead player back with full health at a random point
@@ -4126,9 +4137,9 @@ func print_summary() -> void:
 		for enemy: Enemy in _enemies.get_children():
 			spawned[enemy.kind] = spawned.get(enemy.kind, 0) + 1
 			fall_resets += enemy.fall_resets
-		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d" % [
+		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d" % [
 				_kind_counts(spawned), _kind_counts(_kills_by_kind), _camp_alerts,
-				_projectiles.enemy_summary(), fall_resets])
+				_projectiles.enemy_summary(), fall_resets, _enemy_zone_casts])
 		enemy_navigation.print_summary()
 		print("SUMMARY party formed=%d parties=%d pvp_hits=%d ally_hits_ignored=%d shield_wall_covers=%d" % [
 				party.rules.formed_count, party.rules.party_count(), _pvp_hits, _ally_hits_ignored,

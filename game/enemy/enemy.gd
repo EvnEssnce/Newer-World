@@ -10,6 +10,9 @@ signal attack_stepped(enemy: Enemy)
 ## Server only: its swing reached its projectile release tick (an [attack]
 ## with `projectile`): World throws it at the target.
 signal projectile_released(enemy: Enemy)
+## Server only: one of its [cast_<id>] zones is due (EnemyCasts): World puts
+## the zone kind down at its feet.
+signal zone_cast(enemy: Enemy, zone_kind: String)
 
 ## Must match the capsule in enemy.tscn. Used by player hit detection.
 const BODY_RADIUS := 0.5
@@ -56,6 +59,8 @@ var swing_misses := false
 var damaged_by: Dictionary[int, Dictionary] = {}
 ## A knockback, pull or launch in progress (start_force).
 var force := ForcedMotion.new()
+## Server: its zone casts' timers (params.casts).
+var casts := EnemyCasts.new()
 ## Server: the player whose knockback is moving it and who has the Tempest
 ## Wings capstone (a wall hit stuns), or 0.
 var wall_stun_source := 0
@@ -169,6 +174,8 @@ func server_step(targets: Dictionary, delta: float) -> void:
 		swing_misses = randf() < statuses.blind_amount(status_defs)
 	if params.attack.releases_projectile_at(brain.attack_tick):
 		projectile_released.emit(self)
+	if not params.casts.is_empty():
+		_step_casts(targets)
 	desired = _apply_status_movement(desired)
 	velocity.x = desired.x
 	velocity.z = desired.y
@@ -236,6 +243,20 @@ func apply_status(index: int, stacks: int, duration_ticks: int, source: int,
 	return true
 
 
+## Its zone casts (EnemyCasts): only while it fights (chasing, swinging or
+## staggered with a target), and not while staggered or stunned.
+func _step_casts(targets: Dictionary) -> void:
+	var mode := brain.mode
+	var in_combat := (mode == EnemyBrain.Mode.CHASE or mode == EnemyBrain.Mode.ATTACK
+			or mode == EnemyBrain.Mode.STAGGERED) and brain.target_id != 0
+	var distance := INF
+	if targets.has(brain.target_id):
+		var to: Vector3 = targets[brain.target_id] - global_position
+		distance = Vector2(to.x, to.z).length()
+	for zone_kind in casts.step(params.casts, in_combat, mode != EnemyBrain.Mode.STAGGERED, distance):
+		zone_cast.emit(self, zone_kind)
+
+
 ## Slows scale its steering; a root stops it (it can still turn and swing).
 func _apply_status_movement(desired: Vector2) -> Vector2:
 	if not statuses.can_move(status_defs):
@@ -252,6 +273,7 @@ func respawn() -> void:
 	force.stop()
 	damaged_by.clear()
 	var switches := brain.target_switches
+	casts = EnemyCasts.new()
 	brain = EnemyBrain.new()
 	brain.target_switches = switches
 	brain.wander_point = home

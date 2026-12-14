@@ -176,6 +176,12 @@ metadata/kind = "crag"
 metadata/camp = "crag_ridge"
 metadata/gear_score = 180
 
+[node name="ThornWarden" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0, 3.5)
+metadata/kind = "warden"
+metadata/camp = "thorn_thicket"
+metadata/gear_score = 140
+
 [node name="GatherNodes" type="Node3D" parent="."]
 
 [node name="OreSpawn" type="Marker3D" parent="GatherNodes"]

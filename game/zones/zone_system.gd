@@ -318,18 +318,35 @@ func _end(zone: Zone) -> void:
 ## enemies standing in it (a wall counts their bodies: Zone.contains).
 func _targets_in(zone: Zone) -> Array[Node3D]:
 	var result: Array[Node3D] = []
-	var both := zone.params.affects == ZoneParams.AFFECTS_BOTH
-	var hostile := zone.params.affects == ZoneParams.AFFECTS_HOSTILE or both
+	var affects := zone.params.affects
 	for player: Player in players.get_children():
 		if player.state.dead or not zone.contains(player.global_position, Player.BODY_RADIUS):
 			continue
-		if both or world.are_allies(zone.owner_id, player.peer_id) != hostile:
+		if reaches(affects, zone.owner_id, player.peer_id, world.are_allies(zone.owner_id, player.peer_id)):
 			result.append(player)
-	if hostile:
+	if reaches(affects, zone.owner_id, -1, false):
 		for enemy: Enemy in enemies.get_children():
 			if not enemy.dead and zone.contains(enemy.global_position, Enemy.BODY_RADIUS):
 				result.append(enemy)
 	return result
+
+
+## Whether a zone of `affects` owned by owner_id reaches target_id (a peer id,
+## or any enemy id < 0); allied: owner and target are on one side
+## (World.are_allies, for two players). A player's "hostile" zone reaches
+## enemies and players outside its party, its "ally" one its party; an enemy's
+## zone (the Gloamwarden's casts) counts the enemies as its side, so its
+## "hostile" one reaches players only and its "ally" one enemies only. "both"
+## reaches everyone. Pure.
+static func reaches(affects: String, owner_id: int, target_id: int, allied: bool) -> bool:
+	if affects == ZoneParams.AFFECTS_BOTH:
+		return true
+	var hostile := affects == ZoneParams.AFFECTS_HOSTILE
+	if owner_id < 0:
+		return (target_id < 0) != hostile
+	if target_id < 0:
+		return hostile
+	return allied != hostile
 
 
 ## A trap's target: the first of its `affects` side standing in it (enemies

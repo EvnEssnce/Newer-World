@@ -45,7 +45,7 @@ func test_every_spawn_marker_has_a_kind_file() -> void:
 		if not camp.is_empty():
 			camps[camp] = camps.get(camp, 0) + 1
 	world.free()
-	for kind in ["husk", "dummy", "thorn", "seer", "crag"]:
+	for kind in ["husk", "dummy", "thorn", "seer", "crag", "warden"]:
 		assert_true(kinds.has(kind), "a %s is placed" % kind)
 	assert_eq(camps.size(), 3, "three camps")
 

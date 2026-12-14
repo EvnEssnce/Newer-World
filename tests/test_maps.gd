@@ -440,7 +440,7 @@ func test_the_zone_has_every_camp_kind_and_level_spawn_points() -> void:
 		kinds[String(marker.get_meta("kind", "husk"))] = true
 		if marker.has_meta("gear_score"):
 			assert_true(int(marker.get_meta("gear_score")) >= 100, marker.name)
-	for kind in ["husk", "dummy", "thorn", "seer", "crag"]:
+	for kind in ["husk", "dummy", "thorn", "seer", "crag", "warden"]:
 		assert_true(kinds.has(kind), "a %s is placed" % kind)
 	var terrain := map.get_node("Terrain") as Terrain
 	assert_eq(terrain.size, 800.0)

@@ -1297,6 +1297,18 @@ metadata/kind = "crag"
 metadata/camp = "rime_hollow"
 metadata/gear_score = 295
 
+[node name="FrostgateWarden" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -171, 0, -264)
+metadata/kind = "warden"
+metadata/camp = "frostgate_husks"
+metadata/gear_score = 200
+
+[node name="RimewoodWarden" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -260, 0, -313)
+metadata/kind = "warden"
+metadata/camp = "rimewood_thicket"
+metadata/gear_score = 215
+
 [node name="GatherNodes" type="Node3D" parent="."]
 
 [node name="Fiber1" type="Marker3D" parent="GatherNodes"]

@@ -66,7 +66,7 @@ move into it (PROGRESS.md §3 T1; Frostgate's 195 goes to 200 or more). Gear sco
 
 | Camp | Kind | Count | Where | GS |
 |---|---|---|---|---|
-| Frostgate | Husk | 3 | (−165, −262), by the north-west pass road | 195 |
+| Frostgate | Husk | 3 | (−165, −262), by the north-west pass road | 200 |
 | Pass thicket | Thornling | 3 | (50, −295), east of the North Pass road | 205 |
 | Rimewood | Thornling | 3 | (−250, −315), the west fells' forest | 215 |
 | Hoarstone circle | Cinder Seer | 3 | (−150, −395), a ring of 4 stones | 235 |
@@ -83,3 +83,16 @@ close. Killing it first is the camp's puzzle; it has low health and no ranged at
 Mostly today's parts (a `[ai] keep_distance` kind, statuses, a look); the one new
 piece is an enemy placing a zone (data/zones.cfg; today only players do). It would be
 kind 5 of the ~10-12.
+
+**Built (2026-12-14, the tier plan dev run):** `data/enemy_warden.cfg`, look
+`game/enemy/looks/warden_look.gd` (a tall robed keeper in silver-blue with a crown of
+ice shards and a frost-crystal staff that flares in its windup). 380 health at GS 200
+(a Husk there has ~770), a weak staff swing (55, 2.2 m), `keep_distance` 6 m: it backs
+off between swings. Its casts (`EnemyCasts`, `[cast_<id>]` sections, new): **Gloamward
+ring** (`warden_ward`, 7 m, 5 s, pulses each second: campmates inside take 30% less
+damage for 1.5 s; every 8 s while it fights, the first 1 s in) and **frost ring**
+(`warden_frost`, 3.5 m, one pulse 0.6 s after it's placed: Chilled, 40% slower for
+2.5 s; whenever its target is within 3.5 m, every 6 s). Placed with the Frostgate
+Husks (−171, −264, GS 200) and the Rimewood Thornlings (−260, −313, GS 215), and with
+the test map's Thornlings (smoke test). Loot table `warden` (like the Seer's, staves
+and Wing Enhancements more likely). All numbers are first guesses for Evan to tune.

@@ -3,7 +3,7 @@ extends TestCase
 ## dead grey reach every part a look builds, not just the capsule, and a look's
 ## own part colours (the Cragmaw's hot fists, the Seer's orb) combine with it.
 
-const KINDS := ["husk", "dummy", "thorn", "seer", "crag"]
+const KINDS := ["husk", "dummy", "thorn", "seer", "crag", "warden"]
 
 var _model: Node3D
 
