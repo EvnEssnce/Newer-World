@@ -189,29 +189,32 @@ func _three_tiers() -> void:
 
 func test_gear_score_range_rises_with_level() -> void:
 	_three_tiers()
+	skills.level_cap = 100
 	assert_eq(skills.gear_score_range(1), Vector2i(100, 110), "tier 1 by default")
 	assert_eq(skills.gear_score_range(1, 1), Vector2i(100, 110))
-	assert_eq(skills.gear_score_range(50, 1), Vector2i(120, 130))
-	assert_eq(skills.gear_score_range(100, 1), Vector2i(140, 150), "the band's top at the cap")
+	assert_eq(skills.gear_score_range(20, 1), Vector2i(119, 129))
+	assert_eq(skills.gear_score_range(40, 1), Vector2i(140, 150), "the band's top at tier 2's start")
+	assert_eq(skills.gear_score_range(100, 1), Vector2i(140, 150), "held there past it")
 	assert_eq(skills.gear_score_range(0, 1), Vector2i(100, 110), "never below level 1's")
-	assert_eq(skills.gear_score_range(500, 1), Vector2i(140, 150), "never past the cap's")
 
 
 func test_gear_score_range_by_tier() -> void:
 	_three_tiers()
+	skills.level_cap = 100
 	assert_eq(skills.gear_tier_count(), 3)
 	assert_eq(skills.gear_score_range(40, 2), Vector2i(175, 185), "tier 2 starts at level 40")
-	assert_eq(skills.gear_score_range(55, 2), Vector2i(204, 214))
+	assert_eq(skills.gear_score_range(55, 2), Vector2i(224, 234))
+	assert_eq(skills.gear_score_range(75, 2), Vector2i(290, 300), "its top at tier 3's start")
 	assert_eq(skills.gear_score_range(100, 2), Vector2i(290, 300))
 	assert_eq(skills.gear_score_range(10, 2), Vector2i(175, 185), "below its start: the bottom")
 	assert_eq(skills.gear_score_range(75, 3), Vector2i(300, 310))
 	assert_eq(skills.gear_score_range(90, 3), Vector2i(384, 394))
-	assert_eq(skills.gear_score_range(100, 3), Vector2i(440, 450))
+	assert_eq(skills.gear_score_range(100, 3), Vector2i(440, 450), "the last tier tops out at the cap")
 	assert_eq(skills.gear_score_range(100, 9), Vector2i(440, 450), "past the data: the last band")
 	for level in range(1, 101):
-		var a := skills.gear_score_range(level, 2)
-		var b := skills.gear_score_range(level + 1, 2)
-		assert_true(b.x >= a.x and a.y - a.x == 10, "rises, 10 wide (level %d)" % level)
+		var x := skills.gear_score_range(level, 2)
+		var y := skills.gear_score_range(level + 1, 2)
+		assert_true(y.x >= x.x and x.y - x.x == 10, "rises, 10 wide (level %d)" % level)
 	skills.tier_gear_score_max = PackedInt32Array([105, 300, 450])
 	assert_eq(skills.gear_score_range(100, 1), Vector2i(100, 105), "a band narrower than the spread")
 

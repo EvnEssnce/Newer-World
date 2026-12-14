@@ -168,8 +168,10 @@ func gear_tier_start(tier: int) -> int:
 ## Crafted gear's gear score range for a recipe of gear `tier` at a crafting
 ## level: Vector2i(low, high), rolled evenly (CraftingRules.roll_gear). The
 ## tier's band [min, max]: at its start level the roll is min..min + spread,
-## at the level cap max - spread..max, linearly between (and held at those
-## ends outside them). A tier past the data uses the last band.
+## at the next tier's start level (the level cap for the last tier) max -
+## spread..max, linearly between, and held at those ends outside them (Evan's
+## plan, 2026-12-14: a tier's crafts climb its band over that tier's own
+## levels). A tier past the data uses the last band.
 func gear_score_range(level: int, tier := 1) -> Vector2i:
 	var count := gear_tier_count()
 	if count == 0:
@@ -178,8 +180,9 @@ func gear_score_range(level: int, tier := 1) -> Vector2i:
 	var low_end := tier_gear_score_min[i]
 	var high_end := maxi(low_end, tier_gear_score_max[i])
 	var start := tier_start_level[i]
+	var top := tier_start_level[i + 1] if i + 1 < count else level_cap
 	var spread := clampi(gear_score_spread, 0, high_end - low_end)
-	var t := clampf(float(level - start) / float(maxi(1, level_cap - start)), 0.0, 1.0)
+	var t := clampf(float(level - start) / float(maxi(1, top - start)), 0.0, 1.0)
 	var low := low_end + roundi(float(high_end - spread - low_end) * t)
 	return Vector2i(low, low + spread)
 

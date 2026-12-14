@@ -100,7 +100,7 @@ const TIERS := {
 	"logging": ["wood", "frostbark", "scorched_cedar"],
 	"harvesting": ["fiber", "silkreed", "ashbloom"],
 }
-const LEVELS := [1, 40, 75]
+const LEVELS := [1, 20, 45]
 ## Refining: skill -> refined item per tier.
 const REFINED := {
 	"smelting": ["rustvein_ingot", "gloomsteel_ingot", "cinderglass_ingot"],

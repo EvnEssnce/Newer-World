@@ -408,8 +408,8 @@ func _validate_tiers() -> PackedStringArray:
 	if tier_gear_score_min.size() != tier_gear_score_max.size():
 		problems.append("loot.cfg [tiers] gear_score_min and gear_score_max must have the same length")
 	elif not tier_gear_score_min.is_empty():
-		if tier_gear_score_min.size() != tier_count():
-			problems.append("loot.cfg [tiers] gear_score_min/max need one band per tier (%d)" % tier_count())
+		if tier_gear_score_min.size() < tier_count():
+			problems.append("loot.cfg [tiers] gear_score_min/max need a band for every tier (%d)" % tier_count())
 		for i in tier_gear_score_min.size():
 			if tier_gear_score_max[i] < tier_gear_score_min[i]:
 				problems.append("loot.cfg [tiers] tier %d's gear score band is backwards" % (i + 1))

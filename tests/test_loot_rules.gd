@@ -157,11 +157,13 @@ func test_unlocks_are_per_kind_and_per_player() -> void:
 func test_real_data_bands_agree() -> void:
 	var items := ItemDatabase.from_tuning()
 	var skills := TradeskillDefs.from_tuning()
-	assert_eq(items.tier_gear_score_min.size(), items.tier_count(), "a band per item tier")
+	assert_true(items.tier_gear_score_min.size() >= items.tier_count(), "a band per item tier")
+	assert_eq(items.tier_gear_score_min.size(), 5, "five bands (design/world.md)")
 	for tier in range(1, items.tier_count() + 1):
 		var band := items.tier_band(tier)
-		assert_eq(Vector2i(skills.tier_gear_score_min[tier - 1], skills.tier_gear_score_max[tier - 1]),
-				band, "crafted tier %d follows the drop band" % tier)
+		# Crafts follow the drop band; tier 1's start at 120 (design/world.md).
+		assert_eq(skills.tier_gear_score_max[tier - 1], band.y, "crafted tier %d tops out with its band" % tier)
+		assert_true(skills.tier_gear_score_min[tier - 1] >= band.x, "crafted tier %d inside its band" % tier)
 		if tier > 1:
 			assert_eq(items.tier_min_enemy_gear_score[tier - 1], band.x,
 					"tier %d enemies start where its band does" % tier)
@@ -179,3 +181,26 @@ func test_real_regions_use_the_bands() -> void:
 		var band := items.tier_band(tier)
 		assert_eq(int(Tuning.get_value("regions", section, "gs_min")), band.x, section)
 		assert_eq(int(Tuning.get_value("regions", section, "gs_max")), band.y, section)
+
+
+func test_real_tradeskill_levels_follow_the_world_plan() -> void:
+	# Evan's world plan (2026-12-14): cap 200, tiers unlock at 20/45/80/130, and
+	# each tier's crafts reach their band's top at the next tier's start level.
+	var skills := TradeskillDefs.from_tuning()
+	var items := ItemDatabase.from_tuning()
+	assert_eq(skills.level_cap, 200)
+	assert_eq(skills.tier_start_level, PackedInt32Array([1, 20, 45, 80, 130]))
+	assert_eq(skills.gear_score_range(1, 1).x, 120, "tier 1 crafts start at 120")
+	assert_eq(skills.gear_score_range(20, 1).y, 199, "tier 1 tops out at level 20")
+	assert_eq(skills.gear_score_range(20, 2).x, 200)
+	assert_eq(skills.gear_score_range(45, 2).y, 299, "tier 2 tops out at level 45")
+	assert_eq(skills.gear_score_range(45, 3).x, 300)
+	assert_eq(skills.gear_score_range(80, 3).y, 399, "tier 3 tops out at level 80")
+	assert_eq(skills.gear_score_range(200, 3).y, 399, "and stays there")
+	var recipes := RecipeDefs.from_tuning()
+	for r: RecipeDefs.Recipe in recipes.recipes.values():
+		var tier := r.gear_tier(items)
+		if r.output_kind != RecipeDefs.OUTPUT_GEAR or tier < 2:
+			continue
+		assert_true(r.level >= skills.tier_start_level[tier - 1]
+				and r.level < skills.tier_start_level[tier], "%s within tier %d's levels" % [r.id, tier])
