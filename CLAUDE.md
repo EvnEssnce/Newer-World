@@ -1642,7 +1642,7 @@ charges are cross-class).
   turned into colliders by `ruin_wall_blocks`: the length cut where the standing
   stone's height changes, each piece a box from the ground to 1/64 m under the
   highest block over it (unit tested: inside the footprint, whole 1/64 m, no gap at
-  the base, never above the drawn top). **Ruin pillars collide as their column**:
+  the base, never above the drawn top). **Ruin pillars collide as their column** (session 89):
   `PropMeshes.ruin_pillar_layout` (integers in 1/64 m: plinth, drum
   radius, column top, the fallen drum's direction of 8 (odd seeds), distance and
   height), drawn by the model; `MapProp.colliders` = the plinth's box,

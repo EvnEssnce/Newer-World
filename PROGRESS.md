@@ -143,6 +143,11 @@ candidates (needs the developer's PC).
 session 87's branch), needs its hand check (§4):** three items from Known issues and
 "Later": the enemy navmesh baked in 32 m tiles (a summoned wall rebakes only its tiles),
 ruin walls colliding as their broken tops, and a "Dedicated Server" export preset.
+**Built (session 89, scheduled, branch `claude/scheduled-2026-12-14-0010` on top of session
+88's answers, `claude/project-thread-avo29h`), needs its hand check (§4):** the developer's
+two decided items: ruin pillars colliding as their drawn column, and the dedicated server
+reading a `data/` folder beside its binary. Nothing else in §4 could be built without the
+developer (clips, design choices, art, or items waiting on his hand checks).
 The rest of the
 "Later" part of that list waits.
 
@@ -409,6 +414,22 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
 players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 89 (scheduled run, branch `claude/scheduled-2026-12-14-0010`, on top of `claude/project-thread-avo29h`, which holds sessions 87-88):**
+- **Ruin pillars (Ashvale, the Seer ruins at (123, −72)):** RuinPillar1 (118, −78; 3.4 m,
+  no fallen drum) and RuinPillar2 (130, −67; 2.2 m, a fallen drum ~1 m south of it, lying
+  east–west, ~0.6 m high). Walk and strafe round both columns: no invisible wall beside the
+  stone (you may sink a few cm into it where a flat side of the hex collider faces you);
+  stand on the 0.4 m plinth; walk into and jump onto the fallen drum; shoot past the
+  columns' edges; Seers still path round them. The fallen drum now lies in one of 8
+  directions (seeded), so it may sit differently than before.
+- **Server `data/` beside its binary** (when you rent a server): on Windows run
+  `tools\export_server.ps1` and check `build\export_server\NewerWorldServer.tar.gz` holds a
+  `data/` folder (the Windows script's copy wasn't run here; the Linux one was). On the
+  VM, the server's first lines say `[tuning] data from <folder>/data (84 files), packed for
+  0`; edit a value there (e.g. `data/world.cfg` map id), restart the server: it takes it,
+  and clients connect without a version refusal and play with it. HOSTING.md "Rented
+  server" now has Tailscale on the VM (no open port): follow it once.
 
 **Session 88 (scheduled run, branch `claude/scheduled-2026-12-13-1803`, on top of session 87's `claude/project-thread-5mij1k`):**
 - **Navmesh tiles (Ashvale):** cast Shield Wall (or Sheltering Wings) in front of a Husk
@@ -773,14 +794,14 @@ From the developer's hand check of `claude/scheduled-2026-12-12-0610` (session 8
 Answers to session 88's questions (decisions in "Decided by the developer (2026-12-13)").
 Build these with the playtest feedback lists above.
 
-- **Ruin pillar colliders:** pillars collide as their full box today, but the drawn
+- **Built (session 89).** **Ruin pillar colliders:** pillars collide as their full box today, but the drawn
   column is ~72% as wide, leaving a few cm of invisible wall at its sides. Give them a
   collider that fits the column (plinth, drums, the fallen drum where there is one), from
   the same layout the model draws, as session 88 did for ruin walls
   (`PropMeshes.ruin_wall_layout`/`ruin_wall_blocks`, `MapProp.colliders`); same rules:
   box or hex prism shapes only, sizes rounded so every machine builds the same, unit
   tested against the model.
-- **Rented server reads `data/` beside its binary:** the Dedicated Server export packs
+- **Built (session 89).** **Rented server reads `data/` beside its binary:** the Dedicated Server export packs
   `data/*.cfg` inside; have the server load a `data/` folder next to the executable when
   one is there (falling back to the packed files), and have `tools/export_server.sh`/`.ps1`
   copy `data/` beside the export. Clients still get the server's tuning on connect as
@@ -867,6 +888,14 @@ Each with what the developer said and the fix agreed on the call.
 
 Say "keep" or what to change.
 
+- **Decisions needed from Evan (session 89):**
+  - **Which server reads the outside `data/`:** only an exported build running as a server
+    (or any run given `--data-dir=PATH`); clients never read a folder beside their own
+    binary (the server's tuning replaces theirs on connect). Fallback is per file: a
+    folder with only the edited files works. Keep?
+  - **Pillar colliders:** hex prisms inside the drawn octagonal drums (a player can sink up
+    to ~9 cm into the stone on a flat side, never bump air), or slightly larger hexes
+    (no sinking, up to ~3 cm of invisible wall at the corners)?
 - **Decisions needed from Evan (session 88):**
   - (Rented server tuning, rented server exposure and ruin pillars: answered 2026-12-13,
     see "Decided by the developer (2026-12-13)".)
@@ -1095,8 +1124,8 @@ Maps (session 64):
 - Interest management: enemies and players appear at 60 m, which an open map shows
   more than the walled test map did (the fog starts at 90 m).
 - (Fixed in session 88: ruin walls collide as stepped boxes under their broken tops.
-  Ruin pillars still collide as their full box: the column is ~72% of its width; a
-  fitted collider is decided, see "To build (developer's decisions, 2026-12-13)".) The smoke test's gathering check failed once in
+  Since session 89 ruin pillars collide as their column: plinth box, hex prisms
+  for the moulding, drums and a fallen drum.) The smoke test's gathering check failed once in
   session 75 (the bot's one gather cancelled, so nothing to craft; the test map has no
   props); the rerun passed.
 - No ambient sounds; roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
@@ -1340,6 +1369,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 87 | 2026-12-13 | Developer-requested build of the 2026-12-13 feedback on `claude/project-thread-5mij1k` (from main `af83bf6`; main fast-forwarded `bb35435` → `0c4f001` first, on his yes), five agents in worktrees, merged (conflicts in `player_animation.gd`, `player.gd`, `character_model.gd`, `animations.cfg`, CLAUDE.md: both sides kept). **Attack moves** (drawing only): Lunge's legs run the dash (`dash_legs`), Riposte's parry plays the old Rising Cut span (`[move_parry]`, `strike_ticks`), Rising Cut an uppercut with a spine bend (`[move_uppercut]`, `bend_windup`/`bend_strike`, `CharacterModel._bend`), Diving Strike a head-first straight dive (`[move_dive]`, `[dive]`, `leap_dive`, `RollPivot` pitch, weapons leading), the light the chop clip's cross-body cut, Twin Guard the guard. **Weapon poses:** Javelin point leads (`spear_pitch`, `point_toward`), spear guard upright with IK hands on a level shaft (`straighten_spear_guard`), sword blade leads stabs, Vortex/Talon Spin the code spin again (`[move_fast_spin]`, `model_spin`), Spinning Staves one 120 hit. **Vault ground only** (`_held_back`, buffered to landing; bot vaults in the air, `SUMMARY client vaults`, unchecked). **Recall kneel** (`GATHER_ANIMS` "recall", `[gather_recall]`, gather `clip`/`bounce` keys). **Gathering:** synced `gather_ticks` (packed index 21, `PACKED_WING_HEADER` 22), two whole swings per chop/mine (`swings`, `gather_speed`), ore/wood 3.0 s; code-built axe/pickaxe/sickle (`ToolMeshes`); bushy wood icon; Mouse 4/5 bindable. **Rotation** replaces the entity cap (`Interest.pick`, `skipped` list, `SnapshotGap` extrapolation; capped runs at 420/600 bytes with 2–4 bots passed, longest wait 2–3). **Smoke trade check** fixed (bots always answer, confirm with nothing of their own, both ask). 1309 tests (58 new); on the merge smoke default ×4 and `-Party` pass, trade completed=1 each, corrections 0 or the known 1. Needs the hand checks in §4 |
 | 87 (cont.) | 2026-12-13 | Same branch, three more agents in worktrees, merged clean. **Clips wired** (drawing only): the 8 clips Evan downloaded that morning (`af83bf6`) replace the code versions: `[move_lunge]` (whole body; `dash_legs` removed), `[move_uppercut]` = `rising_cut` (bend code removed), `[move_dive]` = `dive_strike` (code pitch and weapons leading kept), `[move_kneel]` for Tripwire (new move keys `recovery_clip`/`recovery_start`/`recovery_end`), recall kneel down → loop → stand-up (gather `in_*`/`out_*` keys, a draw-only stand-up timer in `Player`, `HIPS_CENTRED`; gather `bounce` removed). **Broadsword 3-hit light combo:** `[light_2]`, `[light_3]`, `[light_combo] window` in the weapon file (`WeaponParams.light_chain`), synced `light_step` and `combo_ticks` at the end of the packed header (`PACKED_WING_HEADER` 24; `light_step` in `view_array()`), reset on any other action or stagger; `[attack_light_2]`/`[attack_light_3]` moves from existing clips; bot chains, `SUMMARY abilities light_chains= light_finishers=` (no check). **Streams:** `Terrain/Streams` markers, a channel whose surface only falls along the flow and meets the pond's level, 1 m cells along each stream with crack-free fans to the 4 m grid (mesh and collider the same triangles), sloped depth-tinted surface with a downstream wave, reeds, decor kept off, `CameraClamp` covers them (`water_height_at`); LakeBrook, EastBrook (a road ford), WillowBrook; nav bake unchanged (~1 s), terrain +90 ms. 1337 tests (28 new); on the merge smoke default and `-Party` pass first time, 0 corrections, trade completed=1. Needs the hand checks in §4 |
 | 88 | 2026-12-13 | Scheduled run on `claude/scheduled-2026-12-13-1803` (from session 87's unmerged `claude/project-thread-5mij1k`), three agents in worktrees (they branched from main `af83bf6`; merged onto session 87's work, one CLAUDE.md conflict: both kept). Every feedback and decided item was already built, so this run took Known issues and Later. **Navmesh tiles:** `NavTiles` (pure, 11 tests), one NavigationMesh + region per 32 m tile (`[navmesh] tile_size`), a wall rebakes only the tiles it touches (Ashvale: ~920 → 15–30 ms, live ~0.1 s after it goes up), edge connections off; `SUMMARY nav tiles= tile_bakes= max_wall_bake_ms=`. **Ruin walls** collide as stepped boxes from the same integer layout the model draws (`PropMeshes.ruin_wall_layout`/`ruin_wall_blocks`, `MapProp.colliders`, 6 tests). **Dedicated Server preset** (Linux x86_64, visuals stripped; `tools/export_server.sh`/`.ps1`, HOSTING.md "Rented server"), exported and run here with the official templates, a bot played on it. 1354 tests pass; smoke default and `-Party` passed on Linux (0 corrections). Skipped: shield bash / kneel (needs the developer's PC), the design-research suggestions (not accepted yet), everything awaiting his hand check |
+| 89 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-0010` (from `claude/project-thread-avo29h`: sessions 87-88 + the developer's answers), two agents in worktrees, merged clean. The two items he decided on 2026-12-13: **ruin pillar colliders** (`PropMeshes.ruin_pillar_layout`, shared by the model and the colliders, 1/64 m integers; `MapProp.hulls`: plinth box + hex prisms for the moulding, drums and fallen drum, which now lies in one of 8 directions; 8 tests against the model) and **server data beside its binary** (`Tuning.data_paths`, pure: per-file fallback to the pack; exported servers read `<exe dir>/data`, `--data-dir=PATH` for any run; export scripts copy `data/`; HOSTING.md "Rented server" on Tailscale; verified with a real Linux export; 6 tests). 1368 unit tests pass; smoke and smoke -Party pass on Linux with 0 corrections (a base-commit smoke run beforehand failed its recall check with 2 small corrections at seq 186/201: the known rare flake). Hand checks in §4 |
 
 ---
 
