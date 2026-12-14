@@ -121,11 +121,23 @@ func rarity_color(db: ItemDatabase) -> Color:
 	return rarity_def.color if rarity_def else Color.WHITE
 
 
-## "Rare  Head", "Common  Weapon (Broadsword)", "Epic  Wing Enhancement", or
-## for crafted gear "Rare  Head  ·  Crafted".
+## "Rare  Head  ·  Tier 1", "Common  Weapon (Broadsword)  ·  Tier 2", "Epic
+## Wing Enhancement  ·  Tier 1", or for crafted gear "Rare  Head  ·  Tier 1  ·
+## Crafted".
 func kind_text(db: ItemDatabase) -> String:
-	var text := _kind(db)
+	var text := "%s  ·  %s" % [_kind(db), tier_text(db)]
 	return text + "  ·  Crafted" if crafted else text
+
+
+## Its definition's tier (items.cfg `tier`; 1 if unknown).
+func tier(db: ItemDatabase) -> int:
+	var def: ItemDatabase.ItemDef = db.items.get(item_id)
+	return def.tier if def else 1
+
+
+## "Tier 2".
+func tier_text(db: ItemDatabase) -> String:
+	return "Tier %d" % tier(db)
 
 
 func _kind(db: ItemDatabase) -> String:

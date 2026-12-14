@@ -387,8 +387,8 @@ func _item_card(item: Item) -> Control:
 	name_label.clip_text = true
 	top.add_child(name_label)
 	var resource := def != null and def.is_resource()
-	top.add_child(_label("Resource · ×%d" % item.count if resource
-			else "%s · GS %d" % [_kind_short(def), item.gear_score], 12, HINT_COLOR))
+	top.add_child(_label("Resource · T%d · ×%d" % [item.tier(_db), item.count] if resource
+			else "%s · T%d · GS %d" % [_kind_short(def), item.tier(_db), item.gear_score], 12, HINT_COLOR))
 	# Second line: "Crafted" (crafted gear), then the comparison or why not.
 	var detail := HBoxContainer.new()
 	detail.add_theme_constant_override(&"separation", 6)
@@ -438,7 +438,8 @@ func _item_card(item: Item) -> Control:
 func _item_tooltip(item: Item) -> PackedStringArray:
 	var def: ItemDatabase.ItemDef = _db.items.get(item.item_id)
 	if def and def.is_resource():
-		return PackedStringArray([item.display_name(_db), "Resource   ×%d" % item.count])
+		return PackedStringArray([item.display_name(_db),
+				"Resource  ·  %s   ×%d" % [item.tier_text(_db), item.count]])
 	var lines := PackedStringArray([item.display_name(_db),
 			"%s   Gear score %d" % [item.kind_text(_db), item.gear_score]])
 	lines.append_array(item.stat_lines(_db))

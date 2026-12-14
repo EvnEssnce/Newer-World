@@ -50,6 +50,20 @@ class ItemDef:
 	## Weapons only: the weapon file's [weapon] ranged (it throws or shoots),
 	## which picks the bow icon.
 	var ranged := false
+	## items.cfg `tier` (1 = Ashvale's; design/progression.md).
+	var tier := 1
+	## items.cfg `affix_weights`: affix id -> relative weight when rolling
+	## affixes (missing = 1.0): an item family's stat lean.
+	var affix_weights: Dictionary = {}
+
+	## What a family swaps it for across tiers (ItemDatabase.tier_item): the
+	## weapon type, the Wing Enhancement's class, else the slot (armor).
+	func line() -> String:
+		if not weapon_type.is_empty():
+			return "weapon:" + weapon_type
+		if not class_id.is_empty():
+			return "wings:" + class_id
+		return slot
 
 	func is_resource() -> bool:
 		return slot == ItemDatabase.RESOURCE_SLOT
@@ -119,6 +133,11 @@ var own_class_weight := 1.0
 var other_class_weight := 1.0
 ## The gear score curve items' main stats follow.
 var gear := GearScore.new()
+## Item tiers by the killed enemy's gear score (loot.cfg [tiers]): entry N =
+## the lowest enemy GS whose drops are tier N + 1. One entry = only tier 1.
+var tier_min_enemy_gear_score: PackedInt32Array = [0]
+## Chance (0-1) a drop from a tier 2+ enemy is one tier lower.
+var lower_tier_share := 0.0
 
 static var _current: ItemDatabase
 static var _current_version := -1
@@ -151,6 +170,9 @@ static func from_tuning() -> ItemDatabase:
 	db.drop_gear_score_ceiling = Tuning.get_optional("loot", "drops", "max_gear_score", 700)
 	db.own_class_weight = Tuning.get_optional("loot", "drops", "own_class_weight", 1.0)
 	db.other_class_weight = Tuning.get_optional("loot", "drops", "other_class_weight", 1.0)
+	db.tier_min_enemy_gear_score = PackedInt32Array(
+			Tuning.get_optional("loot", "tiers", "min_enemy_gear_score", [0]))
+	db.lower_tier_share = Tuning.get_optional("loot", "tiers", "lower_tier_share", 0.0)
 	for section in Tuning.get_sections("loot"):
 		if not section.begins_with(TABLE_PREFIX):
 			continue
@@ -181,6 +203,8 @@ static func from_tuning() -> ItemDatabase:
 		item.primary_base = Tuning.get_optional("items", id, "primary_base", 0.0)
 		item.max_stack = Tuning.get_optional("items", id, "max_stack", 1)
 		item.icon = Tuning.get_optional("items", id, "icon", "")
+		item.tier = Tuning.get_optional("items", id, "tier", 1)
+		item.affix_weights = Tuning.get_optional("items", id, "affix_weights", {})
 		var icon_color: Variant = Tuning.get_optional("items", id, "icon_color", Color(0, 0, 0, 0))
 		if icon_color is Color:
 			item.icon_color = icon_color
@@ -213,6 +237,56 @@ func affixes_for_slot(slot: String, rarity := "") -> Array[AffixDef]:
 	return pool
 
 
+## Highest item tier (loot.cfg [tiers]).
+func tier_count() -> int:
+	return maxi(1, tier_min_enemy_gear_score.size())
+
+
+## The item tier an enemy of this gear score drops: the last tier whose
+## lowest enemy gear score it reaches (1 below them all).
+func tier_for_enemy(enemy_gear_score: int) -> int:
+	var tier := 1
+	for i in range(1, tier_min_enemy_gear_score.size()):
+		if enemy_gear_score >= tier_min_enemy_gear_score[i]:
+			tier = i + 1
+	return tier
+
+
+## The tier one drop of a kill at enemy_gear_score rolls: tier_for_enemy, or
+## one lower with lower_tier_share chance (no RNG draw at tier 1, so tier 1
+## rolls stay as they were).
+func roll_drop_tier(enemy_gear_score: int, rng: RandomNumberGenerator) -> int:
+	var tier := tier_for_enemy(enemy_gear_score)
+	if tier > 1 and rng.randf() < lower_tier_share:
+		tier -= 1
+	return tier
+
+
+## Item ids of the same line (ItemDef.line) and tier as `line`/`tier`, in
+## data file order (gear only).
+func items_in_line(line: String, tier: int) -> PackedStringArray:
+	var ids := PackedStringArray()
+	for def: ItemDef in items.values():
+		if not def.is_resource() and def.tier == tier and def.line() == line:
+			ids.append(def.id)
+	return ids
+
+
+## The item of item_id's kind at `tier`: item_id itself when it's that tier
+## (or unknown, or no item of its kind has that tier), else one of
+## items_in_line, evenly (an RNG draw only when there are two or more).
+func tier_item(item_id: String, tier: int, rng: RandomNumberGenerator) -> String:
+	var def: ItemDef = items.get(item_id)
+	if def == null or def.tier == tier or def.is_resource():
+		return item_id
+	var ids := items_in_line(def.line(), tier)
+	if ids.is_empty():
+		return item_id
+	if ids.size() == 1:
+		return ids[0]
+	return ids[rng.randi_range(0, ids.size() - 1)]
+
+
 ## Whether an item of this rarity may roll the affix: no min_rarity, or the
 ## rarity is that one or later in rarity_order.
 func rarity_allows(rarity: String, affix: AffixDef) -> bool:
@@ -235,6 +309,8 @@ func validate() -> PackedStringArray:
 			problems.append("item '%s' has unknown icon '%s'" % [item.id, item.icon])
 		elif item.icon_id().is_empty():
 			problems.append("resource '%s' needs an icon" % item.id)
+		if item.tier < 1 or item.tier > tier_count():
+			problems.append("item '%s' has tier %d (loot.cfg [tiers] has 1..%d)" % [item.id, item.tier, tier_count()])
 		if item.icon_color.a > 0.0 and not item.is_resource():
 			problems.append("item '%s': only resources take an icon_color" % item.id)
 		if item.is_resource():
@@ -242,6 +318,8 @@ func validate() -> PackedStringArray:
 				problems.append("resource '%s' needs a max_stack of at least 1" % item.id)
 			if not item.primary_stat.is_empty() or not item.weapon_type.is_empty() or not item.class_id.is_empty():
 				problems.append("resource '%s' mustn't have a primary_stat, weapon or class" % item.id)
+			if not item.affix_weights.is_empty():
+				problems.append("resource '%s' mustn't have affix_weights" % item.id)
 			continue
 		if item.max_stack != 1:
 			problems.append("item '%s': only resources stack (max_stack)" % item.id)
@@ -253,6 +331,16 @@ func validate() -> PackedStringArray:
 			problems.append("item '%s': weapons need a weapon type, other slots mustn't have one" % item.id)
 		if (item.slot == "wings") != not item.class_id.is_empty():
 			problems.append("item '%s': Wing Enhancements need a class, other slots mustn't have one" % item.id)
+		for affix_id: Variant in item.affix_weights:
+			var weight: Variant = item.affix_weights[affix_id]
+			var affix: AffixDef = affixes.get(str(affix_id))
+			if affix == null:
+				problems.append("item '%s': affix_weights names unknown affix '%s'" % [item.id, affix_id])
+			elif item.slot not in affix.slots:
+				problems.append("item '%s': affix '%s' can't roll on its slot (affix_weights)" % [item.id, affix_id])
+			if not (weight is float or weight is int) or float(weight) < 0.0:
+				problems.append("item '%s': affix_weights '%s' needs a weight >= 0" % [item.id, affix_id])
+	problems.append_array(_validate_tiers())
 	for affix: AffixDef in affixes.values():
 		if affix.min_per_100_gs > affix.max_per_100_gs:
 			problems.append("affix '%s' has min above max" % affix.id)
@@ -276,4 +364,27 @@ func validate() -> PackedStringArray:
 		for rarity_id: String in table.rarity_weights:
 			if not rarities.has(rarity_id):
 				problems.append("loot table '%s' names unknown rarity '%s'" % [table.id, rarity_id])
+	return problems
+
+
+## loot.cfg [tiers] and the families: thresholds start at 0 and rise, the
+## lower-tier share is a chance, and every kind of gear tier 1 has (a weapon
+## type, an armor slot, a class's Wing Enhancement) has an item at every tier.
+func _validate_tiers() -> PackedStringArray:
+	var problems := PackedStringArray()
+	if tier_min_enemy_gear_score.is_empty() or tier_min_enemy_gear_score[0] != 0:
+		problems.append("loot.cfg [tiers] min_enemy_gear_score must start at 0")
+	for i in range(1, tier_min_enemy_gear_score.size()):
+		if tier_min_enemy_gear_score[i] <= tier_min_enemy_gear_score[i - 1]:
+			problems.append("loot.cfg [tiers] min_enemy_gear_score must rise tier by tier")
+	if lower_tier_share < 0.0 or lower_tier_share > 1.0:
+		problems.append("loot.cfg [tiers] lower_tier_share must be 0-1")
+	var lines := PackedStringArray()
+	for def: ItemDef in items.values():
+		if not def.is_resource() and def.tier == 1 and def.line() not in lines:
+			lines.append(def.line())
+	for tier in range(2, tier_count() + 1):
+		for line in lines:
+			if items_in_line(line, tier).is_empty():
+				problems.append("tier %d has no item for '%s' (every tier 1 kind needs one)" % [tier, line])
 	return problems

@@ -1496,7 +1496,8 @@ charges are cross-class).
   `gear_score_below`/`gear_score_above` (relative to the killed enemy's GS,
   `LootTable.roll_gear_score`, clamped to loot.cfg `[drops] min_gear_score` /
   `max_gear_score`) instead of absolute `gear_score_min/max` (still supported).
-  `tools\roll_loot.ps1` passes `--gear-score=` (default 120) for relative tables.
+  `tools\roll_loot.ps1 -GearScore N` (default 120) passes `--gear-score=` for relative
+  tables and the item tier (200 = a tier 2 kill).
   Drop chances were halved in session 62 (Husk 30%, Thornling 22.5%, Seer 30%,
   Cragmaw 50% × 2 items), rarity weights unchanged. Only enemies within a client's view radius are in
   its snapshots (interest management, session 63): a map can hold many camps as long
@@ -1883,6 +1884,22 @@ key (`InputActions.key_label`); server notices that name a key carry a
 - `ItemDatabase.validate()` checks the three files against each other; a unit test runs
   it on the real data. `tools\roll_loot.ps1 [-Table husk] [-Kills 50000]` prints what a
   table really drops.
+- **Item tiers** (F5, design/progression.md): items.cfg `tier` (default 1; resources
+  too). Each tier has a family per kind of gear: a line (`ItemDef.line()`) = the weapon
+  type, the Wing Enhancement's class, else the armor slot. Tier 2: Gloomsteel (metal
+  weapons, gauntlet), Frostbark (bows, crossbow, staves), Silkreed Wraps, Ringmail and
+  Wayfarer armor, Gloaming <word> Wings; tier 3: Cinderglass, Embercedar, Ashbloom
+  Wraps, Ashplate and Ashbloom armor, Kindled <word>. Tables keep naming tier 1 items;
+  `LootRoller.roll_table` swaps each pick for its line's item of the drop's tier
+  (`ItemDatabase.roll_drop_tier`: the killed enemy's GS against loot.cfg `[tiers]
+  min_enemy_gear_score` [0, 190, 300], then `lower_tier_share` 0.2 one tier lower;
+  `tier_item`, evenly among a tier's two armor families). Tier 1 kills draw nothing
+  extra from the RNG. `validate()` checks tiers, thresholds and that every tier 1 line
+  has an item at every tier. **Affix lean**: items.cfg `affix_weights` (affix id →
+  relative weight, missing 1; only affixes the slot can roll): Ringmail/Ashplate lean
+  to Hearth/Scorch at 1.3× Padded's armor, Wayfarer/Ashbloom to Ferocity/Rage at
+  0.75×. Shown as "Tier N" in `Item.kind_text` (tooltips, trade, craft result) and
+  "T2" on bag cards. Tests: `tests/test_item_tiers.gd`.
 - An affix may set `min_rarity` (a rarity id): lower rarities never roll it (and roll
   fewer affixes if the slot's pool runs short); `validate()` checks the id. Kindle is
   Epic/Legendary only (about +20–30% Ember gain).

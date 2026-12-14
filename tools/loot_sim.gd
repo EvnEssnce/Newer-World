@@ -4,7 +4,8 @@ extends Node
 ## so drop rates can be tuned from numbers. Run with tools\roll_loot.ps1.
 ##
 ## Options (after "--"): --table=husk  --kills=50000  --seed=1  --gear-score=120
-## (the killed enemy's gear score, for tables with a relative band)
+## (the killed enemy's gear score: a relative table's band is around it, and
+## it picks the item tier, loot.cfg [tiers]; e.g. 200 for a tier 2 kill)
 
 func _ready() -> void:
 	var table_id := LaunchArgs.get_value("table", "husk")
@@ -26,15 +27,17 @@ func _ready() -> void:
 
 	var drops: Array[Item] = []
 	var kills_with_drop := 0
+	var gear_score := int(LaunchArgs.get_value("gear-score", "120"))
 	for i in kills:
-		var dropped := LootRoller.roll_table(table, db, rng,
-				int(LaunchArgs.get_value("gear-score", "120")))
+		var dropped := LootRoller.roll_table(table, db, rng, gear_score)
 		if not dropped.is_empty():
 			kills_with_drop += 1
 		drops.append_array(dropped)
 
-	print("Loot table '%s': %d kills, %d dropped something (%.1f%%), %d items" % [
-			table_id, kills, kills_with_drop, 100.0 * kills_with_drop / kills, drops.size()])
+	print("Loot table '%s': %d kills of a GS %d enemy (item tier %d), %d dropped something (%.1f%%), %d items" % [
+			table_id, kills, gear_score, db.tier_for_enemy(gear_score), kills_with_drop,
+			100.0 * kills_with_drop / kills, drops.size()])
+	_print_tiers(db, drops)
 	_print_rarities(db, table, drops, kills)
 	_print_items(db, table, drops)
 	_print_gear_scores(drops)
@@ -55,14 +58,26 @@ func _print_rarities(db: ItemDatabase, table: ItemDatabase.LootTable, drops: Arr
 				100.0 * count / maxi(drops.size(), 1), 100.0 * expected, one_in])
 
 
+func _print_tiers(db: ItemDatabase, drops: Array[Item]) -> void:
+	print("\nTier   items")
+	for tier in range(1, db.tier_count() + 1):
+		var count := drops.filter(func(item: Item) -> bool: return item.tier(db) == tier).size()
+		print("%-5d %6.2f%%" % [tier, 100.0 * count / maxi(drops.size(), 1)])
+
+
+## Each item that dropped (in data file order); "expected" is the table's
+## weight, which a higher tier's swap spreads over that kind's items.
 func _print_items(db: ItemDatabase, table: ItemDatabase.LootTable, drops: Array[Item]) -> void:
-	print("\nItem               actual  expected")
+	print("\nItem                     tier  actual  table weight")
 	var total_weight := _total(table.item_weights)
-	for item_id: String in table.item_weights:
+	for item_id: String in db.items:
 		var count := drops.filter(func(item: Item) -> bool: return item.item_id == item_id).size()
-		print("%-17s %6.2f%%  %6.2f%%" % [db.items[item_id].name,
-				100.0 * count / maxi(drops.size(), 1),
-				100.0 * float(table.item_weights[item_id]) / total_weight])
+		if count == 0 and not table.item_weights.has(item_id):
+			continue
+		var expected := "%6.2f%%" % (100.0 * float(table.item_weights[item_id]) / total_weight) \
+				if table.item_weights.has(item_id) else "      -"
+		print("%-24s %4d  %6.2f%%  %s" % [db.items[item_id].name, db.items[item_id].tier,
+				100.0 * count / maxi(drops.size(), 1), expected])
 
 
 func _print_gear_scores(drops: Array[Item]) -> void:

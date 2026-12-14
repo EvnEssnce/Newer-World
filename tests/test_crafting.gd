@@ -148,7 +148,7 @@ func test_real_gear_recipes() -> void:
 	assert_true(level_one.has("weaponsmithing") and level_one.has("armoring"), "a level-1 recipe per skill")
 	for item_id in real_db.items:
 		var def := real_db.items[item_id]
-		if def.slot == "weapon" or def.slot in ["head", "chest", "legs"]:
+		if def.tier == 1 and (def.slot == "weapon" or def.slot in ["head", "chest", "legs"]):
 			assert_true(made.has(item_id), "a recipe makes " + item_id)
 
 

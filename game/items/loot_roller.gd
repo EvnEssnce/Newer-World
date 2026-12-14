@@ -20,7 +20,10 @@ static func roll_kill(table: ItemDatabase.LootTable, db: ItemDatabase, contribut
 
 
 ## One player's drop from a kill: nothing (drop_chance failed), or `rolls` items,
-## each with its own item, rarity and gear score.
+## each with its own item, rarity and gear score. Each item is its tier's
+## family (ItemDatabase.roll_drop_tier from enemy_gear_score, then tier_item):
+## a tier 2 enemy's table entry "iron_spear" drops a tier 2 spear, or 20% of
+## the time a tier 1 one.
 static func roll_table(table: ItemDatabase.LootTable, db: ItemDatabase,
 		rng: RandomNumberGenerator, enemy_gear_score := 100, item_weights := {}) -> Array[Item]:
 	if item_weights.is_empty():
@@ -33,6 +36,7 @@ static func roll_table(table: ItemDatabase.LootTable, db: ItemDatabase,
 		var rarity := pick_weighted(table.rarity_weights, rng)
 		if item_id.is_empty() or rarity.is_empty():
 			continue
+		item_id = db.tier_item(item_id, db.roll_drop_tier(enemy_gear_score, rng), rng)
 		var gear_score := table.roll_gear_score(enemy_gear_score, db.drop_gear_score_floor,
 				db.drop_gear_score_ceiling, rng)
 		drops.append(roll_item(db.items[item_id], rarity, gear_score, db, rng))
@@ -61,7 +65,8 @@ static func class_item_weights(weights: Dictionary, db: ItemDatabase, class_id: 
 ## score curve (ItemDatabase.gear), and its affixes rolled: as
 ## many as the rarity allows (fewer if the slot's pool is smaller, after leaving
 ## out affixes whose min_rarity this rarity doesn't reach), never the same one
-## twice, each value rolled in its range and scaled by gear score / 100.
+## twice, each value rolled in its range and scaled by gear score / 100. An
+## item with affix_weights (its family's lean) picks them by those weights.
 static func roll_item(def: ItemDatabase.ItemDef, rarity: String, gear_score: int,
 		db: ItemDatabase, rng: RandomNumberGenerator) -> Item:
 	var item := Item.new()
@@ -72,12 +77,23 @@ static func roll_item(def: ItemDatabase.ItemDef, rarity: String, gear_score: int
 	var pool := db.affixes_for_slot(def.slot, rarity)
 	var count := mini(db.rarities[rarity].affix_count, pool.size())
 	for i in count:
-		var index := rng.randi_range(0, pool.size() - 1)
+		var index := rng.randi_range(0, pool.size() - 1) if def.affix_weights.is_empty() \
+				else _weighted_affix(pool, def.affix_weights, rng)
 		var affix: ItemDatabase.AffixDef = pool[index]
 		pool.remove_at(index)
 		var value := rng.randf_range(affix.min_per_100_gs, affix.max_per_100_gs)
 		item.affixes[affix.id] = value * gear_score / 100.0
 	return item
+
+
+## Index into `pool` picked by affix id -> weight (missing = 1.0).
+static func _weighted_affix(pool: Array[ItemDatabase.AffixDef], weights: Dictionary,
+		rng: RandomNumberGenerator) -> int:
+	var by_index := {}
+	for i in pool.size():
+		by_index[str(i)] = maxf(0.0, float(weights.get(pool[i].id, 1.0)))
+	var picked := pick_weighted(by_index, rng)
+	return int(picked) if not picked.is_empty() else rng.randi_range(0, pool.size() - 1)
 
 
 ## A key chosen with probability proportional to its weight. Keys with weight 0
