@@ -8,12 +8,16 @@ class_name LootRoller
 ## out players whose roll dropped nothing. enemy_gear_score: the killed enemy's
 ## (a relative table's band is around it). item_weights: peer -> that player's
 ## item weights (class_item_weights); a peer missing from it rolls the table's.
+## unlocked: peer -> that player's unlocked tiers (LootRules.unlocked_tiers); a
+## peer missing from it isn't capped.
 static func roll_kill(table: ItemDatabase.LootTable, db: ItemDatabase, contributors: Array[int],
 		rng: RandomNumberGenerator, enemy_gear_score := 100,
-		item_weights: Dictionary[int, Dictionary] = {}) -> Dictionary[int, Array]:
+		item_weights: Dictionary[int, Dictionary] = {},
+		unlocked: Dictionary[int, Dictionary] = {}) -> Dictionary[int, Array]:
 	var result: Dictionary[int, Array] = {}
 	for peer in contributors:
-		var items := roll_table(table, db, rng, enemy_gear_score, item_weights.get(peer, {}))
+		var items := roll_table(table, db, rng, enemy_gear_score, item_weights.get(peer, {}),
+				unlocked.get(peer, {}))
 		if not items.is_empty():
 			result[peer] = items
 	return result
@@ -23,9 +27,12 @@ static func roll_kill(table: ItemDatabase.LootTable, db: ItemDatabase, contribut
 ## each with its own item, rarity and gear score. Each item is its tier's
 ## family (ItemDatabase.roll_drop_tier from enemy_gear_score, then tier_item):
 ## a tier 2 enemy's table entry "iron_spear" drops a tier 2 spear, or 20% of
-## the time a tier 1 one.
+## the time a tier 1 one. The tier is capped at the player's unlocked tier for
+## that kind of gear (`unlocked`, LootRules.cap_tier; empty = no cap), and the
+## gear score is kept inside the item's tier band (ItemDatabase.clamp_to_tier).
 static func roll_table(table: ItemDatabase.LootTable, db: ItemDatabase,
-		rng: RandomNumberGenerator, enemy_gear_score := 100, item_weights := {}) -> Array[Item]:
+		rng: RandomNumberGenerator, enemy_gear_score := 100, item_weights := {},
+		unlocked := {}) -> Array[Item]:
 	if item_weights.is_empty():
 		item_weights = table.item_weights
 	var drops: Array[Item] = []
@@ -36,10 +43,13 @@ static func roll_table(table: ItemDatabase.LootTable, db: ItemDatabase,
 		var rarity := pick_weighted(table.rarity_weights, rng)
 		if item_id.is_empty() or rarity.is_empty():
 			continue
-		item_id = db.tier_item(item_id, db.roll_drop_tier(enemy_gear_score, rng), rng)
+		var tier := LootRules.cap_tier(db.roll_drop_tier(enemy_gear_score, rng),
+				db.items.get(item_id), unlocked)
+		item_id = db.tier_item(item_id, tier, rng)
+		var def: ItemDatabase.ItemDef = db.items[item_id]
 		var gear_score := table.roll_gear_score(enemy_gear_score, db.drop_gear_score_floor,
 				db.drop_gear_score_ceiling, rng)
-		drops.append(roll_item(db.items[item_id], rarity, gear_score, db, rng))
+		drops.append(roll_item(def, rarity, db.clamp_to_tier(gear_score, def.tier), db, rng))
 	return drops
 
 

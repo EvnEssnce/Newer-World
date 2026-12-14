@@ -54,6 +54,8 @@ var builds: BuildService
 var gathering: GatheringSystem
 ## World/Crafting: F opens a station's panel when no loot or node is in reach. Set by World.
 var crafting: CraftingSystem
+## Set by World (server): crafting levels for the loot tier unlock (LootRules).
+var tradeskills: TradeskillSystem
 
 var _is_client := false
 var _db: ItemDatabase
@@ -238,7 +240,8 @@ func on_enemy_killed(enemy: Enemy) -> void:
 			var class_def := player.build.class_def
 			weights[peer] = LootRoller.class_item_weights(table.item_weights, _db, class_def.id,
 					class_def.weapons, _db.own_class_weight, _db.other_class_weight)
-	var loot := LootRoller.roll_kill(table, _db, contributors, _rng, enemy.params.gear_score, weights)
+	var loot := LootRoller.roll_kill(table, _db, contributors, _rng, enemy.params.gear_score, weights,
+			_unlocked_tiers(contributors))
 	for peer: int in loot:
 		var items: Array[Item] = []
 		items.assign(loot[peer])
@@ -255,6 +258,23 @@ func on_enemy_killed(enemy: Enemy) -> void:
 			print("[server] loot: enemy %d dropped for %d: %s" % [enemy.enemy_id, peer,
 					", ".join(described)])
 		_send_drop(drop)
+
+
+## peer -> unlocked item tiers (LootRules.unlocked_tiers) from each player's
+## crafting levels (loot.cfg [unlock]); empty when the rule is off or there's
+## no tradeskill system (drops then aren't capped).
+func _unlocked_tiers(peers: Array[int]) -> Dictionary[int, Dictionary]:
+	var result: Dictionary[int, Dictionary] = {}
+	if tradeskills == null or not Tuning.get_optional("loot", "unlock", "enabled", true):
+		return result
+	var weapon_skill: String = Tuning.get_optional("loot", "unlock", "weapon_skill", "weaponsmithing")
+	var armor_skill: String = Tuning.get_optional("loot", "unlock", "armor_skill", "armoring")
+	var start_levels := TradeskillDefs.current().tier_start_level
+	for peer in peers:
+		var levels := {weapon_skill: tradeskills.level(peer, weapon_skill),
+				armor_skill: tradeskills.level(peer, armor_skill)}
+		result[peer] = LootRules.unlocked_tiers(levels, weapon_skill, armor_skill, start_levels)
+	return result
 
 
 @rpc("any_peer", "call_remote", "reliable")

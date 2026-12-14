@@ -126,7 +126,10 @@ func test_real_node_tiers() -> void:
 			assert_true(db.items[kind.resource].is_resource(), kind.id)
 			if t > 0:
 				var lower := GatherNodeParams.get_kind(kinds[t - 1])
-				assert_true(kind.respawn_ticks > lower.respawn_ticks, "%s grows back slower" % kind.id)
+				# Evan, 2026-12-14: higher tiers gather and grow back like tier 1;
+				# only the level differs.
+				assert_eq(kind.respawn_ticks, lower.respawn_ticks, "%s grows back like tier 1" % kind.id)
+				assert_eq(kind.gather_ticks, lower.gather_ticks, "%s gathers like tier 1" % kind.id)
 				assert_true(float(real_skills.skills[skill].node_xp.get(kind.id, 1.0))
 						> float(real_skills.skills[skill].node_xp.get(lower.id, 1.0)), "%s gives more XP" % kind.id)
 

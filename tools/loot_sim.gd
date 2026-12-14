@@ -6,6 +6,8 @@ extends Node
 ## Options (after "--"): --table=husk  --kills=50000  --seed=1  --gear-score=120
 ## (the killed enemy's gear score: a relative table's band is around it, and
 ## it picks the item tier, loot.cfg [tiers]; e.g. 200 for a tier 2 kill)
+## --unlocked-tier=N: the killer has unlocked item tiers up to N for every kind
+## of gear (LootRules; loot.cfg [unlock]); 0 (default) = no cap.
 
 func _ready() -> void:
 	var table_id := LaunchArgs.get_value("table", "husk")
@@ -28,8 +30,13 @@ func _ready() -> void:
 	var drops: Array[Item] = []
 	var kills_with_drop := 0
 	var gear_score := int(LaunchArgs.get_value("gear-score", "120"))
+	var unlocked_tier := int(LaunchArgs.get_value("unlocked-tier", "0"))
+	var unlocked := {}
+	if unlocked_tier > 0:
+		unlocked = {LootRules.KIND_WEAPON: unlocked_tier, LootRules.KIND_ARMOR: unlocked_tier,
+				LootRules.KIND_WINGS: unlocked_tier}
 	for i in kills:
-		var dropped := LootRoller.roll_table(table, db, rng, gear_score)
+		var dropped := LootRoller.roll_table(table, db, rng, gear_score, {}, unlocked)
 		if not dropped.is_empty():
 			kills_with_drop += 1
 		drops.append_array(dropped)
@@ -37,6 +44,8 @@ func _ready() -> void:
 	print("Loot table '%s': %d kills of a GS %d enemy (item tier %d), %d dropped something (%.1f%%), %d items" % [
 			table_id, kills, gear_score, db.tier_for_enemy(gear_score), kills_with_drop,
 			100.0 * kills_with_drop / kills, drops.size()])
+	if unlocked_tier > 0:
+		print("Killer has unlocked item tiers up to %d" % unlocked_tier)
 	_print_tiers(db, drops)
 	_print_rarities(db, table, drops, kills)
 	_print_items(db, table, drops)

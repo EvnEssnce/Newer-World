@@ -408,6 +408,7 @@ func _ready() -> void:
 	tradeskills = TradeskillSystem.new()
 	tradeskills.name = "Tradeskills"
 	add_child(tradeskills)
+	loot.tradeskills = tradeskills
 	_add_gathering_system()
 	# Gathering feeds tradeskills (server): XP per gather; the skill's level shortens
 	# the gather time and can add a bonus unit.

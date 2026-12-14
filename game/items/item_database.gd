@@ -138,6 +138,11 @@ var gear := GearScore.new()
 var tier_min_enemy_gear_score: PackedInt32Array = [0]
 ## Chance (0-1) a drop from a tier 2+ enemy is one tier lower.
 var lower_tier_share := 0.0
+## Each item tier's gear score band (loot.cfg [tiers] gear_score_min/max;
+## entry N = tier N + 1). Empty = no band: drops keep the [drops] floor and
+## ceiling only.
+var tier_gear_score_min: PackedInt32Array = []
+var tier_gear_score_max: PackedInt32Array = []
 
 static var _current: ItemDatabase
 static var _current_version := -1
@@ -173,6 +178,10 @@ static func from_tuning() -> ItemDatabase:
 	db.tier_min_enemy_gear_score = PackedInt32Array(
 			Tuning.get_optional("loot", "tiers", "min_enemy_gear_score", [0]))
 	db.lower_tier_share = Tuning.get_optional("loot", "tiers", "lower_tier_share", 0.0)
+	db.tier_gear_score_min = PackedInt32Array(
+			Tuning.get_optional("loot", "tiers", "gear_score_min", []))
+	db.tier_gear_score_max = PackedInt32Array(
+			Tuning.get_optional("loot", "tiers", "gear_score_max", []))
 	for section in Tuning.get_sections("loot"):
 		if not section.begins_with(TABLE_PREFIX):
 			continue
@@ -260,6 +269,23 @@ func roll_drop_tier(enemy_gear_score: int, rng: RandomNumberGenerator) -> int:
 	if tier > 1 and rng.randf() < lower_tier_share:
 		tier -= 1
 	return tier
+
+
+## The gear score band of item `tier` (loot.cfg [tiers] gear_score_min/max):
+## Vector2i(min, max). A tier past the lists, or no lists: the [drops] floor
+## and ceiling.
+func tier_band(tier: int) -> Vector2i:
+	var i := tier - 1
+	if i < 0 or i >= mini(tier_gear_score_min.size(), tier_gear_score_max.size()):
+		return Vector2i(drop_gear_score_floor, drop_gear_score_ceiling)
+	return Vector2i(tier_gear_score_min[i], maxi(tier_gear_score_min[i], tier_gear_score_max[i]))
+
+
+## A dropped item's gear score kept inside its tier's band (tier_band), so a
+## tier 1 item from a GS 250 enemy is 199 at most.
+func clamp_to_tier(gear_score: int, tier: int) -> int:
+	var band := tier_band(tier)
+	return clampi(gear_score, band.x, band.y)
 
 
 ## Item ids of the same line (ItemDef.line) and tier as `line`/`tier`, in
@@ -379,6 +405,16 @@ func _validate_tiers() -> PackedStringArray:
 			problems.append("loot.cfg [tiers] min_enemy_gear_score must rise tier by tier")
 	if lower_tier_share < 0.0 or lower_tier_share > 1.0:
 		problems.append("loot.cfg [tiers] lower_tier_share must be 0-1")
+	if tier_gear_score_min.size() != tier_gear_score_max.size():
+		problems.append("loot.cfg [tiers] gear_score_min and gear_score_max must have the same length")
+	elif not tier_gear_score_min.is_empty():
+		if tier_gear_score_min.size() != tier_count():
+			problems.append("loot.cfg [tiers] gear_score_min/max need one band per tier (%d)" % tier_count())
+		for i in tier_gear_score_min.size():
+			if tier_gear_score_max[i] < tier_gear_score_min[i]:
+				problems.append("loot.cfg [tiers] tier %d's gear score band is backwards" % (i + 1))
+			if i > 0 and tier_gear_score_min[i] <= tier_gear_score_max[i - 1]:
+				problems.append("loot.cfg [tiers] tier %d's band overlaps tier %d's" % [i + 1, i])
 	var lines := PackedStringArray()
 	for def: ItemDef in items.values():
 		if not def.is_resource() and def.tier == 1 and def.line() not in lines:
