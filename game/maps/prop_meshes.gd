@@ -2,20 +2,21 @@
 class_name PropMeshes
 extends RefCounted
 ## Procedural low-poly props (MapProp): braziers, standing stones, ruined
-## walls and pillars, crates, barrels, fences and market stalls. Flat-shaded,
+## walls and pillars, crates, barrels, fences, market stalls and the
+## sundial's gnomon (Sunfall Vale's landmark). Flat-shaded,
 ## one vertex-colour surface each (MeshBuilder), seeded per prop so two of a
 ## kind differ. Colours here are linear, like every vertex colour.
 ##
 ## Cosmetic only: a prop collides as MapProp's box (`size`), so this may use
 ## trig; a ruin wall collides as `ruin_wall_blocks` and a ruin pillar as
 ## `ruin_pillar_plinth` + `ruin_pillar_hulls` (whole 1/Q m, from the same
-## layout the model draws). Each model stands in that box (origin at the middle of its base,
+## layout the model draws), a sundial as `sundial_blocks`. Each model stands in that box (origin at the middle of its base,
 ## front toward −Z); stone and posts reach BURY m below it for slopes, and a
 ## few things lie a little outside it (a stall's awning, a ruin's fallen
 ## blocks, a lean): at most OUTSIDE m.
 
 const KINDS: Array[String] = ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate",
-	"barrel", "fence", "stall"]
+	"barrel", "fence", "stall", "sundial"]
 ## How far stone and posts go below the origin (slopes), m.
 const BURY := 0.3
 ## The most a model reaches past its box's sides, m.
@@ -39,6 +40,9 @@ const EMBER_DARK := Color(0.45, 0.06, 0.02)
 const EMBER := Color(0.95, 0.3, 0.04)
 const FLAME := Color(1.0, 0.5, 0.08)
 const FLAME_LIGHT := Color(1.0, 0.78, 0.25)
+const ASH_STONE := Color(0.4, 0.38, 0.35)
+const GOLD := Color(0.78, 0.5, 0.1)
+const GOLD_DARK := Color(0.46, 0.27, 0.05)
 const GOODS := [Color(0.55, 0.06, 0.04), Color(0.25, 0.45, 0.1), Color(0.75, 0.5, 0.08),
 	Color(0.4, 0.22, 0.4)]
 
@@ -61,6 +65,8 @@ static func build(kind: String, size: Vector3, seed_value: int) -> ArrayMesh:
 			_fence(b, size)
 		"stall":
 			_stall(b, size, seed_value)
+		"sundial":
+			_sundial(b, size)
 		_:
 			_crate(b, Vector3.ZERO, size)
 	return b.to_mesh()
@@ -601,6 +607,94 @@ static func _stall(b: MeshBuilder, size: Vector3, seed_value: int) -> void:
 	# Crates at the back.
 	_crate(b, Vector3(-w / 4.0, 0, d / 2.0 - 0.35), Vector3(0.6, 0.55, 0.5))
 	_crate(b, Vector3(w / 5.0, 0, d / 2.0 - 0.32), Vector3(0.5, 0.45, 0.45))
+
+
+# --- Sundial ------------------------------------------------------------------
+
+## The sundial's plinth top and its shaft's top, fractions of the box's
+## height; the shaft's half width at its foot and at its top, fractions of
+## the box's half width; where along it the gilded bands sit (fractions of
+## the height; the last is the shaft's top).
+const SUNDIAL_PLINTH := 0.11
+const SUNDIAL_SHAFT_TOP := 0.8
+const SUNDIAL_SHAFT_FOOT := 0.46
+const SUNDIAL_SHAFT_HEAD := 0.24
+const SUNDIAL_BANDS: Array[float] = [0.3, 0.55, 0.8]
+
+
+## The Harvest Sundial's gnomon: a stepped square plinth, a tall tapering
+## ash-grey shaft with gilded bands, a gilded cap and a sun disc with rays
+## facing both ways (its shadow falls across the stone dial the map lays
+## round it, with hour stones as standing stones). Collides as
+## `sundial_blocks`.
+static func _sundial(b: MeshBuilder, size: Vector3) -> void:
+	var h := size.y
+	var half := minf(size.x, size.z) / 2.0
+	var corner := PI / 4.0
+	var sq := sqrt(2.0)  # a 4-sided prism turned 45 degrees: corners at half × sqrt 2
+	var plinth := h * SUNDIAL_PLINTH
+	_prism(b, -BURY, plinth * 0.4, half * sq, half * sq, 4, STONE_DARK, corner)
+	_prism(b, plinth * 0.4, plinth * 0.72, half * 0.82 * sq, half * 0.8 * sq, 4, STONE, corner)
+	_prism(b, plinth * 0.72, plinth, half * 0.64 * sq, half * 0.62 * sq, 4, STONE_DARK, corner)
+	var shaft_top := h * SUNDIAL_SHAFT_TOP
+	var base_r := half * SUNDIAL_SHAFT_FOOT * sq
+	var top_r := half * SUNDIAL_SHAFT_HEAD * sq
+	var y := plinth
+	var k := 0
+	for band_at in SUNDIAL_BANDS:
+		var y1: float = h * band_at
+		var r0 := lerpf(base_r, top_r, (y - plinth) / (shaft_top - plinth))
+		var r1 := lerpf(base_r, top_r, (y1 - plinth) / (shaft_top - plinth))
+		_band(b, y, y1, r0, r1, 4, ASH_STONE if k % 2 == 0 else STONE_LIGHT, corner, false)
+		if y1 < shaft_top - 0.01:
+			_band(b, y1 - 0.18, y1 + 0.18, r1 * 1.12, r1 * 1.12, 4, GOLD_DARK, corner, false)
+		y = y1
+		k += 1
+	# The gilded pyramid cap.
+	b.cone(Vector3.UP * shaft_top, Vector3.UP * (h - 0.05), top_r * 1.15, 4, GOLD, corner)
+	_fan(b, _circle(Vector3.UP * shaft_top, top_r * 1.15, 4, corner), Vector3.UP * shaft_top, GOLD_DARK,
+			Vector3.UP * (shaft_top + 0.3))
+	# The sun disc on both faces (front −Z and back), rays round it.
+	var disc_y := h * 0.86 - half * 0.2
+	var disc_r := minf(half * 0.9, h * 0.07)
+	var ray_r := disc_r + clampf(OUTSIDE + half - disc_r - 0.05, 0.0, 0.7)
+	for side in [-1.0, 1.0]:
+		var face: float = side * (top_r / sq + 0.1)
+		var centre := Vector3(0, disc_y, face)
+		var behind := Vector3(0, disc_y, face - side * 0.2)
+		var rim := PackedVector3Array()
+		for i in 12:
+			var a := TAU * i / 12.0
+			rim.append(centre + Vector3(cos(a) * disc_r, sin(a) * disc_r, 0))
+		for i in 12:
+			b.tri(rim[i], rim[(i + 1) % 12], centre + Vector3(0, 0, side * 0.08), GOLD, behind)
+		for i in 12:
+			var a := TAU * (i + 0.5) / 12.0
+			var tip := centre + Vector3(cos(a) * ray_r, sin(a) * ray_r, 0)
+			b.tri(rim[i], rim[(i + 1) % 12], tip, GOLD_DARK if i % 2 == 0 else GOLD, behind)
+
+
+## The boxes a sundial of `size` collides as (local, origin at the middle of
+## its base): the plinth's lowest step (the whole footprint), then the shaft
+## as one box per stretch between its bands, each as wide as the drawn shaft
+## at that stretch's top (it tapers), so every box is inside the stone.
+## Every edge in whole 1/Q m, so every machine builds the same.
+static func sundial_blocks(size: Vector3) -> Array[AABB]:
+	var q := float(Q)
+	var half := minf(size.x, size.z) / 2.0
+	var half_x := floorf(size.x / 2.0 * q) / q
+	var half_z := floorf(size.z / 2.0 * q) / q
+	var bottom := roundf(size.y * SUNDIAL_PLINTH * 0.4 * q) / q
+	var blocks: Array[AABB] = [AABB(Vector3(-half_x, 0.0, -half_z), Vector3(half_x * 2.0, bottom, half_z * 2.0))]
+	var plinth := size.y * SUNDIAL_PLINTH
+	var shaft_top := size.y * SUNDIAL_SHAFT_TOP
+	for band_at in SUNDIAL_BANDS:
+		var top := roundf(size.y * band_at * q) / q
+		var t := (size.y * band_at - plinth) / (shaft_top - plinth)
+		var w := floorf(half * lerpf(SUNDIAL_SHAFT_FOOT, SUNDIAL_SHAFT_HEAD, t) * q) / q
+		blocks.append(AABB(Vector3(-w, bottom, -w), Vector3(w * 2.0, top - bottom, w * 2.0)))
+		bottom = top
+	return blocks
 
 
 # --- Helpers -------------------------------------------------------------------
