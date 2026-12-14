@@ -61,7 +61,8 @@ follow the enemy you fought, not a fixed band per kind.
 ## Coldmarch camps (F8, tier 2; defaults for Evan)
 
 Today's four kinds, placed at tier 2 gear scores (data/regions.cfg's band 190-300),
-harder to the north. Gear scores are marker `metadata/gear_score` on `ashvale.tscn`.
+harder to the north. **Evan (2026-12-14):** the tier 2 band becomes 200-299, so these
+move into it (PROGRESS.md §3 T1; Frostgate's 195 goes to 200 or more). Gear scores are marker `metadata/gear_score` on `ashvale.tscn`.
 
 | Camp | Kind | Count | Where | GS |
 |---|---|---|---|---|
@@ -74,7 +75,7 @@ harder to the north. Gear scores are marker `metadata/gear_score` on `ashvale.ts
 | North Knoll | Cragmaw | 1 | (−60, −475), on the knoll | 275 |
 | Rime Hollow | Cragmaw | 2 | (−250, −520), in a hollow | 295 |
 
-**Proposed new kind (not built; for Evan):** the **Gloamwarden** (`warden`), a camp
+**Approved by Evan (2026-12-14), to build (PROGRESS.md §3 T5):** the **Gloamwarden** (`warden`), a camp
 support for tier 2 and up. It stays at the back of its camp, and every few seconds
 gives the campmates near it a damage-reduction buff (a ring on the ground, like Ember
 Mantle's Warded) and pulses a short frost Slow around itself when a player comes

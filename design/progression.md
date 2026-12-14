@@ -6,6 +6,12 @@ needed from Evan (session 90)"); the data files hold them, so a rename or a new 
 a data edit, not a code change. Mechanics may borrow from New World; every name here is
 our own.
 
+**Evan's answers (2026-12-14):** names, map, banner and locked nodes kept; bands by
+hundreds for enemies and crafting (120-199 / 200-299 / 300-399), tier 2/3 nodes gather
+like tier 1 (only the level differs), and the loot tier capped by what the player can
+get. These are the table below; the data files catch up in PROGRESS.md §3 items T1-T3.
+The crafted unlock levels (40 / 75) are still open.
+
 Code word: map areas are **regions** (`Regions`, `RegionRules`, `data/regions.cfg`),
 because "zone" already means an area ability.
 
@@ -15,26 +21,28 @@ because "zone" already means an area ability.
 |---|---|---|---|
 | Region | **Ashvale** (today's map, the south) | **Coldmarch** (north of Ashvale: cold highlands, fir forest, grey stone) | **Emberwaste** (north-east: ash plains, scorched cedar, red rock; the phoenix theme's home) |
 | Town / outpost | Ashvale Hold | Coldmarch Watch | Cinderfall Camp |
-| Enemy gear score | 120-185 (as built) | 190-300 | 300-450 |
+| Enemy gear score | 120-199 | 200-299 | 300-399 |
 | Gathering level needed (Mining, Logging, Harvesting) | 1 | 40 | 75 |
 | Node XP multiplier (`node_xp`) | 1.0 | 2.0 | 3.5 |
-| Node respawn | ore/wood 60 s, fiber 45 s (as built) | 90 s / 70 s | 120 s / 90 s |
+| Gather time and respawn | ore/wood 3.0 s and 60 s, fiber 1.5 s and 45 s | same as tier 1 | same as tier 1 |
 | Ore node → raw → refined | Rustvein Deposit → Rustvein Ore → Rustvein Ingot | Gloomsteel Vein → Gloomsteel Ore → Gloomsteel Ingot | Cinderglass Outcrop → Cinderglass Ore → Cinderglass Ingot |
 | Wood node → raw → refined | Windbent Pine → Pine Log → Pine Plank | Frostbark Fir → Frostbark Log → Frostbark Plank | Scorched Cedar → Embercedar Log → Embercedar Plank |
 | Fiber node → raw → refined | Thistlebrush → Thistle Fiber → Thistle Linen | Silkreed Clump → Silkreed Fiber → Silkreed Weave | Ashbloom Patch → Ashbloom Fiber → Ashbloom Silk |
 | Refining recipe | 3 ore → 1 ingot (as built) | 3 raw + 1 tier 1 refined → 1 (level 40) | 3 raw + 1 tier 2 refined → 1 (level 75) |
-| Crafted gear score (the crafter's level moves within it) | 100-150 | 175-300 (recipe level 40-55) | 300-450 (recipe level 75-90) |
+| Crafted gear score (the crafter's level moves within it) | 120-199 | 200-299 (recipe level 40-55) | 300-399 (recipe level 75-90) |
 | Weapon family | Iron / Ashwood / Emberwood ... (as built) | Gloomsteel (metal weapons), Frostbark (bows, staves) | Cinderglass (metal), Embercedar (bows, staves) |
 | Armor families | Padded (as built: balanced) | **Ringmail** (heavy lean: about 1.3× Padded's armor, affixes lean to block stamina and max health) and **Wayfarer** (light lean: about 0.75× armor, affixes lean to stamina and stamina regen) | Ashplate (heavy) and Ashbloom (light) |
 | Wing Enhancements | today's six | one per class, "Gloaming" + the class's word (e.g. Gloaming Pinions) | one per class, "Kindled" + the class's word |
-| Drops | tier 1 families | tier 2 families; 20% of drops a tier 1 family | tier 3 families; 20% tier 2 |
+| Drops (capped at the highest tier the player has unlocked) | tier 1 families | tier 2 families; 20% of drops a tier 1 family | tier 3 families; 20% tier 2 |
 
 The crafted band of a tier overlaps the top of the drop band below it, so a crafter
 moving up a tier always has something better to make than what drops behind them, and
 the best drops of a tier (Epic/Legendary at its top GS) stay worth chasing.
 
 Item families are picked by the killed enemy's gear score: an enemy at or above a
-tier's lowest enemy GS rolls that tier's families (F5).
+tier's lowest enemy GS rolls that tier's families (F5), but never above the highest tier
+the player has unlocked (T3: for now the crafting level that tier's recipes need; later a
+mission or a zone's final quest). A drop's gear score stays inside its tier's band.
 
 ## Perk ideas (later, after Evan's answers)
 

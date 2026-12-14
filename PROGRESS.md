@@ -112,6 +112,53 @@ on every machine (heights in 1/64 m, hex prism and box colliders, rounded corner
 CLAUDE.md "Maps"). The smoke test runs the test map, so check Ashvale-size changes with
 bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections).
 
+**Evan's answers on the tier plan (2026-12-14): build these first.** His answers to the
+session 90 and 91 questions are in §4 under each question. These items change what
+sessions 90 and 91 built (on the newest branch, not main yet); keep their tests and hand
+checks, and update `design/progression.md`, `design/enemies.md` and CLAUDE.md's values.
+- **T1. Gear score bands by hundreds.** Evan: "can we make it a bit more clear based on
+  the numbers? So 120-199, 200-299, 300-399? Crafted gear should follow the same bands."
+  Tier 1/2/3 enemy bands become **120-199 / 200-299 / 300-399** (`data/regions.cfg`
+  `gs_min`/`gs_max`, `default_gear_score` inside them; `loot.cfg [tiers]
+  min_enemy_gear_score` = [0, 200, 300]). Coldmarch camps move into 200-299 (Frostgate's
+  195 to 200 or more; keep the rise to the north, `ashvale.tscn` markers and the table in
+  `design/enemies.md`); Emberwaste's default fits 300-399. Crafted gear uses the same
+  bands (`tradeskills.cfg [crafting] tier_gear_score_min` = [120, 200, 300],
+  `tier_gear_score_max` = [199, 299, 399]), the crafter's level still moving the roll up
+  its tier's band, so a level 100 tier 1 craft reaches about 190-199. A drop's or craft's
+  gear score never leaves its tier's band (clamp it: a 20% lower-tier drop from a GS 250
+  enemy is a tier 1 item at 199 at most). Check `loot.cfg [drops] max_gear_score` and the
+  relative enemy loot bands still fit. Unit tests on the bands and the clamp.
+- **T2. Tier 2 and 3 nodes gather like tier 1.** Evan: "Let's make the gather speed the
+  same for these, and only have them locked behind level." `data/gathering.cfg`: tier 2/3
+  ore and wood nodes 3.0 s, fiber 1.5 s, and the same respawn as tier 1 (ore/wood 60 s,
+  fiber 45 s), since only the level should differ. Yields, charges and node XP (×2 / ×3.5)
+  stay. (If keeping the slower respawns seems closer to what he meant, build the same
+  respawn and list it for him.)
+- **T3. Loot tier capped by what the player can get.** Evan: "The tier of loot that an
+  enemy drops should be dependent both on their gear score, but also if the player is
+  able to craft that type of gear. For example, a tier 1 enemy should never drop tier 2
+  loot, but a tier 2 enemy should not drop tier 2 loot if the user is not able to acquire
+  tier 2 loot (eventually we will benchmark this by a certain mission progress / final
+  quest from a certain zone)." Each player's roll (loot is personal, `roll_kill`) takes
+  the enemy's tier capped at that player's highest unlocked tier; a capped drop is the
+  highest unlocked tier's family, gear score clamped to that tier's band (T1). Placeholder
+  unlock until missions exist (default; list it under "Decisions needed"): tier N is
+  unlocked for a drop kind once the player's crafting skill for it reaches tier N's start
+  level (40 / 75): Weaponforging for weapon items, Armorcraft for armor, the higher of the
+  two for Wing Enhancements. Keep the unlock rule in one pure place (e.g.
+  `LootRules.unlocked_tier`) so a quest gate can replace it later. Unit tested (a tier 1
+  enemy never drops tier 2; a tier 2 enemy drops tier 1 for a player without the unlock).
+  `tools\roll_loot.ps1` takes the unlocked tier.
+- **T4. Coldmarch palette toward blue and silver.** Evan: "lets make the color pallet more
+  blue / silver to match the name." `data/regions.cfg [region_coldmarch]` ground, tree
+  and rock tints shift from grey-green to frosty blue-grey and silver (keep the pines);
+  check it with an orthographic picture and a ground-level screenshot.
+- **T5. The Gloamwarden (fifth enemy kind).** Evan: "I like this idea." Build it as
+  `design/enemies.md` proposes: `data/enemy_warden.cfg`, a look, enemies placing zones
+  (its campmate buff ring and the frost Slow pulse), a camp or two in Coldmarch at tier 2
+  gear scores. Unit tests for the new rules; the smoke test checks it spawns.
+
 **Design first (one short step):**
 - **Built (session 90, needs its hand check).** **F1. A tier plan, `design/progression.md`** (no code): one table that the rest of this
   list follows. Per tier (1 = today's Ashvale, 2, 3): the region it lives in, enemy gear
@@ -180,6 +227,31 @@ bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections)
 and gear perks with effects (the perk ideas in `design/progression.md`). Fast travel between shrines,
 node sharing rules and the other design-research suggestions in §4 stay suggestions until
 Evan accepts them.
+
+**Evan's direction for what comes after (2026-12-14), in this order:**
+- **G1. Graphics quality and better textures, before the map grows any further.** Evan:
+  "I think the next step before expanding the map further is starting to develop more of
+  the better looking textures, which I'll need your help figuring out the best way to go
+  about that", and "before we expand the map further, we should start to level up the
+  overall graphics quality." He wants help choosing the approach (art style, texture
+  sources, what Godot handles well); a research task may come first. Scheduled runs don't
+  start it until he has picked one, and don't grow the map past 800 × 800 m before it.
+  F9 (Emberwaste, inside today's map) isn't held by it.
+- **Mixamo animations for enemies.** Evan: "We should start thinking about using mixamo
+  animations for enemies as well." Enemies are code-built models today
+  (`game/enemy/looks/`); this means rigged enemy models with clips, like the players'
+  `CharacterModel`. Clips are downloaded with his Mixamo login (a session on his PC).
+- **Enemy difficulty as a level, later.** Evan: "In the future, I think we'll want to
+  shift the enemies visible difficulty to be shown as a level, rather than a gear score.
+  I believe this is what New World did, and it was easier to understand if I can take on
+  an enemy." Not now; the nameplates show GS until then.
+- **Tier 3 flying or hovering enemies.** Evan: "once we get to building the tier 3 zone,
+  we will want to create flying / hovering enemies. They will need to be close enough to
+  the ground that melee attacks can reach them though." For F9 or after it.
+- **One large world, long term.** Evan imagines the whole world as one giant map. His
+  first guess was 10,000 × 10,000 m as about a third of New World's size; New World's
+  launch map was measured at about 55 km², so 10 km square is nearly twice it. The
+  full-scale target is still to be decided.
 
 ### Build order so far
 
@@ -1047,36 +1119,63 @@ Say "keep" or what to change.
     Coif/Hauberk/Chausses, Wayfarer Hood/Coat/Breeches, Ashplate Helm/Cuirass/Greaves, Ashbloom
     Cowl/Robe/Trousers; Wing Enhancements "Gloaming"/"Kindled" + Plumes (Fighter), Pinions (Juggernaut),
     Vanes (Assassin), Quills (Ranger), Flares (Mage), Halos (Paladin). Keep or rename?
+    **Answered 2026-12-14: keep.** Evan asked whether Gloomsteel and Frostbark were two tiers;
+    told: both tier 2, metal weapons and wood weapons. He agreed to the names with item 1.
   - **Drop tiers:** an enemy at GS ≥ 190 drops tier 2, ≥ 300 tier 3, 20% of drops one tier lower
     (`loot.cfg [tiers]`); tables still list tier 1 items and the roller swaps each for the same kind at the
     drop's tier, picking between the two armor families evenly. Keep?
+    **Answered 2026-12-14: change** (built as T3 in §3): "The tier of loot that an enemy drops
+    should be dependent both on their gear score, but also if the player is able to craft that
+    type of gear." Thresholds move to 200 / 300 (T1); the 20% lower-tier share stays.
   - **Armor lean:** heavy 1.3× / light 0.75× Padded's armor; leaned affixes 3× as likely (`affix_weights`). Keep?
+    **Answered 2026-12-14: keep** ("Yeah I think this makes sense").
   - **Crafted bands:** tier 1/2/3 GS 100-150 / 175-300 / 300-450, moving linearly from the tier's start
     level (1/40/75) to level 100, a 10 GS spread; this raises a level-100 tier 1 craft to 140-150 (was
     130-140). Recipe levels tier 2 weapons 40/45/50, armor 45/50/55; tier 3 75/80/85 and 80/85/90; same
     material counts as tier 1 with that tier's refined materials. Keep?
+    **Still open (2026-12-14).** Evan asked what this meant and was told: a craft's gear score
+    rises with the crafting level, tier 1 from level 1 to 100, tier 2 recipes from level 40,
+    tier 3 from 75. With his new bands (T1: crafted 120-199 / 200-299 / 300-399) a level 100
+    tier 1 craft reaches about 190-199. He hasn't said yet whether to keep the unlock levels
+    40 / 75 (and the recipe levels above); build T1 with them meanwhile.
   - **Coldmarch (F8):** names (Coldmarch Watch, Frostfang Stones/Hill, Rimewater, Frostmere, Hoarstone
     circle, Rime Hollow, North Knoll, West Fells), the camp gear scores 195-295, one spawn point at the
     Watch's centre instead of a separate shrine, and the palette (ground 45% toward grey-green, 97% pines,
     40 m blend; `data/regions.cfg`). Keep or change?
+    **Answered 2026-12-14: change** (T1, T4): "Adjust gear score to match above, and lets make
+    the color pallet more blue / silver to match the name." Names and the one spawn point kept.
   - **A fifth enemy kind?** `design/enemies.md` proposes the Gloamwarden (buffs campmates, slows players
     nearby; needs enemies that place zones). Build it, or keep reusing the four kinds?
+    **Answered 2026-12-14: build it** (T5): "I like this idea, I also think once we get to building
+    the tier 3 zone, we will want to create flying / hovering enemies. They will need to be close
+    enough to the ground that melee attacks can reach them though." (Hovering enemies: §3 direction.)
 - **Decisions needed from Evan (session 90)** (the tier plan is `design/progression.md`; every value is in `data/`):
   - **Names:** regions Coldmarch (tier 2) and Emberwaste (tier 3); outposts Coldmarch Watch and
     Cinderfall Camp; materials Gloomsteel / Frostbark / Silkreed (tier 2) and Cinderglass /
     Embercedar / Ashbloom (tier 3) with their nodes and refined names; armor families Ringmail
     (heavy) and Wayfarer (light) for tier 2, Ashplate / Ashbloom for tier 3. Keep, or rename?
+    **Answered 2026-12-14: keep** ("those names look good!").
   - **Bands:** enemy GS 120-185 / 190-300 / 300-450; crafted GS 100-150 / 175-300 / 300-450;
     gathering level 1 / 40 / 75; node XP ×1 / ×2 / ×3.5. Keep?
+    **Answered 2026-12-14: change** (T1): "can we make it a bit more clear based on the numbers?
+    So 120-199, 200-299, 300-399? Crafted gear should follow the same bands." Gathering levels and
+    node XP unchanged. Later: enemy difficulty shown as a level (§3 direction).
   - **Map size and layout:** 800 × 800 m (x −400..400, z −600..200), the old west/east edges
     kept as ridges (the side strips become valleys behind passes), ridges 40 m high and 35 m
     wide, passes 14 m clear; or open the side edges up? Decor 2000 trees / 620 rocks?
+    **Answered 2026-12-14: keep.** Long term one large world; graphics quality before the map
+    grows further (§3 direction).
   - **Region banner:** once on joining and on every crossing (3 s), or only on crossings?
+    **Answered 2026-12-14: keep** ("Awesome, I love this").
   - **Locked nodes:** shown greyed with the level (now), or hidden until you have the level?
+    **Answered 2026-12-14: keep** greyed with the level ("Perfect").
   - **Tier 2/3 nodes:** same charges and yields as tier 1, longer gathers (ore/wood 3.5 / 4.0 s,
     fiber 1.8 / 2.0 s), slower respawns (90/70 s, 120/90 s). Keep?
+    **Answered 2026-12-14: change** (T2): "Let's make the gather speed the same for these, and only
+    have them locked behind level."
   - **Startup navmesh bake** is now ~4 s on the server (676 tiles, mostly empty ground): fine,
     or bake only tiles near camps (a later item)?
+    **Answered 2026-12-14: keep** the ~4 s bake ("Awesome").
 - **Decisions needed from Evan (session 89):**
   - **Which server reads the outside `data/`:** only an exported build running as a server
     (or any run given `--data-dir=PATH`); clients never read a folder beside their own
@@ -1561,6 +1660,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 89 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-0010` (from `claude/project-thread-avo29h`: sessions 87-88 + the developer's answers), two agents in worktrees, merged clean. The two items he decided on 2026-12-13: **ruin pillar colliders** (`PropMeshes.ruin_pillar_layout`, shared by the model and the colliders, 1/64 m integers; `MapProp.hulls`: plinth box + hex prisms for the moulding, drums and fallen drum, which now lies in one of 8 directions; 8 tests against the model) and **server data beside its binary** (`Tuning.data_paths`, pure: per-file fallback to the pack; exported servers read `<exe dir>/data`, `--data-dir=PATH` for any run; export scripts copy `data/`; HOSTING.md "Rented server" on Tailscale; verified with a real Linux export; 6 tests). 1368 unit tests pass; smoke and smoke -Party pass on Linux with 0 corrections (a base-commit smoke run beforehand failed its recall check with 2 small corrections at seq 186/201: the known rare flake). Hand checks in §4 |
 | 90 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-0609` (from `claude/project-thread-rx52hq`: session 89 + Evan's "Next focus" list). **F1** `design/progression.md` (tier plan: regions, GS bands, node levels, material and family names, perk ideas). Three agents in worktrees: **F2+F3** node `tier`/`level` (server refuses "Needs Mining 40.", grey prompt and map icons, tier palettes, bot skips), 6 tier 2/3 resources + 6 refined + 6 node kinds + 6 refining recipes, 9 tier 2 nodes on Ashvale's north; **F6** 800 × 800 m world (`Terrain.center`, `Ridges`/`Passes` markers, Ashvale's ground unchanged to 1/64 m, roads through 4 passes, decor 2000/620, minimap picture 2048 px; map load ~1.7 s, startup nav bake ~4 s, 87.8k terrain triangles); **F7** regions (`data/regions.cfg`, `RegionRules`, `RegionBanner`, full map borders, region default GS for markers). Merge: two doc/UI conflicts (both kept); three tier 2 nodes moved off F6's new north-west road. 1393 unit tests pass; smoke default and `-Party` pass on Linux with 0 corrections; a merged Ashvale bot run 0 corrections, no errors. Hand checks and decisions in §4 |
 | 91 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-1210` (from session 90's `claude/scheduled-2026-12-14-0609`), two agents in worktrees, merged clean. **F5** tiered gear: tier 2/3 weapon, armor (Ringmail/Wayfarer, Ashplate/Ashbloom) and Wing Enhancement families in items.cfg (`tier`, optional `affix_weights` lean), the roller swaps each picked item for the same kind at the drop's tier by enemy GS (`loot.cfg [tiers]`, 20% one tier lower; tier 1 kills draw nothing extra from the RNG), "T2"/"Tier 2" in bag and tooltips, `roll_loot.ps1 -GearScore`. **F4** crafting bands per tier (`tradeskills.cfg [crafting]` tier bands and start levels; a recipe's tier = its output's), 45 tier 2/3 gear recipes, Forge rows show tier and GS. **F8** Coldmarch: Coldmarch Watch outpost (−45, −285) with Forge, town and spawn, 8 camps (20 enemies, GS 195-295), 18 tier 2 nodes, 2 ponds, Frostfang Stones landmark, roads, a region palette (`regions.cfg` ground/decor tint, pine share, 40 m blend), placement tests incl. a real navmesh bake. 1424 unit tests pass; on the merge smoke default (0 corrections) and `-Party` (0/1) pass; each agent saw one failure that passed on rerun (a -Party ally hit, a client that never logged in: not investigated). Ashvale bot run: 0 corrections, no errors, nav bake ~6.2 s (676 tiles, 70.9k polygons). Skipped: F9 (would collide with F8's map edits; next run), salvage/perks (wait on Evan's F1 answers). Hand checks and decisions in §4 |
+| 91 (decisions) | 2026-12-14 | Evan's answers to the session 90 and 91 tier questions recorded in §4 under each question, with build items T1-T5 in §3 (gear score bands 120-199 / 200-299 / 300-399 for enemies and crafting, tier 2/3 nodes gathering like tier 1, loot tier capped by what the player can get, a blue/silver Coldmarch, the Gloamwarden) and his direction after them (graphics quality before the map grows, Mixamo enemy animations, enemy levels later, hovering tier 3 enemies, one large world). The crafted unlock levels (40 / 75) are still open. No code changed, no tests run |
 
 ---
 
