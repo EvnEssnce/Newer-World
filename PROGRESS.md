@@ -88,6 +88,101 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
+### Next focus (Evan, Dec 13): a larger world and more progression
+
+**Evan, 2026-12-13:** "focus on developing a larger map, new zones, resource node tiers,
+and designing more progression items." **Scheduled runs: build this list while the hand
+checks in §4 wait.** These items may stack on the newest unmerged branch between
+playtests (Evan, 2026-12-12: working on more than one item at a time between tests is
+fine), so the §3 rule above doesn't hold them back. Take them roughly in order; the two
+tracks (world: F6-F9, progression: F2-F5) don't depend on each other and can go to
+parallel agents. Anything only Evan can choose (names he may dislike, sizes, level caps,
+art direction): build a sensible default, keep it in `data/`, and list it under §4
+"Decisions needed from Evan (session N)". Don't stop the run for it. Every item keeps the
+usual rules: original names, tuning in `data/*.cfg` with comments, unit tests for the
+rules, both smoke tests before committing, and a hand-check entry in §4. The hand-check
+lists, feedback lists and rules elsewhere in this file still stand; playtest feedback
+Evan writes up goes before this list.
+
+Watch-outs: "zone" in the code already means an area ability (`World/Zones`,
+`ZoneSystem`, `data/zones.cfg`), so call map areas **regions** in code and data
+(`Regions`, `RegionRules`, `data/regions.cfg`) and "zones" only in player-facing text if
+at all. Maps are code (a map change changes `CodeVersion`). Collision must stay identical
+on every machine (heights in 1/64 m, hex prism and box colliders, rounded corners: see
+CLAUDE.md "Maps"). The smoke test runs the test map, so check Ashvale-size changes with
+bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections).
+
+**Design first (one short step):**
+- **F1. A tier plan, `design/progression.md`** (no code): one table that the rest of this
+  list follows. Per tier (1 = today's Ashvale, 2, 3): the region it lives in, enemy gear
+  score band (today 120-185), node level requirement per gathering skill, the raw and
+  refined material names (original; tier 1 = Rustvein Ore, Pine Log, Thistle Fiber and
+  their ingot/plank/linen), crafted gear score band, and which item families drop or are
+  crafted there. Suggested starting bands: tier 1 GS 100-180, tier 2 180-300, tier 3
+  300-450 (loot.cfg already allows up to 700). Also a short list of gear perk ideas
+  (perks with effects, not just stats) for later. Every name and band goes under "Decisions
+  needed from Evan"; build on the defaults meanwhile.
+
+**Progression track:**
+- **F2. Node tiers in the rules.** Node kinds (`data/gathering.cfg [node_<kind>]`) get
+  `tier` and `level` (the gathering skill level needed). The server refuses a gather below
+  it ("Needs Mining 40.", feed notice); the F prompt and the node's minimap/full map icon
+  show it greyed with the level; `node_xp` in `data/tradeskills.cfg` already scales XP per
+  node kind (set it per tier); `respawn_time` and `charges` per tier in data. A node's
+  look takes a tier tint or size (`gather_node_visual.gd`). Pure checks unit tested
+  (`GatherNode`/`TradeskillDefs`); the bot skips nodes it can't gather.
+- **F3. Tier 2 and 3 materials.** Per gathering skill, a tier 2 and tier 3 raw resource
+  and node kind (items.cfg resources with icons; gathering.cfg nodes with levels from F1),
+  their refining recipes at the Forge (e.g. tier 2 ingot = tier 2 ore + a tier 1 ingot,
+  higher recipe `level`), and tier 2 nodes placed on Ashvale's harder north (near the
+  Cragmaw camps) until the new regions exist. `ItemDatabase.validate()` and the recipe
+  checks cover the new entries.
+- **F4. Crafting past GS 140.** Gear recipes get a tier: the recipe's tier sets its gear
+  score band (F1's bands) and the crafter's level moves within it, in place of today's
+  one band for everyone (`tradeskills.cfg [crafting]`, `TradeskillDefs.gear_score_range`).
+  Tier 2/3 gear recipes for every weapon item and the armor pieces, needing tier 2/3
+  refined materials and higher recipe levels. Unit tests on the ranges and on
+  `CraftingRules`.
+- **F5. Tiered gear items and loot.** New item families per tier (items.cfg: each weapon
+  type and the head/chest/legs pieces, plus at least one new armor family with a
+  different stat lean than Padded; Wing Enhancements per class), loot tables that pick
+  item families by the killed enemy's gear score band, and the bag and tooltips showing
+  the tier. `tools\roll_loot.ps1` shows what a tier 2 kill drops. Original names, listed
+  for Evan.
+
+**World track:**
+- **F6. A larger map.** Grow the world past 400 × 400 m (default **800 × 800 m**, for
+  Evan to confirm) with Ashvale kept where it is (its markers don't move) as the southern
+  starting region, and new ground around it (`Terrain.size`, `edge_start`; the edge
+  mountains move to the new edge, and Ashvale's old edge becomes a ridge with passes on
+  its roads so regions read as separate places). Measure and record in the session log:
+  map load time, terrain triangles, navmesh bake time with 32 m tiles, decor count and
+  frame rate in the densest spot, the minimap picture (raise `[image] size` if 800 m at
+  1024 px is too coarse). A test keeps every marker inside the map and off steep ground.
+- **F7. Regions.** A `Regions` marker group or `data/regions.cfg` (name, bounds, gear score
+  band, map colour); a pure `RegionRules.region_at(position)` (unit tested); the client
+  shows "Entering <region>" with its GS band when you cross a border; the full map draws
+  region names and borders. Server side: a marker without `metadata/gear_score` takes its
+  region's band. Recall already goes to the nearest `Towns` marker, so each region's
+  outpost gets one.
+- **F8. Region 2 (tier 2).** North of Ashvale: an outpost with a Forge and a `Towns`
+  marker, a spawn shrine (`PlayerSpawns`), camps of today's kinds scaled to tier 2 gear
+  scores (developer: ~10-12 kinds reused across tiers; one new kind may be proposed in
+  `design/enemies.md` for Evan), tier 2 nodes from F3, roads, water and decor in its own
+  colour palette, and at least one tall landmark seen from the pass. **Placement tests:**
+  every node, spawn, station and town marker on level, walkable ground, outside colliders,
+  reachable on the enemy navmesh from the region's shrine; camps' leash never reaches the
+  outpost.
+- **F9. Region 3 (tier 3).** The same pattern for tier 3 (north-east or north-west), with
+  tier 3 nodes and gear score bands from F1.
+
+**After Evan's answers on F1:** salvage (gear back into materials, from the Later list)
+and gear perks with effects (the perk ideas in `design/progression.md`). Fast travel between shrines,
+node sharing rules and the other design-research suggestions in §4 stay suggestions until
+Evan accepts them.
+
+### Build order so far
+
 **Next up (developer, session 77): build the playtest feedback before new items.** The
 list with each fix is §4 "Playtest feedback to build (session 77)". Order, one session
 each, a hand check after each. **First, a short hand check of player model round 3**
