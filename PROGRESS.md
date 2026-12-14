@@ -237,6 +237,34 @@ Evan accepts them.
   sources, what Godot handles well); a research task may come first. Scheduled runs don't
   start it until he has picked one, and don't grow the map past 800 × 800 m before it.
   F9 (Emberwaste, inside today's map) isn't held by it.
+  **Research done (2026-12-14):** Claude Doc "Newer World: raising the graphics quality"
+  (https://claude.ai/artifact/24ucBWieT7cFZoA17GiNBQ). Recommendation: keep the
+  code-built low-poly world and collision, give it a **textured stylized look** (painted
+  tiling textures, grass near the camera, a lighting and post pass), all client-side
+  drawing; alternatives in the Doc: Terrain3D, realistic scanned PBR, cel shading.
+  **Waiting for Evan to pick the art direction** (and CC0 textures vs his own painted
+  ones, Blender MCP on EVPC2025 or not); scheduled runs don't start these until he does.
+  Proposed build steps, one per run, each with before/after screenshots (orthographic +
+  ground level) and `--perf-log` numbers, nothing touching collision or the server:
+  - **G1a. Lighting pass and quality presets.** `data/graphics.cfg`: AgX tonemap, SSAO,
+    glow, SMAA or MSAA 2x, fog, shadow distance, sky colours; Low/Medium/High in the O
+    panel (`user://settings.cfg`).
+  - **G1b. Decor culling.** Today every decor model is one MultiMesh over the whole map
+    (no culling or LOD). Split into ~64 m cells with visibility ranges; the cell
+    assignment pure and unit tested. Before grass.
+  - **G1c. Terrain texture shader.** 4-6 tiling textures (grass, dirt/road, sand, mud,
+    slope rock, frost) blended by per-vertex weights from `TerrainShape`'s ground kinds,
+    world-space/triplanar UVs, region colours kept as a macro tint. CC0 (ambientCG, Poly
+    Haven) at 1K graded to the palette until Evan's own. Collision untouched.
+  - **G1d. Grass and ground cover.** Chunked client-only MultiMesh grass near the camera
+    (~40-60 m), wind shader, visibility-range fade, density from the terrain weights;
+    off on Low.
+  - **G1e. Textures on rocks, trees, houses and props** (a small shared set or trim
+    sheet, vertex colour kept as tint).
+  - **G1f. Region moods** (sun, sky, fog per region in `data/regions.cfg`).
+  - **G1g. SDFGI trial** on High only, measured.
+  - **G1h. Local Blender session on EVPC2025** (hero assets, enemy models for Mixamo;
+    Blender MCP only after Evan's yes).
 - **Mixamo animations for enemies.** Evan: "We should start thinking about using mixamo
   animations for enemies as well." Enemies are code-built models today
   (`game/enemy/looks/`); this means rigged enemy models with clips, like the players'
