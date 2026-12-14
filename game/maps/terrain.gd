@@ -14,6 +14,13 @@ extends StaticBody3D
 ##   "stone"). Its height is the ground's own at its centre, or position.y with
 ##   metadata/fixed_height = true. Spawn points, camps and the town sit on one;
 ##   an earlier flat wins where two overlap (its colour, and it's levelled last).
+## - Ridges/<Node3D>/<Marker3D>...: a mountain ridge along its markers in
+##   order, shaped like the edge mountains (e.g. between two regions);
+##   metadata/height (m, default edge_height) and metadata/width (m from its
+##   crest to its foot on either side, default 35) on the ridge node.
+## - Passes/<Marker3D>: a gap through the ridges (where a road crosses);
+##   metadata/radius (m with no ridge at all, default 14), metadata/blend (m
+##   over which the ridge comes back, default 36).
 ## - Roads/<Node3D>/<Marker3D>...: a road through its markers in order
 ##   (colour only); metadata/width on the road node (m, default 4).
 ## - Waters/<Marker3D>: a pond or lake: its bed is carved into the ground
@@ -37,8 +44,11 @@ extends StaticBody3D
 ## Markers under the map's EnemySpawns, GatherNodes, Stations, PlayerSpawns and Towns
 ## are snapped onto this ground when the map loads (GameMap).
 
-## Meters along each side (the map is centred on the origin).
+## Meters along each side.
 @export var size := 400.0
+## The ground's centre (x, z; m): the map needn't be centred on the origin
+## (Ashvale stays where it was while the world grows north).
+@export var center := Vector2.ZERO
 ## Meters per grid cell (bigger = coarser, more low-poly facets).
 @export var cell := 4.0
 @export var noise_seed := 1
@@ -46,7 +56,8 @@ extends StaticBody3D
 @export var noise_amplitude := 4.0
 ## Meters between noise hills (roughly).
 @export var noise_wavelength := 90.0
-## Meters from the centre where the edge mountains start, and their height.
+## Meters from the centre (along x or z, whichever is farther) where the
+## edge mountains start, and their height.
 @export var edge_start := 165.0
 @export var edge_height := 40.0
 ## Meters: top of the invisible walls on the map's edge above the terrain's
@@ -75,7 +86,7 @@ func shape() -> TerrainShape:
 	return _shape
 
 
-## The ground height at a point (map x/z: the map sits at the origin).
+## The ground height at a point (map x/z: the terrain node sits at the map's origin).
 func surface_height(x: float, z: float) -> float:
 	return shape().surface_height(x, z) + position.y
 
@@ -84,6 +95,7 @@ func surface_height(x: float, z: float) -> float:
 func make_shape() -> TerrainShape:
 	var s := TerrainShape.new()
 	s.size = size
+	s.center = center
 	s.cell = cell
 	s.noise_seed = noise_seed
 	s.noise_amplitude = noise_amplitude
@@ -104,6 +116,16 @@ func make_shape() -> TerrainShape:
 				float(marker.get_meta("bank", 4.0)), float(marker.get_meta("blend", 8.0)),
 				TerrainShape.quantize(marker.position.y) if marker.get_meta("fixed_height", false) else NAN,
 				float(marker.get_meta("wobble", 0.2))])
+	for marker in _markers("Passes"):
+		s.passes.append([Vector2(marker.position.x, marker.position.z),
+				float(marker.get_meta("radius", 14.0)), float(marker.get_meta("blend", 36.0))])
+	var ridges := get_node_or_null("Ridges")
+	if ridges:
+		for ridge: Node in ridges.get_children():
+			var points := _line(ridge)
+			if points.size() >= 2:
+				s.ridges.append([points, float(ridge.get_meta("height", edge_height)),
+						float(ridge.get_meta("width", 35.0))])
 	var roads := get_node_or_null("Roads")
 	if roads:
 		for road: Node in roads.get_children():
@@ -166,6 +188,7 @@ func rebuild() -> void:
 		var half := size / 2.0
 		var span := edge_wall_span()
 		var tall := span.y - span.x
+		var middle := Vector3(center.x, 0.0, center.y)
 		for side: Vector3 in [Vector3(half + 0.5, 0, 0), Vector3(-half - 0.5, 0, 0),
 				Vector3(0, 0, half + 0.5), Vector3(0, 0, -half - 0.5)]:
 			var wall := CollisionShape3D.new()
@@ -174,7 +197,7 @@ func rebuild() -> void:
 			box.size = Vector3(1.0, tall, size + 2.0) if side.x != 0.0 \
 					else Vector3(size + 2.0, tall, 1.0)
 			wall.shape = box
-			wall.position = side + Vector3.UP * (span.x + span.y) / 2.0
+			wall.position = middle + side + Vector3.UP * (span.x + span.y) / 2.0
 			_add(wall)
 
 

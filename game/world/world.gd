@@ -2948,6 +2948,7 @@ func _add_loot_system() -> void:
 ## back to the test map (logged).
 func _add_map() -> void:
 	var id := GameMap.current_id()
+	var start := Time.get_ticks_usec()
 	map = GameMap.instantiate_map(id)
 	if map == null:
 		id = "test_map"
@@ -2955,7 +2956,9 @@ func _add_map() -> void:
 	map.name = "Map"
 	add_child(map)
 	move_child(map, 0)
-	print("[%s] map: %s" % ["server" if multiplayer.is_server() else "client", id])
+	# Instancing and adding it builds the terrain, decor and water (their _ready).
+	print("[%s] map: %s (loaded in %.0f ms)" % ["server" if multiplayer.is_server() else "client", id,
+			(Time.get_ticks_usec() - start) / 1000.0])
 
 
 ## World/Gathering must exist on the server and every client (RPCs by path).

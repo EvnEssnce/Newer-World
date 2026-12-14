@@ -75,7 +75,7 @@ game/
   maps/              The levels (see "Maps"): game_map.gd (GameMap: World/Map, the map
                      data/world.cfg names; marker groups, snapping, spawn points),
                      test_map.tscn (60 x 60 m, the smoke test's), ashvale.tscn (the zone,
-                     400 x 400 m blockout), terrain.gd + terrain_shape.gd (TerrainShape:
+                     the 800 x 800 m world, Ashvale its south), terrain.gd + terrain_shape.gd (TerrainShape:
                      heights, the exact collision surface, colours, water beds, stream
                      channels and their fine cells; pure, unit tested), water.gd (MapWater:
                      the ponds' and streams' surfaces and plants, visual only; prewarms
@@ -1590,9 +1590,14 @@ charges are cross-class).
   `metadata/name`; level ground like a spawn point, same test; Ashvale's one is "Ashvale
   Hold" at the town spawn (0, 105), the test map's "the Test Yard" at (10, 12); spawn
   shrines aren't towns) and `Props` (houses, palisade, MapProps).
-- **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise,
-  `Hills` markers (y = height, `metadata/radius`), edge mountains (`edge_start`,
-  `edge_height`) and `Flats` markers (level areas: town, camps, spawn shrines;
+- **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise
+  (`size` m square around `center`, an x/z in the scene: the map needn't be centred on
+  the origin; `TerrainShape.origin()`/`bounds()`),
+  `Hills` markers (y = height, `metadata/radius`), edge mountains (`edge_start` m from
+  `center`, `edge_height`), `Ridges` (F6: a line of markers per ridge node,
+  `metadata/height`/`width`; the edge mountains' profile and variation; the higher of
+  two wins) cut by `Passes` markers (`metadata/radius` clear, `blend` back; ridges
+  only, not hills or noise) and `Flats` markers (level areas: town, camps, spawn shrines;
   `metadata/radius`/`blend`/`ground`, height = the ground's own at the centre unless
   `metadata/fixed_height`), `Waters` markers (ponds, see "Water"), `Streams` (see
   "Streams"), plus `Roads` (colour only). One flat-shaded mesh and one
@@ -1707,6 +1712,23 @@ charges are cross-class).
   clumps along the banks a noise picks (`STREAM_REEDS_PER_METER`,
   `STREAM_REED_PATCHES`), never at a road (fords). Enemies wade (navmesh from the
   ground; Ashvale's bake unchanged, ~1.0 s). Tests: `tests/test_streams.gd`.
+- **The world** (F6, `ashvale.tscn`; 800 × 800 m, `size` 800, `center` (0, −200):
+  x −400..400, z −600..200; for Evan to confirm): Ashvale (below) is the south, its
+  ground and markers unchanged (`test_ashvale_keeps_its_ground`); its old edge
+  mountains are ridges now (`OldNorthEdge` z −200 across the whole width,
+  `OldWestEdge`/`OldEastEdge` x ±200, 40 m, 35 m wide: the same shape) with passes on
+  the roads: `NorthPass` (20, −200, NorthRoad), `NorthWestPass` (−110, −200,
+  NorthWestRoad from the Seer circle), `WestPass` (−200, 5), `EastPass` (200, 40);
+  each road runs ~60 m past its pass. Planned regions (F7-F9): Ashvale z > −200,
+  Coldmarch (tier 2) x −400..100 and Emberwaste (tier 3) x 100..400, z −600..−200,
+  split by `NorthDivide` (x 100, 24 m, a pass at (100, −420)). The new ground is empty
+  (no markers yet) apart from decor; minimap picture `[image] size` 2048.
+  Measured (Linux, headless): map load ~1.7–2.2 s (0.8 s at 400 m; terrain ~88k
+  triangles, was ~28k; decor 2000 trees and 620 rocks, was 520 and 160), navmesh startup bake ~3.7 s (676 tiles of 32 m, ~70k
+  polygons; was 0.68 s, 169 tiles). `test_every_marker_is_inside_the_map_and_off_steep_ground`
+  keeps markers and props inside `edge_start`, off ridges and under 40°;
+  `test_the_old_edge_is_a_ridge_with_walkable_passes`. `road_distance(x, z, within)`
+  has a quick grid path for big maps (colours, decor).
 - **Ashvale** (session 64, blockout, `ashvale.tscn`; north = −Z gets harder): town at
   (0, 105) (palisade r 34 with east/west/north gates, 6 houses, the Forge at (9, 95),
   the training dummy at (−13, 95), a spawn brazier on the plaza); spawn shrines west
@@ -1722,7 +1744,7 @@ charges are cross-class).
   the east rise (140, −36) across the east road (a ford) into the east pond (78 m),
   WillowBrook from the south-west mountains' foot (−153, 159) into Willow Pond (53 m,
   2.6 m wide). Roads from the town's gates to the shrines and camps. The
-  enemies' navmesh takes ~0.65 s to bake here at startup (169 tiles); an enemy-blocking
+  enemies' navmesh took ~0.65 s to bake at startup at 400 m (169 tiles; the 800 m world: ~3.7 s, 676); an enemy-blocking
   wall rebakes its 1–4 tiles in ~15–30 ms and is live on the map ~0.1 s after it goes up
   (it was a ~1 s whole-map rebake). Paths over ~290 m can stop short (Godot's
   default 4096-polygon search limit), far past any leash.

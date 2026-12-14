@@ -29,7 +29,7 @@ fog_depth_end = 420.0
 
 [node name="Ashvale" type="Node3D"]
 script = ExtResource("1_map")
-metadata/_note = "The first zone (build order 5.2): a 400 x 400 m blockout. North (-Z) gets harder."
+metadata/_note = "The world (build order 5.2, F6): 800 x 800 m, x -400..400, z -600..200. Ashvale, the first region (the 400 x 400 m blockout, z > -200), is the south; north (-Z) gets harder: Coldmarch (x < 100) and Emberwaste (x > 100) past the ridge along Ashvale's old north edge (z = -200)."
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -41,6 +41,9 @@ directional_shadow_max_distance = 120.0
 
 [node name="Terrain" type="StaticBody3D" parent="."]
 script = ExtResource("2_terrain")
+size = 800.0
+center = Vector2(0, -200)
+edge_start = 365.0
 
 [node name="Hills" type="Node3D" parent="Terrain"]
 
@@ -252,6 +255,84 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -127, 0, 152)
 [node name="P4" type="Marker3D" parent="Terrain/Streams/WillowBrook"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -112, 0, 136)
 
+[node name="Ridges" type="Node3D" parent="Terrain"]
+
+[node name="OldNorthEdge" type="Node3D" parent="Terrain/Ridges"]
+metadata/_note = "Ashvale's old north edge, now a ridge between it and the northern regions (passes on the north roads)."
+metadata/height = 40.0
+metadata/width = 35.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Ridges/OldNorthEdge"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -440, 0, -200)
+
+[node name="P1" type="Marker3D" parent="Terrain/Ridges/OldNorthEdge"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 440, 0, -200)
+
+[node name="OldWestEdge" type="Node3D" parent="Terrain/Ridges"]
+metadata/_note = "Ashvale's old west edge (a pass on the west road)."
+metadata/height = 40.0
+metadata/width = 35.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Ridges/OldWestEdge"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -200, 0, -200)
+
+[node name="P1" type="Marker3D" parent="Terrain/Ridges/OldWestEdge"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -200, 0, 240)
+
+[node name="OldEastEdge" type="Node3D" parent="Terrain/Ridges"]
+metadata/_note = "Ashvale's old east edge (a pass on the east road)."
+metadata/height = 40.0
+metadata/width = 35.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Ridges/OldEastEdge"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 200, 0, -200)
+
+[node name="P1" type="Marker3D" parent="Terrain/Ridges/OldEastEdge"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 200, 0, 240)
+
+[node name="NorthDivide" type="Node3D" parent="Terrain/Ridges"]
+metadata/_note = "A lower divide between Coldmarch (west) and Emberwaste (east)."
+metadata/height = 24.0
+metadata/width = 30.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Ridges/NorthDivide"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 100, 0, -200)
+
+[node name="P1" type="Marker3D" parent="Terrain/Ridges/NorthDivide"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 100, 0, -640)
+
+[node name="Passes" type="Node3D" parent="Terrain"]
+
+[node name="NorthPass" type="Marker3D" parent="Terrain/Passes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 20, 0, -200)
+metadata/_note = "The north road over the old north edge."
+metadata/radius = 14.0
+metadata/blend = 36.0
+
+[node name="NorthWestPass" type="Marker3D" parent="Terrain/Passes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -110, 0, -200)
+metadata/_note = "The north-west road over the old north edge."
+metadata/radius = 14.0
+metadata/blend = 36.0
+
+[node name="WestPass" type="Marker3D" parent="Terrain/Passes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -200, 0, 5)
+metadata/_note = "The west road out of Ashvale."
+metadata/radius = 14.0
+metadata/blend = 36.0
+
+[node name="EastPass" type="Marker3D" parent="Terrain/Passes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 200, 0, 40)
+metadata/_note = "The east road out of Ashvale."
+metadata/radius = 14.0
+metadata/blend = 36.0
+
+[node name="DividePass" type="Marker3D" parent="Terrain/Passes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 100, 0, -420)
+metadata/_note = "Through the divide between the northern regions."
+metadata/radius = 14.0
+metadata/blend = 36.0
+
 [node name="Roads" type="Node3D" parent="Terrain"]
 
 [node name="NorthRoad" type="Node3D" parent="Terrain/Roads"]
@@ -274,6 +355,15 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 25, 0, -85)
 
 [node name="P5" type="Marker3D" parent="Terrain/Roads/NorthRoad"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 12, 0, -130)
+
+[node name="P6" type="Marker3D" parent="Terrain/Roads/NorthRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 18, 0, -170)
+
+[node name="P7" type="Marker3D" parent="Terrain/Roads/NorthRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 20, 0, -200)
+
+[node name="P8" type="Marker3D" parent="Terrain/Roads/NorthRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 26, 0, -265)
 
 [node name="WestRoad" type="Node3D" parent="Terrain/Roads"]
 metadata/width = 4.0
@@ -314,8 +404,61 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 125, 0, -15)
 [node name="P5" type="Marker3D" parent="Terrain/Roads/EastRoad"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 120, 0, -70)
 
+[node name="NorthWestRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/_note = "From the Seer circle through the north-west pass."
+metadata/width = 4.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/NorthWestRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -75, 0, -45)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/NorthWestRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -86, 0, -100)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/NorthWestRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -100, 0, -160)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/NorthWestRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -110, 0, -200)
+
+[node name="P4" type="Marker3D" parent="Terrain/Roads/NorthWestRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -116, 0, -265)
+
+[node name="WestPassRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/_note = "From the west shrine through the west pass."
+metadata/width = 4.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/WestPassRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -115, 0, 5)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/WestPassRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -160, 0, 4)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/WestPassRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -200, 0, 5)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/WestPassRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -255, 0, 8)
+
+[node name="EastPassRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/_note = "From the east shrine through the east pass."
+metadata/width = 4.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/EastPassRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 120, 0, 45)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/EastPassRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 160, 0, 42)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/EastPassRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 200, 0, 40)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/EastPassRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 255, 0, 40)
+
 [node name="Decor" type="StaticBody3D" parent="."]
 script = ExtResource("3_decor")
+tree_count = 2000
+rock_count = 620
 
 [node name="Water" type="Node3D" parent="."]
 script = ExtResource("7_water")
