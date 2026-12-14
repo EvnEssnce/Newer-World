@@ -461,6 +461,9 @@ func _ready() -> void:
 		_input_redundancy = Tuning.get_value("network", "client", "input_redundancy")
 		_bot = LaunchArgs.has_flag("bot")
 		Player.show_hitboxes = LaunchArgs.has_flag("hitboxes")
+		# The lighting and quality preset (data/graphics.cfg, PlayerSettings) on the
+		# map's environment, sun and the window's viewport: drawing, client only.
+		GraphicsQuality.apply(map, get_viewport())
 		_hud = HUD_SCENE.instantiate()
 		add_child(_hud)
 		_hud.setup_equipment(loot)

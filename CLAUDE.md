@@ -83,6 +83,9 @@ game/
                      ground below the water, depth tint, reeds and lily pads; unit tested),
                      decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested;
                      drawn in cells, decor_cells.gd: DecorCells, pure, tested),
+                     graphics_quality.gd (GraphicsQuality: the lighting look and
+                     Low/Medium/High presets on the map's environment, sun and viewport;
+                     client only; `resolve` pure, tested; see "Maps"),
                      decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
                      models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
                      flat-shaded tris/quads/boxes with a colour each, for models built in
@@ -282,7 +285,8 @@ ui/                  connect_menu (client start screens: address, login/create a
                      side under the gear box: pinned recipes' have/need),
                      keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind),
                      settings_panel (O: a General tab (UI scale slider, minimap turning,
-                     square minimap; Defaults resets these) and a Keys tab (every action's two
+                     square minimap, graphics quality Low/Medium/High; Defaults resets
+                     these) and a Keys tab (every action's two
                      keys: click, press a key (it never reaches the game), Esc cancels the
                      wait and keeps the panel open, right click clears a second; Reset keys);
                      a modal_ui panel on its own layer 2, made by `Hud`) over player_settings
@@ -356,7 +360,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      guards, jumps, attacking on the move, gathering loops),
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
-                     graphics (drawing only: decor cells and view distances) (.cfg).
+                     graphics (drawing only: decor cells and view distances; the lighting
+                     look and quality presets) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
                      animations.md: the Mixamo clips to download next (build order 6).
@@ -1705,6 +1710,23 @@ charges are cross-class).
   built with `MeshBuilder`. **Vertex colours are linear** (Godot's default): a
   palette constant is a linear value; a colour from the editor or a scene export is
   sRGB, so convert it (`srgb_to_linear()`) or it renders washed out.
+- **Lighting and quality presets** (G1b, `GraphicsQuality`, `game/maps/graphics_quality.gd`,
+  client only, drawing only): `data/graphics.cfg [look]` (tonemap AgX, exposure,
+  saturation, sky colours, sun, depth fog, SSAO/glow strengths) + `[preset_low|medium|high]`
+  (SSAO on/quality, glow on, MSAA, `screen_aa` none/fxaa/smaa, sun shadow distance,
+  cascades, atlas size, softness; a preset may override a `[look]` key). `resolve`
+  (pure, `tests/test_graphics_quality.gd`): fallback (neutral/off) → look → preset,
+  wrong types ignored, clamped, then the renderer's limits (`unsupported`: SSAO is
+  Forward+ only; Compatibility has no SMAA → FXAA; logged once). `apply` puts it on the
+  map's `WorldEnvironment` and `DirectionalLight3D` children and the window viewport
+  (+ `RenderingServer` shadow atlas/soft quality, SSAO quality): from `World._ready`
+  (client branch), `Main._on_server_tuning` and the O panel (`apply_in(tree)`, live).
+  So the maps' own Environment/sun/sky values are editor-only now. The preset =
+  `PlayerSettings.graphics_preset` (`[graphics] preset`, null = `[quality] default`,
+  high). Nothing cached. `MapImage` has its own camera Environment (no SSAO, fog, glow);
+  only the sun's shadow settings reach its picture. The project is Forward+; xvfb
+  checks with `--rendering-driver opengl3` run Compatibility (no SSAO); Vulkan through
+  lavapipe (`VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`) runs Forward+ (~3 fps).
 - **Houses** (session 73, `BuildingMeshes`): a `BlockoutBuilding` with `roof_height`
   > 0 is drawn as a timber-frame house on its collider box (walls exactly on the box's
   sides, trim a few cm proud, door and step on −Z, ridge along X); `wall_color` /

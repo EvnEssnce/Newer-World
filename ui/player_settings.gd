@@ -2,9 +2,9 @@ class_name PlayerSettings
 extends RefCounted
 ## One machine's player settings (client only, never sent anywhere), kept in
 ## user://settings.cfg: the UI scale, whether the minimap turns with the
-## camera, its shape (round or square), and rebound keys. A setting the player never touched is null and falls back to the
+## camera, its shape (round or square), the graphics preset, and rebound keys. A setting the player never touched is null and falls back to the
 ## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate
-## and square).
+## and square; the graphics preset to data/graphics.cfg [quality] default).
 ## `current()` is the one copy everything reads; the settings panel (O,
 ## SettingsPanel) changes and saves it. Pure apart from load/save and
 ## `apply_ui_scale`, unit tested (tests/test_player_settings.gd).
@@ -17,6 +17,8 @@ var ui_scale: Variant = null
 var minimap_rotate: Variant = null
 ## Whether the minimap is square (false: round), or null (data/minimap.cfg).
 var minimap_square: Variant = null
+## The graphics quality preset ("low", "medium", "high": GraphicsQuality), or null.
+var graphics_preset: Variant = null
 ## Rebound keys only: action name (String) -> physical keycodes (ints). Every
 ## other action keeps InputActions.KEY_BINDINGS; InputActions.merged() drops
 ## what's unknown or reserved.
@@ -43,6 +45,11 @@ func minimap_rotate_or(default: bool) -> bool:
 
 func minimap_square_or(default: bool) -> bool:
 	return bool(minimap_square) if minimap_square != null else default
+
+
+## The graphics preset to use: the player's if it's a preset, else `default`.
+func graphics_preset_or(default: String) -> String:
+	return GraphicsQuality.valid_preset(graphics_preset, default)
 
 
 ## `value` on the slider's grid (lo + n × step) and within [lo, hi].
@@ -80,6 +87,8 @@ func save(path := PATH) -> void:
 		cfg.set_value("minimap", "rotate", bool(minimap_rotate))
 	if minimap_square != null:
 		cfg.set_value("minimap", "square", bool(minimap_square))
+	if graphics_preset != null:
+		cfg.set_value("graphics", "preset", String(graphics_preset))
 	for action: String in key_overrides:
 		cfg.set_value("keys", action, Array(key_overrides[action]))
 	cfg.save(path)
@@ -103,6 +112,10 @@ static func load_from(path := PATH) -> PlayerSettings:
 			if cfg.has_section_key("minimap", "square") else null
 	if square is bool:
 		settings.minimap_square = square
+	var preset: Variant = cfg.get_value("graphics", "preset") \
+			if cfg.has_section_key("graphics", "preset") else null
+	if preset is String and GraphicsQuality.PRESETS.has(preset):
+		settings.graphics_preset = preset
 	if cfg.has_section("keys"):
 		for action in cfg.get_section_keys("keys"):
 			var keys: Variant = cfg.get_value("keys", action)

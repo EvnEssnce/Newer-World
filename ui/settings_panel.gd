@@ -1,7 +1,9 @@
 class_name SettingsPanel
 extends Control
 ## The Settings panel (O, client only, built in code). General tab: the UI
-## scale, whether the minimap turns with the camera and whether it's square. Keys tab: every
+## scale, whether the minimap turns with the camera and whether it's square,
+## the graphics quality (Low / Medium / High, GraphicsQuality, applied to the
+## map at once). Keys tab: every
 ## InputActions.KEY_BINDINGS action with its two keys; click one, press a key
 ## or a side mouse button (Mouse 4 / 5) (Esc cancels; right click clears a
 ## second key). A key another action has is
@@ -30,6 +32,8 @@ var _scale_slider: HSlider
 var _scale_label: Label
 var _rotate_box: CheckBox
 var _square_box: CheckBox
+var _quality: OptionButton
+var _quality_note: Label
 var _dragging := false
 var _hint: Label
 var _key_scroll: ScrollContainer
@@ -116,6 +120,24 @@ func _ready() -> void:
 	_square_box = _check_box("Square minimap")
 	_square_box.toggled.connect(_on_square_toggled)
 	general.add_child(_square_box)
+
+	var quality_row := HBoxContainer.new()
+	quality_row.add_theme_constant_override(&"separation", 10)
+	general.add_child(quality_row)
+	var quality_name := _label("Graphics quality", 15, Color.WHITE)
+	quality_name.custom_minimum_size.x = NAME_WIDTH
+	quality_row.add_child(quality_name)
+	_quality = OptionButton.new()
+	_quality.focus_mode = Control.FOCUS_NONE
+	_quality.add_theme_font_size_override(&"font_size", 15)
+	for id in GraphicsQuality.PRESETS:
+		_quality.add_item(GraphicsQuality.NAMES[id])
+	_quality.item_selected.connect(_on_quality_selected)
+	quality_row.add_child(_quality)
+	_quality_note = _label("", 12, HINT_COLOR)
+	_quality_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quality_note.custom_minimum_size.x = PANEL_WIDTH - 28.0
+	general.add_child(_quality_note)
 
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
@@ -366,6 +388,8 @@ func _refresh() -> void:
 	_scale_label.text = _percent(_scale_slider.value)
 	_rotate_box.set_pressed_no_signal(_settings.minimap_rotate_or(_data_rotate()))
 	_square_box.set_pressed_no_signal(_settings.minimap_square_or(_data_square()))
+	_quality.select(GraphicsQuality.PRESETS.find(GraphicsQuality.current_preset()))
+	_quality_note.text = GraphicsQuality.renderer_note()
 	_refresh_keys()
 
 
@@ -391,14 +415,22 @@ func _on_square_toggled(on: bool) -> void:
 	_settings.save()
 
 
+func _on_quality_selected(index: int) -> void:
+	_settings.graphics_preset = GraphicsQuality.PRESETS[index]
+	_settings.save()
+	GraphicsQuality.apply_in(get_tree())
+
+
 ## Forgets the General tab's choices: the data defaults again (keys have
 ## their own Reset keys).
 func _reset() -> void:
 	_settings.ui_scale = null
 	_settings.minimap_rotate = null
 	_settings.minimap_square = null
+	_settings.graphics_preset = null
 	_settings.save()
 	PlayerSettings.apply_ui_scale(get_window(), _settings.tuned_ui_scale())
+	GraphicsQuality.apply_in(get_tree())
 	_refresh()
 
 

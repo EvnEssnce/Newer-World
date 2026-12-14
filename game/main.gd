@@ -162,6 +162,7 @@ func _on_server_tuning() -> void:
 		return
 	_server_tuning = true
 	_apply_ui_scale()  # the server's data/settings.cfg limits and default
+	GraphicsQuality.apply_in(get_tree())  # the server's data/graphics.cfg (a World made before it)
 	if _connected:
 		_start_login()
 
