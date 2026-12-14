@@ -124,14 +124,14 @@ bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections)
   needed from Evan"; build on the defaults meanwhile.
 
 **Progression track:**
-- **F2. Node tiers in the rules.** Node kinds (`data/gathering.cfg [node_<kind>]`) get
+- **Built (session 90, needs its hand check).** **F2. Node tiers in the rules.** Node kinds (`data/gathering.cfg [node_<kind>]`) get
   `tier` and `level` (the gathering skill level needed). The server refuses a gather below
   it ("Needs Mining 40.", feed notice); the F prompt and the node's minimap/full map icon
   show it greyed with the level; `node_xp` in `data/tradeskills.cfg` already scales XP per
   node kind (set it per tier); `respawn_time` and `charges` per tier in data. A node's
   look takes a tier tint or size (`gather_node_visual.gd`). Pure checks unit tested
   (`GatherNode`/`TradeskillDefs`); the bot skips nodes it can't gather.
-- **F3. Tier 2 and 3 materials.** Per gathering skill, a tier 2 and tier 3 raw resource
+- **Built (session 90, needs its hand check).** **F3. Tier 2 and 3 materials.** Per gathering skill, a tier 2 and tier 3 raw resource
   and node kind (items.cfg resources with icons; gathering.cfg nodes with levels from F1),
   their refining recipes at the Forge (e.g. tier 2 ingot = tier 2 ore + a tier 1 ingot,
   higher recipe `level`), and tier 2 nodes placed on Ashvale's harder north (near the
@@ -151,7 +151,7 @@ bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections)
   for Evan.
 
 **World track:**
-- **F6. A larger map.** Grow the world past 400 × 400 m (default **800 × 800 m**, for
+- **Built (session 90, needs its hand check).** **F6. A larger map.** Grow the world past 400 × 400 m (default **800 × 800 m**, for
   Evan to confirm) with Ashvale kept where it is (its markers don't move) as the southern
   starting region, and new ground around it (`Terrain.size`, `edge_start`; the edge
   mountains move to the new edge, and Ashvale's old edge becomes a ridge with passes on
@@ -159,7 +159,7 @@ bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections)
   map load time, terrain triangles, navmesh bake time with 32 m tiles, decor count and
   frame rate in the densest spot, the minimap picture (raise `[image] size` if 800 m at
   1024 px is too coarse). A test keeps every marker inside the map and off steep ground.
-- **F7. Regions.** A `Regions` marker group or `data/regions.cfg` (name, bounds, gear score
+- **Built (session 90, needs its hand check).** **F7. Regions.** A `Regions` marker group or `data/regions.cfg` (name, bounds, gear score
   band, map colour); a pure `RegionRules.region_at(position)` (unit tested); the client
   shows "Entering <region>" with its GS band when you cross a border; the full map draws
   region names and borders. Server side: a marker without `metadata/gear_score` takes its
@@ -243,6 +243,13 @@ ruin walls colliding as their broken tops, and a "Dedicated Server" export prese
 two decided items: ruin pillars colliding as their drawn column, and the dedicated server
 reading a `data/` folder beside its binary. Nothing else in §4 could be built without the
 developer (clips, design choices, art, or items waiting on his hand checks).
+**Built (session 90, scheduled, branch `claude/scheduled-2026-12-14-0609` on top of `claude/project-thread-rx52hq`),
+needs its hand check (§4):** "Next focus" F1 (`design/progression.md`, the tier plan),
+F2 (node tiers: a gathering level per node kind), F3 (tier 2/3 materials, nodes, refining;
+9 tier 2 nodes on Ashvale's north), F6 (an 800 × 800 m world: Ashvale kept, ridges with
+passes, new empty ground north/west/east) and F7 (regions: Ashvale, Coldmarch, Emberwaste;
+an "Entering" banner, borders on the full map). Next: F4 (crafting past GS 140), F5 (tiered
+gear items and loot), F8 (region 2's outpost and camps), F9 (region 3).
 The rest of the
 "Later" part of that list waits.
 
@@ -509,6 +516,30 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
 players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 90 (scheduled run, branch `claude/scheduled-2026-12-14-0609`, on top of `claude/project-thread-rx52hq`, which holds sessions 87-89):**
+- **The bigger world (F6):** walk north out of Ashvale on the North Road (past the Cragmaw ridge at
+  (12, −130)): the old north edge is now a 40 m ridge; the road goes through NorthPass (20, −200).
+  Also try NorthWestPass (−110, −200, the road from the Seer circle), WestPass (−200, 5) and
+  EastPass (200, 40) from the shrines' roads. Look for: ridges you can't walk over away from the
+  passes, no gaps or seams in the ground, trees and rocks on the new ground (2000 / 620 now: is
+  that too dense or too sparse?), the north divide at x = 100 with DividePass (100, −420), the
+  edge mountains at the new edge. **Frame rate** in a forest on the new ground and in town (here
+  only software rendering could be measured), load time (~1.7 s map, ~4 s server navmesh bake at
+  start), and the full map (M) and minimap at the new size (picture now 2048 px).
+- **Regions (F7):** on joining, "ENTERING / Ashvale / Tier 1 GS 100-185" fades in at the top;
+  walk through NorthPass into Coldmarch (z < −200) and east past x = 100 into Emberwaste: the
+  banner each time, not flickering when you walk along a border. The full map shows each
+  region's tint, dashed border and name with its band, and a "Region border" legend entry.
+- **Node tiers (F2/F3):** 9 tier 2 nodes on Ashvale's north (Gloomsteel Vein, Frostbark Fir,
+  Silkreed Clump; around (−142, −116), (38, −124), (−66, −122), (−72, −108), (−126, −148),
+  (30, −108), (−138, −100), (6, −100), (−82, −150)), drawn frost blue and a bit bigger. At
+  level < 40: the F prompt reads "<node>: needs Mining 40" in grey, pressing F gives the feed
+  notice "Needs Mining 40." (not reached by the bot: only checked by tests), and the minimap /
+  full map icon is grey with the level and a tier ring. To gather one, give yourself the level
+  (e.g. `--tune=gathering/node_gloomsteel/level=1` on server and client): the bag gets
+  Gloomsteel Ore (blue-tinted icon), XP is ×2, and the Forge refines 3 ore + 1 Rustvein Ingot
+  into a Gloomsteel Ingot at Smelting 40 (tune the recipe `level` to try it).
 
 **Session 89 (scheduled run, branch `claude/scheduled-2026-12-14-0010`, on top of `claude/project-thread-avo29h`, which holds sessions 87-88):**
 - **Ruin pillars (Ashvale, the Seer ruins at (123, −72)):** RuinPillar1 (118, −78; 3.4 m,
@@ -983,6 +1014,22 @@ Each with what the developer said and the fix agreed on the call.
 
 Say "keep" or what to change.
 
+- **Decisions needed from Evan (session 90)** (the tier plan is `design/progression.md`; every value is in `data/`):
+  - **Names:** regions Coldmarch (tier 2) and Emberwaste (tier 3); outposts Coldmarch Watch and
+    Cinderfall Camp; materials Gloomsteel / Frostbark / Silkreed (tier 2) and Cinderglass /
+    Embercedar / Ashbloom (tier 3) with their nodes and refined names; armor families Ringmail
+    (heavy) and Wayfarer (light) for tier 2, Ashplate / Ashbloom for tier 3. Keep, or rename?
+  - **Bands:** enemy GS 120-185 / 190-300 / 300-450; crafted GS 100-150 / 175-300 / 300-450;
+    gathering level 1 / 40 / 75; node XP ×1 / ×2 / ×3.5. Keep?
+  - **Map size and layout:** 800 × 800 m (x −400..400, z −600..200), the old west/east edges
+    kept as ridges (the side strips become valleys behind passes), ridges 40 m high and 35 m
+    wide, passes 14 m clear; or open the side edges up? Decor 2000 trees / 620 rocks?
+  - **Region banner:** once on joining and on every crossing (3 s), or only on crossings?
+  - **Locked nodes:** shown greyed with the level (now), or hidden until you have the level?
+  - **Tier 2/3 nodes:** same charges and yields as tier 1, longer gathers (ore/wood 3.5 / 4.0 s,
+    fiber 1.8 / 2.0 s), slower respawns (90/70 s, 120/90 s). Keep?
+  - **Startup navmesh bake** is now ~4 s on the server (676 tiles, mostly empty ground): fine,
+    or bake only tiles near camps (a later item)?
 - **Decisions needed from Evan (session 89):**
   - **Which server reads the outside `data/`:** only an exported build running as a server
     (or any run given `--data-dir=PATH`); clients never read a folder beside their own
@@ -1465,6 +1512,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 87 (cont.) | 2026-12-13 | Same branch, three more agents in worktrees, merged clean. **Clips wired** (drawing only): the 8 clips Evan downloaded that morning (`af83bf6`) replace the code versions: `[move_lunge]` (whole body; `dash_legs` removed), `[move_uppercut]` = `rising_cut` (bend code removed), `[move_dive]` = `dive_strike` (code pitch and weapons leading kept), `[move_kneel]` for Tripwire (new move keys `recovery_clip`/`recovery_start`/`recovery_end`), recall kneel down → loop → stand-up (gather `in_*`/`out_*` keys, a draw-only stand-up timer in `Player`, `HIPS_CENTRED`; gather `bounce` removed). **Broadsword 3-hit light combo:** `[light_2]`, `[light_3]`, `[light_combo] window` in the weapon file (`WeaponParams.light_chain`), synced `light_step` and `combo_ticks` at the end of the packed header (`PACKED_WING_HEADER` 24; `light_step` in `view_array()`), reset on any other action or stagger; `[attack_light_2]`/`[attack_light_3]` moves from existing clips; bot chains, `SUMMARY abilities light_chains= light_finishers=` (no check). **Streams:** `Terrain/Streams` markers, a channel whose surface only falls along the flow and meets the pond's level, 1 m cells along each stream with crack-free fans to the 4 m grid (mesh and collider the same triangles), sloped depth-tinted surface with a downstream wave, reeds, decor kept off, `CameraClamp` covers them (`water_height_at`); LakeBrook, EastBrook (a road ford), WillowBrook; nav bake unchanged (~1 s), terrain +90 ms. 1337 tests (28 new); on the merge smoke default and `-Party` pass first time, 0 corrections, trade completed=1. Needs the hand checks in §4 |
 | 88 | 2026-12-13 | Scheduled run on `claude/scheduled-2026-12-13-1803` (from session 87's unmerged `claude/project-thread-5mij1k`), three agents in worktrees (they branched from main `af83bf6`; merged onto session 87's work, one CLAUDE.md conflict: both kept). Every feedback and decided item was already built, so this run took Known issues and Later. **Navmesh tiles:** `NavTiles` (pure, 11 tests), one NavigationMesh + region per 32 m tile (`[navmesh] tile_size`), a wall rebakes only the tiles it touches (Ashvale: ~920 → 15–30 ms, live ~0.1 s after it goes up), edge connections off; `SUMMARY nav tiles= tile_bakes= max_wall_bake_ms=`. **Ruin walls** collide as stepped boxes from the same integer layout the model draws (`PropMeshes.ruin_wall_layout`/`ruin_wall_blocks`, `MapProp.colliders`, 6 tests). **Dedicated Server preset** (Linux x86_64, visuals stripped; `tools/export_server.sh`/`.ps1`, HOSTING.md "Rented server"), exported and run here with the official templates, a bot played on it. 1354 tests pass; smoke default and `-Party` passed on Linux (0 corrections). Skipped: shield bash / kneel (needs the developer's PC), the design-research suggestions (not accepted yet), everything awaiting his hand check |
 | 89 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-0010` (from `claude/project-thread-avo29h`: sessions 87-88 + the developer's answers), two agents in worktrees, merged clean. The two items he decided on 2026-12-13: **ruin pillar colliders** (`PropMeshes.ruin_pillar_layout`, shared by the model and the colliders, 1/64 m integers; `MapProp.hulls`: plinth box + hex prisms for the moulding, drums and fallen drum, which now lies in one of 8 directions; 8 tests against the model) and **server data beside its binary** (`Tuning.data_paths`, pure: per-file fallback to the pack; exported servers read `<exe dir>/data`, `--data-dir=PATH` for any run; export scripts copy `data/`; HOSTING.md "Rented server" on Tailscale; verified with a real Linux export; 6 tests). 1368 unit tests pass; smoke and smoke -Party pass on Linux with 0 corrections (a base-commit smoke run beforehand failed its recall check with 2 small corrections at seq 186/201: the known rare flake). Hand checks in §4 |
+| 90 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-0609` (from `claude/project-thread-rx52hq`: session 89 + Evan's "Next focus" list). **F1** `design/progression.md` (tier plan: regions, GS bands, node levels, material and family names, perk ideas). Three agents in worktrees: **F2+F3** node `tier`/`level` (server refuses "Needs Mining 40.", grey prompt and map icons, tier palettes, bot skips), 6 tier 2/3 resources + 6 refined + 6 node kinds + 6 refining recipes, 9 tier 2 nodes on Ashvale's north; **F6** 800 × 800 m world (`Terrain.center`, `Ridges`/`Passes` markers, Ashvale's ground unchanged to 1/64 m, roads through 4 passes, decor 2000/620, minimap picture 2048 px; map load ~1.7 s, startup nav bake ~4 s, 87.8k terrain triangles); **F7** regions (`data/regions.cfg`, `RegionRules`, `RegionBanner`, full map borders, region default GS for markers). Merge: two doc/UI conflicts (both kept); three tier 2 nodes moved off F6's new north-west road. 1393 unit tests pass; smoke default and `-Party` pass on Linux with 0 corrections; a merged Ashvale bot run 0 corrections, no errors. Hand checks and decisions in §4 |
 
 ---
 
