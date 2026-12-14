@@ -12,6 +12,11 @@ like tier 1 (only the level differs), and the loot tier capped by what the playe
 get. These are the table below; the data files catch up in PROGRESS.md §3 items T1-T3.
 The crafted unlock levels (40 / 75) are still open.
 
+**Long term (2026-12-14):** Evan's five-tier plan for a 4.5 km world is in
+`design/world.md`; where it differs from this table (bands past tier 3, tradeskill cap
+200 with unlocks at 20 / 45 / 80 / 130, Emberwaste's place) the choices wait for him
+there, and this table stays what's built.
+
 Code word: map areas are **regions** (`Regions`, `RegionRules`, `data/regions.cfg`),
 because "zone" already means an area ability.
 

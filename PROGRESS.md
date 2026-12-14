@@ -221,7 +221,9 @@ checks, and update `design/progression.md`, `design/enemies.md` and CLAUDE.md's 
   reachable on the enemy navmesh from the region's shrine; camps' leash never reaches the
   outpost.
 - **F9. Region 3 (tier 3).** The same pattern for tier 3 (north-east or north-west), with
-  tier 3 nodes and gear score bands from F1.
+  tier 3 nodes and gear score bands from F1. **Hold until Evan answers decision 5 of
+  `design/world.md`** (2026-12-14: the 4.5 km world plan moves Emberwaste north-east,
+  outside today's map, and today's north-east strip would join a new tier 2 zone).
 
 **After Evan's answers on F1:** salvage (gear back into materials, from the Later list)
 and gear perks with effects (the perk ideas in `design/progression.md`). Fast travel between shrines,
@@ -1155,6 +1157,33 @@ Each with what the developer said and the fix agreed on the call.
 ### Decisions to confirm (defaults that were built)
 
 Say "keep" or what to change.
+
+- **Decisions needed from Evan (world and story plan, 2026-12-14):** Evan's long-term
+  plan (4.5 × 4.5 km map; 5 tiers of 100 GS with tradeskill bands 0-20 / 20-45 / 45-80 /
+  80-130 / 130-200 and 1 / 2 / 2 / 3 / 5 zones; 10-12 mob kinds and 5-6 bosses; the
+  Ashbane storyline) is written up in `design/world.md` (map layout of 13 zones, tiers,
+  roster, engine notes), `design/story.md` and `design/quests.md` (17 example quests). A
+  target, not build items: nothing in §3 changes until he answers. Defaults to keep or
+  change (details in `design/world.md`, "Decisions needed"):
+  1. **Five GS bands:** tier 1 100-199 (enemies and crafts from 120, as T1 builds), then
+     200-299, 300-399, 400-499, 500-599; drops capped at 599.
+  2. **Tier 5 and the GS curve:** main stats slow above 500 (`gear.cfg soft_cap`); keep,
+     or move the soft cap to 600.
+  3. **Tradeskill cap 100 → 200, unlocks 20 / 45 / 80 / 130** (replaces 40 / 75, the open
+     crafted-bands question in session 91); a tier's crafted GS rises across its own
+     levels (tier 1 crafts reach 199 at level 20). Until he answers, T1-T3 build with
+     40 / 75.
+  4. **Character level cap:** keep 30 until tier 3 is built, then decide (e.g. 60).
+  5. **Emberwaste:** stays tier 3 but moves north-east in the big map; today's strip
+     north-east of Ashvale becomes part of Sunfall Vale (tier 2). F9 holds for this.
+  6. **Zone, outpost and landmark names** (10 new zones, 7 outposts).
+  7. **Roster:** 6 new kinds (Emberhart, Gloomwisp and Ashwing Harrier hovering within
+     melee reach, Forgebound, Corethief, Ashbound Sentinel) and 6 bosses (Old Cinderhide,
+     the Rime Warden, the Ashwing Matriarch, the Stillkeeper, the Corewright, Ashbane).
+  8. **Tier 4/5 materials** and node XP ×5.5 / ×8.
+  9. **Loot unlock by quest:** tier N+1 loot after any final quest of a tier N zone,
+     replacing T3's crafting-level placeholder once quests exist (proposal at the end
+     of `design/quests.md`).
 
 - **Decisions needed from Evan (session 91):**
   - **Item names (F5):** Gloomsteel (tier 2 metal weapons: Broadsword, Spear, Hatchets, Halberd, Greataxe,
