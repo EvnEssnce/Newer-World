@@ -84,7 +84,7 @@ their **rebirth** working.
 | 2. The thaw | Coldmarch, Sunfall Vale | Coldmarch's winter is held in place by the **Rime Warden**; Sunfall's harvest has stopped. Breaking the winter's hold sends the first meltwater south | Senses: a core feels the seasons; the player starts to sense other cores (the stolen ones call out) |
 | 3. The ash skies | Drowsmere, Emberwaste | In Drowsmere's drowned tower the player finds where Ashbane first tore cores out (Gloomwisps are what's left). Over Emberwaste the **Ashwing Matriarch** rules the sky | Wings: Wing abilities draw on the core's Ember; a core can be strengthened (Wing Enhancements as story items) |
 | 4. The stopped seasons | Skyreach Crags, Stillwood, Saltglass Shore | Skyreach keeps the lore of first flight; Stillwood's **Stillkeeper**, Ashbane's lieutenant, holds the seasons still and rises once with a stolen core; Saltglass's Corethieves hunt Ember itself | How deep the bond goes: a core grows with its owner, and one torn from its owner fades. Ashbane's lieutenants show what borrowed rebirth costs |
-| 5. The Pyre Throne | Hollowsun Barrens, Feathergrave, Moltenreach, Eclipse Steppe, the Pyre Throne | Relight the sun rite at the Hollow Sun; free the caged cores in Feathergrave; break the **Corewright**'s engine in Moltenreach; rally the free tribes of the Eclipse Steppe; face **Ashbane**, who rises again and again until the stolen cores around his throne are broken | The truth of rebirth: a core can only rise with the cycle. Ashbane's endless rebirth is borrowed from everyone he took from, and freeing their cores is what finally lets him fall |
+| 5. The Pyre Throne | Hollowsun Barrens, Feathergrave, Moltenreach, Eclipse Steppe, the Pyre Throne | Relight the sun rite at the Hollow Sun; rally the free tribes of the Eclipse Steppe; break the **Corewright**'s engine in Moltenreach; free the caged cores in Feathergrave; face **Ashbane**, who rises again and again until the stolen cores around his throne are broken | The truth of rebirth: a core can only rise with the cycle. Ashbane's endless rebirth is borrowed from everyone he took from, and freeing their cores is what finally lets him fall |
 
 ## Cast (defaults)
 
@@ -96,6 +96,24 @@ their **rebirth** working.
   piecing together what Ashbane did (the lore thread through every act).
 - **The Stillkeeper** and **the Corewright**, Ashbane's lieutenants.
 - **Ashbane** himself: his name before he took it is a decision for Evan.
+
+The main story's quest chains (`design/quests.md`, 2026-12-14) add a few people per act:
+
+- **Act 1:** Sergeant Corra Flintwing, who holds Ashvale Hold's west gate; Pell
+  Wickfeather, Tovin's apprentice, lost on the west patrol and now a Husk (met only
+  through the cold feather clasp Tovin made him).
+- **Act 2:** Hollis Brightbrand, Coldmarch Watch's old signal-keeper; Tamsin Fordwell,
+  Lanternford's ferrywarden. Elder Wyn Haybright (from a side quest) appears too.
+- **Act 3:** Nessa Reedwhistle, Reedhollow's reed-cutter, who knows the safe paths over
+  the mere; Vesk Duskember, a Cinder Seer who kept Ashbane's tallies in the Sunken Aerie
+  and surrenders; Scout-Captain Brenna Harrowflight, who holds Cinderfall Camp.
+- **Act 4:** Nell Glasswing, keeper of the Glass Lighthouse; Liane Leafhollow,
+  Hushwater's warden; her brother Corvin, a Hushwater knight turned Ashbound Sentinel.
+  Wren Galecrest (from an exploration quest) appears at Windward Perch.
+- **Act 5:** Odile Morrowcrest, Last Light's old sun-singer; Speaker Ione Duskmantle of
+  the Duskfold tribes; Brix Slagwing, an escaped Moltenreach forge-hand.
+- **Finale:** Ansel Halewing, an Ashbound Sentinel knight who wakes when his core is
+  freed at the Grave of Plumes and guides the party up the causeway.
 
 ## Story ideas that could become features (not planned; for Evan)
 

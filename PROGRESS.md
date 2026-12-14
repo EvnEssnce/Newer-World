@@ -1188,7 +1188,7 @@ Say "keep" or what to change.
   plan (4.5 × 4.5 km map; 5 tiers of 100 GS with tradeskill bands 0-20 / 20-45 / 45-80 /
   80-130 / 130-200 and 1 / 2 / 2 / 3 / 5 zones; 10-12 mob kinds and 5-6 bosses; the
   Ashbane storyline) is written up in `design/world.md` (map layout of 13 zones, tiers,
-  roster, engine notes), `design/story.md` and `design/quests.md` (17 example quests). A
+  roster, engine notes), `design/story.md` and `design/quests.md` (the main story as six chains of five quests, one per act and the finale, plus 11 side, tradeskill and zone final quests). A
   target, not build items: nothing in §3 changes until he answers. Defaults to keep or
   change (details in `design/world.md`, "Decisions needed"):
   1. **Five GS bands:** tier 1 100-199 (enemies and crafts from 120, as T1 builds), then

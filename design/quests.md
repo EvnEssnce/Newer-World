@@ -9,9 +9,11 @@ tier's loot (PROGRESS.md §3 T3). **Every name, number and reward is a default f
 change.** The game has no quest system yet; each quest ends with what it would need.
 
 Notes for reading them:
-- Two quests here end at the Rime Warden: the main story's "What the Winter Hides" and
-  Coldmarch's zone final quest "The Thaw". They are two takes on one finale; the real
-  game would merge them (a zone's final quest can be its act's main story quest).
+- Acts 1 and 2 end at the zone final quests: Act 1's last quest leads into Ashvale's "The
+  Ash on the Ridge" (Old Cinderhide), and Act 2's "What the Winter Hides" fights the Rime
+  Warden like Coldmarch's "The Thaw". The game would merge each pair (a zone's final quest
+  can be its act's last main story quest). The two Rime Warden takes still differ on where
+  the fight is (Rime Hollow or the Frostfang Stones), a choice for Evan.
 - Tradeskill levels use Evan's new bands (tier 2 at 20, tier 3 at 45, tier 4 at 80),
   which are still a decision (`design/world.md` decision 3); today's data unlocks tiers
   2 and 3 at 40 and 75.
@@ -25,85 +27,442 @@ timed events.
 
 ## Main story
 
-These six quests sketch the spine of the story in `design/story.md`: one quest per act, plus the finale. Each one pushes Ashbane back from one row of the map in `design/world.md`, and each teaches one more thing about the feathercore: how it brings a firehawk back, how it sharpens the senses, how it feeds the wings, how deep the bond goes, and why rebirth only works with the cycle. Every name, number and reward is a default for Evan to change. The game has no quest system yet, so each quest ends with what it reuses and what it would need.
+The main story runs in six chains: one per act of `design/story.md`, plus the finale. Evan asked for this on 2026-12-14, after reading the first draft's one quest per act: "the main storyline should have like four to five quests ... split that up into like 4 to 5 subquests so that they do have to interact more with the different characters ... add a little bit more color and expand those core quests." Each chain grows its act's first-draft quest into five, keeps its concept, reveal, boss and reward (on the chain's last quest), and works with the act's characters across the act's zones. A chain's XP adds up to about three times the first-draft quest's. New characters are listed at the end of each chain and in `design/story.md`. Every name, number and reward is a default for Evan to change, and each quest ends with what it reuses and what the game would need.
 
-### The First Kindling (Act 1, tier 1, Ashvale, main story)
-- **Giver and where:** Maera Dawnplume, keeper of the great brazier on Ashvale Hold's plaza.
-- **Story hook:** The player's feathercore has just woken, and Husks are walking the south road. Maera wants the player to fall once, rise once, and understand what the Husks have lost.
-- **Goal:** Live through your first Rebirth and learn what a feathercore does.
-- **Steps:**
-  1. Talk to Maera at the brazier. She explains Ember, and the Ember bar's Rebirth marker.
-  2. Walk to the Husk camp west of town (−55, 72) and kill 3 Husks.
-  3. Fight on until you fall with 50 Ember or more and rise in your first Rebirth (the game's own automatic Rebirth).
-  4. Take a cold feather clasp from a Husk: a keepsake from one of Ashvale's own lost folk.
-  5. Bring the clasp back to Maera. She explains the cooling time, and that a Husk can never rise again.
-- **Rewards:** 500 character XP; 200 mastery XP for the weapon out; Maera's Ember Hood (head, Uncommon, GS 130). Reveal: the Husks were people of Ashvale. Opens the next Ashvale quests on the road to Old Cinderhide.
-- **Systems it uses:** the brazier and town plaza, Husk camps, Ember and Rebirth, personal loot (a quest item on the Husk's table). New: an NPC with dialogue, a quest log, an objective counter (kills), an objective that listens for a Rebirth event, and quest items in the bag.
+### Act 1: The last free town (Ashvale)
 
-### What the Winter Hides (Act 2, tier 2, Coldmarch, main story)
-- **Giver and where:** Captain Sela Rimebright, at Coldmarch Watch.
-- **Story hook:** Coldmarch's winter never ends, and the Watch's signal fire is dying. Near the Frostfang Stones the player feels something new: a stolen feathercore, calling out through the cold.
-- **Goal:** Follow the pull of the stolen core and break the Rime Warden's hold on the winter.
-- **Steps:**
-  1. Gather 10 Frostbark Logs for the Watch's signal fire (needs Logging 20).
-  2. Kill 4 Gloamwardens. Each one carries a shard of the winter's ward.
-  3. Reach the Frostfang Stones and follow the pull of the stolen core: a sense ring on the minimap that grows warmer as you near it.
-  4. Defeat the Rime Warden in Rime Hollow. Its shielding wardens must fall first.
-  5. Carry the Warden's frozen core back to the signal fire, and watch it thaw.
-- **Rewards:** 2,500 character XP; 800 mastery XP; 300 Logging XP; Rimebright's Ringmail Cuirass (chest, Rare, GS 270). Unlocks tier 3 loot drops (decision 9 in world.md). Reveal: the cores Ashbane took are still alive somewhere, and the player can feel them.
-- **Systems it uses:** tier 2 gathering and Logging levels, the Gloamwarden camp, enemy zones (frost rings), the minimap. New: a sense marker on the minimap, a carried item that slows you or can't be dropped, boss phases, and a quest flag that raises the loot cap.
+This chain turns "The First Kindling" into five quests that take a new firehawk from the morning their feathercore wakes to the foot of the north ridge, where Old Cinderhide burns Ashvale's stolen ember. The player learns Ember and Rebirth from Maera Dawnplume, works the Forge and the gates beside Tovin Coalhand and Sergeant Corra Flintwing, and meets Archivist Oren Quillsong, who reads the Husks with them and then follows them north. The reveal comes in pieces: the Husks are empty, not dead, and then, through a cold feather clasp Tovin made himself, that they were Ashvale's own folk. The last quest leads straight into the zone final quest "The Ash on the Ridge" and would merge with it.
 
-### The Drowned Aerie (Act 3, tier 3, Drowsmere, main story)
-- **Giver and where:** Archivist Oren Quillsong, at Reedhollow.
-- **Story hook:** Oren has traced Ashbane's first experiments to the Sunken Aerie, a tower half under the mere. The pale lights drifting over the water are Gloomwisps: what is left when a core is torn out.
-- **Goal:** Search the Sunken Aerie and learn how a core feeds the wings.
+#### 1.1 The Waking Core (tier 1, Ashvale)
+- **Giver and where:** Maera Dawnplume, keeper of the great brazier on Ashvale Hold's plaza (0, 105), where a new character first appears. This is the first act: the player starts here.
+- **Story hook:** The player woke before dawn with a burning ache at the root of their wings: their first feather's core has kindled. Maera has been waiting at the fire. "Every firehawk in this town was kindled at this brazier. Kneel, and let yours learn its warmth."
+- **Goal:** Let your feathercore take the brazier's fire, feel your first Ember, and meet the Hold's smith.
 - **Steps:**
-  1. Wade out to the Sunken Aerie across the shallow mere.
-  2. Kill 6 Gloomwisps. They hover low over the water and drift away, but stay within melee reach.
-  3. Collect 6 wisp-lights from them.
-  4. Use any Wing ability beside each of the tower's 3 drowned braziers to relight them with your own Ember.
-  5. Read Ashbane's flooded ledger in the tower's top room, then bring it to Oren.
-- **Rewards:** 6,000 character XP; 1,500 mastery XP; a tier 3 Wing Enhancement for your class (for example Kindled Pinions, Rare, GS 345). Unlocks Reedhollow's Recall point. Reveal: Wing abilities burn the core's own Ember, and a core can be made stronger.
-- **Systems it uses:** water (wadeable beds), the hovering Gloomwisp, Wing abilities and Ember costs, Recall towns, Wing Enhancements. New: hovering enemy movement, interactable objects (braziers, a ledger), an objective that counts a Wing ability cast in a marked area, and a Recall point unlocked by a quest.
+  1. Talk to Maera at the brazier.
+  2. Kneel at the brazier (hold F and stand still for a few seconds). Your Ember bar lights, and Maera points out the white marker on it: "That line is the Ember you must carry to come back."
+  3. Strike the training dummy (-13, 95) until your Ember reaches 75. Maera: "Ember is effort, stored. Every blow you give or take feeds it."
+  4. Carry a brand from the brazier to Tovin Coalhand's Forge (9, 95). He lights the Forge from the town's fire every morning.
+  5. Let Tovin look over your weapons. "Good balance. Swing it at Husks, not at my anvil." He tells you the west patrol never came home, and sends you back to Maera.
+- **Rewards:** 150 character XP; 50 mastery XP for the weapon out; Tovin's Patched Leggings (legs, Common, GS 105).
+- **Systems it uses:** the town plaza and its brazier, the training dummy and its damage readout, Ember gained from damage, the HUD's Ember bar and Rebirth marker, the recall kneel animation and the busy lock, the Forge. New: an NPC with dialogue, a quest log, an interact step that runs a short busy lock at a map object, an objective that reads the Ember level, and a carried quest item handed to another NPC.
 
-### The Season That Would Not Turn (Act 4, tier 4, Stillwood, main story)
-- **Giver and where:** Oren Quillsong, at Hushwater.
-- **Story hook:** In Stillwood the leaves hang in the air and never fall. The Stillkeeper, Ashbane's lieutenant, holds the season still, and carries a stolen core that lets him rise once.
-- **Goal:** Free the Stopped Clock-Tree and bring down the Stillkeeper twice.
+#### 1.2 Ember and Ash (tier 1, Ashvale)
+- **Giver and where:** Maera Dawnplume, at the great brazier.
+- **Story hook:** Maera's first real lesson happens outside the walls. "Fight, and Ember fills. Rest, and it settles. Fall with enough of it, and it brings you back. Go and feel all three, then come back and I'll tell you the price."
+- **Goal:** Learn how Ember rises in a fight and settles at rest, and meet Oren Quillsong, who has come to Ashvale to study feathercores.
 - **Steps:**
-  1. Reach the Stopped Clock-Tree.
-  2. Kill 4 Ashbound Sentinels guarding it. They block from the front, so flank them.
-  3. Take a fading core from the last Sentinel and carry it to Hushwater's brazier before it goes dark (2 minutes).
-  4. Defeat the Stillkeeper under the Clock-Tree. Dodge the frozen patches that root and slow.
-  5. Defeat him again when he rises with the stolen core.
-- **Rewards:** 12,000 character XP; 2,500 mastery XP; the Stillkeeper's Halted Edge (a weapon of your class, Epic, GS 465). Unlocks tier 5 loot drops. Reveal: a core grows with its owner, and one torn away slowly fades. Borrowed rebirth only works once.
-- **Systems it uses:** the Ashbound Sentinel's block and parry, Root and Slow statuses, enemy zones, the enemy's own Rebirth. New: a timed carry objective, a boss that rises once (enemy Rebirth), boss phases, and an arena gate.
+  1. Leave by the west gate and fight the Thornlings in the west thicket (-105, 51) until your Ember reaches 80 or more. Their bites bleed, so keep moving.
+  2. Step away and stay out of combat until your Ember settles back to 50, where a resting core sits.
+  3. Take 3 ember-thorns from the Thornlings (a quest drop). Maera's words come back to you: the briars grew wild on spilled ember.
+  4. Bring the thorns to Archivist Oren Quillsong, who is sketching the west spawn shrine (-115, 5). "This ember came from no core I can name. Something out there is shedding it." He walks back to the Hold with you.
+  5. At the brazier Maera tells you the price: a Rebirth brings you back where you fell, then your core must cool before it can do it again. A shrine only brings you back with nothing.
+- **Rewards:** 200 character XP; 75 mastery XP.
+- **Systems it uses:** the Thornling camp and Bleed, Ember settling toward resting out of combat (`combat_ticks`), spawn shrines, personal loot. New: a quest drop only the quest holder rolls, an objective for "out of combat until Ember settles", and an NPC who moves to a new spot when a step finishes.
 
-### Cages of the Grave (Act 5, tier 5, Feathergrave, main story)
-- **Giver and where:** Maera Dawnplume, who has come north to Last Light in the Hollowsun Barrens.
-- **Story hook:** In the valleys of Feathergrave, Ashbane keeps the cores he stole in iron cages around old rebirth shrines. Maera believes a freed core can still rise with the cycle.
-- **Goal:** Free the caged feathercores at the Grave of Plumes and take the shrine back.
+#### 1.3 The Husks at the West Gate (tier 1, Ashvale)
+- **Giver and where:** Sergeant Corra Flintwing, who holds the west gate of Ashvale Hold's palisade.
+- **Story hook:** Husks come up the west road at dusk and stand at the gate, and a Cinder Seer has been seen walking among them. "They don't attack. They just stand there, like they're waiting to be let in. I'd rather you see it than me tell it."
+- **Goal:** Clear the Husk camp on the west road, see what a Husk is with Oren, and find who herds them.
 - **Steps:**
-  1. Reach the Grave of Plumes.
-  2. Kill the Corethieves around each cage. Cleanse the Ember drain they put on you.
-  3. Break open 5 cages. Each takes a few seconds of standing still, and any hit stops it.
-  4. Defend the shrine for 3 minutes while the freed cores rekindle, against waves of Husks and Corethieves.
-  5. Light the shrine's brazier to claim it.
-- **Rewards:** 20,000 character XP; 3,000 mastery XP; Dawnplume's Mantle (chest, Epic, GS 560). Unlocks the Grave of Plumes as an outpost with a Forge and a Recall point. Reveal: a core only rises with the cycle, so Ashbane's endless rebirth is borrowed from everyone he took from.
-- **Systems it uses:** the Corethief and cleanses, the busy lock from gathering (cancelled by damage) for breaking cages, Forge stations and Recall towns. New: breakable objects, a defend-a-spot objective with timed waves, and an outpost that a quest turns on for everyone.
+  1. Talk to Corra at the west gate. Oren Quillsong asks to come along and waits at the camp's edge.
+  2. Clear the west Husk camp (-55, 72): kill 6 Husks. Their slow clubs hit hard, so block or dodge the swing you see coming.
+  3. Kneel with Oren beside a fallen Husk (interact). The root of its wings is a burnt, empty scar. Oren: "It isn't dead. It was emptied."
+  4. Follow the Husks' trail north-west to the Cinder Seers' stone circle (-75, -48) and kill 2 Cinder Seers. They keep their distance and throw ember orbs, so close in or dodge sideways.
+  5. Report to Corra. Oren tells her the Seers were firehawks with whole cores who chose to serve Ashbane. Corra mentions a lantern seen at the east camp (Hesta's side quest, "The Lantern for Bram").
+- **Rewards:** 300 character XP; 125 mastery XP; Flintwing's Padded Coat (chest, Uncommon, GS 120).
+- **Systems it uses:** Husk and Cinder Seer camps, camp alerts, keep distance, enemy projectiles, blocking and dodging, the full map's camp marks. New: an NPC placed at a quest spot, an interact step on an enemy's body, and kill counters per camp.
 
-### The Last Rebirth (Finale, tier 5, the Pyre Throne, main story)
-- **Giver and where:** Maera Dawnplume and Oren Quillsong, at the retaken Grave of Plumes.
-- **Story hook:** Ashbane waits on his throne, ringed by vessels full of stolen feathercores. While one vessel stands, he will not stay down.
-- **Goal:** Break every vessel and give Ashbane a death he can't come back from.
+#### 1.4 Fall and Rise (tier 1, Ashvale)
+- **Giver and where:** Maera Dawnplume, at the great brazier.
+- **Story hook:** Maera knows nobody believes in Rebirth until they've done it. "Go out with your Ember high, and when you fall, don't fight the ash. Let the core do what it was made for."
+- **Goal:** Fall with enough Ember, rise in your first Rebirth, and finish the fight while your core cools.
 - **Steps:**
-  1. Form a party (up to 5 suggested) and fight up the causeway through Forgebound and Ashbound Sentinels.
-  2. Reach the Throne's pyre and bring Ashbane down for the first time.
-  3. Each time he falls, he rises from a vessel. Break that vessel before he finishes rising.
-  4. Break all 4 vessels, then defeat him in his last phase.
-  5. Carry the freed cores to the Hollow Sun and greet the sun at its ring of stones.
-- **Rewards:** 30,000 character XP; 4,000 mastery XP; a Legendary weapon of your class (GS 595); a cosmetic title. Ending: the sun brightens over the north, and the seasons begin to turn again.
-- **Systems it uses:** parties and allies, Rebirth, every tier 4 and 5 kind. New: boss phases, enemy Rebirth tied to breakable objects, a larger boss capsule, arena gates, boss health scaled by party size, and a world-wide story ending.
+  1. Talk to Maera. Her one rule: keep your Ember at or above the white marker (50) before you fall.
+  2. Return to the west Husk camp (or any Husk or Thornling camp) and fight until you fall with 50 Ember or more.
+  3. Rise in your first Rebirth (the game's own automatic Rebirth) where you fell. The flame of your rising throws back the Husks around you.
+  4. Finish the fight while your core cools (the HUD reads "Rebirth in ..."). Maera warned you: fall again now and you wake at a shrine.
+  5. Take a cold feather clasp from the Husks of that camp (a quest drop, only after your Rebirth). It is the only cold thing you have touched since your core woke.
+- **Rewards:** 350 character XP; 150 mastery XP.
+- **Systems it uses:** Ember and Rebirth (threshold, cost, cooldown), the Rebirth burst, the HUD's Rebirth line and banner, respawn at shrines, Husk camps, personal loot. New: an objective that listens for a Rebirth event, and a quest drop that only opens after that event.
+
+#### 1.5 The Cold Clasp (tier 1, Ashvale)
+- **Giver and where:** Maera Dawnplume, at the great brazier; then Tovin Coalhand at the Forge and Oren Quillsong.
+- **Story hook:** The clasp won't warm, not even in the brazier. "Fire won't take to it," Maera says. "Whatever wore this last had no core left to give." Tovin turns it over at the Forge and goes quiet: the mark on it is his own.
+- **Goal:** Learn whose clasp it is, and find what is burning the stolen ember of Ashvale's lost.
+- **Steps:**
+  1. Show the clasp to Maera. She holds it over the fire, and it stays cold.
+  2. Take it to Tovin. "I made this for Pell. My apprentice. He marched out with the west patrol." The Husks at the gate are Ashvale's own folk.
+  3. Back at the brazier Maera tells you what a Husk is: its core was taken, not lost, so it can never rise again. Oren adds that taken ember has to go somewhere, and that the brazier has guttered every night this month.
+  4. Climb with Oren to the north spawn shrine (25, -85) and look up at the north ridge (12, -130) from the lookout (a discovery trigger). A glow on the rocks, and a Cragmaw far larger than any in the hollow: Old Cinderhide. Don't climb yet.
+  5. Report to Maera. Tovin keeps the clasp by his Forge "until Pell's core comes home".
+- **Rewards:** 500 character XP; 200 mastery XP; Maera's Ember Hood (head, Uncommon, GS 130). Unlocks Ashvale's zone final quest on the road to Old Cinderhide. Reveal: the Husks were people of Ashvale, and their stolen ember feeds something on the ridge.
+- **Merge:** this quest ends where the zone final quest "The Ash on the Ridge" begins, and in the real game the two would be one: its fight with Old Cinderhide (cone slams, Thornlings at half health, the dimmed cores laid in the brazier) is the chain's finale, unchanged. After it, Maera sends the player through the North Pass (20, -200) to Coldmarch Watch (-45, -285) and Captain Sela Rimebright, and Oren goes north with them.
+- **Systems it uses:** the brazier, the Forge, spawn shrines, the north ridge and region map, quest items in the bag. New: dialogue that changes with a carried item, a discovery trigger at a lookout, and a quest that unlocks the zone final quest.
+
+**New characters:** Sergeant Corra Flintwing, who holds Ashvale Hold's west gate and has watched the Husks come to it every dusk; Pell Wickfeather, Tovin's lost apprentice from the west patrol, met only through the cold feather clasp Tovin made for him.
+
+### Act 2: The thaw (Coldmarch, Sunfall Vale)
+
+The chain takes the player north from Ashvale after Old Cinderhide, with Archivist Oren Quillsong at their side, and keeps them working beside Captain Sela Rimebright and the people of Coldmarch Watch, then the folk of Lanternford in Sunfall Vale. Piece by piece the player learns that a feathercore feels the seasons, that the stolen cores are still alive and calling, and that Coldmarch's endless winter is fed by Sunfall's stopped harvest. It ends at the Rime Warden in Rime Hollow, with the first meltwater running south.
+
+#### 2.1 The Last Signal (tier 2, Coldmarch)
+- **Giver and where:** Archivist Oren Quillsong, at the north gate of Ashvale Hold, once the player has finished "The Ash on the Ridge".
+- **Story hook:** Old Cinderhide is dead, but its dimmed cores still trouble Oren. "Those cores came from the north, and Coldmarch Watch has gone quiet. Its signal fire used to show over the ridge every night. Walk with me, and we'll see why it doesn't."
+- **Goal:** Reach Coldmarch Watch with Oren and keep its signal fire from going out.
+- **Steps:**
+  1. Meet Oren at the north gate and take the North Road with Oren through the North Pass (20, -200). Oren follows you and stops to read the frost on the pass stones.
+  2. Drive off the Thornlings of the pass thicket (50, -295) that ambush you on the road (5 Thornlings, GS 205). Keep them off Oren.
+  3. Reach Coldmarch Watch (-45, -285) and report to Captain Sela Rimebright. Coldmarch's banner shows as you cross the pass.
+  4. Talk to Hollis Brightbrand, the Watch's signal-keeper, at the dying signal fire. "Pine burns to nothing up here. Frostbark holds a flame, if anyone can still cut it."
+  5. Gather 10 Frostbark Logs in the Rimewood forest (needs Logging 20) and feed them to the fire.
+  6. Watch the fire flare and sink again, as if something far off were drinking its heat. Your core feels the cold pull for the first time, and Oren writes it down.
+- **Rewards:** 900 character XP; 200 mastery XP for the weapon out; 300 Logging XP. Coldmarch Watch's Recall point is marked on the full map. "Bark That Won't Burn" (the Logging tradeskill quest) is offered here if you haven't done it.
+- **Systems it uses:** regions and the entering banner, the Coldmarch camps, tier 2 gathering and Logging levels, Recall towns. New: an NPC who follows the player on a route (a light escort), NPC dialogue, a quest log, a "hand items to an object" step at the fire.
+
+#### 2.2 Shards of the Ward (tier 2, Coldmarch)
+- **Giver and where:** Captain Sela Rimebright, at the map table in Coldmarch Watch.
+- **Story hook:** Sela has watched the winter for years and knows who keeps it. "The Gloamwardens stand at the back of every camp, and where they stand the frost never lifts. Bring me what they carry. Oren says it's the key to this cold."
+- **Goal:** Take the ward shards from 4 Gloamwardens and learn what the winter is made of.
+- **Steps:**
+  1. Talk to Sela, who marks Frostgate (-165, -262) and the Hoarstone circle (-150, -395), where Gloamwardens stand with the Husks and the Cinder Seers.
+  2. Kill 4 Gloamwardens (GS 200-240). Each shields its campmates with a warding ring and pulses a frost Slow when you close in, so kill it first.
+  3. Take a ward shard from each one (a quest item only you roll).
+  4. Bring the shards to Oren at the Watch. Oren holds one to the signal fire, and instead of melting it frosts the fire's edge.
+  5. Hear Oren out: "This isn't snow. It's Ember, turned inside out. Someone is burning a feathercore cold, and the shards all lean the same way." Every shard points toward Frostfang Hill.
+- **Rewards:** 1,200 character XP; 400 mastery XP. Sela gives you a Watch Ringmail Helm (head, Uncommon, GS 225).
+- **Systems it uses:** the Gloamwarden (T5) and its ring and Slow, camps and camp alerts, personal loot, statuses. New: a quest drop only the quest holder rolls, an objective counter, NPC dialogue that changes once the shards are in hand.
+
+#### 2.3 The Pull at Frostfang (tier 2, Coldmarch)
+- **Giver and where:** Oren Quillsong, at the foot of Frostfang Hill (5, -335), the hill of the Frostfang Stones you saw from the North Pass.
+- **Story hook:** Oren wants to test an old idea from Ashvale's records: that a core can feel another core the way it feels the turn of a season. "Stand in the ring with a shard in your hand and tell me what you feel. If I'm right, you won't like it."
+- **Goal:** Feel the stolen core through the Frostfang Stones and follow its pull.
+- **Steps:**
+  1. Climb Frostfang Hill with Oren and stand inside the three Frostfang Stones holding a ward shard.
+  2. Feel the first stolen core call out. A sense ring opens on your minimap: it grows warmer as you face the core and colder as you turn away.
+  3. The pull splits in two. A strong, cold one lies north-west toward Rime Hollow; a faint, warm one runs east along the Divide road. Oren sends you east first: "The cold one is a trap. The warm one is a trail."
+  4. Follow the warm pull to the Divide ruins (40, -455) and clear the Cinder Seers there (GS 250).
+  5. Take a sheaf of grain from the Seers' cart. It is grey with ash, but it glows with sun ember, and it came from the south-east.
+  6. Show the sheaf to Sela, who has not seen grain in Coldmarch for years. Sela sends you and Oren east through the Divide Pass (100, -420) to Sunfall Vale.
+- **Rewards:** 1,400 character XP; 450 mastery XP. Reveal (first piece): a feathercore feels other cores, and the cores Ashbane took are still alive enough to call.
+- **Systems it uses:** the minimap and full map, camps, regions. New: a sense marker on the minimap (warmer or colder with distance and facing), a "stand in an area with an item" trigger at a landmark, quest-placed props (the cart).
+
+#### 2.4 The Stopped Harvest (tier 2, Sunfall Vale)
+- **Giver and where:** Tamsin Fordwell, the ferrywarden at Lanternford, standing on the dry bed of the ford.
+- **Story hook:** Lanternford's ford is a stony path now, and the fields around it stand half ripe and grey. "It's been late summer for three years. The grain never finishes, and every night the Husks come and cut it anyway. They don't eat it. They carry it north."
+- **Goal:** Find out where Sunfall's harvest goes and why it never ripens.
+- **Steps:**
+  1. Cross the Divide Pass into Sunfall Vale and reach Lanternford (a discovery trigger; the outpost and its Forge show on the full map). Talk to Tamsin at the dry ford.
+  2. Walk the fields east of the river with Tamsin at dusk and stop the Husk reapers on the cart track (6 Husks, GS 225-245). Some of them still wear Lanternford's lantern badges.
+  3. Take 4 ember sheaves from their carts. Your core warms as you hold them, and the cold pull from Rime Hollow tugs harder.
+  4. Meet Oren at the Harvest Sundial. Oren reads the dial's carved calendar: its shadow sits on the last week of summer and hasn't moved since Coldmarch froze. "The vale isn't dying. It's waiting. Its year can't turn while the winter upriver holds."
+  5. Talk to Elder Wyn Haybright, who keeps the vale's harvest rite (that rite is the side quest "The Sundial's Long Shadow").
+  6. Bring the sheaves back to Tamsin, who sees what they mean: the Husks feed Sunfall's sun ember to the winter, and the river can't run until the winter breaks.
+- **Rewards:** 1,600 character XP; 550 mastery XP; 150 Harvesting XP. Fordwell's Wading Leggings (legs, Uncommon, GS 240). Reveal (second piece): a core feels the seasons, and Coldmarch's winter is kept alive by Sunfall's stopped harvest and a stolen core.
+- **Systems it uses:** regions, camps, personal loot, Recall towns (Lanternford). New: a discovery trigger for an outpost, an NPC who walks with the player at a set time (dusk), interactable objects (the sundial's calendar, the carts).
+
+#### 2.5 What the Winter Hides (tier 2, Coldmarch)
+- **Giver and where:** Captain Sela Rimebright, at Coldmarch Watch, with Oren and Hollis at the signal fire.
+- **Story hook:** Now everyone knows what sits in Rime Hollow. "A giant warden, a stolen core, and the south's harvest burning cold in it. You can feel where it is. Go and put it out." This quest would merge with Coldmarch's zone final quest "The Thaw": both end at the Rime Warden, so in the game they become one quest (its ward camps are covered by 2.2, and its fight moves from the Frostfang Stones to Rime Hollow, or the other way round if Evan prefers the Stones).
+- **Goal:** Break the Rime Warden's hold on the winter and let the meltwater run south.
+- **Steps:**
+  1. Talk to Sela and Oren at the signal fire. Then take the Rime Road to Rime Hollow (-250, -520), following the cold pull on your sense ring past the Hollow's Cragmaws (GS 295).
+  2. Kill the Gloamwardens shielding the Rime Warden. Its shield holds while they live.
+  3. Defeat the Rime Warden. Dodge the frost rings it lays on the ground.
+  4. Carry its frozen core to the Frostfang Stones. It slows you and can't be dropped. Lay it in the ring and watch it thaw: the core the Warden was burning was taken from a firehawk, and you feel it rest.
+  5. Bring a coal from the thawed core to Hollis, who relights the signal fire gold. Meltwater runs down the streams and through the Divide Pass, and word comes that Tamsin's ford is running again.
+  6. Report to Sela. Oren tells you the core carried marks no one in the north could make: "These were cut in the old fen-script of Drowsmere. Meet me at Reedhollow. The Sunken Aerie is where this began."
+- **Rewards:** 2,400 character XP; 800 mastery XP; Rimebright's Ringmail Cuirass (chest, Rare, GS 270). Unlocks tier 3 loot drops (decision 9 in world.md). Reveal (whole): the cores Ashbane took are still alive somewhere, and the player can feel them. Next: Oren Quillsong at Reedhollow in Drowsmere (Act 3).
+- **Systems it uses:** the Gloamwarden (T5), enemy zones (frost rings), camps, the minimap, streams and water. New: boss phases and a shield tied to living adds, a carried item that slows you and can't be dropped, a sense marker, a quest flag that raises the loot cap, and a world change seen by the player (the relit fire, the running ford).
+
+**New characters:** Hollis Brightbrand, Coldmarch Watch's old signal-keeper, who has kept the fire alive through the long winter; Tamsin Fordwell, Lanternford's ferrywarden, who has watched the ford run dry and the Husks carry the harvest north.
+
+### Act 3: The ash skies (Drowsmere, Emberwaste)
+
+The chain follows Archivist Oren Quillsong into the fens of Drowsmere, where Ashbane first tore feathercores out, and then east over the ash plains of Emberwaste, where his finest creation rules the sky. The player works beside Oren, a reed-cutter who knows the mere's paths, a Cinder Seer who once kept Ashbane's tallies and has had enough, and the scout who holds Cinderfall Camp. Piece by piece the player learns that every Wing ability burns the core's own Ember, that a core can be made stronger, and the difference between Ashbane's way of doing it and their own.
+
+#### 3.1 The Reed Road (tier 3, Drowsmere)
+- **Giver and where:** Captain Sela Rimebright, at Coldmarch Watch; it ends with Oren Quillsong and Nessa Reedwhistle at Reedhollow.
+- **Story hook:** With the Rime Warden gone, the snow that choked the north pass has melted, and a letter from Oren has come down it at last. "He says there's a tower in the fens where all of this began," Sela says. "The pass is open. Go before something else closes it."
+- **Goal:** Cross into Drowsmere, find Reedhollow, and mark a safe way across the mere to the Sunken Aerie.
+- **Steps:**
+  1. Carry Oren's letter north through the thawed pass and follow the reed road down into the fens (a discovery trigger at Reedhollow's gate).
+  2. Give the letter to Oren. He introduces Nessa Reedwhistle, who cuts the reeds and knows which paths the mere has drowned this week.
+  3. Clear the Husks (GS 305-315) wading through the drowned grove on the causeway; Nessa says some of them were Reedhollow's own.
+  4. Plant Nessa's 4 marker poles where the causeway still holds, each one in a spot she points out on the map.
+  5. From the last pole, look out over the mere at the Sunken Aerie, then report back. Oren: "That tower is where he first opened a firehawk and took the core out. Everything since began there."
+- **Rewards:** 2,400 character XP; 600 mastery XP; Reedwalker Leggings (legs, Uncommon, GS 315). Unlocks Reedhollow's Recall point (moved here from the chain's end, since the whole Drowsmere half of the chain works from Reedhollow).
+- **Systems it uses:** regions and their banner, water (wadeable beds), the Husk at a tier 3 gear score, Recall towns. New: a delivery step to another giver, a discovery trigger, quest-placed props (the poles) set with an interact, and a Recall point unlocked by a quest.
+
+#### 3.2 What the Wisps Remember (tier 3, Drowsmere)
+- **Giver and where:** Oren Quillsong, at Reedhollow.
+- **Story hook:** The pale lights that drift around the Aerie's flooded courtyard are Gloomwisps: what is left when a core is torn out. Oren has blown glass jars to hold their light. "Not to read them," he says. "Only to see which way they lean."
+- **Goal:** Catch wisp-lights in the Aerie's courtyard and find what is hunting them there.
+- **Steps:**
+  1. Take Oren's 6 listening jars and wade out along Nessa's poles to the Aerie's outer courtyard.
+  2. Defeat 6 Gloomwisps (GS 320-335) among the broken columns and catch each one's wisp-light in a jar. They hover low and drift away, so close in and strike low.
+  3. Break up the Cinder Seer camp (GS 340) that has been gathering wisp-lights for Ashbane. When the others fall, the last Seer drops his orb and kneels: Vesk Duskember.
+  4. Vesk walks back to Reedhollow ahead of you, under Nessa's eye. "I kept the tallies in that tower," he says. "I can tell you what they mean, if you let me live long enough."
+  5. Set the jars on Oren's table. Every light leans the same way, toward the tower's heart. Oren: "They are cold. They want the fire they were torn from."
+- **Rewards:** 3,000 character XP; 800 mastery XP. Opens Vesk as a speaker in Reedhollow.
+- **Systems it uses:** the hovering Gloomwisp, the Cinder Seer camp and camp alerts, quest items in the bag. New: a quest drop only the holder gets (the wisp-light into a jar), an enemy that surrenders at low health and becomes an NPC, and an NPC who moves to a new place when a step ends. (The side quest "Lights over the Mere" uses the shallows north of Reedhollow and a name read from the light; this chain stays in the courtyard and never reads a name.)
+
+#### 3.3 Fire Under the Water (tier 3, Drowsmere)
+- **Giver and where:** Vesk Duskember, held at Nessa's reed store in Reedhollow, with Oren listening.
+- **Story hook:** Vesk tells how the Aerie was drowned on purpose: Ashbane broke the dikes so the mere would cover his work, and the three braziers on its lower floor went under with it. "They won't take a torch. They only ever burned what a core gave them."
+- **Goal:** Relight the Aerie's three drowned braziers with your own Ember and open the way up.
+- **Steps:**
+  1. Talk to Vesk, then to Nessa, who knows the one doorway the water has left open.
+  2. Wade into the Aerie's drowned hall. Its braziers stand waist deep, cold and black.
+  3. At each of the 3 braziers, use any Wing ability beside it. Watch your Ember bar: the brazier catches from what you just spent.
+  4. Hold each lit brazier for 20 seconds while Gloomwisps (GS 345) rush the flame from the water.
+  5. With all three lit, the drained stair to the upper floors shows. Tell Oren what you saw. Oren: "Your wings didn't light that fire. Your core did. Every time you use them, they burn its Ember."
+- **Rewards:** 3,600 character XP; 900 mastery XP; Aerie Keeper's Cowl (head, Uncommon, GS 340). Reveal (first half): Wing abilities burn the core's own Ember.
+- **Systems it uses:** Wing abilities and their Ember costs, the Ember bar, water, the hovering Gloomwisp. New: interactable braziers, an objective that counts a Wing ability cast in a marked area, a short "hold the spot" step, and a map change (the stair opening) for the quest holder.
+
+#### 3.4 The Flooded Ledger (tier 3, Drowsmere to Emberwaste)
+- **Giver and where:** Oren Quillsong, at Reedhollow; it ends with Scout-Captain Brenna Harrowflight at Cinderfall Camp in Emberwaste.
+- **Story hook:** At the top of the stair is the room where Ashbane kept his ledger. Vesk knows its cipher. "He wrote everything down," Vesk says. "He was proud of it."
+- **Goal:** Take Ashbane's flooded ledger, learn what it says about cores, and follow its last page east.
+- **Steps:**
+  1. Climb to the Aerie's top room and defeat the Cinder Seers (GS 355-360) who still keep it.
+  2. Take the flooded ledger from its stand (a bound quest item) and bring it to Reedhollow.
+  3. Watch Vesk read the cipher to Oren by the brazier. Reveal: Ashbane poured other firehawks' Ember into a core until it held more than any core should; "a core can be made stronger," the ledger says, and he did it with theft.
+  4. The last pages tell of hawks stitched from stolen plumage, sent east to the Cinder Spire, led by "the Mother of the flock". Carry Oren's copy east along the old ash road to Cinderfall Camp.
+  5. Hand it to Brenna, then hold the camp's lookout with her against a low swoop of 5 Ashwing Harriers (GS 365). She reads the stitch marks on their wings: "Same hand as your ledger. Welcome to the waste."
+- **Rewards:** 4,200 character XP; 1,000 mastery XP. Reveal (second half): a core can be made stronger, and Ashbane's way was to feed it what he stole.
+- **Systems it uses:** Cinder Seer camps, quest items in the bag, the hovering Ashwing Harrier, regions (the Emberwaste banner). New: an NPC scene (two speakers at one place), a delivery between zones, and a "defend a spot" step with one wave.
+
+#### 3.5 The Ashwing Matriarch (tier 3, Emberwaste)
+- **Giver and where:** Scout-Captain Brenna Harrowflight, at Cinderfall Camp, with Oren come east to join her.
+- **Story hook:** The Ashwing Matriarch nests on the Cinder Spire, and the strengthened cores from the Aerie beat inside her. She never comes low enough to fight unless something draws her down. "Fire calls her," Brenna says. "So we give her fire she can't ignore."
+- **Goal:** Bring the Matriarch down from the Cinder Spire, free the cores she carries, and grow your own core stronger the honest way.
+- **Steps:**
+  1. Mine 6 Cinderglass Ore from the red rock around the camp (Mining 45) and smelt 2 Cinderglass Ingots at Cinderfall Camp's Forge for Brenna's signal mirrors.
+  2. Set 3 mirrors on the ledges below the Cinder Spire and light each with a Wing ability, so they flash the sky with your Ember.
+  3. Fight the Ashwing Matriarch (GS 390). She swoops across the ledge and calls Harriers; when she lands to rest, hit her hardest.
+  4. Take the stolen cores from her plumage (one set per player who helped) and give them to Oren to keep. "These go home one day," he says. "Not into anyone's wings."
+  5. Bring her pinion feathers and a Cinderglass Ingot to Cinderfall's Forge, where Brenna and Oren help you temper them into a Wing Enhancement fed only by your own Ember.
+  6. Climb the Spire's foot with Oren and look north at the leaves hanging still over Stillwood. He goes ahead to Hushwater; Brenna points out the peaks of Skyreach Crags to the north-west.
+- **Rewards:** 4,800 character XP; 1,200 mastery XP; 400 Mining XP and 200 Smelting XP; Kindled Pinions (a tier 3 Wing Enhancement for your class, Rare, GS 345). Reveal (whole): a core can be made stronger by your own fire, without taking anyone else's. Next: Oren waits at Hushwater in Stillwood (Act 4).
+- **Systems it uses:** tier 3 gathering at Mining 45, refining at a Forge, Wing abilities and Ember, the hovering Ashwing Harrier, personal loot and `Enemy.damaged_by` for the cores, Wing Enhancements. New: quest-placed props lit by a Wing ability, a boss with phases (swoops, summoned Harriers, a landed phase that takes more damage), a larger hovering capsule, and a story craft that makes a fixed reward item.
+
+**New characters:** Nessa Reedwhistle, Reedhollow's reed-cutter, who knows which paths across the mere still hold; Vesk Duskember, a Cinder Seer who kept Ashbane's tallies in the Sunken Aerie and surrenders to the player; Scout-Captain Brenna Harrowflight, who holds Cinderfall Camp against the Ashwing Harriers.
+
+### Act 4: The stopped seasons (Skyreach Crags, Stillwood, Saltglass Shore)
+
+The chain follows a stolen feathercore across the whole tier 4 row: from the Roost of First Feathers in Skyreach, where a cold feather shows that its owner's core was torn away, to the Corethieves on Saltglass Shore who carry torn cores west, and on into Stillwood, where the Stillkeeper holds the season still. The player works beside Oren Quillsong the whole way, with Wren Galecrest at Windward Perch, the lighthouse keeper Nell Glasswing at Brinewatch, and Liane Leafhollow at Hushwater, whose brother became one of the Stillkeeper's Sentinels. The reveal comes in pieces: a core grows with its owner, one torn away fades, and borrowed rebirth works only once.
+
+#### 4.1 The Roost of First Feathers (tier 4, Skyreach Crags)
+- **Giver and where:** Wren Galecrest, the wind-reader at Windward Perch, with Oren Quillsong, who went ahead of the player. Players come north from Reedhollow in Drowsmere through the pass into Skyreach; those who finished at Cinderfall Camp in Emberwaste get Oren's letter there, naming the Perch.
+- **Story hook:** Skyreach's firehawks kept each fledgling's first feather in the Roost of First Feathers, a cliff hall on the Eyrie of First Flight's lower terraces. Ashwing Harriers, stitched from stolen plumage, have been raiding it. Wren: "A core is grown from the first feather. Lose the feather and the Perch forgets you ever flew." (The Eyrie's ledge and its carvings are Wren's own exploration quest, "Where the First Wings Opened".)
+- **Goal:** Take the first feathers back from the Harriers and learn what they remember.
+- **Steps:**
+  1. Talk to Oren and Wren at the Perch's wind-mast. From there the Pyre Throne's fire shows on the northern horizon, and Oren explains why he followed the stolen cores this far.
+  2. Climb the Long Stair below the Eyrie to the Roost of First Feathers (a discovery trigger).
+  3. Kill 8 Ashwing Harriers (GS 415-430) nesting in the Roost. Their swoops bring them low enough to hit.
+  4. Take 5 first-feather bundles from their nests (quest drops, one per nest).
+  5. Lay the bundles in the Roost's hearth. Four feel warm to your core's senses; the fifth stays cold. Its tag names Corvin Leafhollow of Hushwater.
+  6. Bring the cold feather back to Oren and Wren at the Perch.
+- **Rewards:** 4,000 character XP; 1,000 mastery XP; Fledgling's Plume Hood (head, Rare, GS 420). Reveal (first piece): a core grows with its owner from the first feather on, and a living owner's feather stays warm. Oren sends you east to Brinewatch, where the lighthouse keeper has written about thieves carrying lights.
+- **Systems it uses:** the Ashwing Harrier (hovering, swoops), personal loot (quest drops), Recall towns, the feathercore senses. New: NPC dialogue, a quest log, a discovery trigger, quest items, and a "use items at a place" step at the hearth.
+
+#### 4.2 The Lamp on the Glass (tier 4, Saltglass Shore)
+- **Giver and where:** Nell Glasswing, keeper of the Glass Lighthouse, on the harbour wall at Brinewatch.
+- **Story hook:** Ashbane's fire fused the dunes to glass, and the Corethieves come up out of them at night. They drained the lighthouse lamp, which burned on its keepers' Ember, and now they drain anyone who walks the shore. Nell: "They don't want us dead. They want us empty. A firehawk with no Ember is just a bird that won't get up."
+- **Goal:** Relight the Glass Lighthouse and see where the Corethieves take what they steal.
+- **Steps:**
+  1. Talk to Nell at the harbour wall. She shows you the lamp room's cold glass from below.
+  2. Walk the glass dunes south of the lighthouse and kill 6 Corethieves (GS 430-450). Their drain pulls Ember from you: cleanse it (a Paladin or Mage can) or break away before your bar runs empty.
+  3. Gather 8 Saltreed Fiber in the tide marsh (Harvesting 80) and spin a new lamp wick at Brinewatch's Forge (Spinning).
+  4. Climb the Glass Lighthouse and clear the Corethief nest in the lamp room (4 together).
+  5. Fit the wick and spend 50 Ember into the lamp. Its beam sweeps the shore, and in it a line of Corethieves carries dim cores west along the Saltroad into Stillwood.
+  6. Take the dim core the nest left behind to Nell. It is cooling in your hand: "It's going out, isn't it? Like a coal with nothing under it."
+- **Rewards:** 5,500 character XP; 1,200 mastery XP; 200 Harvesting XP and 300 Spinning XP; Glasswing Greaves (legs, Rare, GS 440). Reveal (second piece): a core torn from its owner fades. Nell sends you west on the Saltroad to Oren at Hushwater.
+- **Systems it uses:** the Corethief and cleanses, Ember, tier 4 gathering and Spinning at a Forge, camps. New: an interact step that spends Ember, a scripted view from the lamp (the beam shows the thieves' line), and the quest system.
+
+#### 4.3 Where the Leaves Hang (tier 4, Stillwood)
+- **Giver and where:** Oren Quillsong at Hushwater's brazier, with Liane Leafhollow, Hushwater's warden.
+- **Story hook:** In Stillwood the leaves hang in the air and never fall; walking through them is like walking through a held breath. A year ago Liane's brother Corvin went to the Stopped Clock-Tree to face the Stillkeeper and never came back. The cold feather from the Roost was his. Liane: "Every leaf in this wood is waiting for leave to fall. So am I."
+- **Goal:** Reach the Stopped Clock-Tree and break the Sentinels that guard it.
+- **Steps:**
+  1. Talk to Oren and Liane at Hushwater's brazier and give Liane Corvin's feather.
+  2. Walk the Hushroad north with Liane through the hanging leaves to the Leafwall overlook, where she points out the Clock-Tree's frozen face.
+  3. Reach the Stopped Clock-Tree (a discovery trigger; it marks the landmark on the full map).
+  4. Kill the 4 Ashbound Sentinels (GS 450-465) that hold its roots. They block and parry from the front, so flank them, or let a friend hold their eye.
+  5. The last Sentinel wears Hushwater's crest. When it falls, Liane knows the armour: it was Corvin, bound to Ashbane by his own taken core.
+- **Rewards:** 7,000 character XP; 1,500 mastery XP. Opens the next quest at once, at the tree.
+- **Systems it uses:** the Ashbound Sentinel's block and parry, backstab-style flanking, camps, the full map. New: an NPC who walks with the player to a spot, a discovery trigger, and a named enemy placed on a camp marker.
+
+#### 4.4 A Light Going Dark (tier 4, Stillwood)
+- **Giver and where:** Liane Leafhollow, kneeling at the Stopped Clock-Tree.
+- **Story hook:** Corvin's own core rolls out of his armour, already dimming. Hushwater's brazier might hold it, but Liane can't outrun what will come for it. "You're faster than me. Don't stop for anything, and don't let it go out."
+- **Goal:** Carry Corvin's fading core to Hushwater's brazier before it goes dark.
+- **Steps:**
+  1. Take Corvin's core. While you carry it you can't Recall, and it goes dark if you fall.
+  2. Run it down the Hushroad to Hushwater's brazier within 2 minutes.
+  3. At the Fallen Arch, 3 Corethieves drawn by the core waylay you. Each drain on you also costs the core a few seconds, so cleanse it or kill them fast.
+  4. Lay the core in the brazier. If it went dark, Liane coaxes a last spark from it at the tree and you can try again.
+  5. Watch the core with Oren and Liane. It steadies in the fire but stays small, and will never be more.
+- **Rewards:** 8,500 character XP; 1,800 mastery XP; Corvin's Wingguard, a Wing Enhancement of your class (Rare, GS 455), from Liane. Reveal (third piece): a core grows with its owner and can't grow in anyone else, so one torn away fades. Oren adds that the Stillkeeper carries a core that was never his: "He has borrowed a rebirth he can't repay. It will lift him once, and no more."
+- **Systems it uses:** the Corethief and cleanses, Ember, Hushwater's brazier as a place. New: a timed carry objective (a carried item that blocks Recall and ends on death), a timer that other events can shorten, and a retry step.
+
+#### 4.5 The Season That Would Not Turn (tier 4, Stillwood)
+- **Giver and where:** Oren Quillsong, at Hushwater's brazier.
+- **Story hook:** With his Sentinels down, the Stillkeeper, Ashbane's lieutenant, walks the root hollow under the Clock-Tree himself. While he stands, the season stays held. Liane stays at the brazier with Corvin's core: "Bring the leaves down. He'd want to see them fall."
+- **Goal:** Bring down the Stillkeeper twice and let Stillwood's season turn.
+- **Steps:**
+  1. Talk to Oren. Bring a party if you can (3 suggested).
+  2. Enter the root hollow under the Stopped Clock-Tree. A wall of hanging leaves closes behind you (the arena gate).
+  3. Defeat the Stillkeeper. He freezes parts of the arena in place: patches that root and slow, so keep moving and dodge out of them.
+  4. He falls, then rises with the stolen core. Defeat him again; the frozen patches now spread faster.
+  5. Take the stolen core from his body: dark and spent. The Clock-Tree's hands move, and the leaves fall for the first time in years.
+  6. Report to Oren and Liane at Hushwater.
+- **Rewards:** 11,000 character XP; 2,000 mastery XP; the Stillkeeper's Halted Edge (a weapon of your class, Epic, GS 465). **Tier 5 loot unlocked.** Reveal (last piece): borrowed rebirth works only once. Oren hands you a letter from Maera Dawnplume, who has come north to Last Light in the Hollowsun Barrens to relight the sun rite; you take the road north-west past the Skyreach foothills to meet her there.
+- **Systems it uses:** parties and allies, the Ashbound Sentinel, Root and Slow statuses, enemy zones, the enemy's own Rebirth. New: a boss that rises once (enemy Rebirth), boss phases, an arena gate, and a saved per-character flag that raises the loot cap.
+
+**New characters:** Nell Glasswing, keeper of the Glass Lighthouse at Brinewatch, who lost the lamp's Ember to the Corethieves; Liane Leafhollow, Hushwater's warden, who waits for Stillwood's leaves to fall; Corvin Leafhollow, Liane's brother, a knight of Hushwater bound to Ashbane as an Ashbound Sentinel by his own taken core.
+
+### Act 5: The Pyre Throne (Hollowsun Barrens, Feathergrave, Moltenreach, Eclipse Steppe)
+
+The last act before the finale crosses the whole northern row of Infernus with the Pyre Throne's fire always on the horizon. With Maera Dawnplume the player relights the old sun rite at the Hollow Sun; with Speaker Ione Duskmantle they rally the free tribes of the Eclipse Steppe; with Oren Quillsong and a runaway forge-hand, Brix Slagwing, they break the Corewright's engine at the Great Bellows; and with all of them they free the caged cores at the Grave of Plumes and hold it. The reveal comes in pieces along the way: a core draws its strength from the cycle, Ashbane rises far more often than any core can, his engine pipes stolen Ember to his throne, and a freed core will only rise in the sun's light. So his endless rebirth is borrowed, and it can be taken back.
+
+#### 5.1 The Dimmed Sun (tier 5, Hollowsun Barrens)
+- **Giver and where:** Maera Dawnplume, at the brazier of Last Light, with Odile Morrowcrest, the outpost's old sun-singer.
+- **Story hook:** After the Stillkeeper falls, Oren hands the player a letter at Hushwater: Maera has come north. The player climbs from Stillwood through Windward Perch and over the high pass into the Barrens, where the sun hangs dim and small over cracked ground. "Odile is the last of us who ever greeted the sun at the Hollow Sun," Maera says. "If the cycle can be woken anywhere, it is there."
+- **Goal:** Relight the sun rite at the Hollow Sun.
+- **Steps:**
+  1. Reach Last Light and talk to Maera, then to Odile, who sings you the first verse of the greeting and tells you the ring's four sun-lenses were smashed the year Ashbane came.
+  2. Mine 8 Dawnshard Ore in the cracked plain north of Last Light (Mining 130) and smelt 4 Dawnshard Ingots at Last Light's Forge. Odile grinds them into sun-lenses.
+  3. Walk with Maera and Odile to the Hollow Sun and drive off the Cinder Seers who keep a vigil of ash inside the ring (GS 510-525).
+  4. Set a lens in each of the ring's 4 standing stones. Ashwing Harriers swoop low to knock them loose; strike them on the swoop, then set the lens again.
+  5. Stand in the ring while Odile sings the greeting. The sun brightens for a moment, your Ember bar warms, and Maera lights a Sunfire Lantern (a bound quest item) from the ring.
+- **Rewards:** 9,000 character XP; 1,200 mastery XP; 500 Mining XP and 300 Smelting XP; Sunsinger's Circlet (head, Rare, GS 520). Reveal, first piece: a core is renewed by the cycle itself. Odile remembers that Ashbane never came to the solstice, "and he never needed to cool".
+- **Systems it uses:** tier 5 gathering and refining, Cinder Seer camps, the Ember bar, Forge stations. New: NPC dialogue and a quest log, NPCs that walk with the player, interactable sockets on map props, a scripted brightening of the sky, the Ashwing Harrier kind (hovering), and a bound quest item that lasts across quests.
+
+#### 5.2 Riders of the Half Sun (tier 5, Eclipse Steppe)
+- **Giver and where:** Speaker Ione Duskmantle, at the tribal moot of Duskfold.
+- **Story hook:** Maera sends the player east with the Sunfire Lantern: no army of Ashvale could storm the Throne alone, but the free tribes of the Eclipse Steppe still ride. The player Recalls to Brinewatch and takes the north road up from Saltglass Shore onto grass under a sun half covered by ash. Ione listens, then shakes her head. "Three clans, three grudges. Show each of them you fight for the Steppe, and then show them the Dial."
+- **Goal:** Win over the three clans of Duskfold and bring them to the Shadowed Dial.
+- **Steps:**
+  1. Talk to Ione at the Duskfold moot. She names the three clan camps on your map.
+  2. The herders' clan: drive off the Thornling packs that run down their Emberhart herds in the long grass (10 Thornlings, GS 525-535).
+  3. The smiths' clan: gather 10 Plumegrass Fiber (Harvesting 130) and spin it into 3 war pennants at Duskfold's Forge (Spinning). Each clan flies one.
+  4. The scouts' clan: break the Ashbound Sentinel picket that blocks their road to the Dial (5 Sentinels, GS 540). They block from the front, so flank them.
+  5. Ride to the Shadowed Dial with Ione and the clan elders. Hold the Sunfire Lantern up beside the Dial's gnomon, and its shadow moves for the first time in years.
+- **Rewards:** 10,500 character XP; 1,500 mastery XP; 400 Harvesting XP and 300 Spinning XP; Duskmantle Riding Greaves (legs, Rare, GS 540). The tribes join the fight: their riders camp beside Oren in Moltenreach and later hold the Grave. Reveal, second piece: Ione's scouts have watched the Throne, and Ashbane rose three times in a single day, "faster than any core can cool. The Dial says that is not his own fire."
+- **Systems it uses:** Thornling and Ashbound Sentinel camps, tier 5 gathering and Spinning, Recall towns, the full map. New: NPC dialogue with branching clan steps, quest map pins, a "use item at a landmark" trigger, and allied NPCs who appear at later quest sites.
+
+#### 5.3 The Great Bellows (tier 5, Moltenreach)
+- **Giver and where:** Oren Quillsong, at the riders' raid camp on Moltenreach's iron causeways, with Brix Slagwing.
+- **Story hook:** Oren has followed the iron causeways west from the Steppe to the lava forges where Ashbane's creations are made. Brix, a firehawk who worked the forges in chains until the Duskfold riders cut him free, knows the engine at the Great Bellows. "It breathes in Ember from caged cores and breathes it out down a pipe as long as the valley," he says. "I never learned where the pipe ends."
+- **Goal:** Break the Corewright's engine and bring down the Corewright.
+- **Steps:**
+  1. Reach the raid camp with the Duskfold riders and talk to Oren and Brix.
+  2. Clear the causeway to the Bellows: destroy 6 Forgebound (GS 555-570). They are armoured in front and weak at the back.
+  3. Follow Brix along the pipe to its first valve and read the stamp on it with Oren: it is marked for the Pyre Throne.
+  4. Fight the Corewright at the Great Bellows. Kill his Forgebound adds, break line of sight with the Bellows' pillars when his Ember-draining beam starts, and break open the 3 caged cores in the engine as they glow to stop the beam coming back stronger.
+  5. Take the Corewright's cage-key and his core ledger from the cooling engine, and bring both to Oren.
+- **Rewards:** 12,500 character XP; 2,000 mastery XP; Bellows-forged weapon of your class (Epic, GS 570). Reveal, third piece: the engine sent the caged cores' Ember to the Throne, and the ledger lists the rest of them as held at the Grave of Plumes. Moltenreach stays a raid camp (no outpost).
+- **Systems it uses:** parties and allies, enemy camps, statuses and Ember, cleanses, personal loot. New: the Forgebound kind (armoured front), the Corewright boss (phases, adds, an Ember-draining beam blocked by cover, breakable cores mid-fight), arena gates, and a quest item dropped for every party member.
+
+#### 5.4 Cages of the Grave (tier 5, Feathergrave)
+- **Giver and where:** Maera Dawnplume, at Last Light in the Hollowsun Barrens.
+- **Story hook:** The player Recalls to Last Light with the cage-key and the ledger. Maera reads the ledger's list of names twice. "Every one of these is somebody's rebirth. We are going to open those cages ourselves." Captain Ilsa Embermark's camp at the mouth of Feathergrave is the way in (her shrine is a side quest); the Grave of Plumes lies far deeper, up the ash-white valleys.
+- **Goal:** Reach the Grave of Plumes and open the cages that hold the stolen feathercores.
+- **Steps:**
+  1. Talk to Maera and give her the ledger. She comes with you, carrying the Sunfire Lantern.
+  2. Climb the ash-white valleys past Ilsa's camp to the Grave of Plumes, through the Husks that wander between the old rebirth shrines (GS 560-575).
+  3. Kill the Corethieves feeding at each cage (GS 570-580). Cleanse the Ember drain they put on you: opening a cage takes your own Ember.
+  4. Open 5 cages with the Corewright's cage-key. Each takes a few seconds of standing still and pours 20 of your Ember into the lock, and any hit stops it.
+  5. Carry the freed cores to the Grave's cold shrine bowl. They lie dark and do not stir, and Maera understands why: "Free is not the same as alive. They have to rise with the cycle."
+- **Rewards:** 13,000 character XP; 1,800 mastery XP; Gravewalker's Hood (head, Epic, GS 575). Reveal, fourth piece: a freed core will not rekindle on its own, away from the sun.
+- **Systems it uses:** Recall towns, Husk and Corethief camps, cleanses and the Ember bar, the busy lock from gathering (cancelled by damage) for opening cages. New: the Corethief kind (Ember drain), locked map objects opened with a quest item, an Ember cost paid to an object, and an NPC who follows the player into a zone.
+
+#### 5.5 The Grave of Plumes (tier 5, Feathergrave)
+- **Giver and where:** Maera Dawnplume, at the shrine bowl of the Grave of Plumes, with Oren, Ione and her riders, and Tovin Coalhand, who has come north with his tools.
+- **Story hook:** Maera sets the Sunfire Lantern in the shrine bowl among the dark cores, and the Grave's old brazier answers with a thin flame. From the Throne's plateau, horns sound. "He feels it already," Oren says. "Every core that wakes here is one he can't borrow."
+- **Goal:** Hold the Grave while the freed cores rekindle, and take the shrine back for good.
+- **Steps:**
+  1. Talk to Maera at the shrine bowl, and help Tovin and Ione's riders raise barricades at the Grave's two approaches (a short Timbercraft or Smelting craft at a field anvil).
+  2. Defend the shrine for 3 minutes while the cores rekindle in the sun's light, against waves of Husks and Corethieves from the Pyre Throne, with Ashbound Sentinels in the last wave. A Corethief that reaches the bowl drinks the flame and adds 20 seconds.
+  3. Watch the freed firehawks rise from their ashes beside the shrine. Oren reads their names from the ledger as they stand.
+  4. Hear the truth from Maera and Oren together: the risen cores' Ember no longer flows to the Throne.
+  5. Light the Grave's great brazier to claim it. Tovin sets up a Forge, and a Recall point opens.
+- **Rewards:** 15,000 character XP; 2,500 mastery XP; Dawnplume's Mantle (chest, Epic, GS 560). Unlocks the Grave of Plumes as an outpost with a Forge and a Recall point. Reveal: a core only rises with the cycle, so Ashbane's endless rebirth is borrowed from everyone he took from, and every vessel of stolen cores around his throne is a rebirth he can lose. Next: Maera and Oren give the finale, "The Last Rebirth", here at the retaken Grave.
+- **Systems it uses:** parties and allies, Corethief, Husk and Ashbound Sentinel camps, cleanses, crafting at a station, Forge stations and Recall towns. New: a defend-a-spot objective with timed waves and a penalty that adds time, scripted NPC rebirths, a field station placed by a quest, and an outpost that a quest turns on for everyone.
+
+**New characters:** Odile Morrowcrest, the old sun-singer of Last Light, the last firehawk who remembers greeting the sun at the Hollow Sun; Ione Duskmantle, Speaker of the Duskfold tribes on the Eclipse Steppe; Brix Slagwing, a firehawk forge-hand who escaped Moltenreach and knows the Corewright's engine.
+
+### Finale: The Last Rebirth (the Pyre Throne)
+
+The finale turns "The Last Rebirth" into five quests, from the retaken Grave of Plumes, up the Pyre Throne's causeway, through Ashbane's four rebirths and his last fall, to the Hollow Sun, where the freed cores go home to the cycle. The player gathers everyone who stood with them across the acts (Maera Dawnplume, Oren Quillsong, Captain Sela Rimebright, Tovin Coalhand, Elder Wyn Haybright and Speaker Ione Duskmantle of the Duskfold tribes) and fights beside Ansel Halewing, a knight freed from Ashbane's hold. Quests F.2 to F.4 are party quests (up to 5 players suggested).
+
+#### F.1 The Council at the Grave (tier 5, Feathergrave)
+- **Giver and where:** Maera Dawnplume and Oren Quillsong, at the brazier of the retaken Grave of Plumes.
+- **Story hook:** The player arrives straight from the end of Act 5: the Grave's brazier has just been lit, the Corewright's engine in Moltenreach lies broken, and the free tribes of the Eclipse Steppe have answered the call. Oren has sat all night with the freed cores. "They remember where the rest went. Four great vessels round his throne. Every time he falls, he drinks from them." Maera sends word to everyone who ever stood with the player, and they come north.
+- **Goal:** Gather the allies, get the means to break a vessel, and form the party that will climb to the Throne.
+- **Steps:**
+  1. Talk to Maera and Oren at the Grave's brazier. Hold a freed core and feel the four vessels pulling from the east (a sense ring on the minimap pointing at the Pyre Throne).
+  2. Meet Captain Sela Rimebright at the Grave's gate, come north with a company of Coldmarch Watch's soldiers, and clear the Corethieves shadowing her march (6, GS 520-540). Cleanse their Ember drain as you go.
+  3. Bring Tovin Coalhand, who has hauled his anvil north to the Grave's Forge, 6 Dawnshard Ingots (Mining and Smelting 130, or traded from another player). He forges Dawnshard Wedges, the one thing that cracks a vessel. "Iron won't do it. It needs sunlight in it, and that's what Dawnshard is."
+  4. Walk down to the ash flats below the Grave, where Speaker Ione Duskmantle of the Duskfold tribes has camped with the riders the player rallied, and carry them a flame from the Grave's brazier for their fire. The tribes will ride at the next dawn.
+  5. Return to the brazier for the council. Maera, Oren, Sela, Tovin and Ione speak in turn, and Ansel Halewing, a knight of the Ashbound Sentinels who woke when his core came out of the Grave's cages, offers to lead the way up the causeway. Form a party (up to 5 suggested) before you leave.
+- **Rewards:** 12,000 character XP; 1,500 mastery XP; 500 Smelting XP if you smelted the ingots yourself; Ione's gift, the Dusk-Rider Hood (head, Rare, GS 530). Reveal: a freed core remembers where it was kept, and Ashbane's endless rebirth is drawn from four vessels of stolen cores.
+- **Systems it uses:** the Corethief and cleanses, the Grave's Forge and Recall point (from Act 5's last quest), refining, trade, parties. New: NPC dialogue with several speakers in one scene, the sense marker on the minimap (from Act 2), the tier 5 materials (Dawnshard), a quest item an NPC crafts from what you bring, an interact at a camp fire, and a step that checks the player is in a party.
+
+#### F.2 The Iron Causeway (tier 5, the Pyre Throne)
+- **Giver and where:** Captain Sela Rimebright, at her war camp where the causeway leaves Feathergrave, with Ansel Halewing beside her.
+- **Story hook:** The only way onto the volcanic plateau is a causeway of black iron, three gates high, held by Forgebound shells and Ashbound Sentinels. Ansel stood at its second gate for years without knowing his own name. "The knights up there aren't his. Their cores are. Break the vessels and you'll see who they were."
+- **Goal:** Fight up the causeway with your party, open its three gates, and raise Sela's banner at the top.
+- **Steps:**
+  1. Bring your party (up to 5 suggested) to Sela's war camp. The causeway's packs are mixed and placed at GS 560-580.
+  2. Fight up through Forgebound (weak at the back: one player holds its attention while the others flank) and Ashbound Sentinels (they block and parry from the front). Ansel walks with the party and calls out each pack before it turns.
+  3. Open each of the 3 gates by turning its winch: a few seconds of standing still that any hit stops, so the party guards whoever turns it.
+  4. At the third gate, defeat the Gate-Captain, a named Ashbound Sentinel (GS 590) who once held the line beside Ansel. Ansel won't strike him; he calls him by his old name instead, and each time he does, the Gate-Captain's guard drops for a few seconds.
+  5. Plant Sela's banner on the plateau at the top of the causeway. It becomes the party's respawn point for the rest of the finale.
+- **Rewards:** 15,000 character XP; 2,000 mastery XP; Rimebright's Causeway Greaves (legs, Epic, GS 550). Reveal: the Ashbound Sentinels' cores sit in the same vessels as everyone else's, so breaking a vessel frees its knights too.
+- **Systems it uses:** parties and allies, camps, the Forgebound's weak back and the Sentinel's block and parry, the gathering busy lock (cancelled by damage) for the winches, respawn. New: gates opened by a quest interaction, an NPC companion who walks with the party, a named enemy whose guard drops on a scripted cue, and a respawn point placed by a quest.
+
+#### F.3 Four Vessels (tier 5, the Pyre Throne)
+- **Giver and where:** Oren Quillsong, at Sela's banner on the plateau.
+- **Story hook:** From the banner the throne room is in sight: a ring of black stone round the pyre, and four vessels of iron and glass at its points, each glowing with hundreds of stolen cores. Each vessel holds the cores of one land he emptied. "Every one of those lights belonged to someone. He'll pull himself back out of them, one vessel at a time. Don't let him finish."
+- **Goal:** Bring Ashbane down, and break each vessel he rises from, until all four are broken.
+- **Steps:**
+  1. Take a Dawnshard Wedge from Oren (one for each party member) and enter the throne room with your party. The arena gate closes behind you.
+  2. Bring Ashbane down for the first time. He fights with what he stole: frost rings like the Rime Warden's, swoops like the Ashwing Matriarch's, and patches of stillness that root and slow like the Stillkeeper's.
+  3. When he falls, his ashes stream to the nearest glowing vessel and he begins to rise there. Drive a wedge into it and hold still to break it before he finishes rising. Any hit stops the breaker, so the rest of the party holds off the Forgebound and Sentinels the vessel wakes.
+  4. Repeat until all 4 vessels are broken. A vessel broken in time takes its land's gift from him and he comes back weaker; one that isn't lets him rise at full strength, and it stands for his next fall. As each vessel breaks, the Sentinels whose cores were in it drop their shields and kneel.
+  5. As the fourth vessel breaks, the freed cores spill across the floor. Gather them (each party member carries a share) while Ashbane, with nothing left to rise from, climbs into the crown of his own pyre.
+- **Rewards:** 18,000 character XP; 2,500 mastery XP; Freed Pinions, a Wing Enhancement for your class (Epic, GS 570). Reveal: every rebirth Ashbane takes is borrowed from the cores in his vessels, and each one he loses takes a life and a stolen gift from him.
+- **Systems it uses:** parties and allies, Root and Slow, enemy zones (frost rings, stillness), the busy lock for breaking, Forgebound and Ashbound Sentinels as adds, Wing Enhancements. New: boss phases, enemy Rebirth tied to breakable objects, an arena gate, a larger boss capsule, boss health scaled by party size, and a quest item shared out to a party.
+
+#### F.4 No Ashes Left (tier 5, the Pyre Throne)
+- **Giver and where:** Maera Dawnplume, who has come up through the broken gates to the throne room.
+- **Story hook:** Ashbane stands in the crown of his pyre, burning the only core he has left: his own, which he has never let cool. Maera has kept a fire her whole life and knows what one like that does. "A core that never rests can't rise. Whatever comes down from that pyre won't come back."
+- **Goal:** Climb to the pyre's crown and defeat Ashbane in his last phase.
+- **Steps:**
+  1. Talk to Maera, and leave the freed cores with her while you fight.
+  2. Climb the stair to the pyre's crown with your party. The kneeling Sentinels take up their shields again, this time for you, and hold the stair's foot against the last Cinder Seers who still serve him willingly.
+  3. Fight Ashbane's last phase. He spends his own Ember as fire: the crown's floor burns in widening rings, and he drains Ember from the nearest player like a Corethief. Cleanse it, or lose the Ember your own Rebirth needs.
+  4. At a quarter of his health he reaches for a party member's feathercore: that player is held fast, and the others must hit him hard within a few seconds to break his grip.
+  5. Defeat him. He falls and does not rise. His core cools to grey in the ashes, and Oren lifts it out. "There was a name on this once. The Hollow Sun can read it, if anyone can."
+- **Rewards:** 21,000 character XP; 3,000 mastery XP; the Crown-Ash Cuirass (chest, Epic, GS 580). Reveal: a core only rises with the cycle; one that is never let cool can't rise at all, so Ashbane's last death is his own.
+- **Systems it uses:** parties and allies, statuses and cleanse, Ember and the Rebirth threshold, Root, enemy zones, the Cinder Seer. New: boss phases, a timed grab broken by party damage (a damage check), boss health scaled by party size, and NPC allies holding a spot in a scripted scene.
+
+#### F.5 Greet the Sun (tier 5, Hollowsun Barrens)
+- **Giver and where:** Maera Dawnplume and Oren Quillsong, at the foot of the Pyre Throne; it ends at the Hollow Sun.
+- **Story hook:** The freed cores are dim and cold, and nothing the Grave can do will warm them. A core rises with the cycle, and the cycle has to be greeted. "Every core we freed goes to the stones. Not to me, not to the Grave. To the sun."
+- **Goal:** Carry the freed cores west to the Hollow Sun and greet the sun with them.
+- **Steps:**
+  1. Take back your share of the freed cores from Maera (a quest item that can't be dropped or traded).
+  2. March with the procession west across Feathergrave into the Hollowsun Barrens, beside Sela's soldiers, the Steppe riders and Ansel's freed knights. On the way the Husks in the fields stand still and lie down: with Ashbane gone, nothing moves them. Drive off the Cinder Seers and Corethieves that try to take the cores back (3 ambushes).
+  3. Stop at Last Light, where Tovin lights a torch from the outpost's brazier for the rite and Elder Wyn Haybright has brought the first sheaf of Sunfall Vale's new harvest to lay with the cores.
+  4. At the Hollow Sun, lay a share of the cores on each standing stone of the ring (every party member places their own).
+  5. Stand inside the ring at dawn and greet the sun: use a Wing ability as it rises. The cores brighten and rise into the light, and the sun over the north burns clear for the first time since the ash came.
+- **Rewards:** 24,000 character XP; 3,000 mastery XP; a Legendary weapon of your class (GS 595); the cosmetic title "Sun-Greeter". Ending: the seasons begin to turn again. Coldmarch thaws, Stillwood's leaves fall, and the ash lifts from Emberwaste's sky and the Eclipse Steppe's sun. Maera gives the player the first flame from the Hollow Sun and sends them home to Ashvale Hold to light the great brazier with it, an epilogue scene that ends the story; the open world, side quests and tier 5 zones stay.
+- **Systems it uses:** parties and allies, camps, Wing abilities, Recall towns, the outpost at Last Light. New: a procession escort with NPCs, a carried quest item, an interact at each stone, a dawn event (a server time of day or a scripted sunrise), titles, and a world-wide story ending (zone palettes that shift, story.md's "Healed zones").
+
+**New characters:** Ansel Halewing, a knight of the Ashbound Sentinels who wakes when his core is freed at the Grave of Plumes and guides the party up the causeway he once guarded.
 
 ## Side and exploration quests
 
