@@ -91,7 +91,10 @@ game/
                      their fire, standing stones, ruin walls/pillars, crates, barrels,
                      fences, stalls; unit tested) + map_prop.gd (MapProp: a box collider
                      (ruin walls/pillars: fitted, `colliders`/`hulls`) + the model of
-                     `kind`), palisade.gd
+                     `kind`), region_rules.gd (RegionRules: a map's regions from
+                     data/regions.cfg, `region_at`, the banner's border margin, markers'
+                     default gear score, validate(); pure, unit tested;
+                     `GameMap.regions()`), palisade.gd
                      (Palisade: the town wall and its gatehouses, colliders + one
                      procedural mesh; openings/gate colliders unit tested; @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
@@ -297,6 +300,9 @@ ui/                  connect_menu (client start screens: address, login/create a
                      camp marks), map_icons (MapIcons: the symbols; wood a bushy crown, `crown_points`) and minimap_math
                      (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
                      unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
+                     region_banner (RegionBanner: "Entering <region>" with its tier and
+                     GS band, from the local player's drawn position; added by
+                     `Hud.setup_minimap`),
                      equipment_summary (top-right gear box: average gear score, a drawn symbol
                      per equip slot tinted by rarity, gear stat totals from
                      `Equipment.Stats.summary_lines`; added by `Hud.setup_equipment(loot)`,
@@ -331,6 +337,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      limits and timeout),
                      name_filter (words names can't contain),
                      world (which map the server runs),
+                     regions (map regions per map id: bounds, tier, GS band, default
+                     gear score, map colour; the entering banner),
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
                      recall (Recall's cast time, cooldown, out-of-combat rule), progression
@@ -1590,6 +1598,25 @@ charges are cross-class).
   `metadata/name`; level ground like a spawn point, same test; Ashvale's one is "Ashvale
   Hold" at the town spawn (0, 105), the test map's "the Test Yard" at (10, 12); spawn
   shrines aren't towns) and `Props` (houses, palisade, MapProps).
+- **Regions** (F7, `data/regions.cfg`, `RegionRules`; "region", never "zone", in code:
+  a zone is an area ability): rectangles per map id (`[region_<id>] map=`), each with a
+  name, tier, GS band (`gs_min`/`gs_max`), `default_gear_score` and a map colour; min
+  edges in, max edges out, so a shared border belongs to one; first match wins,
+  `validate()` refuses overlaps (a test runs `validate_file()` on the real file).
+  Ashvale's: Ashvale (tier 1, GS 100-185, x -400..400, z -200..200), Coldmarch (tier 2,
+  190-300, x -400..100, z -600..-200), Emberwaste (tier 3, 300-450, x 100..400, z
+  -600..-200); the test map has none. Read-only map data on both sides (the server's
+  tuning), nothing sent. Server: an `EnemySpawns` marker without `metadata/gear_score`
+  takes its region's `default_gear_score` (`World.placed_gear_score`; a stationary kind,
+  the training dummy, keeps its own; Ashvale's 120 = the Husks' own, so nothing moved);
+  the full map's camp labels follow the same rule (`MapSource._marker_gear_score`).
+  Client: `RegionBanner` ("ENTERING / <name> / Tier N  GS a-b", `[banner]` hold/fade,
+  once on joining with `show_on_join`, and on each crossing, staying in a region until
+  `border_margin` m past its edge, `region_with_margin`; nothing on leaving every
+  region; logs `[client] region: <name>`); the full map draws each region's tint,
+  dashed border and name with tier and band near the top of its shown part, a "Region
+  border" legend entry, and the title adds the region you're in when it isn't the
+  map's name.
 - **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise,
   `Hills` markers (y = height, `metadata/radius`), edge mountains (`edge_start`,
   `edge_height`) and `Flats` markers (level areas: town, camps, spawn shrines;
