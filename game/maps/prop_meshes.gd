@@ -7,8 +7,9 @@ extends RefCounted
 ## kind differ. Colours here are linear, like every vertex colour.
 ##
 ## Cosmetic only: a prop collides as MapProp's box (`size`), so this may use
-## trig; a ruin wall collides as `ruin_wall_blocks` (integers, the same layout
-## the model draws). Each model stands in that box (origin at the middle of its base,
+## trig; a ruin wall collides as `ruin_wall_blocks` and a ruin pillar as
+## `ruin_pillar_plinth` + `ruin_pillar_hulls` (whole 1/Q m, from the same
+## layout the model draws). Each model stands in that box (origin at the middle of its base,
 ## front toward −Z); stone and posts reach BURY m below it for slopes, and a
 ## few things lie a little outside it (a stall's awning, a ruin's fallen
 ## blocks, a lean): at most OUTSIDE m.
@@ -19,7 +20,7 @@ const KINDS: Array[String] = ["brazier", "standing_stone", "ruin_wall", "ruin_pi
 const BURY := 0.3
 ## The most a model reaches past its box's sides, m.
 const OUTSIDE := 1.0
-## A ruin wall's layout and colliders are in whole 1/Q m.
+## Ruin walls' and pillars' layouts and colliders are in whole 1/Q m.
 const Q := 64
 
 const STONE := Color(0.3, 0.29, 0.27)
@@ -292,15 +293,22 @@ static func _ruin_box(x0: int, x1: int, top: int, length: int, depth: int) -> AA
 
 
 ## A square plinth, a moulding and column drums, the last one broken off at a
-## slant; odd seeds have a drum lying beside it.
+## slant; odd seeds have a drum lying beside it. The sizes and where the
+## fallen drum lies are `ruin_pillar_layout` (shared with the colliders,
+## `ruin_pillar_hulls`); the drum heights, turns, colours and the break are
+## this model's own.
 static func _ruin_pillar(b: MeshBuilder, size: Vector3, seed_value: int) -> void:
 	var rng := b.rng
-	var h := size.y
-	var half := minf(size.x, size.z) / 2.0
-	b.block(Vector3(0, (0.4 - BURY) / 2.0, 0), Vector3(size.x, 0.4 + BURY, size.z), STONE_DARK)
-	_prism(b, 0.4, 0.55, half * 0.9, half * 0.8, 8, STONE, PI / 8.0)
-	var r := half * 0.72
-	var y := 0.55
+	var layout := ruin_pillar_layout(size, seed_value)
+	var q := float(Q)
+	var h := float(layout.height) / q
+	var half := float(layout.half) / q
+	var plinth := float(PILLAR_PLINTH) / q
+	var moulding := float(PILLAR_MOULDING) / q
+	b.block(Vector3(0, (plinth - BURY) / 2.0, 0), Vector3(size.x, plinth + BURY, size.z), STONE_DARK)
+	_prism(b, plinth, moulding, half * 0.9, half * 0.8, 8, STONE, PI / 8.0)
+	var r := float(layout.radius) / q
+	var y := moulding
 	var turn := PI / 8.0
 	while y < h - 0.9:
 		var top := minf(y + rng.randf_range(0.55, 0.8), h - 0.5)
@@ -308,7 +316,8 @@ static func _ruin_pillar(b: MeshBuilder, size: Vector3, seed_value: int) -> void
 		_prism(b, y, top, r * rng.randf_range(0.97, 1.0), r * rng.randf_range(0.95, 0.99), 8,
 				STONE if rng.randf() < 0.6 else STONE_LIGHT, turn)
 		y = top
-	# The broken drum: its top slopes from h down to ~0.4 m below.
+	# The broken drum: its top slopes from h down to ~0.4 m below (never
+	# lower than PILLAR_BREAK under h: the column's collider stops there).
 	var low := PackedVector3Array()
 	var high := PackedVector3Array()
 	var high_side := rng.randf() * TAU
@@ -325,16 +334,119 @@ static func _ruin_pillar(b: MeshBuilder, size: Vector3, seed_value: int) -> void
 	var centre := Vector3.UP * (h - 0.2)
 	for i in 8:
 		b.tri(high[i], high[(i + 1) % 8], centre, MOSS if i % 3 == 0 else STONE_LIGHT, inside)
-	if seed_value % 2 != 0:
-		var a := rng.randf() * TAU
-		var dir := Vector3(cos(a), 0, sin(a))
+	if layout.fallen >= 0:
+		var dir := _pillar_direction(layout.fallen)
 		var along := Vector3(-dir.z, 0, dir.x)
-		var at := dir * (half + 0.55) + Vector3.UP * (r * 0.9)
+		var at := dir * (float(layout.fallen_distance) / q) + Vector3.UP * (float(layout.fallen_height) / q)
+		var fallen_r := float(layout.fallen_radius) / q
 		var spin := rng.randf() * TAU
-		b.cylinder(at - along * 0.33, at + along * 0.33, r * 0.95, r * 0.95, 8, STONE_LIGHT, spin)
+		b.cylinder(at - along * 0.33, at + along * 0.33, fallen_r, fallen_r, 8, STONE_LIGHT, spin)
 		for end in [-0.33, 0.33]:
 			var face: Vector3 = at + along * end
-			_fan(b, b._ring(face, along, r * 0.95, 8, spin), face, STONE, at)
+			_fan(b, b._ring(face, along, fallen_r, 8, spin), face, STONE, at)
+
+
+## A ruin pillar's plinth top, m × Q.
+const PILLAR_PLINTH := 26
+## Its moulding's top, where the drums start, m × Q.
+const PILLAR_MOULDING := 35
+## The broken top's lowest point is at most this far below the pillar's
+## height (the model drops ≤ 0.46 m), m × Q.
+const PILLAR_BREAK := 30
+## The fallen drum's half length as a collider (the model's is 0.33 m), m × Q.
+const PILLAR_FALLEN_HALF := 21
+## cos 45°: the fallen drum lies in one of 8 directions (no trig).
+const _DIAGONAL := 0.7071067811865476
+## cos 30° (a hex prism's corners).
+const _SIN60 := 0.8660254037844386
+
+
+## A ruin pillar's sizes, in whole 1/Q m (integers only, so every machine
+## gets the same, and the colliders follow it): `half_x`/`half_z` (the
+## plinth's half footprint, ≤ size), `half` (the smaller), `height` (size.y
+## rounded down), `radius` (the drums' outer radius, 72% of `half`),
+## `column_top` (the column collider's top: under the lowest point of the
+## break), and the fallen drum (odd seeds; `fallen` = −1 for none, else one
+## of 8 directions, `_pillar_direction`): `fallen_distance` (its axis from
+## the pillar's), `fallen_height` (its axis over the ground), `fallen_radius`
+## (the drawn octagon's corners).
+static func ruin_pillar_layout(size: Vector3, seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 6151 + 92821
+	var half_x := maxi(Q / 8, int(floor(size.x * Q / 2)))
+	var half_z := maxi(Q / 8, int(floor(size.z * Q / 2)))
+	var half := mini(half_x, half_z)
+	var height := maxi(PILLAR_MOULDING + PILLAR_BREAK + Q / 8, int(floor(size.y * Q)))
+	var radius := half * 72 / 100
+	var fallen := rng.randi_range(0, 7) if seed_value % 2 != 0 else -1
+	return {"half_x": half_x, "half_z": half_z, "half": half, "height": height,
+		"radius": radius, "column_top": height - PILLAR_BREAK, "fallen": fallen,
+		"fallen_distance": half + 35, "fallen_height": radius * 90 / 100,
+		"fallen_radius": radius * 95 / 100}
+
+
+## One of 8 horizontal directions (0 = +X, then a quarter turn every 2), no trig.
+static func _pillar_direction(index: int) -> Vector3:
+	var dirs := [Vector3(1, 0, 0), Vector3(_DIAGONAL, 0, _DIAGONAL), Vector3(0, 0, 1),
+		Vector3(-_DIAGONAL, 0, _DIAGONAL), Vector3(-1, 0, 0), Vector3(-_DIAGONAL, 0, -_DIAGONAL),
+		Vector3(0, 0, -1), Vector3(_DIAGONAL, 0, -_DIAGONAL)]
+	return dirs[posmod(index, 8)]
+
+
+## A ruin pillar's plinth collider (local AABB, origin at the middle of its
+## base): the plinth's footprint, from the ground to its top. Whole 1/Q m.
+static func ruin_pillar_plinth(size: Vector3, seed_value: int) -> AABB:
+	var layout := ruin_pillar_layout(size, seed_value)
+	var q := float(Q)
+	return AABB(Vector3(-float(layout.half_x) / q, 0.0, -float(layout.half_z) / q),
+			Vector3(float(2 * layout.half_x) / q, float(PILLAR_PLINTH) / q, float(2 * layout.half_z) / q))
+
+
+## A ruin pillar's hex prism colliders above the plinth, as convex hull
+## points (local; each point rounded to whole 1/Q m, so every machine builds
+## the same): the moulding, the column of drums up to `column_top`, and the
+## fallen drum lying on its side (12 points: the ring at one end, then the
+## other). Each hex sits inside the octagon drawn there (corners at most the
+## octagon's narrowest radius), so nothing invisible sticks out of the stone.
+static func ruin_pillar_hulls(size: Vector3, seed_value: int) -> Array[PackedVector3Array]:
+	var layout := ruin_pillar_layout(size, seed_value)
+	var hulls: Array[PackedVector3Array] = []
+	# The moulding narrows from 0.9 to 0.8 × half: its octagon's sides at 0.8 × cos 22.5° = 0.739.
+	hulls.append(_upright_hex(PILLAR_PLINTH, PILLAR_MOULDING, layout.half * 73 / 100))
+	# Drums are 0.95–1.0 × radius at the corners: the sides at ≥ 0.95 × 0.924 = 0.878.
+	hulls.append(_upright_hex(PILLAR_MOULDING, layout.column_top, layout.radius * 87 / 100))
+	if layout.fallen >= 0:
+		var dir := _pillar_direction(layout.fallen)
+		var along := Vector3(-dir.z, 0, dir.x)
+		var q := float(Q)
+		var centre := dir * (float(layout.fallen_distance) / q) + Vector3.UP * (float(layout.fallen_height) / q)
+		var r := float(layout.fallen_radius * 92 / 100) / q
+		var points := PackedVector3Array()
+		for end: float in [-1.0, 1.0]:
+			var face := centre + along * (end * float(PILLAR_FALLEN_HALF) / q)
+			# Flat faces up and down.
+			for c: Vector2 in [Vector2(1.0, 0.0), Vector2(0.5, _SIN60), Vector2(-0.5, _SIN60),
+					Vector2(-1.0, 0.0), Vector2(-0.5, -_SIN60), Vector2(0.5, -_SIN60)]:
+				points.append(_snap(face + dir * (c.x * r) + Vector3.UP * (c.y * r)))
+		hulls.append(points)
+	return hulls
+
+
+## An upright hex prism from y0 to y1 (whole 1/Q m) with corners `radius` /Q m out.
+static func _upright_hex(y0: int, y1: int, radius: int) -> PackedVector3Array:
+	var q := float(Q)
+	var r := float(radius) / q
+	var points := PackedVector3Array()
+	for y: int in [y0, y1]:
+		for c: Vector2 in [Vector2(1.0, 0.0), Vector2(0.5, _SIN60), Vector2(-0.5, _SIN60),
+				Vector2(-1.0, 0.0), Vector2(-0.5, -_SIN60), Vector2(0.5, -_SIN60)]:
+			points.append(_snap(Vector3(c.x * r, float(y) / q, c.y * r)))
+	return points
+
+
+static func _snap(p: Vector3) -> Vector3:
+	var q := float(Q)
+	return Vector3(round(p.x * q) / q, round(p.y * q) / q, round(p.z * q) / q)
 
 
 # --- Wood ----------------------------------------------------------------------

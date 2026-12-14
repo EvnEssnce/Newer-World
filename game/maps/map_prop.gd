@@ -3,9 +3,10 @@ class_name MapProp
 extends StaticBody3D
 ## A prop under a map's Props node: a box that collides (layer 1, `size`,
 ## origin at the middle of its base, front toward −Z; a ruin wall a few boxes
-## stepped to its broken top, `colliders`), drawn as PropMeshes'
-## model of `kind` (visual only), seeded by where it stands so two of a kind
-## differ. A brazier also gets its fire (coals and flames, unshaded, a little
+## stepped to its broken top, `colliders`; a ruin pillar its plinth's box and
+## hex prisms inside the drawn column and fallen drum, `hulls`), drawn as
+## PropMeshes' model of `kind` (visual only), seeded by where it stands so two
+## of a kind differ. A brazier also gets its fire (coals and flames, unshaded, a little
 ## flicker) and a warm light. GameMap sets it on the ground when the map loads.
 
 @export_enum("brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate", "barrel", "fence",
@@ -50,6 +51,12 @@ func rebuild() -> void:
 		collision.shape = box
 		collision.position = part.get_center()
 		_add(collision)
+	for points in hulls(kind, size, style_seed()):
+		var collision := CollisionShape3D.new()
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = points
+		collision.shape = hull
+		_add(collision)
 	var model := MeshInstance3D.new()
 	model.mesh = PropMeshes.build(kind, size, style_seed())
 	model.mesh.surface_set_material(0, _lit())
@@ -71,12 +78,26 @@ func rebuild() -> void:
 
 ## The boxes a prop of `kind` collides as (local, origin at the middle of its
 ## base): the whole `size`, except a ruin wall, which follows its drawn broken
-## top (`PropMeshes.ruin_wall_blocks`, whole 1/64 m: the same on every machine).
+## top (`PropMeshes.ruin_wall_blocks`, whole 1/64 m: the same on every machine),
+## and a ruin pillar, only its plinth (the rest is `hulls`).
 static func colliders(prop_kind: String, prop_size: Vector3, seed_value: int) -> Array[AABB]:
 	if prop_kind == "ruin_wall":
 		return PropMeshes.ruin_wall_blocks(prop_size, seed_value)
+	if prop_kind == "ruin_pillar":
+		var plinth: Array[AABB] = [PropMeshes.ruin_pillar_plinth(prop_size, seed_value)]
+		return plinth
 	var whole: Array[AABB] = [AABB(Vector3(-prop_size.x / 2.0, 0.0, -prop_size.z / 2.0), prop_size)]
 	return whole
+
+
+## The convex hulls (hex prisms, local points) a prop collides as besides
+## `colliders`: a ruin pillar's moulding, column and fallen drum
+## (`PropMeshes.ruin_pillar_hulls`, whole 1/64 m); none for other kinds.
+static func hulls(prop_kind: String, prop_size: Vector3, seed_value: int) -> Array[PackedVector3Array]:
+	if prop_kind == "ruin_pillar":
+		return PropMeshes.ruin_pillar_hulls(prop_size, seed_value)
+	var none: Array[PackedVector3Array] = []
+	return none
 
 
 ## Varies the model: from where it stands.

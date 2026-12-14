@@ -88,7 +88,8 @@ game/
                      BuildingMeshes house), prop_meshes.gd (PropMeshes: braziers and
                      their fire, standing stones, ruin walls/pillars, crates, barrels,
                      fences, stalls; unit tested) + map_prop.gd (MapProp: a box collider
-                     + the model of `kind`), palisade.gd
+                     (ruin walls/pillars: fitted, `colliders`/`hulls`) + the model of
+                     `kind`), palisade.gd
                      (Palisade: the town wall and its gatehouses, colliders + one
                      procedural mesh; openings/gate colliders unit tested; @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
@@ -1639,8 +1640,15 @@ charges are cross-class).
   turned into colliders by `ruin_wall_blocks`: the length cut where the standing
   stone's height changes, each piece a box from the ground to 1/64 m under the
   highest block over it (unit tested: inside the footprint, whole 1/64 m, no gap at
-  the base, never above the drawn top). Every other kind is one box of `size`
-  (a ruin pillar's top is drawn at most ~0.45 m under it on one side).
+  the base, never above the drawn top). **Ruin pillars collide as their column**:
+  `PropMeshes.ruin_pillar_layout` (integers in 1/64 m: plinth, drum
+  radius, column top, the fallen drum's direction of 8 (odd seeds), distance and
+  height), drawn by the model; `MapProp.colliders` = the plinth's box,
+  `MapProp.hulls` = `ruin_pillar_hulls`: hex prisms (`ConvexPolygonShape3D`, corners
+  rounded to 1/64 m, no trig) for the moulding, the drums up to `PILLAR_BREAK` under
+  the top (the slanted break is above) and the fallen drum lying on its side, each
+  inside the octagon drawn there (unit tested by rays against the model). Every
+  other kind is one box of `size`.
 - **Palisade** (session 74): wall segments (box colliders between corners rounded to
   1/4096, `WALL_COLLIDER_HEIGHT` 6 m tall over the ~3.2 m stakes: never vaulted over) are left out where `in_gate`; each run of left-out segments
   (`Palisade.openings`) gets a gatehouse with **colliders** for its two posts and two
