@@ -57,3 +57,28 @@ follow the enemy you fought, not a fixed band per kind.
   the marker by enemy id, so snapshots stay the same size). Not yet: rarity odds
   rising with GS, zone-wide defaults (5.2).
 - Drop chances halved (developer, session 62), rarity weights unchanged.
+
+## Coldmarch camps (F8, tier 2; defaults for Evan)
+
+Today's four kinds, placed at tier 2 gear scores (data/regions.cfg's band 190-300),
+harder to the north. Gear scores are marker `metadata/gear_score` on `ashvale.tscn`.
+
+| Camp | Kind | Count | Where | GS |
+|---|---|---|---|---|
+| Frostgate | Husk | 3 | (−165, −262), by the north-west pass road | 195 |
+| Pass thicket | Thornling | 3 | (50, −295), east of the North Pass road | 205 |
+| Rimewood | Thornling | 3 | (−250, −315), the west fells' forest | 215 |
+| Hoarstone circle | Cinder Seer | 3 | (−150, −395), a ring of 4 stones | 235 |
+| Divide ruins | Cinder Seer | 2 | (40, −455), south of the Divide road | 250 |
+| North Husks | Husk | 3 | (−130, −505) | 260 |
+| North Knoll | Cragmaw | 1 | (−60, −475), on the knoll | 275 |
+| Rime Hollow | Cragmaw | 2 | (−250, −520), in a hollow | 295 |
+
+**Proposed new kind (not built; for Evan):** the **Gloamwarden** (`warden`), a camp
+support for tier 2 and up. It stays at the back of its camp, and every few seconds
+gives the campmates near it a damage-reduction buff (a ring on the ground, like Ember
+Mantle's Warded) and pulses a short frost Slow around itself when a player comes
+close. Killing it first is the camp's puzzle; it has low health and no ranged attack.
+Mostly today's parts (a `[ai] keep_distance` kind, statuses, a look); the one new
+piece is an enemy placing a zone (data/zones.cfg; today only players do). It would be
+kind 5 of the ~10-12.
