@@ -193,12 +193,15 @@ game/
   items/loot_system.gd       World/Loot: kill rolls, drop/pickup/discard/equip RPCs, inventories
                              and equipment; client drop visuals, pickup prompt, bot pickups/equips.
   items/loot_drop_visual.gd  Client look of a drop: sack, rarity beam, best item's name.
-  gathering/gather_node_params.gd  One node kind (data/gathering.cfg). gather_node.gd: one node's
-                             charges/respawn, reach, the F choice and crosshair pick (pure, unit tested).
+  gathering/gather_node_params.gd  One node kind (data/gathering.cfg; `tier`, `level` = the
+                             gathering level needed, `can_gather`/`level_error`). gather_node.gd: one node's
+                             charges/respawn, reach, the F choice and crosshair pick (pure, unit tested;
+                             tiers: tests/test_node_tiers.gd).
   gathering/gathering_system.gd  World/Gathering: node state, gather requests, the busy lock,
                              yields into the bag; client node looks (gather_node_visual.gd), prompt.
   tradeskills/tradeskill_defs.gd, tradeskills.gd  Skill defs (data/tradeskills.cfg) and one
-                             player's levels/XP, gather speed and bonus yield. Pure, unit tested.
+                             player's levels/XP, gather speed and bonus yield; `node_xp` per node
+                             kind = the tier's XP multiplier. Pure, unit tested.
   tradeskills/tradeskill_system.gd  World/Tradeskills: XP from gathers (and crafting later),
                              owner updates, level-up feed lines.
   progression/progression_defs.gd, progression.gd  Character level and per-weapon mastery
@@ -528,8 +531,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `World/Map/GatherNodes` with `metadata/kind`, id = marker index on both sides; never in
   snapshots): client → server `_request_gather(node_id)`; server → all
   `_receive_all_nodes(bytes)` on join and `_receive_node_state(id, available)` on change.
-  The server checks alive, range + `[gather] range_tolerance`, node available, bag room,
-  then `PlayerState.start_gather(ticks, anim, face_yaw)`: the **equip lock** (`equip_left`,
+  The server checks alive, range + `[gather] range_tolerance`, node available, the
+  node kind's `level` in its tradeskill (`GatherNodeParams.level_error`: "Needs Mining
+  40.", a feed notice; `GatheringSystem.tradeskills` gives the level), bag room, then `PlayerState.start_gather(ticks, anim, face_yaw)`: the **equip lock** (`equip_left`,
   walk-only, a server event), the body turned to the node (`yaw`) and `gather_anim`
   (gathering.cfg `animation`: 1 chop, 2 mine, 3 pick; 0 for crafting and gear; synced to
   everyone, cleared in `step()` as the lock runs out and by cancel/death). Leaving range, losing health, stagger/stun/force,
@@ -539,7 +543,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `World._ready`: `gathered` → `on_gathered` (XP), `time_multiplier_hook` /
   `yield_bonus_hook` → `World._gather_time_multiplier` / `_gather_bonus_yield` (the
   tradeskill's level × the class's gathering passive, by skill so every node kind of
-  that skill counts); server → owner
+  that skill counts). **Node tiers** (build order F2/F3, `design/progression.md`): tier 1
+  (ore, wood, fiber; level 1), tier 2 (gloomsteel, frostbark, silkreed; level 40, 9
+  placed on Ashvale's north near the Cragmaw camps, markers after the tier 1 ones), tier 3
+  (cinderglass, scorched_cedar, ashbloom; level 75, not placed yet: they wait for their
+  region). A client greys the F prompt ("Gloomsteel Vein: needs Mining 40",
+  `GatheringSystem.prompt_locked`) and the map icon (`MapIcons.draw_node`: grey with the
+  level beside it, a tier-coloured ring for tier 2/3; `MapSource.node_locked_level`) of a
+  node above its `local` level; `GatherNodeVisual` takes the tier's palette and size
+  (`TIER_PALETTES`, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
+  tier: 3 raw + 1 refined of the tier below (level 40 / 75). Server → owner
   `_receive_skills(dict)` and `_receive_level_up(skill, from, to)`; no client requests;
   `add_xp(peer, skill, xp)` for crafting; every gain also sends the owner
   `_receive_xp(skill, xp)`, a "+25 Mining XP" feed line. Saved with the character (`join_xp` only for a
@@ -1741,8 +1754,9 @@ charges are cross-class).
   120); Thornlings ×3 west (−105, 51, GS 140) and east (95, 8, GS 145); Cinder Seers ×3
   in a stone circle (−75, −48, GS 150) and ×2 at ruins (123, −72, GS 155); Cragmaws ×1 on
   the north ridge (12, −130, GS 180) and ×2 in a hollow (−116, −121, GS 185); 21 enemies;
-  31 gather nodes (10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
-  and on hills; session 69 added the last 9); 4 waters (session 76): Mirror Lake
+  40 gather nodes (10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
+  and on hills; session 69 added the last 9; then 3 each of tier 2 gloomsteel,
+  frostbark and silkreed near the Cragmaw camps, z -100..-148, F3); 4 waters (session 76): Mirror Lake
   (−32, −16, r 16) in the middle, ponds east (76, −80), under the north-east
   mountains (128, −128) and south-west (−108, 132); 3 streams (2026-12-13): LakeBrook
   from the north ridge's foot (−18, −116) south into Mirror Lake (89 m), EastBrook from
@@ -1869,14 +1883,19 @@ key (`InputActions.key_label`); server notices that name a key carry a
   `Equipment.sync_weapons`).
 - **Item icons** (`ui/item_icon.gd`, `ItemIcon`, drawn in code, rarity-tinted): bag and
   equipped cards, feed lines, the HUD gear box. Resources name theirs (`icon` in items.cfg,
-  `ItemDatabase.ICONS`, checked by `validate()`); gear gets one from its slot, weapons
+  `ItemDatabase.ICONS`, checked by `validate()`; optional `icon_color`, a tier's colour,
+  `ItemIcon.resource_color`); gear gets one from its slot, weapons
   crossed swords or a bow (`[weapon] ranged=true`: Longbow, Crossbow, Firebolts, Throwing
   Knives, Great Staff, Gauntlet). **Crafted gear** carries `Item.crafted` (set by
   `CraftingRules.roll_gear`): a gold "Crafted" and an anvil badge in the bag.
 - **Resources** (`slot="resource"` in items.cfg, `max_stack`): stackable (`Item.count`;
   `Inventory.add_stack` fills stacks then new slots, `room_for`, `count_of`, `remove_count`);
-  no rarity, no equip; loot tables can't name them. Three raw ones: Rustvein Ore, Pine
-  Log, Thistle Fiber (from Rustvein Deposit, Windbent Pine, Thistlebrush nodes).
+  no rarity, no equip; loot tables can't name them. Raw tier 1: Rustvein Ore, Pine
+  Log, Thistle Fiber (from Rustvein Deposit, Windbent Pine, Thistlebrush nodes); tier 2:
+  Gloomsteel Ore, Frostbark Log, Silkreed Fiber (Gloomsteel Vein, Frostbark Fir, Silkreed
+  Clump); tier 3: Cinderglass Ore, Embercedar Log, Ashbloom Fiber (Cinderglass Outcrop,
+  Scorched Cedar, Ashbloom Patch). Refined: Rustvein/Gloomsteel/Cinderglass Ingot,
+  Pine/Frostbark/Embercedar Plank, Thistle Linen/Silkreed Weave/Ashbloom Silk.
 - **Equipping takes `[equip] time` (1 s)**: `_request_equip` → server checks →
   `PlayerState.start_equip` (`equip_left`, synced; refused mid-attack, mid-ability or
   mid-swap (`can_change_loadout`) or dead): walking only (no attack,

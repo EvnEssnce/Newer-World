@@ -13,6 +13,8 @@ var map_name := ""
 var nodes: Array[GatherNode] = []
 ## Each node's look (ore, wood, fiber), by node index.
 var node_visuals := PackedStringArray()
+## Each node's material tier (1-3; data/gathering.cfg `tier`), by node index.
+var node_tiers := PackedInt32Array()
 ## [Vector2 x/z, name] per crafting station.
 var stations: Array[Array] = []
 ## Where players appear (x, z).
@@ -40,6 +42,7 @@ func setup(world: World) -> void:
 		for node in nodes:
 			var params := GatherNodeParams.get_kind(node.kind)
 			node_visuals.append(params.visual if params else node.kind)
+			node_tiers.append(params.tier if params else 1)
 	if world.crafting:
 		var defs := RecipeDefs.current()
 		for station in world.crafting.stations:
@@ -75,6 +78,12 @@ func _marker_gear_score(marker: Marker3D, params: EnemyParams) -> int:
 		return int(marker.get_meta("gear_score"))
 	var region_gs := regions.default_gear_score_at(marker.position)
 	return region_gs if region_gs >= 0 else params.gear_score
+
+
+## The gathering level node `i` needs when it's above yours (its icon is
+## greyed with this number), else 0.
+func node_locked_level(i: int) -> int:
+	return _world.gathering.locked_level(i) if _world and _world.gathering else 0
 
 
 static func xz(position: Vector3) -> Vector2:

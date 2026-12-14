@@ -107,7 +107,8 @@ func _draw() -> void:
 		var node := _source.nodes[i]
 		var p: Vector2 = at.call(MapSource.xz(node.position))
 		if MinimapMath.inside_frame(p - centre, inner - NODE_SIZE / 2.0, square):
-			MapIcons.draw_node(self, p, NODE_SIZE, _source.node_visuals[i], node.is_available())
+			MapIcons.draw_node(self, p, NODE_SIZE, _source.node_visuals[i], node.is_available(),
+					_source.node_tiers[i], _source.node_locked_level(i))
 	for enemy in _source.enemies():
 		if enemy.dead:
 			continue
