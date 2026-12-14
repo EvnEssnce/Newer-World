@@ -4,13 +4,14 @@ extends StaticBody3D
 ## A prop under a map's Props node: a box that collides (layer 1, `size`,
 ## origin at the middle of its base, front toward −Z; a ruin wall a few boxes
 ## stepped to its broken top, `colliders`; a ruin pillar its plinth's box and
-## hex prisms inside the drawn column and fallen drum, `hulls`), drawn as
+## hex prisms inside the drawn column and fallen drum, `hulls`; a sundial its
+## plinth and shaft), drawn as
 ## PropMeshes' model of `kind` (visual only), seeded by where it stands so two
 ## of a kind differ. A brazier also gets its fire (coals and flames, unshaded, a little
 ## flicker) and a warm light. GameMap sets it on the ground when the map loads.
 
 @export_enum("brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate", "barrel", "fence",
-		"stall") var kind := "crate":
+		"stall", "sundial") var kind := "crate":
 	set(value):
 		kind = value
 		_queue_rebuild()
@@ -79,13 +80,16 @@ func rebuild() -> void:
 ## The boxes a prop of `kind` collides as (local, origin at the middle of its
 ## base): the whole `size`, except a ruin wall, which follows its drawn broken
 ## top (`PropMeshes.ruin_wall_blocks`, whole 1/64 m: the same on every machine),
-## and a ruin pillar, only its plinth (the rest is `hulls`).
+## a ruin pillar, only its plinth (the rest is `hulls`), and a sundial its
+## plinth and shaft (`PropMeshes.sundial_blocks`).
 static func colliders(prop_kind: String, prop_size: Vector3, seed_value: int) -> Array[AABB]:
 	if prop_kind == "ruin_wall":
 		return PropMeshes.ruin_wall_blocks(prop_size, seed_value)
 	if prop_kind == "ruin_pillar":
 		var plinth: Array[AABB] = [PropMeshes.ruin_pillar_plinth(prop_size, seed_value)]
 		return plinth
+	if prop_kind == "sundial":
+		return PropMeshes.sundial_blocks(prop_size)
 	var whole: Array[AABB] = [AABB(Vector3(-prop_size.x / 2.0, 0.0, -prop_size.z / 2.0), prop_size)]
 	return whole
 

@@ -94,9 +94,9 @@ zones as Ashvale and Coldmarch have now.
 |---|---|---|---|---|---|---|
 | **Ashvale** (built) | 1 | −800..800; +250..−250 | green meadows, pine, the southern coast | the town brazier, Mirror Lake | Ashvale Hold | the last free town; the player's start |
 | **Coldmarch** (built in part) | 2 | −1400..0; −250..−950 | blue and silver highlands, firs (T4) | Frostfang Stones | Coldmarch Watch | a winter Ashbane made permanent; the Gloamwardens' home |
-| **Sunfall Vale** | 2 | 0..1400; −250..−950 | golden river farmland gone grey with ash | the Harvest Sundial, a stone dial taller than a house | Lanternford | the old harvest lands; Husks work the fields for Ashbane |
+| **Sunfall Vale** (built in part, F9) | 2 | 0..1400; −250..−950 | golden river farmland gone grey with ash | the Harvest Sundial, a stone dial taller than a house | Lanternford | the old harvest lands; Husks work the fields for Ashbane |
 | **Drowsmere** | 3 | −1900..0; −950..−1750 | misty fens, drowned groves, pale water | the Sunken Aerie, a tower half under the mere | Reedhollow | where feathercores were first tested; Gloomwisps hover over the water |
-| **Emberwaste** (named in `regions.cfg`) | 3 | 0..1900; −950..−1750 | ash plains, scorched cedar, red rock | the Cinder Spire | Cinderfall Camp | the burnt lands; Ashwing Harriers hunt low over them |
+| **Emberwaste** (not on today's map) | 3 | 0..1900; −950..−1750 | ash plains, scorched cedar, red rock | the Cinder Spire | Cinderfall Camp | the burnt lands; Ashwing Harriers hunt low over them |
 | **Skyreach Crags** | 4 | −2100..−700; −1750..−2850 | wind-cut peaks, rope bridges, high meadows | the Eyrie of First Flight | Windward Perch | where firehawks learned to fly; Wing lore |
 | **Stillwood** | 4 | −700..700; −1750..−2850 | a forest stuck in late autumn: leaves hang in the air and never fall | the Stopped Clock-Tree | Hushwater | Ashbane stopped the seasons here; the Stillkeeper |
 | **Saltglass Shore** | 4 | 700..2100; −1750..−2850 | the east coast, dunes fused into glass | the Glass Lighthouse | Brinewatch | his fire turned the coast to glass; Corethieves |
@@ -107,10 +107,11 @@ zones as Ashvale and Coldmarch have now.
 | **Eclipse Steppe** | 5 | 1300..2150; −2850..−4100 | grass plains under a sun half covered by ash | the Shadowed Dial | Duskfold | his reach eastward; the last free tribes |
 
 Notes:
-- **Today's map.** Ashvale and Coldmarch keep their places and grow. The built Emberwaste
-  strip (x 100..400, z −200..−600) falls inside Sunfall Vale in this layout, so the name
-  Emberwaste moves north-east to a full tier 3 zone (a decision below; F9 hasn't built
-  Emberwaste's content yet).
+- **Today's map.** Ashvale and Coldmarch keep their places and grow. The old Emberwaste
+  strip (x 100..400, z −200..−600) is now **Sunfall Vale** (F9, built: outpost
+  Lanternford at (240, −310), the Harvest Sundial at (255, −392), the Sunfall River into
+  Goldmere, 7 tier 2 camps and 18 tier 2 nodes; `design/enemies.md`), and the name
+  Emberwaste moves north-east to a full tier 3 zone when the map grows (decision 5).
 - **Two landmarks per zone at least:** one tall enough to be seen from the zone's
   outpost and the pass into it (the design research's rule), and the Pyre Throne's fire
   visible from all of tier 4, so the goal is always on the horizon.
@@ -197,8 +198,8 @@ a corner.
    tiers may want more. Default: keep 30 until tier 3 is built, then decide (e.g. 60,
    about 12 levels per tier).
 5. **Emberwaste's place.** Default: it stays tier 3 and moves north-east (this layout);
-   today's strip beside Coldmarch becomes part of Sunfall Vale, a new tier 2 zone. F9
-   waits for this answer.
+   today's strip beside Coldmarch becomes part of Sunfall Vale, a new tier 2 zone. Built
+   (F9).
 6. **Zone names, layout and outposts** above (Sunfall Vale, Drowsmere, Skyreach Crags,
    Stillwood, Saltglass Shore, Hollowsun Barrens, Feathergrave, the Pyre Throne,
    Moltenreach, Eclipse Steppe; Lanternford, Reedhollow, Windward Perch, Hushwater,

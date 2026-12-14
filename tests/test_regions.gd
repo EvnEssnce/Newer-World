@@ -1,7 +1,7 @@
 extends TestCase
 ## RegionRules: which region a point is in, the banner's border margin, the
 ## default gear score for markers, validate(); regions built by hand (the
-## decided Ashvale/Coldmarch/Emberwaste layout), plus validate_file() on the
+## Ashvale/Coldmarch/Sunfall Vale layout: south, north-west, north-east), plus validate_file() on the
 ## real data/regions.cfg.
 
 var rules: RegionRules

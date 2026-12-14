@@ -26,8 +26,8 @@ because "zone" already means an area ability.
 
 | | Tier 1 | Tier 2 | Tier 3 |
 |---|---|---|---|
-| Region | **Ashvale** (today's map, the south) | **Coldmarch** (north of Ashvale: cold highlands, fir forest, grey stone) | **Emberwaste** (north-east: ash plains, scorched cedar, red rock; the phoenix theme's home) |
-| Town / outpost | Ashvale Hold | Coldmarch Watch | Cinderfall Camp |
+| Region | **Ashvale** (today's map, the south) | **Coldmarch** (north of Ashvale: cold highlands, fir forest, grey stone) and **Sunfall Vale** (north-east: golden river farmland gone grey with ash; F9) | **Emberwaste** (north-east past today's map, for when it grows: ash plains, scorched cedar, red rock; the phoenix theme's home), and Drowsmere (`design/world.md`) |
+| Town / outpost | Ashvale Hold | Coldmarch Watch, Lanternford | Cinderfall Camp |
 | Enemy gear score (region band) | 120-199 (band 100-199) | 200-299 | 300-399 |
 | Gathering level needed (Mining, Logging, Harvesting) | 1 | 20 | 45 |
 | Node XP multiplier (`node_xp`) | 1.0 | 2.0 | 3.5 |

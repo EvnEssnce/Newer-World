@@ -11,6 +11,7 @@ const SIZES := {
 	"barrel": Vector3(0.7, 1.0, 0.7),
 	"fence": Vector3(5.0, 1.1, 0.16),
 	"stall": Vector3(3.0, 2.6, 1.6),
+	"sundial": Vector3(3.2, 15.0, 3.2),
 }
 
 
@@ -48,7 +49,7 @@ func test_every_kind_stands_in_its_box() -> void:
 
 
 func test_stone_and_posts_reach_below_the_ground() -> void:
-	for kind in ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "fence", "stall"]:
+	for kind in ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "fence", "stall", "sundial"]:
 		var box := _bounds(_vertices(PropMeshes.build(kind, SIZES[kind], 3)))
 		assert_almost(box.position.y, -PropMeshes.BURY, 0.06, kind)
 
@@ -178,6 +179,32 @@ func test_other_props_collide_as_their_whole_box() -> void:
 	assert_eq(boxes.size(), 1)
 	assert_eq(boxes[0], AABB(Vector3(-0.45, 0.0, -0.35), Vector3(0.9, 0.8, 0.7)))
 	assert_eq(MapProp.colliders("ruin_wall", Vector3(6, 2.4, 0.8), 4), PropMeshes.ruin_wall_blocks(Vector3(6, 2.4, 0.8), 4))
+
+
+## The sundial collides as its plinth (the whole footprint) and its shaft,
+## in whole 1/64 m, the shaft inside the drawn stone up to its top.
+func test_sundial_colliders_fit_the_drawn_gnomon() -> void:
+	for size: Vector3 in [Vector3(3.2, 15.0, 3.2), Vector3(2.4, 10.0, 2.6)]:
+		var boxes := MapProp.colliders("sundial", size, 5)
+		assert_eq(boxes.size(), 1 + PropMeshes.SUNDIAL_BANDS.size(), "plinth and shaft")
+		for box in boxes:
+			for v in [box.position.x, box.position.y, box.position.z, box.end.x, box.end.y, box.end.z]:
+				assert_eq(v * PropMeshes.Q, roundf(v * PropMeshes.Q), "%s: whole 1/64 m" % box)
+			assert_true(box.position.x >= -size.x / 2.0 - 0.001 and box.end.x <= size.x / 2.0 + 0.001, "%s in the footprint" % box)
+			assert_true(box.end.y <= size.y, "%s under the top" % box)
+		assert_almost(boxes[0].position.y, 0.0, 0.0001, "the plinth on the ground")
+		for k in range(1, boxes.size()):
+			assert_almost(boxes[k].position.y, boxes[k - 1].end.y, 0.0001, "each stretch on the one below")
+		assert_true(boxes[boxes.size() - 1].end.y > size.y * 0.7, "the shaft reaches high")
+		# Every corner of the shaft's boxes is inside the drawn stone: a ray out
+		# from the axis at that height meets the model past it.
+		var verts := _vertices(PropMeshes.build("sundial", size, 5))
+		for k in range(1, boxes.size()):
+			var shaft := boxes[k]
+			for y in [shaft.position.y + 0.05, (shaft.position.y + shaft.end.y) / 2.0, shaft.end.y - 0.05]:
+				for corner in [Vector3(shaft.end.x, 0, shaft.end.z), Vector3(shaft.position.x, 0, shaft.end.z)]:
+					var drawn := _first_hit(verts, Vector3(0, y, 0), corner.normalized())
+					assert_true(corner.length() <= drawn + 0.01, "%s at %.1f m: box corner %.2f, stone %.2f" % [size, y, corner.length(), drawn])
 
 
 # --- Ruin pillar colliders -----------------------------------------------------
