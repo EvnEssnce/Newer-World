@@ -29,7 +29,7 @@ fog_depth_end = 420.0
 
 [node name="Ashvale" type="Node3D"]
 script = ExtResource("1_map")
-metadata/_note = "The world (build order 5.2, F6): 800 x 800 m, x -400..400, z -600..200. Ashvale, the first region (the 400 x 400 m blockout, z > -200), is the south; north (-Z) gets harder: Coldmarch (x < 100) and Emberwaste (x > 100) past the ridge along Ashvale's old north edge (z = -200)."
+metadata/_note = "The world (build order 5.2, F6): 800 x 800 m, x -400..400, z -600..200. Ashvale, the first region (the 400 x 400 m blockout, z > -200), is the south; north (-Z) gets harder: Coldmarch (x < 100) and Sunfall Vale (x > 100, F9), both tier 2, past the ridge along Ashvale's old north edge (z = -200)."
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -229,6 +229,68 @@ metadata/radius = 11.0
 metadata/blend = 10.0
 metadata/ground = "dirt"
 
+[node name="LanternfordYard" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
+metadata/_note = "Sunfall Vale (F9): the outpost Lanternford."
+metadata/radius = 9
+metadata/blend = 6
+metadata/ground = "stone"
+
+[node name="Lanternford" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
+metadata/radius = 24
+metadata/blend = 12
+metadata/ground = "grass"
+
+[node name="HarvestSundial" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 255, 0, -392)
+metadata/_note = "The Harvest Sundial: its gnomon and hour stones stand on this stone dial."
+metadata/radius = 12
+metadata/blend = 8
+metadata/ground = "stone"
+
+[node name="SunfallFields" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 172, 0, -334)
+metadata/radius = 9
+metadata/blend = 8
+metadata/ground = "dirt"
+
+[node name="Hedgerow" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 330, 0, -330)
+metadata/radius = 9
+metadata/blend = 8
+metadata/ground = "dirt"
+
+[node name="GranaryRuins" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 175, 0, -405)
+metadata/radius = 9
+metadata/blend = 8
+metadata/ground = "stone"
+
+[node name="Ashfield" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 335, 0, -440)
+metadata/radius = 9
+metadata/blend = 8
+metadata/ground = "dirt"
+
+[node name="Millrace" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 190, 0, -488)
+metadata/radius = 9
+metadata/blend = 8
+metadata/ground = "dirt"
+
+[node name="Barrowfield" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 320, 0, -520)
+metadata/radius = 10
+metadata/blend = 10
+metadata/ground = "dirt"
+
+[node name="StubbleKnoll" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 245, 0, -550)
+metadata/radius = 9
+metadata/blend = 10
+metadata/ground = "dirt"
+
 [node name="Waters" type="Node3D" parent="Terrain"]
 
 [node name="MirrorLake" type="Marker3D" parent="Terrain/Waters"]
@@ -280,6 +342,15 @@ metadata/depth = 1.2
 metadata/bank = 4.0
 metadata/blend = 14.0
 metadata/wobble = 0.2
+
+[node name="Goldmere" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 172, 0, -273)
+metadata/_note = "Sunfall Vale's mere, where the Sunfall River ends."
+metadata/radius = 14.0
+metadata/depth = 1.1
+metadata/bank = 4.0
+metadata/blend = 14.0
+metadata/wobble = 0.22
 
 [node name="Streams" type="Node3D" parent="Terrain"]
 
@@ -355,6 +426,35 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -127, 0, 152)
 [node name="P4" type="Marker3D" parent="Terrain/Streams/WillowBrook"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -112, 0, 136)
 
+[node name="SunfallRiver" type="Node3D" parent="Terrain/Streams"]
+metadata/_note = "Sunfall Vale's river, from the east mountains past Lanternford's ford into Goldmere."
+metadata/width = 3.6
+metadata/depth = 0.5
+metadata/bank = 2.0
+metadata/blend = 5.0
+metadata/wobble = 0.3
+
+[node name="P0" type="Marker3D" parent="Terrain/Streams/SunfallRiver"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 345, 0, -245)
+
+[node name="P1" type="Marker3D" parent="Terrain/Streams/SunfallRiver"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 322, 0, -251)
+
+[node name="P2" type="Marker3D" parent="Terrain/Streams/SunfallRiver"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 292, 0, -248)
+
+[node name="P3" type="Marker3D" parent="Terrain/Streams/SunfallRiver"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 262, 0, -255)
+
+[node name="P4" type="Marker3D" parent="Terrain/Streams/SunfallRiver"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 228, 0, -257)
+
+[node name="P5" type="Marker3D" parent="Terrain/Streams/SunfallRiver"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 198, 0, -266)
+
+[node name="P6" type="Marker3D" parent="Terrain/Streams/SunfallRiver"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 181, 0, -274)
+
 [node name="Ridges" type="Node3D" parent="Terrain"]
 
 [node name="OldNorthEdge" type="Node3D" parent="Terrain/Ridges"]
@@ -391,7 +491,7 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 200, 0, -200)
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 200, 0, 240)
 
 [node name="NorthDivide" type="Node3D" parent="Terrain/Ridges"]
-metadata/_note = "A lower divide between Coldmarch (west) and Emberwaste (east)."
+metadata/_note = "A lower divide between Coldmarch (west) and Sunfall Vale (east)."
 metadata/height = 24.0
 metadata/width = 30.0
 
@@ -430,6 +530,12 @@ metadata/blend = 36.0
 [node name="DividePass" type="Marker3D" parent="Terrain/Passes"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 100, 0, -420)
 metadata/_note = "Through the divide between the northern regions."
+metadata/radius = 14.0
+metadata/blend = 36.0
+
+[node name="SunfallPass" type="Marker3D" parent="Terrain/Passes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 290, 0, -200)
+metadata/_note = "The road from Ashvale's east over the old north edge into Sunfall Vale."
 metadata/radius = 14.0
 metadata/blend = 36.0
 
@@ -600,7 +706,7 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -100, 0, -375)
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -150, 0, -395)
 
 [node name="DivideRoad" type="Node3D" parent="Terrain/Roads"]
-metadata/_note = "From the north road east through the divide pass."
+metadata/_note = "From the north road east through the divide pass, past the granary to Lanternford."
 metadata/width = 4.0
 
 [node name="P0" type="Marker3D" parent="Terrain/Roads/DivideRoad"]
@@ -617,6 +723,12 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 100, 0, -420)
 
 [node name="P4" type="Marker3D" parent="Terrain/Roads/DivideRoad"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 150, 0, -420)
+
+[node name="P5" type="Marker3D" parent="Terrain/Roads/DivideRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 182, 0, -372)
+
+[node name="P6" type="Marker3D" parent="Terrain/Roads/DivideRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
 
 [node name="WestFellsRoad" type="Node3D" parent="Terrain/Roads"]
 metadata/_note = "From the north-west pass road west to the Rimewood Thornlings."
@@ -646,6 +758,86 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -190, 0, -515)
 
 [node name="P2" type="Marker3D" parent="Terrain/Roads/RimeRoad"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -250, 0, -520)
+
+[node name="SunfallRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/_note = "From the east pass road north through the Sunfall pass, over the ford, to Lanternford."
+metadata/width = 4.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/SunfallRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 255, 0, 40)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/SunfallRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 282, 0, -55)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/SunfallRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 292, 0, -140)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/SunfallRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 290, 0, -200)
+
+[node name="P4" type="Marker3D" parent="Terrain/Roads/SunfallRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 284, 0, -250)
+
+[node name="P5" type="Marker3D" parent="Terrain/Roads/SunfallRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 262, 0, -285)
+
+[node name="P6" type="Marker3D" parent="Terrain/Roads/SunfallRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
+
+[node name="SundialRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/_note = "From Lanternford north to the Harvest Sundial."
+metadata/width = 4.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/SundialRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/SundialRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 248, 0, -355)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/SundialRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 255, 0, -379)
+
+[node name="ValeNorthRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/_note = "From the Harvest Sundial north to the stubble knoll."
+metadata/width = 4.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/ValeNorthRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 255, 0, -405)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/ValeNorthRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 262, 0, -450)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/ValeNorthRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 248, 0, -510)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/ValeNorthRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 245, 0, -541)
+
+[node name="MillRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/_note = "From the north road west to the millrace."
+metadata/width = 4.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/MillRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 262, 0, -450)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/MillRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 190, 0, -488)
+
+[node name="EastFieldRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/_note = "From the sundial road east along the hedgerows to the barrow field."
+metadata/width = 4.0
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/EastFieldRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 248, 0, -355)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/EastFieldRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 330, 0, -345)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/EastFieldRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 335, 0, -430)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/EastFieldRoad"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 320, 0, -517)
 
 [node name="Decor" type="StaticBody3D" parent="."]
 script = ExtResource("3_decor")
@@ -1063,6 +1255,156 @@ kind = "ruin_pillar"
 size = Vector3(1, 3.2, 1)
 metadata/clearance = 3.0
 
+[node name="LanternfordHouse1" type="StaticBody3D" parent="Props"]
+script = ExtResource("4_building")
+transform = Transform3D(0.932, 0, 0.362, 0, 1, 0, -0.362, 0, 0.932, 233, 0, -292)
+size = Vector3(7, 3.5, 5.5)
+wall_color = Color(0.7, 0.62, 0.48, 1)
+roof_color = Color(0.55, 0.42, 0.2, 1)
+metadata/clearance = 7.0
+
+[node name="LanternfordHouse2" type="StaticBody3D" parent="Props"]
+script = ExtResource("4_building")
+transform = Transform3D(-0.217, 0, 0.976, 0, 1, 0, -0.976, 0, -0.217, 222, 0, -314)
+size = Vector3(6, 3.2, 5)
+wall_color = Color(0.66, 0.6, 0.5, 1)
+roof_color = Color(0.5, 0.38, 0.18, 1)
+metadata/clearance = 7.0
+
+[node name="LanternfordHouse3" type="StaticBody3D" parent="Props"]
+script = ExtResource("4_building")
+transform = Transform3D(-0.447, 0, -0.894, 0, 1, 0, 0.894, 0, -0.447, 256, 0, -318)
+size = Vector3(8, 3.8, 6)
+wall_color = Color(0.72, 0.64, 0.5, 1)
+roof_color = Color(0.58, 0.45, 0.22, 1)
+metadata/clearance = 7.0
+
+[node name="LanternfordBrazier" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
+kind = "brazier"
+size = Vector3(1.2, 1, 1.2)
+metadata/clearance = 7
+
+[node name="LanternfordForgeCrate1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.94, 0, 0.342, 0, 1, 0, -0.342, 0, 0.94, 223.8, 0, -306.4)
+kind = "crate"
+size = Vector3(1, 0.9, 0.9)
+metadata/clearance = 1.5
+
+[node name="LanternfordForgeCrate2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 223.2, 0, -305)
+kind = "crate"
+size = Vector3(0.8, 0.7, 0.8)
+metadata/clearance = 1.5
+
+[node name="LanternfordForgeBarrel" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 224.5, 0, -299.5)
+kind = "barrel"
+size = Vector3(0.75, 1.05, 0.75)
+metadata/clearance = 1.5
+
+[node name="FordLantern1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 268, 0, -266)
+kind = "brazier"
+size = Vector3(0.6, 2.2, 0.6)
+metadata/clearance = 3
+
+[node name="FordLantern2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 281, 0, -266)
+kind = "brazier"
+size = Vector3(0.6, 2.2, 0.6)
+metadata/clearance = 3
+
+[node name="HarvestSundial" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 255, 0, -392)
+kind = "sundial"
+size = Vector3(3.2, 15, 3.2)
+metadata/clearance = 6
+
+[node name="SundialHourStone1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 264.5, 0, -392)
+kind = "standing_stone"
+size = Vector3(0.9, 2.4, 0.9)
+metadata/clearance = 2
+
+[node name="SundialHourStone2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.707, 0, 0.707, 0, 1, 0, -0.707, 0, 0.707, 261.72, 0, -385.28)
+kind = "standing_stone"
+size = Vector3(0.7, 1.6, 0.7)
+metadata/clearance = 2
+
+[node name="SundialHourStone3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 255, 0, -382.5)
+kind = "standing_stone"
+size = Vector3(0.9, 2.4, 0.9)
+metadata/clearance = 2
+
+[node name="SundialHourStone4" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.707, 0, -0.707, 0, 1, 0, 0.707, 0, 0.707, 248.28, 0, -385.28)
+kind = "standing_stone"
+size = Vector3(0.7, 1.6, 0.7)
+metadata/clearance = 2
+
+[node name="SundialHourStone5" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 245.5, 0, -392)
+kind = "standing_stone"
+size = Vector3(0.9, 2.4, 0.9)
+metadata/clearance = 2
+
+[node name="SundialHourStone6" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(-0.707, 0, -0.707, 0, 1, 0, 0.707, 0, -0.707, 248.28, 0, -398.72)
+kind = "standing_stone"
+size = Vector3(0.7, 1.6, 0.7)
+metadata/clearance = 2
+
+[node name="SundialHourStone7" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(-1, 0, -0, 0, 1, 0, 0, 0, -1, 255, 0, -401.5)
+kind = "standing_stone"
+size = Vector3(0.9, 2.4, 0.9)
+metadata/clearance = 2
+
+[node name="SundialHourStone8" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(-0.707, 0, 0.707, 0, 1, 0, -0.707, 0, -0.707, 261.72, 0, -398.72)
+kind = "standing_stone"
+size = Vector3(0.7, 1.6, 0.7)
+metadata/clearance = 2
+
+[node name="GranaryWall" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 166, 0, -400)
+kind = "ruin_wall"
+size = Vector3(6, 2.4, 0.8)
+metadata/clearance = 3
+
+[node name="GranaryPillar" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 184, 0, -413)
+kind = "ruin_pillar"
+size = Vector3(1, 3, 1)
+metadata/clearance = 3
+
+[node name="MillraceFence" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 199, 0, -480)
+kind = "fence"
+size = Vector3(5, 1.1, 0.16)
+metadata/clearance = 1.5
+
 [node name="EnemySpawns" type="Node3D" parent="."]
 
 [node name="HuskWest1" type="Marker3D" parent="EnemySpawns"]
@@ -1309,6 +1651,120 @@ metadata/kind = "warden"
 metadata/camp = "rimewood_thicket"
 metadata/gear_score = 215
 
+[node name="FieldHusk1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 172, 0, -334)
+metadata/kind = "husk"
+metadata/camp = "sunfall_fields"
+metadata/gear_score = 205
+
+[node name="FieldHusk2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 167, 0, -328)
+metadata/kind = "husk"
+metadata/camp = "sunfall_fields"
+metadata/gear_score = 205
+
+[node name="FieldHusk3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 177, 0, -328)
+metadata/kind = "husk"
+metadata/camp = "sunfall_fields"
+metadata/gear_score = 205
+
+[node name="HedgerowThorn1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 330, 0, -326)
+metadata/kind = "thorn"
+metadata/camp = "hedgerow"
+metadata/gear_score = 215
+
+[node name="HedgerowThorn2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 335, 0, -333)
+metadata/kind = "thorn"
+metadata/camp = "hedgerow"
+metadata/gear_score = 215
+
+[node name="HedgerowThorn3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 325, 0, -333)
+metadata/kind = "thorn"
+metadata/camp = "hedgerow"
+metadata/gear_score = 215
+
+[node name="GranarySeer1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 175, 0, -401)
+metadata/kind = "seer"
+metadata/camp = "granary_ruins"
+metadata/gear_score = 235
+
+[node name="GranarySeer2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 179, 0, -408)
+metadata/kind = "seer"
+metadata/camp = "granary_ruins"
+metadata/gear_score = 235
+
+[node name="GranarySeer3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 171, 0, -408)
+metadata/kind = "seer"
+metadata/camp = "granary_ruins"
+metadata/gear_score = 235
+
+[node name="AshfieldThorn1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 335, 0, -436)
+metadata/kind = "thorn"
+metadata/camp = "ashfield"
+metadata/gear_score = 245
+
+[node name="AshfieldThorn2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 340, 0, -443)
+metadata/kind = "thorn"
+metadata/camp = "ashfield"
+metadata/gear_score = 245
+
+[node name="AshfieldThorn3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 330, 0, -443)
+metadata/kind = "thorn"
+metadata/camp = "ashfield"
+metadata/gear_score = 245
+
+[node name="MillraceHusk1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 190, 0, -488)
+metadata/kind = "husk"
+metadata/camp = "millrace"
+metadata/gear_score = 260
+
+[node name="MillraceHusk2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 185, 0, -482)
+metadata/kind = "husk"
+metadata/camp = "millrace"
+metadata/gear_score = 260
+
+[node name="MillraceHusk3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 195, 0, -482)
+metadata/kind = "husk"
+metadata/camp = "millrace"
+metadata/gear_score = 260
+
+[node name="MillraceWarden" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 184, 0, -491)
+metadata/kind = "warden"
+metadata/camp = "millrace"
+metadata/gear_score = 260
+
+[node name="BarrowCrag1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 316, 0, -517)
+metadata/kind = "crag"
+metadata/camp = "barrowfield"
+metadata/gear_score = 285
+
+[node name="BarrowCrag2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 324, 0, -523)
+metadata/kind = "crag"
+metadata/camp = "barrowfield"
+metadata/gear_score = 285
+
+[node name="StubbleCrag" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 245, 0, -550)
+metadata/kind = "crag"
+metadata/camp = "stubble_knoll"
+metadata/gear_score = 295
+
 [node name="GatherNodes" type="Node3D" parent="."]
 
 [node name="Fiber1" type="Marker3D" parent="GatherNodes"]
@@ -1543,6 +1999,78 @@ metadata/kind = "silkreed"
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 60, 0, -372)
 metadata/kind = "silkreed"
 
+[node name="Gloomsteel10" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 352, 0, -300)
+metadata/kind = "gloomsteel"
+
+[node name="Gloomsteel11" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 140, 0, -470)
+metadata/kind = "gloomsteel"
+
+[node name="Gloomsteel12" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 355, 0, -480)
+metadata/kind = "gloomsteel"
+
+[node name="Gloomsteel13" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 285, 0, -552)
+metadata/kind = "gloomsteel"
+
+[node name="Gloomsteel14" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 140, 0, -350)
+metadata/kind = "gloomsteel"
+
+[node name="Gloomsteel15" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 215, 0, -522)
+metadata/kind = "gloomsteel"
+
+[node name="Frostbark10" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 300, 0, -300)
+metadata/kind = "frostbark"
+
+[node name="Frostbark11" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 215, 0, -445)
+metadata/kind = "frostbark"
+
+[node name="Frostbark12" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 300, 0, -480)
+metadata/kind = "frostbark"
+
+[node name="Frostbark13" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 150, 0, -540)
+metadata/kind = "frostbark"
+
+[node name="Frostbark14" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 350, 0, -390)
+metadata/kind = "frostbark"
+
+[node name="Frostbark15" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 200, 0, -300)
+metadata/kind = "frostbark"
+
+[node name="Silkreed10" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 215, 0, -280)
+metadata/kind = "silkreed"
+
+[node name="Silkreed11" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 320, 0, -280)
+metadata/kind = "silkreed"
+
+[node name="Silkreed12" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 230, 0, -430)
+metadata/kind = "silkreed"
+
+[node name="Silkreed13" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 285, 0, -430)
+metadata/kind = "silkreed"
+
+[node name="Silkreed14" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 150, 0, -380)
+metadata/kind = "silkreed"
+
+[node name="Silkreed15" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 270, 0, -520)
+metadata/kind = "silkreed"
+
 [node name="Stations" type="Node3D" parent="."]
 
 [node name="Forge" type="Marker3D" parent="Stations"]
@@ -1551,6 +2079,10 @@ metadata/kind = "forge"
 
 [node name="WatchForge" type="Marker3D" parent="Stations"]
 transform = Transform3D(-0.743, 0, -0.669, 0, 1, 0, 0.669, 0, -0.743, -36, 0, -295)
+metadata/kind = "forge"
+
+[node name="LanternfordForge" type="Marker3D" parent="Stations"]
+transform = Transform3D(0.743, 0, -0.669, 0, 1, 0, 0.669, 0, 0.743, 228, 0, -303)
 metadata/kind = "forge"
 
 [node name="PlayerSpawns" type="Node3D" parent="."]
@@ -1570,6 +2102,9 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 120, 0, 45)
 [node name="ColdmarchWatch" type="Marker3D" parent="PlayerSpawns"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -45, 0, -285)
 
+[node name="Lanternford" type="Marker3D" parent="PlayerSpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
+
 [node name="Towns" type="Node3D" parent="."]
 
 [node name="AshvaleHold" type="Marker3D" parent="Towns"]
@@ -1579,3 +2114,7 @@ metadata/name = "Ashvale Hold"
 [node name="ColdmarchWatch" type="Marker3D" parent="Towns"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -45, 0, -285)
 metadata/name = "Coldmarch Watch"
+
+[node name="Lanternford" type="Marker3D" parent="Towns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
+metadata/name = "Lanternford"

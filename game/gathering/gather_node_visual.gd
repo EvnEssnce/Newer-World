@@ -8,8 +8,8 @@ extends Node3D
 ## green cones you can't chop): a gold-tipped yellow-green canopy, glowing amber
 ## resin on the trunk and motes of light drifting up around it.
 ## Higher tiers (data/gathering.cfg `tier`) keep the shapes in their region's
-## colours (TIER_PALETTES: tier 2 Coldmarch's frost blues, tier 3 Emberwaste's
-## char and embers) and stand a little bigger (TIER_SCALES).
+## colours (TIER_PALETTES: tier 2 Coldmarch's frost blues, also in Sunfall
+## Vale, tier 3 Emberwaste's char and embers) and stand a little bigger (TIER_SCALES).
 
 ## Colours per tier and part (albedo; the glints' emission is its own entry).
 ## Tier 1 is the original look.

@@ -187,14 +187,15 @@ func test_the_old_edge_is_a_ridge_with_walkable_passes() -> void:
 	var shape := terrain.shape()
 	var steep := cos(deg_to_rad(45.0))
 	# Straight over the north ridge, away from the passes.
-	for x in [-300, -200, -160, -60, 60, 150, 300]:
+	for x in [-300, -200, -160, -60, 60, 150, 230, 355]:
 		var lowest := 1.0
 		for z in range(-235, -164):
 			lowest = minf(lowest, shape.surface_normal(x, z).y)
 		assert_true(lowest < steep, "x %d: the ridge is a wall (normal y %.2f)" % [x, lowest])
 	# Every pass is a walkable way over (some straight line through it), and a
 	# road through one is walkable all the way. The north roads cross the old
-	# edge at two passes, the west and east roads at one each.
+	# edge at two passes, the west and east roads at one each, and the
+	# Sunfall road (from the east road) at one (F9).
 	var walkable := cos(deg_to_rad(40.0))
 	var with_roads := 0
 	for gap: Array in shape.passes:
@@ -210,7 +211,7 @@ func test_the_old_edge_is_a_ridge_with_walkable_passes() -> void:
 		assert_true(crossed, "a walkable way through the pass at %s" % centre)
 		if shape.road_distance(centre.x, centre.y) < 0.0:
 			with_roads += 1
-	assert_true(with_roads >= 4, "%d passes with roads" % with_roads)
+	assert_true(with_roads >= 5, "%d passes with roads" % with_roads)
 	for gap: Array in shape.passes:
 		var centre: Vector2 = gap[0]
 		for road: Array in shape.roads:
