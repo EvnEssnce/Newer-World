@@ -1638,7 +1638,14 @@ charges are cross-class).
   region; logs `[client] region: <name>`); the full map draws each region's tint,
   dashed border and name with tier and band near the top of its shown part, a "Region
   border" legend entry, and the title adds the region you're in when it isn't the
-  map's name.
+  map's name. **Palettes** (F8, visual only): a region's optional `ground_tint` (sRGB)
+  / `ground_tint_amount`, `tree_tint`, `rock_tint` and `pine_share` recolour the
+  ground (`Terrain._mesh` → `RegionRules.ground_color`), tint the decor's instance
+  colours and set its pine mix (`MapDecor`, `decor_tint`/`pine_chance`,
+  `DecorMeshes.tree_variant(x, z, pine_share)`), fading in over `[palette] blend` m
+  across the border (`palette_weight`; edges on the map's bounds don't fade). Heights,
+  collision and decor positions never change; skipped in the editor (no tuning).
+  Coldmarch has one (grey-green frosted ground, bluish firs, 97% pines).
 - **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise
   (`size` m square around `center`, an x/z in the scene: the map needn't be centred on
   the origin; `TerrainShape.origin()`/`bounds()`),
@@ -1798,6 +1805,29 @@ charges are cross-class).
   wall rebakes its 1–4 tiles in ~15–30 ms and is live on the map ~0.1 s after it goes up
   (it was a ~1 s whole-map rebake). Paths over ~290 m can stop short (Godot's
   default 4096-polygon search limit), far past any leash.
+- **Coldmarch** (F8, tier 2, the same `ashvale.tscn`, north of the old north ridge,
+  x −360..70, z −235..−560; through NorthPass (20, −200) and NorthWestPass (−110,
+  −200)): outpost **Coldmarch Watch** at (−45, −285) (`Towns` + a `PlayerSpawns`
+  point + a brazier at its centre, like Ashvale Hold; flats WatchYard r 9 stone and
+  ColdmarchWatch r 24; 3 houses; the Forge `WatchForge` at (−36, −295)); camps (marker
+  `metadata/gear_score`, harder north): Husks ×3 Frostgate (−165, −262, GS 195),
+  Thornlings ×3 by the pass (50, −295, 205) and Rimewood (−250, −315, 215), Seers ×3
+  at the Hoarstone circle (−150, −395, 235, 4 stones) and ×2 at the Divide ruins (40,
+  −455, 250), Husks ×3 north (−130, −505, 260), a Cragmaw on North Knoll (−60, −475,
+  275) and ×2 in Rime Hollow (−250, −520, 295): 20 enemies (41 on the map); 18 tier 2
+  nodes (6 each of gloomsteel, frostbark, silkreed; frostbark draws forests like wood,
+  `MapDecor.FOREST_KINDS`); waters Rimewater (−110, −335, r 13) and Frostmere (−210,
+  −455, r 16); the landmark, the Frostfang Stones (3 standing stones 11/8.5/6.5 m) on
+  Frostfang Hill (5, −335, 14 m), seen from NorthPass; hills WestFells, NorthKnoll,
+  RimeHollow (a hollow); roads: NorthRoad and NorthWestRoad on to the Watch,
+  WatchNorthRoad, HoarstoneRoad, DivideRoad (east through DividePass (100, −420)),
+  WestFellsRoad, RimeRoad. `tests/test_coldmarch.gd`: the outpost and Recall to it,
+  markers on level ground clear of water, props, trees and rocks, camps' GS in the
+  band and their leash + reach + 15 m clear of every town/spawn/station, roads from
+  both passes, the landmark's line of sight, and every marker on one enemy navmesh
+  piece with the Watch (a real Recast bake of the region at 0.5 m cells, ~6 s).
+  `TerrainShape` skips hills/flats past their reach with a box test (same heights,
+  quicker with many flats).
 - **Minimap and full map (M)** (build order 5.2.3, client only: never sends anything, no
   `PlayerState`, not built on the server): `MapImage` renders `World/Map` once, 2
   frames after it loads, from straight above (orthographic, square around every

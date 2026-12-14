@@ -8,7 +8,9 @@ extends StaticBody3D
 ## and projectiles stop at them; the enemies' navmesh goes around them).
 ## Built on every machine when the map loads; kept off roads, flats (town,
 ## camps, spawn points), waters, streams and their banks, the map's markers and its
-## props (metadata/clearance, meters, default 5).
+## props (metadata/clearance, meters, default 5). A region's palette
+## (data/regions.cfg: tree_tint, rock_tint, pine_share) tints the models and
+## changes the pine/broadleaf mix there: visual only, the colliders are the same.
 
 @export var terrain_path := NodePath("../Terrain")
 @export var seed_value := 11
@@ -21,6 +23,9 @@ extends StaticBody3D
 ## forests around them.
 @export var forest_threshold := 0.12
 @export_tool_button("Rebuild") var _rebuild_button := rebuild
+
+## Gathering node kinds that stand in woods (forests grow around them).
+const FOREST_KINDS: Array[String] = ["wood", "frostbark"]
 
 ## What was placed (Vector4: x, ground y, z, scale), for tests and tools.
 var trees: Array[Vector4] = []
@@ -56,7 +61,7 @@ func rebuild() -> void:
 				if group_name in ["EnemySpawns", "PlayerSpawns", "Towns"]:
 					clearance *= 2.0
 				scatter.keep_out.append(Vector3(p.x, p.z, clearance))
-				if group_name == "GatherNodes" and String(marker.get_meta("kind", "")) == "wood":
+				if group_name == "GatherNodes" and String(marker.get_meta("kind", "")) in FOREST_KINDS:
 					scatter.boost_points.append(Vector2(p.x, p.z))
 	var props := map.get_node_or_null(GameMap.PROPS)
 	if props:
@@ -77,11 +82,27 @@ func _add(node: Node) -> void:
 	_built.append(node)
 
 
+## The map's regions with a palette (none in the editor: no tuning there),
+## and the ground's bounds they fade against.
+func _palette() -> RegionRules:
+	var map := get_parent() as GameMap
+	if Engine.is_editor_hint() or map == null or map.map_id.is_empty():
+		return null
+	var rules := map.regions()
+	return rules if not rules.palettes().is_empty() else null
+
+
 func _build_trees() -> void:
+	var palette := _palette()
+	var bounds := (get_node(terrain_path) as Terrain).shape().bounds()
 	var by_variant: Array[Array] = []
 	by_variant.resize(DecorMeshes.TREE_VARIANTS)
 	for i in trees.size():
-		by_variant[DecorMeshes.tree_variant(trees[i].x, trees[i].z)].append(trees[i])
+		var t := trees[i]
+		var share := -1.0
+		if palette:
+			share = palette.pine_chance(Vector2(t.x, t.z), bounds, DecorMeshes.pine_chance(t.z))
+		by_variant[DecorMeshes.tree_variant(t.x, t.z, share)].append(t)
 	for variant in by_variant.size():
 		var placed: Array = by_variant[variant]
 		var node := _multimesh("Trees%d" % variant, DecorMeshes.tree(variant))
@@ -94,7 +115,10 @@ func _build_trees() -> void:
 			var turn := Basis(Vector3.UP, fposmod(t.x * 1.7 + t.z * 0.9, TAU)).scaled(Vector3(s, s * stretch, s))
 			node.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(t.x, t.y, t.z)))
 			var tint := 0.9 + 0.2 * fposmod(t.x * 0.37 + t.z * 0.61, 1.0)
-			node.multimesh.set_instance_color(i, Color(tint, tint, tint))
+			var color := Color(tint, tint, tint)
+			if palette:
+				color *= palette.decor_tint(Vector2(t.x, t.z), bounds)
+			node.multimesh.set_instance_color(i, color)
 	for t in trees:
 		var s := t.w
 		var collision := CollisionShape3D.new()
@@ -104,6 +128,8 @@ func _build_trees() -> void:
 
 
 func _build_rocks() -> void:
+	var palette := _palette()
+	var bounds := (get_node(terrain_path) as Terrain).shape().bounds()
 	var by_variant: Array[Array] = []
 	by_variant.resize(DecorMeshes.ROCK_VARIANTS)
 	for i in rocks.size():
@@ -118,7 +144,10 @@ func _build_rocks() -> void:
 			var turn := Basis(Vector3.UP, fposmod(r.x * 2.3 + r.z * 1.1, TAU)).scaled(Vector3.ONE * s)
 			node.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(r.x, r.y, r.z)))
 			var tint := 0.85 + 0.25 * fposmod(r.x * 0.53 + r.z * 0.29, 1.0)
-			node.multimesh.set_instance_color(i, Color(tint, tint, tint))
+			var color := Color(tint, tint, tint)
+			if palette:
+				color *= palette.decor_tint(Vector2(r.x, r.z), bounds, true)
+			node.multimesh.set_instance_color(i, color)
 	for r in rocks:
 		var s := r.w
 		var collision := CollisionShape3D.new()

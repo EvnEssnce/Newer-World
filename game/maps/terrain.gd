@@ -41,6 +41,10 @@ extends StaticBody3D
 ##   width, default 0.3). The ground along it is split into 1 m cells.
 ##   Keep it off flats and markers; roads may cross it (fords).
 ##
+## A region's palette (data/regions.cfg ground_tint, ground_tint_amount)
+## shifts the ground's colours there (RegionRules.ground_color; visual only,
+## the heights and collision don't change; not in the editor).
+##
 ## Markers under the map's EnemySpawns, GatherNodes, Stations, PlayerSpawns and Towns
 ## are snapped onto this ground when the map loads (GameMap).
 
@@ -216,7 +220,30 @@ func _add(node: Node) -> void:
 	_built.append(node)
 
 
+## The map's regions if any has a ground tint (never in the editor: no tuning).
+func _palette() -> RegionRules:
+	var map := get_parent() as GameMap
+	if Engine.is_editor_hint() or map == null or map.map_id.is_empty():
+		return null
+	var rules := map.regions()
+	for region in rules.regions:
+		if region.ground_tint_amount > 0.0:
+			return rules
+	return null
+
+
 func _mesh(faces: PackedVector3Array) -> ArrayMesh:
+	var palette := _palette()
+	var bounds := _shape.bounds()
+	# Only triangles near a tinted region look it up (most of a map has none).
+	var reach := Rect2()
+	if palette:
+		var first := true
+		for region in palette.regions:
+			if region.ground_tint_amount > 0.0:
+				var r := region.rect.grow(palette.palette_blend / 2.0 + 1.0)
+				reach = r if first else reach.merge(r)
+				first = false
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	normals.resize(faces.size())
@@ -226,7 +253,10 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 		var b := faces[i + 1]
 		var c := faces[i + 2]
 		var normal := Plane(a, b, c).normal
-		var color := _shape.triangle_color((a + b + c) / 3.0, normal)
+		var centre := (a + b + c) / 3.0
+		var color := _shape.triangle_color(centre, normal)
+		if palette and reach.has_point(Vector2(centre.x, centre.z)):
+			color = palette.ground_color(Vector2(centre.x, centre.z), color, bounds)
 		for k in 3:
 			normals[i + k] = normal
 			colors[i + k] = color

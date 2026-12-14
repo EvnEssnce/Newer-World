@@ -96,3 +96,75 @@ func test_real_regions_file_is_valid() -> void:
 	var ashvale := RegionRules.for_map("ashvale")
 	assert_true(ashvale.regions.size() >= 1, "Ashvale has regions")
 	assert_true(ashvale.region_at(Vector3(0, 0, 105)) != null, "the town is in a region")
+
+
+# Palettes (F8): a region's colours fade in over `blend` m across its border,
+# never along the map's edge.
+
+const BOUNDS := Rect2(-400, -600, 800, 800)
+
+
+func test_palette_weight_fades_across_a_border() -> void:
+	var north_west := rules.by_id("north_west")
+	# Its south edge (z = -200) is inside the map: 0.5 on it, 1 at blend/2 in.
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(-100, -200), BOUNDS, 40.0), 0.5)
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(-100, -210), BOUNDS, 40.0), 0.75)
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(-100, -220), BOUNDS, 40.0), 1.0)
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(-100, -190), BOUNDS, 40.0), 0.25)
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(-100, -150), BOUNDS, 40.0), 0.0)
+	# Its east edge (x = 100) too; past a corner, by the distance to it.
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(110, -400), BOUNDS, 40.0), 0.25)
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(106, -194), BOUNDS, 40.0),
+			0.5 - Vector2(6, 6).length() / 40.0)
+	# Its west and north edges are the map's: full colour right up to them.
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(-399, -400), BOUNDS, 40.0), 1.0)
+	assert_almost(RegionRules.palette_weight(north_west, Vector2(-300, -599), BOUNDS, 40.0), 1.0)
+	# No blend: a hard edge.
+	assert_eq(RegionRules.palette_weight(north_west, Vector2(-100, -201), BOUNDS, 0.0), 1.0)
+	assert_eq(RegionRules.palette_weight(north_west, Vector2(-100, -199), BOUNDS, 0.0), 0.0)
+
+
+func test_palette_colours_and_pines() -> void:
+	var north_west := rules.by_id("north_west")
+	assert_false(north_west.has_palette())
+	north_west.ground_tint = Color(0.0, 0.0, 1.0)
+	north_west.ground_tint_amount = 0.5
+	north_west.tree_tint = Color(0.5, 1.0, 1.0)
+	north_west.pine_share = 1.0
+	assert_true(north_west.has_palette())
+	assert_eq(rules.palettes().size(), 1)
+	rules.palette_blend = 40.0
+	var base := Color(1.0, 0.0, 0.0)
+	var inside := Vector2(-200, -400)
+	assert_eq(rules.ground_color(inside, base, BOUNDS), Color(0.5, 0.0, 0.5))
+	assert_eq(rules.ground_color(Vector2(0, 100), base, BOUNDS), base, "outside: unchanged")
+	assert_eq(rules.ground_color(Vector2(-100, -200), base, BOUNDS), Color(0.75, 0.0, 0.25), "half on the border")
+	assert_eq(rules.decor_tint(inside, BOUNDS), Color(0.5, 1.0, 1.0))
+	assert_eq(rules.decor_tint(inside, BOUNDS, true), Color.WHITE, "rocks keep their colour")
+	assert_eq(rules.decor_tint(Vector2(-100, -200), BOUNDS), Color(0.75, 1.0, 1.0))
+	assert_almost(rules.pine_chance(inside, BOUNDS, 0.5), 1.0)
+	assert_almost(rules.pine_chance(Vector2(0, 100), BOUNDS, 0.5), 0.5)
+	assert_almost(rules.pine_chance(Vector2(-100, -200), BOUNDS, 0.5), 0.75)
+	north_west.pine_share = 1.5
+	assert_true("\n".join(rules.validate()).contains("pine_share"))
+
+
+## A given pine share picks pines that often, the same tree for the same place.
+func test_tree_variant_follows_a_pine_share() -> void:
+	var pines := 0
+	for i in 400:
+		var x := -300.0 + i * 1.37
+		assert_eq(DecorMeshes.tree_variant(x, -400.0, 0.0), DecorMeshes.tree_variant(x, -400.0, 0.0))
+		assert_false(DecorMeshes.is_pine(DecorMeshes.tree_variant(x, -400.0, 0.0)), "share 0: no pines")
+		assert_true(DecorMeshes.is_pine(DecorMeshes.tree_variant(x, -400.0, 1.0)), "share 1: all pines")
+		pines += 1 if DecorMeshes.is_pine(DecorMeshes.tree_variant(x, -400.0, 0.5)) else 0
+	assert_true(pines > 140 and pines < 260, "%d of 400 pines at 0.5" % pines)
+	assert_eq(DecorMeshes.tree_variant(10.0, -150.0), DecorMeshes.tree_variant(10.0, -150.0, DecorMeshes.pine_chance(-150.0)))
+
+
+func test_coldmarch_has_a_palette_and_ashvale_none() -> void:
+	var real := RegionRules.for_map("ashvale")
+	assert_true(real.by_id("coldmarch").has_palette(), "Coldmarch's own colours")
+	assert_false(real.by_id("ashvale").has_palette(), "Ashvale keeps its colours")
+	var p := real.by_id("coldmarch").pine_share
+	assert_true(p >= 0.0 and p <= 1.0)

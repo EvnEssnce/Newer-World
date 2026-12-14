@@ -297,6 +297,12 @@ func _flattened(x: float, z: float) -> float:
 	# Last to first: an earlier flat is levelled last, so it wins an overlap.
 	for i in range(flats.size() - 1, -1, -1):
 		var flat: Array = flats[i]
+		# Past radius + blend the weight is exactly 0 (h unchanged): a quick
+		# box test skips it, the same heights on a big map with many flats.
+		var reach := float(flat[1]) + maxf(float(flat[2]), 0.01) + 1.0
+		var centre: Vector2 = flat[0]
+		if absf(x - centre.x) > reach or absf(z - centre.y) > reach:
+			continue
 		var d: float = (Vector2(x, z) - flat[0]).length()
 		var w := 1.0 - smooth((d - float(flat[1])) / maxf(float(flat[2]), 0.01))
 		h = lerpf(h, _levels[i], w)
@@ -793,6 +799,11 @@ func flat_height(index: int) -> float:
 func _unflattened(x: float, z: float) -> float:
 	var h := _noise.get_noise_2d(x, z) * noise_amplitude * 1.6
 	for hill: Array in hills:
+		# Past its radius a hill adds exactly 0: skipped by a box test.
+		var centre: Vector2 = hill[0]
+		var r := maxf(float(hill[1]), 0.01) + 1.0
+		if absf(x - centre.x) > r or absf(z - centre.y) > r:
+			continue
 		var d: float = (Vector2(x, z) - hill[0]).length()
 		h += float(hill[2]) * smooth(1.0 - d / maxf(float(hill[1]), 0.01))
 	var edge := maxf(absf(x - center.x), absf(z - center.y))
@@ -915,7 +926,11 @@ func _vertex(ix: int, iz: int) -> Vector3:
 ## Which flat (index) covers (x, z) at its full height, or -1.
 func flat_at(x: float, z: float) -> int:
 	for i in flats.size():
-		if (Vector2(x, z) - flats[i][0]).length() <= float(flats[i][1]):
+		var centre: Vector2 = flats[i][0]
+		var r := float(flats[i][1])
+		if absf(x - centre.x) > r or absf(z - centre.y) > r:
+			continue
+		if (Vector2(x, z) - centre).length() <= r:
 			return i
 	return -1
 

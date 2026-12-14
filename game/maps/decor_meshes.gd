@@ -59,13 +59,20 @@ const _ICO_FACES := [
 
 ## Which tree model stands at (x, z): pines grow more to the north (−z, the
 ## harder, rockier end of Ashvale), broadleaf trees to the south.
-static func tree_variant(x: float, z: float) -> int:
-	var pine_chance := clampf(0.5 - z / 300.0, 0.2, 0.9)
-	if _hash(x, z, 0) < pine_chance:
+## `pine_share` >= 0 replaces the north-south rule (a region's palette:
+## RegionRules.pine_chance).
+static func tree_variant(x: float, z: float, pine_share := -1.0) -> int:
+	var chance := pine_share if pine_share >= 0.0 else pine_chance(z)
+	if _hash(x, z, 0) < chance:
 		return mini(int(_hash(x, z, 1) * PINE_VARIANTS), PINE_VARIANTS - 1)
 	if _hash(x, z, 2) < AUTUMN_SHARE:
 		return TREE_VARIANTS - 1
 	return PINE_VARIANTS + mini(int(_hash(x, z, 3) * (BROADLEAF_VARIANTS - 1)), BROADLEAF_VARIANTS - 2)
+
+
+## The map's own chance that a tree at `z` is a pine (more to the north).
+static func pine_chance(z: float) -> float:
+	return clampf(0.5 - z / 300.0, 0.2, 0.9)
 
 
 static func is_pine(variant: int) -> bool:
