@@ -234,37 +234,53 @@ Evan accepts them.
   the better looking textures, which I'll need your help figuring out the best way to go
   about that", and "before we expand the map further, we should start to level up the
   overall graphics quality." He wants help choosing the approach (art style, texture
-  sources, what Godot handles well); a research task may come first. Scheduled runs don't
-  start it until he has picked one, and don't grow the map past 800 × 800 m before it.
-  F9 (Emberwaste, inside today's map) isn't held by it.
-  **Research done (2026-12-14):** Claude Doc "Newer World: raising the graphics quality"
-  (https://claude.ai/artifact/24ucBWieT7cFZoA17GiNBQ). Recommendation: keep the
-  code-built low-poly world and collision, give it a **textured stylized look** (painted
-  tiling textures, grass near the camera, a lighting and post pass), all client-side
-  drawing; alternatives in the Doc: Terrain3D, realistic scanned PBR, cel shading.
-  **Waiting for Evan to pick the art direction** (and CC0 textures vs his own painted
-  ones, Blender MCP on EVPC2025 or not); scheduled runs don't start these until he does.
-  Proposed build steps, one per run, each with before/after screenshots (orthographic +
-  ground level) and `--perf-log` numbers, nothing touching collision or the server:
-  - **G1a. Lighting pass and quality presets.** `data/graphics.cfg`: AgX tonemap, SSAO,
-    glow, SMAA or MSAA 2x, fog, shadow distance, sky colours; Low/Medium/High in the O
-    panel (`user://settings.cfg`).
-  - **G1b. Decor culling.** Today every decor model is one MultiMesh over the whole map
-    (no culling or LOD). Split into ~64 m cells with visibility ranges; the cell
-    assignment pure and unit tested. Before grass.
-  - **G1c. Terrain texture shader.** 4-6 tiling textures (grass, dirt/road, sand, mud,
-    slope rock, frost) blended by per-vertex weights from `TerrainShape`'s ground kinds,
-    world-space/triplanar UVs, region colours kept as a macro tint. CC0 (ambientCG, Poly
-    Haven) at 1K graded to the palette until Evan's own. Collision untouched.
+  sources, what Godot handles well). Don't grow the map past 800 × 800 m before G1a-G1f
+  are built. F9 (Emberwaste, inside today's map) isn't held by it.
+  **Research (2026-12-14):** Claude Doc "Newer World: raising the graphics quality"
+  (https://claude.ai/artifact/24ucBWieT7cFZoA17GiNBQ): approach, alternatives,
+  sources and licences.
+  **Evan's decision (2026-12-14): textured stylized.** Keep the code-built low-poly world
+  and its collision; add painted tiling textures, grass near the camera and a lighting and
+  post pass. All client-side drawing (the server never builds visuals; collision stays
+  from `TerrainShape` and the code-built colliders). Not chosen: cel shading, realistic
+  scanned PBR, the Terrain3D addon.
+  **Scheduled runs: build G1a-G1h in this order, one per run, ahead of F9 and the T items
+  only if those are done or waiting on Evan** (they may stack on the newest unmerged
+  branch like the F items). Every step: before/after screenshots at the same spots (an
+  orthographic map picture and two or three ground-level views: town plaza, densest
+  forest, Mirror Lake; `screenshot_run.ps1` or a gitignored `build/` scene), `--perf-log`
+  numbers in the session log, tuning in `data/*.cfg` with comments, unit tests for the
+  pure parts, both smoke tests, and a §4 hand-check entry. Defaults for what Evan hasn't
+  chosen go under §4 "Decisions needed from Evan": textures start from CC0 sources
+  (ambientCG, Poly Haven; CC0, no credit needed) at 1K, colour-graded toward each
+  region's palette, kept in `assets/textures/<set>/` with a `SOURCES.md` naming each
+  file's source and licence, until Evan paints his own.
+  - **G1a. Decor culling (first).** Today every decor model is one MultiMesh over the
+    whole map (`decor.gd` `_multimesh`): no frustum culling or LOD, every tree drawn
+    all the time. Split each model's instances into cells (~64 m, `data/graphics.cfg`)
+    with `visibility_range_end` + fade; the cell assignment a pure function, unit tested
+    (every instance in exactly one cell, counts unchanged). Colliders untouched. Measure
+    frame time and draw calls in the densest forest and on the plaza before and after.
+  - **G1b. Lighting pass and quality presets.** `data/graphics.cfg`: AgX tonemap, SSAO,
+    glow, SMAA or MSAA 2x, fog, sun shadow distance, sky colours; Low/Medium/High in the
+    O panel's General tab (`PlayerSettings`, `user://settings.cfg`), applied to the
+    map's WorldEnvironment and viewport on the client only.
+  - **G1c. Terrain texture shader.** 4-6 tiling textures (grass, dirt/road, sand, mud
+    bed, slope rock, frost for Coldmarch) blended by per-vertex weights from
+    `TerrainShape`'s ground kinds (weights pure and unit tested), world-space UVs
+    (triplanar on slopes) with light detiling, region colours kept as a macro tint;
+    `MapImage`'s orthographic picture still reads. Collision untouched.
   - **G1d. Grass and ground cover.** Chunked client-only MultiMesh grass near the camera
-    (~40-60 m), wind shader, visibility-range fade, density from the terrain weights;
-    off on Low.
+    (~40-60 m), wind shader, visibility-range fade, density from the terrain weights (none
+    on roads, flats' plazas or under water); off on Low.
   - **G1e. Textures on rocks, trees, houses and props** (a small shared set or trim
-    sheet, vertex colour kept as tint).
-  - **G1f. Region moods** (sun, sky, fog per region in `data/regions.cfg`).
-  - **G1g. SDFGI trial** on High only, measured.
-  - **G1h. Local Blender session on EVPC2025** (hero assets, enemy models for Mixamo;
-    Blender MCP only after Evan's yes).
+    sheet, vertex colour kept as tint; shapes stay code-built).
+  - **G1f. Region moods** (sun colour, sky, fog per region in `data/regions.cfg`;
+    Coldmarch blue and silver, Emberwaste warm).
+  - **G1g. SDFGI trial** on High only, measured; kept only if it fits 60 fps at 1440p
+    on Evan's PC (RTX 5070).
+  - **G1h. Local Blender session on EVPC2025** (hero assets, enemy models for Mixamo,
+    Evan's own texture set). Needs Evan at his PC; Blender MCP only after his yes.
 - **Mixamo animations for enemies.** Evan: "We should start thinking about using mixamo
   animations for enemies as well." Enemies are code-built models today
   (`game/enemy/looks/`); this means rigged enemy models with clips, like the players'
