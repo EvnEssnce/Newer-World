@@ -10,7 +10,7 @@ our own.
 hundreds for enemies and crafting (120-199 / 200-299 / 300-399), tier 2/3 nodes gather
 like tier 1 (only the level differs), and the loot tier capped by what the player can
 get. These are the table below; the data files catch up in PROGRESS.md §3 items T1-T3.
-The crafted unlock levels (40 / 75) are still open.
+Built in session 92 (PROGRESS.md §3 T1-T7), with the five bands and the 20 / 45 unlocks below.
 
 **Long term (2026-12-14):** Evan's five-tier plan for a 4.5 km world is in
 `design/world.md`; where it differs from this table (bands past tier 3, tradeskill cap
@@ -28,15 +28,15 @@ because "zone" already means an area ability.
 |---|---|---|---|
 | Region | **Ashvale** (today's map, the south) | **Coldmarch** (north of Ashvale: cold highlands, fir forest, grey stone) | **Emberwaste** (north-east: ash plains, scorched cedar, red rock; the phoenix theme's home) |
 | Town / outpost | Ashvale Hold | Coldmarch Watch | Cinderfall Camp |
-| Enemy gear score | 120-199 | 200-299 | 300-399 |
-| Gathering level needed (Mining, Logging, Harvesting) | 1 | 40 | 75 |
+| Enemy gear score (region band) | 120-199 (band 100-199) | 200-299 | 300-399 |
+| Gathering level needed (Mining, Logging, Harvesting) | 1 | 20 | 45 |
 | Node XP multiplier (`node_xp`) | 1.0 | 2.0 | 3.5 |
 | Gather time and respawn | ore/wood 3.0 s and 60 s, fiber 1.5 s and 45 s | same as tier 1 | same as tier 1 |
 | Ore node → raw → refined | Rustvein Deposit → Rustvein Ore → Rustvein Ingot | Gloomsteel Vein → Gloomsteel Ore → Gloomsteel Ingot | Cinderglass Outcrop → Cinderglass Ore → Cinderglass Ingot |
 | Wood node → raw → refined | Windbent Pine → Pine Log → Pine Plank | Frostbark Fir → Frostbark Log → Frostbark Plank | Scorched Cedar → Embercedar Log → Embercedar Plank |
 | Fiber node → raw → refined | Thistlebrush → Thistle Fiber → Thistle Linen | Silkreed Clump → Silkreed Fiber → Silkreed Weave | Ashbloom Patch → Ashbloom Fiber → Ashbloom Silk |
-| Refining recipe | 3 ore → 1 ingot (as built) | 3 raw + 1 tier 1 refined → 1 (level 40) | 3 raw + 1 tier 2 refined → 1 (level 75) |
-| Crafted gear score (the crafter's level moves within it) | 120-199 | 200-299 (recipe level 40-55) | 300-399 (recipe level 75-90) |
+| Refining recipe | 3 ore → 1 ingot (as built) | 3 raw + 1 tier 1 refined → 1 (level 20) | 3 raw + 1 tier 2 refined → 1 (level 45) |
+| Crafted gear score (the crafter's level moves within it) | 120-199 (top at level 20) | 200-299 (recipe level 20-28, top at 45) | 300-399 (recipe level 45-55, top at 80) |
 | Weapon family | Iron / Ashwood / Emberwood ... (as built) | Gloomsteel (metal weapons), Frostbark (bows, staves) | Cinderglass (metal), Embercedar (bows, staves) |
 | Armor families | Padded (as built: balanced) | **Ringmail** (heavy lean: about 1.3× Padded's armor, affixes lean to block stamina and max health) and **Wayfarer** (light lean: about 0.75× armor, affixes lean to stamina and stamina regen) | Ashplate (heavy) and Ashbloom (light) |
 | Wing Enhancements | today's six | one per class, "Gloaming" + the class's word (e.g. Gloaming Pinions) | one per class, "Kindled" + the class's word |

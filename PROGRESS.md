@@ -116,7 +116,7 @@ bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections)
 session 90 and 91 questions are in §4 under each question. These items change what
 sessions 90 and 91 built (on the newest branch, not main yet); keep their tests and hand
 checks, and update `design/progression.md`, `design/enemies.md` and CLAUDE.md's values.
-- **T1. Gear score bands by hundreds.** Evan: "can we make it a bit more clear based on
+- **Built (session 92, needs its hand check).** **T1. Gear score bands by hundreds.** Evan: "can we make it a bit more clear based on
   the numbers? So 120-199, 200-299, 300-399? Crafted gear should follow the same bands."
   Tier 1/2/3 enemy bands become **120-199 / 200-299 / 300-399** (`data/regions.cfg`
   `gs_min`/`gs_max`, `default_gear_score` inside them; `loot.cfg [tiers]
@@ -129,13 +129,13 @@ checks, and update `design/progression.md`, `design/enemies.md` and CLAUDE.md's 
   gear score never leaves its tier's band (clamp it: a 20% lower-tier drop from a GS 250
   enemy is a tier 1 item at 199 at most). Check `loot.cfg [drops] max_gear_score` and the
   relative enemy loot bands still fit. Unit tests on the bands and the clamp.
-- **T2. Tier 2 and 3 nodes gather like tier 1.** Evan: "Let's make the gather speed the
+- **Built (session 92, needs its hand check).** **T2. Tier 2 and 3 nodes gather like tier 1.** Evan: "Let's make the gather speed the
   same for these, and only have them locked behind level." `data/gathering.cfg`: tier 2/3
   ore and wood nodes 3.0 s, fiber 1.5 s, and the same respawn as tier 1 (ore/wood 60 s,
   fiber 45 s), since only the level should differ. Yields, charges and node XP (×2 / ×3.5)
   stay. (If keeping the slower respawns seems closer to what he meant, build the same
   respawn and list it for him.)
-- **T3. Loot tier capped by what the player can get.** Evan: "The tier of loot that an
+- **Built (session 92, needs its hand check).** **T3. Loot tier capped by what the player can get.** Evan: "The tier of loot that an
   enemy drops should be dependent both on their gear score, but also if the player is
   able to craft that type of gear. For example, a tier 1 enemy should never drop tier 2
   loot, but a tier 2 enemy should not drop tier 2 loot if the user is not able to acquire
@@ -150,11 +150,11 @@ checks, and update `design/progression.md`, `design/enemies.md` and CLAUDE.md's 
   `LootRules.unlocked_tier`) so a quest gate can replace it later. Unit tested (a tier 1
   enemy never drops tier 2; a tier 2 enemy drops tier 1 for a player without the unlock).
   `tools\roll_loot.ps1` takes the unlocked tier.
-- **T4. Coldmarch palette toward blue and silver.** Evan: "lets make the color pallet more
+- **Built (session 92, needs its hand check).** **T4. Coldmarch palette toward blue and silver.** Evan: "lets make the color pallet more
   blue / silver to match the name." `data/regions.cfg [region_coldmarch]` ground, tree
   and rock tints shift from grey-green to frosty blue-grey and silver (keep the pines);
   check it with an orthographic picture and a ground-level screenshot.
-- **T5. The Gloamwarden (fifth enemy kind).** Evan: "I like this idea." Build it as
+- **Built (session 92, needs its hand check).** **T5. The Gloamwarden (fifth enemy kind).** Evan: "I like this idea." Build it as
   `design/enemies.md` proposes: `data/enemy_warden.cfg`, a look, enemies placing zones
   (its campmate buff ring and the frost Slow pulse), a camp or two in Coldmarch at tier 2
   gear scores. Unit tests for the new rules; the smoke test checks it spawns.
@@ -162,13 +162,13 @@ checks, and update `design/progression.md`, `design/enemies.md` and CLAUDE.md's 
 **Evan kept every default of the world and story plan (2026-12-14, "Keep all
 defaults"; `design/world.md`, §4 "world and story plan"). Build these with the T items;
 they change T1 and T3 where they differ:**
-- **T6. Five gear score bands.** Tier bands are 100-199 / 200-299 / 300-399 / 400-499 /
+- **Built (session 92, needs its hand check).** **T6. Five gear score bands.** Tier bands are 100-199 / 200-299 / 300-399 / 400-499 /
   500-599 (tier 1's enemies and crafts still start at 120, as T1 says; tiers 4 and 5
   have no content yet, so only the band tables and validation need them). Region
   `gs_min`/`gs_max` follow (Ashvale 100-199), `loot.cfg [drops] max_gear_score` = 599,
   and `gear.cfg soft_cap` stays 500. T1's tier 1 band 120-199 becomes 100-199 for the
   region; everything else in T1 stands.
-- **T7. Tradeskill cap 200, tier unlocks 20 / 45 / 80 / 130.** This answers the session
+- **Built (session 92, needs its hand check).** **T7. Tradeskill cap 200, tier unlocks 20 / 45 / 80 / 130.** This answers the session
   91 crafted-bands question (40 / 75 is replaced). `tradeskills.cfg level_cap` = 200;
   `tier_start_level` = [1, 20, 45] for the built tiers (80 and 130 for tiers 4 and 5
   later); tier 2/3 node `level`s (gathering.cfg) and recipe levels move with them
@@ -658,6 +658,33 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
 players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 92 (dev run, branch `claude/project-thread-e6wv6h`, on top of `claude/project-thread-v64jqy`, which holds sessions 90-91 and the world plan; the tier plan T1-T7 from §3):**
+- **Bands (T1, T6):** walk Ashvale → NorthPass → Coldmarch: the region banner reads "Ashvale / Tier 1 GS
+  100-199", "Coldmarch / Tier 2 GS 200-299"; the full map's labels match. Frostgate's Husks are GS 200 now
+  (were 195); every Coldmarch camp's nameplate is 200-299.
+- **Loot tier unlock (T3):** with a fresh character (every crafting skill under 20), kill Coldmarch
+  enemies: every drop is tier 1, GS 199 at most (bag cards "T1"). Then the same with
+  `--tune=testing/tradeskills/join_xp=5000000` on a new character (skills well past 20): tier 2 drops
+  (about 4 in 5) with "T2". `tools\roll_loot.ps1 -Table husk -GearScore 230 -UnlockedTier 1` and
+  `-UnlockedTier 2` print the split.
+- **Gathering (T2, T7):** tier 2 nodes (Gloomsteel Vein, Frostbark Fir, Silkreed Clump) take as long as
+  tier 1 (3 s ore/wood, 1.5 s fiber) and respawn as fast; below level 20 the prompt reads "needs Mining
+  20" and the map icon is grey with 20 beside it.
+- **Crafting (T7):** the P panel's levels go to 200. At the Forge with a fresh character: tier 1 rows
+  "GS 120–130"; with the join_xp tune above (about level 100) tier 1 reads "GS 189–199", tier 2 "GS
+  289–299", tier 3 recipes appear at 45/48/51 (weapons) and 48/51/55 (armor) with "GS 300–310" at level 45
+  rising to the top by 80. Tier 2 refining needs level 20, tier 3 45.
+- **Coldmarch colours (T4):** through NorthPass the ground turns frosty blue-grey, the firs blue, the
+  rocks silvery, over ~40 m. Too blue, too grey, or right? (Screenshots here looked right, software
+  rendering only.)
+- **Gloamwarden (T5):** at Frostgate (−171, −264) and Rimewood (−260, −313): a tall robed figure in
+  silver-blue with an ice-shard crown and a glowing frost-crystal staff ("Gloamwarden GS 200" / "GS
+  215"). Pull its camp: it stays at the back (backs off to 6 m between staff swings), a pale blue ring
+  (7 m) appears at its feet about 1 s in and every 8 s, and campmates standing in it take less damage
+  (status "Gloamward" under their health). Step within 3.5 m: a white-blue ring bursts at its feet and
+  you get "Chilled" (40% slower, 2.5 s). It dies fast (380 health at GS 200). Watch the windup: the
+  staff rises and the crystal flares red. Does the staff swing read well? Frame rate with the rings.
 
 **Session 91 (scheduled run, branch `claude/scheduled-2026-12-14-1210`, on top of session 90's `claude/scheduled-2026-12-14-0609`):**
 - **Tier 2/3 drops (F5):** give the server and clients `--tune=loot/tiers/min_enemy_gear_score=[0,100,300]`
@@ -1211,6 +1238,28 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Decisions needed from Evan (session 92)** (every value is in `data/`; say "keep" or what to change):
+  1. **Loot tier unlock (T3, placeholder):** until zone quests exist, tier 2 loot unlocks once the
+     matching crafting skill reaches 20 (Weaponforging for weapons, Armorcraft for armor, the higher one
+     for Wing Enhancements), tier 3 at 45 (`loot.cfg [unlock]`; `LootRules.unlocked_tier` is the one
+     place a quest gate replaces). A capped drop is the highest unlocked tier, GS clamped to its band.
+  2. **Tier 1 drops start at 100:** the band is 100-199, so the weakest drops can be GS 100; enemies and
+     crafts still start at 120. Raise drops' floor to 120?
+  3. **Tradeskill XP to 200:** the curve kept its shape (base 100 × level^1.5), stretched to the new
+     cap: about 38k XP total to level 20, 510k to 45, 2.2M to 80, 7.6M to 130 and 22M to 200. Faster or
+     slower?
+  4. **Gathering per-level effects halved** so level 200 matches what level 100 gave: −0.2% gather
+     time and +0.25% bonus-yield chance per level (were 0.4% / 0.5%). Crafted rarity blends Common 85% →
+     30% over 1-200 (was 1-100), never Legendary.
+  5. **Recipe levels:** tier 2 weapons 20/23/25, armor 23/25/28, refining 20; tier 3 weapons 45/48/51,
+     armor 48/51/55, refining 45. A tier's crafted GS reaches its band's top at the next tier's start
+     (20 / 45 / 80).
+  6. **Coldmarch palette:** ground Color(0.58, 0.62, 0.72) at 72%, firs tinted (0.55, 0.75, 1.25),
+     rocks (0.98, 1.04, 1.18) (`regions.cfg [region_coldmarch]`).
+  7. **Gloamwarden tuning (first guesses):** 380 health, staff 55 damage, keep distance 6 m; ward 7 m,
+     −30% damage taken while inside, every 8 s; frost 3.5 m, 40% slow for 2.5 s, every 6 s. Placed with
+     the Frostgate Husks and the Rimewood Thornlings (one each). Its own camp, more of them, or other
+     camps?
 - **Decisions needed from Evan (session 91):**
   - **Item names (F5):** Gloomsteel (tier 2 metal weapons: Broadsword, Spear, Hatchets, Halberd, Greataxe,
     Maul, Talons, Knives, Gauntlet) and Frostbark (Longbow, Crossbow, Staff, Shortstaffs, Longstaff);
@@ -1760,6 +1809,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 90 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-0609` (from `claude/project-thread-rx52hq`: session 89 + Evan's "Next focus" list). **F1** `design/progression.md` (tier plan: regions, GS bands, node levels, material and family names, perk ideas). Three agents in worktrees: **F2+F3** node `tier`/`level` (server refuses "Needs Mining 40.", grey prompt and map icons, tier palettes, bot skips), 6 tier 2/3 resources + 6 refined + 6 node kinds + 6 refining recipes, 9 tier 2 nodes on Ashvale's north; **F6** 800 × 800 m world (`Terrain.center`, `Ridges`/`Passes` markers, Ashvale's ground unchanged to 1/64 m, roads through 4 passes, decor 2000/620, minimap picture 2048 px; map load ~1.7 s, startup nav bake ~4 s, 87.8k terrain triangles); **F7** regions (`data/regions.cfg`, `RegionRules`, `RegionBanner`, full map borders, region default GS for markers). Merge: two doc/UI conflicts (both kept); three tier 2 nodes moved off F6's new north-west road. 1393 unit tests pass; smoke default and `-Party` pass on Linux with 0 corrections; a merged Ashvale bot run 0 corrections, no errors. Hand checks and decisions in §4 |
 | 91 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-1210` (from session 90's `claude/scheduled-2026-12-14-0609`), two agents in worktrees, merged clean. **F5** tiered gear: tier 2/3 weapon, armor (Ringmail/Wayfarer, Ashplate/Ashbloom) and Wing Enhancement families in items.cfg (`tier`, optional `affix_weights` lean), the roller swaps each picked item for the same kind at the drop's tier by enemy GS (`loot.cfg [tiers]`, 20% one tier lower; tier 1 kills draw nothing extra from the RNG), "T2"/"Tier 2" in bag and tooltips, `roll_loot.ps1 -GearScore`. **F4** crafting bands per tier (`tradeskills.cfg [crafting]` tier bands and start levels; a recipe's tier = its output's), 45 tier 2/3 gear recipes, Forge rows show tier and GS. **F8** Coldmarch: Coldmarch Watch outpost (−45, −285) with Forge, town and spawn, 8 camps (20 enemies, GS 195-295), 18 tier 2 nodes, 2 ponds, Frostfang Stones landmark, roads, a region palette (`regions.cfg` ground/decor tint, pine share, 40 m blend), placement tests incl. a real navmesh bake. 1424 unit tests pass; on the merge smoke default (0 corrections) and `-Party` (0/1) pass; each agent saw one failure that passed on rerun (a -Party ally hit, a client that never logged in: not investigated). Ashvale bot run: 0 corrections, no errors, nav bake ~6.2 s (676 tiles, 70.9k polygons). Skipped: F9 (would collide with F8's map edits; next run), salvage/perks (wait on Evan's F1 answers). Hand checks and decisions in §4 |
 | 91 (decisions) | 2026-12-14 | Evan's answers to the session 90 and 91 tier questions recorded in §4 under each question, with build items T1-T5 in §3 (gear score bands 120-199 / 200-299 / 300-399 for enemies and crafting, tier 2/3 nodes gathering like tier 1, loot tier capped by what the player can get, a blue/silver Coldmarch, the Gloamwarden) and his direction after them (graphics quality before the map grows, Mixamo enemy animations, enemy levels later, hovering tier 3 enemies, one large world). The crafted unlock levels (40 / 75) are still open. No code changed, no tests run |
+| 92 | 2026-12-14 | Dev run on `claude/project-thread-e6wv6h` (from `claude/project-thread-v64jqy`: sessions 90-91, the world plan), Evan's tier plan T1-T7 (§3). **T1/T6** five GS bands 100-199 … 500-599 (`ItemDatabase.tier_band`/`clamp_to_tier`: no drop or craft leaves its band), regions Ashvale 100-199 / Coldmarch 200-299 / Emberwaste 300-399, Frostgate Husks 195 → 200, loot `min_enemy_gear_score` [0, 200, 300], `max_gear_score` 599. **T2** tier 2/3 nodes gather and respawn like tier 1. **T3** loot tier capped per player by `LootRules.unlocked_tier` (placeholder: crafting skill 20 / 45), `roll_loot.ps1 -UnlockedTier`. **T7** tradeskill cap 200, tier starts [1, 20, 45, 80, 130], node and recipe levels moved, crafted GS climbs each tier's band over that tier's levels, per-level gathering effects halved. **T4** Coldmarch palette blue/silver (checked with screenshots). **T5** the Gloamwarden: enemy zone casts (`EnemyCasts`, `[cast_<id>]`), `ZoneSystem.reaches` for enemy-owned zones, Gloamward and Chilled statuses, look, loot table, placed at Frostgate and Rimewood (and the test map). 1446 unit tests pass; smoke default passes (0 corrections) and `-Party` passed 2 of 3 (one run's Seers died before throwing: the enemy projectile check is luck-dependent there); a smoke run with the Gloamwarden pulled to the bots: 6 casts, 44 statuses from its rings. Hand checks and decisions in §4 |
 
 ---
 

@@ -162,7 +162,12 @@ game/
   enemy/enemy.gd/.tscn       One enemy: server runs its brain, health, death; clients interpolate.
   enemy/enemy_look.gd        EnemyLook: a kind's placeholder model built in code, its swing pose
                              and every part's tint (telegraph, hit flash, dead) (client); one per kind in enemy/looks/<kind>_look.gd (husk, dummy,
-                             thorn, seer, crag), Husk's if missing.
+                             thorn, seer, crag, warden), Husk's if missing.
+  enemy/enemy_casts.gd       EnemyCasts: an enemy's zone casts ([cast_<id>] in its file: zone, when
+                             "in_combat"/"target_near", range, cooldown, first_after); one enemy's
+                             timers. Enemy.zone_cast → World → ZoneSystem.server_spawn (owner = the
+                             enemy id; `ZoneSystem.reaches`: an enemy's "ally" zone reaches enemies,
+                             "hostile" players). Pure, unit tested (tests/test_enemy_casts.gd).
   enemy/enemy_brain.gd       Enemy AI state machine (camp alerts, keep distance). Pure logic, unit tested.
   enemy/threat_table.gd      Threat per player, target choice, taunts. Pure logic, unit tested.
   enemy/enemy_params.gd      Enemy tuning from data/enemy_<kind>.cfg; validate() (a test runs it on
@@ -321,7 +326,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `InventoryPanel.bag_view`), comparisons with affixes
                      (`Item.stat_changes`), hover tooltips).
 data/                Tuning files: network, movement, combat, camera, enemy_husk, enemy_dummy,
-                     enemy_thorn, enemy_seer, enemy_crag (the camp kinds, design/enemies.md),
+                     enemy_thorn, enemy_seer, enemy_crag, enemy_warden (the camp kinds, design/enemies.md),
                      scaling (enemy health/damage/XP growth per gear score),
                      weapon_<id> (broadsword, spear, dual_axes; Juggernaut: halberd,
                      greataxe, war_hammer; Assassin: dual_talons, throwing_knives;
@@ -544,15 +549,17 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `yield_bonus_hook` → `World._gather_time_multiplier` / `_gather_bonus_yield` (the
   tradeskill's level × the class's gathering passive, by skill so every node kind of
   that skill counts). **Node tiers** (build order F2/F3, `design/progression.md`): tier 1
-  (ore, wood, fiber; level 1), tier 2 (gloomsteel, frostbark, silkreed; level 40, 9
+  (ore, wood, fiber; level 1), tier 2 (gloomsteel, frostbark, silkreed; level 20, 9
   placed on Ashvale's north near the Cragmaw camps, markers after the tier 1 ones), tier 3
-  (cinderglass, scorched_cedar, ashbloom; level 75, not placed yet: they wait for their
-  region). A client greys the F prompt ("Gloomsteel Vein: needs Mining 40",
+  (cinderglass, scorched_cedar, ashbloom; level 45, not placed yet: they wait for their
+  region). A client greys the F prompt ("Gloomsteel Vein: needs Mining 20",
   `GatheringSystem.prompt_locked`) and the map icon (`MapIcons.draw_node`: grey with the
   level beside it, a tier-coloured ring for tier 2/3; `MapSource.node_locked_level`) of a
   node above its `local` level; `GatherNodeVisual` takes the tier's palette and size
   (`TIER_PALETTES`, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
-  tier: 3 raw + 1 refined of the tier below (level 40 / 75). Server → owner
+  tier: 3 raw + 1 refined of the tier below (level 20 / 45). Every tier gathers and respawns
+  like tier 1 (Evan: locked by level only). Tradeskill cap 200 (`tradeskills.cfg
+  level_cap`; tier starts 1 / 20 / 45 / 80 / 130). Server → owner
   `_receive_skills(dict)` and `_receive_level_up(skill, from, to)`; no client requests;
   `add_xp(peer, skill, xp)` for crafting; every gain also sends the owner
   `_receive_xp(skill, xp)`, a "+25 Mining XP" feed line. Saved with the character (`join_xp` only for a
@@ -581,12 +588,14 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `gear_rarity_weights`, `tradeskills.cfg [crafting]`; Common 85% → 30%; never Legendary)
   and needs its own free bag slot. **Gear tier** (F4): a gear recipe's tier is its output
   item's items.cfg `tier` (`Recipe.gear_tier`; recipes have no tier key). Each tier has a
-  band (`tier_gear_score_min`/`max`, `tier_start_level`: tier 1 100–150 from level 1, tier
-  2 175–300 from 40, tier 3 300–450 from 75); the roll is `gear_score_spread` (10) wide,
-  at the band's bottom at the start level and its top at the level cap, linear between
-  (tier 1 level 1 still 100–110; level 100 now 140–150, was 130–140). Tier 2/3 recipes
-  for every weapon and Ringmail/Wayfarer, Ashplate/Ashbloom armor (levels 40/45/50
-  weapons, 45/50/55 armor; 75/80/85 and 80/85/90), from that tier's refined materials;
+  band (`tier_gear_score_min`/`max`, `tier_start_level`: tier 1 120–199 from level 1, tier
+  2 200–299 from 20, tier 3 300–399 from 45; tiers 4/5 400–499 / 500–599 from 80 / 130,
+  no content yet); the roll is `gear_score_spread` (10) wide, at the band's bottom at the
+  tier's start level and its top at the next tier's start (the last tier: the level cap),
+  linear between, held at the top past it (tier 1: 120–130 at level 1, 189–199 from 20;
+  tier 2 tops at 45, tier 3 at 80). Tier 2/3 recipes
+  for every weapon and Ringmail/Wayfarer, Ashplate/Ashbloom armor (levels 20/23/25
+  weapons, 23/25/28 armor; 45/48/51 and 48/51/55), from that tier's refined materials;
   `RecipeDefs.validate` refuses a level below its tier's start or a tier with no band. The
   Forge rows show "Tier N · GS a–b". Levels 1/4/8 (weapons) and 1/3/6 (Padded) within a
   tier add variety, not gear score. `SUMMARY crafting ... gear_made=`.
@@ -1489,7 +1498,11 @@ charges are cross-class).
   "Maps" for Ashvale's): Husk (2, near (0, -15)), training dummy,
   and three camps far from the spawn, the Husks, the gather nodes and the Forge:
   **Thornling** (`thorn`, 2 east at (24, 0)), **Cinder Seer** (`seer`, 2 west at
-  (-24, -6)), **Cragmaw** (`crag`, 1 north-east at (21, -23)). Each has its own loot
+  (-24, -6)), **Cragmaw** (`crag`, 1 north-east at (21, -23)), and a **Gloamwarden**
+  (`warden`, session 92, in the Thornling camp at (27, 3.5): a camp support that backs
+  off, rings campmates in a Gloamward zone (−30% damage taken) and bursts a frost ring
+  (Chilled, a slow) when its target is within 3.5 m; its casts are `EnemyCasts`;
+  `SUMMARY enemy_kinds ... enemy_zone_casts=`, no check). Each has its own loot
   table and `[progression]` XP. `[stats] name` is the label's name (default: the kind
   capitalized), shown with its gear score ("Cinder Seer  GS 150"; not the dummy's).
 - **Gear score scaling** (session 62, developer's direction: ~10–12 kinds for the
@@ -1625,8 +1638,8 @@ charges are cross-class).
   name, tier, GS band (`gs_min`/`gs_max`), `default_gear_score` and a map colour; min
   edges in, max edges out, so a shared border belongs to one; first match wins,
   `validate()` refuses overlaps (a test runs `validate_file()` on the real file).
-  Ashvale's: Ashvale (tier 1, GS 100-185, x -400..400, z -200..200), Coldmarch (tier 2,
-  190-300, x -400..100, z -600..-200), Emberwaste (tier 3, 300-450, x 100..400, z
+  Ashvale's: Ashvale (tier 1, GS 100-199, x -400..400, z -200..200), Coldmarch (tier 2,
+  200-299, x -400..100, z -600..-200), Emberwaste (tier 3, 300-399, x 100..400, z
   -600..-200); the test map has none. Read-only map data on both sides (the server's
   tuning), nothing sent. Server: an `EnemySpawns` marker without `metadata/gear_score`
   takes its region's `default_gear_score` (`World.placed_gear_score`; a stationary kind,
@@ -1645,7 +1658,7 @@ charges are cross-class).
   `DecorMeshes.tree_variant(x, z, pine_share)`), fading in over `[palette] blend` m
   across the border (`palette_weight`; edges on the map's bounds don't fade). Heights,
   collision and decor positions never change; skipped in the editor (no tuning).
-  Coldmarch has one (grey-green frosted ground, bluish firs, 97% pines).
+  Coldmarch has one (frosty blue-grey ground, blue firs, silvery rocks, 97% pines; T4).
 - **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise
   (`size` m square around `center`, an x/z in the scene: the map needn't be centred on
   the origin; `TerrainShape.origin()`/`bounds()`),
@@ -1810,11 +1823,11 @@ charges are cross-class).
   −200)): outpost **Coldmarch Watch** at (−45, −285) (`Towns` + a `PlayerSpawns`
   point + a brazier at its centre, like Ashvale Hold; flats WatchYard r 9 stone and
   ColdmarchWatch r 24; 3 houses; the Forge `WatchForge` at (−36, −295)); camps (marker
-  `metadata/gear_score`, harder north): Husks ×3 Frostgate (−165, −262, GS 195),
-  Thornlings ×3 by the pass (50, −295, 205) and Rimewood (−250, −315, 215), Seers ×3
+  `metadata/gear_score`, harder north): Husks ×3 Frostgate (−165, −262, GS 200) with a Gloamwarden,
+  Thornlings ×3 by the pass (50, −295, 205) and Rimewood (−250, −315, 215, with a Gloamwarden), Seers ×3
   at the Hoarstone circle (−150, −395, 235, 4 stones) and ×2 at the Divide ruins (40,
   −455, 250), Husks ×3 north (−130, −505, 260), a Cragmaw on North Knoll (−60, −475,
-  275) and ×2 in Rime Hollow (−250, −520, 295): 20 enemies (41 on the map); 18 tier 2
+  275) and ×2 in Rime Hollow (−250, −520, 295): 22 enemies (43 on the map); 18 tier 2
   nodes (6 each of gloomsteel, frostbark, silkreed; frostbark draws forests like wood,
   `MapDecor.FOREST_KINDS`); waters Rimewater (−110, −335, r 13) and Frostmere (−210,
   −455, r 16); the landmark, the Frostfang Stones (3 standing stones 11/8.5/6.5 m) on
@@ -1930,10 +1943,17 @@ key (`InputActions.key_label`); server notices that name a key carry a
   Wraps, Ashplate and Ashbloom armor, Kindled <word>. Tables keep naming tier 1 items;
   `LootRoller.roll_table` swaps each pick for its line's item of the drop's tier
   (`ItemDatabase.roll_drop_tier`: the killed enemy's GS against loot.cfg `[tiers]
-  min_enemy_gear_score` [0, 190, 300], then `lower_tier_share` 0.2 one tier lower;
+  min_enemy_gear_score` [0, 200, 300], then `lower_tier_share` 0.2 one tier lower;
   `tier_item`, evenly among a tier's two armor families). Tier 1 kills draw nothing
   extra from the RNG. `validate()` checks tiers, thresholds and that every tier 1 line
-  has an item at every tier. **Affix lean**: items.cfg `affix_weights` (affix id →
+  has an item at every tier. **Bands** (T1/T6): loot.cfg `[tiers] gear_score_min`/`max`
+  = 100-199 / 200-299 / 300-399 / 400-499 / 500-599; a drop's or craft's gear score
+  never leaves its tier's band (`ItemDatabase.tier_band`, `clamp_to_tier`). **Tier
+  unlock** (T3, `LootRules`, pure, tested): each player's roll takes the enemy's tier
+  capped at `LootRules.unlocked_tier` (placeholder until zone quests: the matching
+  crafting skill at a tier's start level, 20 / 45; Weaponforging for weapons,
+  Armorcraft for armor, the higher for Wing Enhancements; `loot.cfg [unlock]`);
+  `LootSystem` passes the player's tradeskills; `roll_loot.ps1 -UnlockedTier N`. **Affix lean**: items.cfg `affix_weights` (affix id →
   relative weight, missing 1; only affixes the slot can roll): Ringmail/Ashplate lean
   to Hearth/Scorch at 1.3× Padded's armor, Wayfarer/Ashbloom to Ferocity/Rage at
   0.75×. Shown as "Tier N" in `Item.kind_text` (tooltips, trade, craft result) and
