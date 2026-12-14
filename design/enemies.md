@@ -75,6 +75,24 @@ move into it (PROGRESS.md §3 T1; Frostgate's 195 goes to 200 or more). Gear sco
 | North Knoll | Cragmaw | 1 | (−60, −475), on the knoll | 275 |
 | Rime Hollow | Cragmaw | 2 | (−250, −520), in a hollow | 295 |
 
+## Sunfall Vale camps (F9, tier 2; defaults for Evan)
+
+Sunfall Vale (x 100..400, z −200..−600, east of the north divide) took Emberwaste's
+place on today's map (Evan, 2026-12-14: Emberwaste stays tier 3 and moves north-east
+when the map grows). Today's kinds at tier 2 gear scores, harder to the north, one
+Gloamwarden with the Millrace Husks. Husks work the fields for Ashbane
+(`design/world.md`). Marker `metadata/gear_score` on `ashvale.tscn`.
+
+| Camp | Kind | Count | Where | GS |
+|---|---|---|---|---|
+| Sunfall Fields | Husk | 3 | (172, −334), by the Divide road west of Lanternford | 205 |
+| Hedgerow | Thornling | 3 | (330, −330), the east field road's end | 215 |
+| Granary ruins | Cinder Seer | 3 | (175, −405), a ruined wall and pillar on the Divide road | 235 |
+| Ashfield | Thornling | 3 | (335, −440), on the east field road | 245 |
+| Millrace | Husk + Gloamwarden | 3 + 1 | (190, −488), the mill road's end | 260 |
+| Barrowfield | Cragmaw | 2 | (320, −520), the east field road's end | 285 |
+| Stubble Knoll | Cragmaw | 1 | (245, −550), the north road's end | 295 |
+
 **Approved by Evan (2026-12-14), to build (PROGRESS.md §3 T5):** the **Gloamwarden** (`warden`), a camp
 support for tier 2 and up. It stays at the back of its camp, and every few seconds
 gives the campmates near it a damage-reduction buff (a ring on the ground, like Ember

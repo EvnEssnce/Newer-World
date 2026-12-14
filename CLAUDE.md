@@ -1641,8 +1641,9 @@ charges are cross-class).
   edges in, max edges out, so a shared border belongs to one; first match wins,
   `validate()` refuses overlaps (a test runs `validate_file()` on the real file).
   Ashvale's: Ashvale (tier 1, GS 100-199, x -400..400, z -200..200), Coldmarch (tier 2,
-  200-299, x -400..100, z -600..-200), Emberwaste (tier 3, 300-399, x 100..400, z
-  -600..-200); the test map has none. Read-only map data on both sides (the server's
+  200-299, x -400..100, z -600..-200), Sunfall Vale (tier 2, 200-299, x 100..400, z
+  -600..-200; F9: Emberwaste, tier 3, moves north-east past today's map); the test
+  map has none. Read-only map data on both sides (the server's
   tuning), nothing sent. Server: an `EnemySpawns` marker without `metadata/gear_score`
   takes its region's `default_gear_score` (`World.placed_gear_score`; a stationary kind,
   the training dummy, keeps its own; Ashvale's 120 = the Husks' own, so nothing moved);
@@ -1660,7 +1661,9 @@ charges are cross-class).
   `DecorMeshes.tree_variant(x, z, pine_share)`), fading in over `[palette] blend` m
   across the border (`palette_weight`; edges on the map's bounds don't fade). Heights,
   collision and decor positions never change; skipped in the editor (no tuning).
-  Coldmarch has one (frosty blue-grey ground, blue firs, silvery rocks, 97% pines; T4).
+  Coldmarch has one (frosty blue-grey ground, blue firs, silvery rocks, 97% pines; T4),
+  Sunfall Vale too (straw-gold ground greyed with ash, gold-tinted trees, 15% pines,
+  ash-pale rocks; F9).
 - **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise
   (`size` m square around `center`, an x/z in the scene: the map needn't be centred on
   the origin; `TerrainShape.origin()`/`bounds()`),
@@ -1713,7 +1716,7 @@ charges are cross-class).
   front step has an invisible ramp collider (`BuildingMeshes.step_ramp`, 1/64 m).
 - **Props** (session 75, `MapProp` + `PropMeshes`): every smaller prop under `Props`
   is a `MapProp`: `kind` (brazier, standing_stone, ruin_wall, ruin_pillar, crate,
-  barrel, fence, stall) and `size`, the box it collides as (origin at its base, front
+  barrel, fence, stall, sundial) and `size`, the box it collides as (origin at its base, front
   −Z); the model stands in that box, reaching `PropMeshes.BURY` m below it for slopes
   and at most `OUTSIDE` m past its sides (awnings, fallen blocks), seeded by position.
   A brazier adds its fire (unshaded vertex colours, a flicker in `_process`) and an
@@ -1797,7 +1800,7 @@ charges are cross-class).
   the roads: `NorthPass` (20, −200, NorthRoad), `NorthWestPass` (−110, −200,
   NorthWestRoad from the Seer circle), `WestPass` (−200, 5), `EastPass` (200, 40);
   each road runs ~60 m past its pass. Planned regions (F7-F9): Ashvale z > −200,
-  Coldmarch (tier 2) x −400..100 and Emberwaste (tier 3) x 100..400, z −600..−200,
+  Coldmarch (tier 2) x −400..100 and Sunfall Vale (tier 2, F9) x 100..400, z −600..−200,
   split by `NorthDivide` (x 100, 24 m, a pass at (100, −420)). The new ground is empty
   (no markers yet) apart from decor; minimap picture `[image] size` 2048.
   Measured (Linux, headless): map load ~1.7–2.2 s (0.8 s at 400 m; terrain ~88k
@@ -1846,9 +1849,32 @@ charges are cross-class).
   markers on level ground clear of water, props, trees and rocks, camps' GS in the
   band and their leash + reach + 15 m clear of every town/spawn/station, roads from
   both passes, the landmark's line of sight, and every marker on one enemy navmesh
-  piece with the Watch (a real Recast bake of the region at 0.5 m cells, ~6 s).
+  piece with the Watch (a real Recast bake of the region at 0.5 m cells, ~6 s). The
+  checks live in `tests/region_test_case.gd` (`RegionTestCase`, no tests of its own),
+  shared with Sunfall Vale.
   `TerrainShape` skips hills/flats past their reach with a box test (same heights,
   quicker with many flats).
+- **Sunfall Vale** (F9, tier 2, `ashvale.tscn`, north-east of the old north ridge, east
+  of NorthDivide: x 125..360, z −235..−565, flat river farmland; through `SunfallPass`
+  (290, −200, `SunfallRoad` from the east pass road's end (255, 40)) and DividePass
+  (`DivideRoad` on to the outpost)): outpost **Lanternford** at (240, −310) (`Towns` +
+  `PlayerSpawns` + a brazier at its centre; flats LanternfordYard r 9 stone and
+  Lanternford r 24; 3 houses in straw and cream; the Forge `LanternfordForge` at (228,
+  −303); two lantern braziers (2.2 m) at the ford, (268, −266) and (281, −266));
+  camps (harder north): Husks ×3 Sunfall Fields (172, −334, GS 205), Thornlings ×3
+  Hedgerow (330, −330, 215), Seers ×3 Granary ruins (175, −405, 235), Thornlings ×3
+  Ashfield (335, −440, 245), Husks ×3 + a Gloamwarden Millrace (190, −488, 260),
+  Cragmaws ×2 Barrowfield (320, −520, 285), a Cragmaw on Stubble Knoll (245, −550, 295):
+  19 enemies (62 on the map); 18 tier 2 nodes (6 each, ids after Silkreed9: Gloomsteel10-15,
+  Frostbark10-15, Silkreed10-15); the Sunfall River (`Terrain/Streams/SunfallRiver`,
+  3.6 m wide, from (345, −245) west past Lanternford's ford into Goldmere (172, −273,
+  r 14)); the landmark, **the Harvest Sundial** at (255, −392): a `sundial` MapProp
+  (3.2 × 15 × 3.2 m: stepped plinth, tapering ash-stone shaft with gilded bands, a gilded
+  cap and sun disc; collides as `PropMeshes.sundial_blocks`, the plinth step and one box
+  per shaft stretch inside the drawn stone, 1/64 m) on a stone dial flat (r 12) ringed by
+  8 hour stones, seen from SunfallPass and DividePass; roads SundialRoad, ValeNorthRoad,
+  MillRoad, EastFieldRoad. `tests/test_sunfall_vale.gd` (`RegionTestCase`, like Coldmarch;
+  both pass roads see the Sundial). The session-90 tier 3 node kinds stay unplaced.
 - **Minimap and full map (M)** (build order 5.2.3, client only: never sends anything, no
   `PlayerState`, not built on the server): `MapImage` renders `World/Map` once, 2
   frames after it loads, from straight above (orthographic, square around every
