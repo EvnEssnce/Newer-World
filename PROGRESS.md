@@ -270,7 +270,16 @@ Evan accepts them.
   post pass. All client-side drawing (the server never builds visuals; collision stays
   from `TerrainShape` and the code-built colliders). Not chosen: cel shading, realistic
   scanned PBR, the Terrain3D addon.
-  **Scheduled runs: build G1a-G1h in this order, one per run, ahead of F9 and the T items
+  **Evan (2026-12-14, on a voice call): wings always visible.** "I want the wings on the
+  characters to be always visible, not just appearing when wing abilities are used ...
+  that is something that we should make sure is an essential part of this, 'cause all
+  the characters in the game should have wings if they are a Firehawk." Built as G1w.
+  **Evan's decision (2026-12-14, voice call): the wings are made in Blender.** "I think it
+  just makes sense to do it straight from Blender. I can make sure that we're set up on a
+  local PC session to do that when it's the right time." G1w needs a local session on
+  EVPC2025 with Evan there; cloud dev runs skip it.
+  **Scheduled runs: build G1a-G1h in this order, one per run (G1w and G1h only in a local
+  session with Evan: cloud runs skip them), ahead of F9 and the T items
   only if those are done or waiting on Evan** (they may stack on the newest unmerged
   branch like the F items). Every step: before/after screenshots at the same spots (an
   orthographic map picture and two or three ground-level views: town plaza, densest
@@ -287,6 +296,26 @@ Evan accepts them.
     with `visibility_range_end` + fade; the cell assignment a pure function, unit tested
     (every instance in exactly one cell, counts unchanged). Colliders untouched. Measure
     frame time and draw calls in the densest forest and on the plaza before and after.
+  - **G1w. Always-visible wings (Blender, local session with Evan; cloud runs skip it).**
+    Every firehawk (every player
+    character now; firehawk NPCs when NPCs exist; Ashbane's creations aren't firehawks)
+    wears its wings all the time. Today `Player` builds placeholder wings and shows them
+    only during a Wing ability, a Rebirth or a flap (`_wing_pivots`, `wings_out`). Mixamo
+    rigs are humanoid only, so the wings are their own model with their own bones
+    (shoulder, elbow, wrist per wing at least), made in Blender in a local session on
+    EVPC2025 (Evan sets it up when it's time; Blender MCP only after his yes), exported
+    as glTF into `assets/` (outside CodeVersion) and attached on `CharacterModel.mount`
+    ("mixamorig_Spine2", the frame the wings use today). Poses, as Blender clips:
+    folded at rest along the back (no clipping through the body or
+    two-handed weapons on the back), a slow idle sway, trailing and lifted while running,
+    half open on a jump and open on a fall, fully open during a Wing ability (today's
+    timing) and the Rebirth, tucked tight during a roll. Which clip plays and its blend a
+    pure function of the drawn state (`WingPose`, unit tested: speed, on_floor, vertical
+    speed, attack phase, Rebirth; blend times in `data/animations.cfg [wings]`), like
+    `PlayerAnimation` for the body. Drawing only:
+    nothing in `PlayerState`, snapshots or collision changes, the server never builds
+    them, remote players' wings follow their interpolated state. Check by eye with the pose-grid scene in
+    `build/` (folded, idle, run, jump, fall, ability, roll) and a screenshot run.
   - **G1b. Lighting pass and quality presets.** `data/graphics.cfg`: AgX tonemap, SSAO,
     glow, SMAA or MSAA 2x, fog, sun shadow distance, sky colours; Low/Medium/High in the
     O panel's General tab (`PlayerSettings`, `user://settings.cfg`), applied to the
@@ -306,7 +335,8 @@ Evan accepts them.
   - **G1g. SDFGI trial** on High only, measured; kept only if it fits 60 fps at 1440p
     on Evan's PC (RTX 5070).
   - **G1h. Local Blender session on EVPC2025** (hero assets, enemy models for Mixamo,
-    Evan's own texture set). Needs Evan at his PC; Blender MCP only after his yes.
+    Evan's own texture set; can share a session with G1w).
+    Needs Evan at his PC; Blender MCP only after his yes.
 - **Mixamo animations for enemies.** Evan: "We should start thinking about using mixamo
   animations for enemies as well." Enemies are code-built models today
   (`game/enemy/looks/`); this means rigged enemy models with clips, like the players'
@@ -1265,6 +1295,12 @@ Say "keep" or what to change.
      −30% damage taken while inside, every 8 s; frost 3.5 m, 40% slow for 2.5 s, every 6 s. Placed with
      the Frostgate Husks and the Rimewood Thornlings (one each). Its own camp, more of them, or other
      camps?
+- **Decisions needed from Evan (always-visible wings, G1w, 2026-12-14):**
+  - **Who has wings:** default every player character (all firehawks) and firehawk NPCs
+    later; no enemy kind (Ashbane's creations) unless a kind is said to be a firehawk.
+  - **Look:** default one wing shape for every class, the feathers tinted by class colour
+    (the Wing Enhancement item could change the tint later).
+
 - **Decisions needed from Evan (session 91):**
   - **Item names (F5):** Gloomsteel (tier 2 metal weapons: Broadsword, Spear, Hatchets, Halberd, Greataxe,
     Maul, Talons, Knives, Gauntlet) and Frostbark (Longbow, Crossbow, Staff, Shortstaffs, Longstaff);
