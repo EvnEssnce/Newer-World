@@ -42,19 +42,39 @@ func scatter(shape: TerrainShape, seed_value: int, count: int, min_scale: float,
 	forest.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	forest.seed = seed_value
 	forest.frequency = 1.0 / maxf(forest_wavelength, 1.0)
-	var half := shape.size / 2.0 - edge_margin
+	var area := shape.bounds().grow(-edge_margin)
 	var out: Array[Vector4] = []
+	# What's placed, by grid square (spacing × max_scale wide: a neighbour that
+	# could be too near is in the 3 × 3 squares around), so a big map's
+	# thousands of trees don't each check every other one. Same answers as
+	# checking them all.
+	var grid_size := maxf(spacing * max_scale, 0.5)
+	var grid := {}
 	var tries := count * 8
 	while out.size() < count and tries > 0:
 		tries -= 1
-		var x := TerrainShape.quantize(rng.randf_range(-half, half))
-		var z := TerrainShape.quantize(rng.randf_range(-half, half))
+		var x := TerrainShape.quantize(rng.randf_range(area.position.x, area.end.x))
+		var z := TerrainShape.quantize(rng.randf_range(area.position.y, area.end.y))
 		var scale := TerrainShape.quantize(rng.randf_range(min_scale, max_scale))
 		if use_forest and forest.get_noise_2d(x, z) < _threshold_at(x, z):
 			continue
-		if not allowed(shape, x, z, scale, out):
+		var gx := floori(x / grid_size)
+		var gz := floori(z / grid_size)
+		var near: Array[Vector4] = []
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var key := Vector2i(gx + dx, gz + dz)
+				if grid.has(key):
+					near.append_array(grid[key])
+		if not allowed(shape, x, z, scale, near):
 			continue
-		out.append(Vector4(x, shape.surface_height(x, z), z, scale))
+		var placed := Vector4(x, shape.surface_height(x, z), z, scale)
+		out.append(placed)
+		var own := Vector2i(gx, gz)
+		if not grid.has(own):
+			var square: Array[Vector4] = []
+			grid[own] = square
+		grid[own].append(placed)
 	return out
 
 
@@ -63,7 +83,7 @@ func allowed(shape: TerrainShape, x: float, z: float, scale: float,
 		placed: Array[Vector4]) -> bool:
 	if shape.surface_normal(x, z).y < min_normal_y:
 		return false
-	if shape.road_distance(x, z) < road_margin:
+	if shape.road_distance(x, z, road_margin) < road_margin:
 		return false
 	var p := Vector2(x, z)
 	for flat: Array in shape.flats:

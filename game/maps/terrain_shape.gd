@@ -10,7 +10,8 @@ extends RefCounted
 ## vertex height is rounded to 1/64 m, so a server and its clients build the
 ## same triangles and prediction stays exact.
 ##
-## The grid covers x and z from -size/2 to size/2 in cells of `cell` meters.
+## The grid covers x and z from centre - size/2 to centre + size/2 in cells
+## of `cell` meters (`center`: the map needn't be centred on the origin).
 ## Each cell is two triangles split along its (x0, z0)-(x1, z1) diagonal;
 ## surface_height interpolates exactly the triangle the collision shape has.
 ## A cell a stream's channel or bank reaches is "fine": split into
@@ -61,6 +62,11 @@ const STREAM_CUT_BLEND := 4.0
 ## Meters: parts of a stream's line within this much of the nearest part
 ## share in where along it a point is (stream_nearest).
 const STREAM_BEND_BLEND := 6.0
+## Meters: the squares road segments are sorted into for road_distance's
+## quick path, and how far around its road a segment is listed (the most a
+## quick `within` may be).
+const ROAD_GRID := 32.0
+const ROAD_GRID_PAD := 8.0
 ## A fine cell is split into this many smaller cells along each side.
 const FINE_SPLIT := 4
 ## Meters past a stream's bank that are still fine.
@@ -73,6 +79,8 @@ const GRASS_SHADE := 0.76
 
 ## Meters along each side.
 var size := 400.0
+## The grid's centre (x, z; m). The edge mountains are measured from it.
+var center := Vector2.ZERO
 ## Meters per grid cell.
 var cell := 4.0
 var noise_seed := 1
@@ -84,6 +92,15 @@ var noise_wavelength := 90.0
 ## mountains start rising, and how high they get at the edge.
 var edge_start := 170.0
 var edge_height := 40.0
+## Ridges: [PackedVector2Array points (a line, m), height (m), width (m: from
+## the crest to its foot on either side)]: a long mountain wall like the edge
+## mountains (same profile and variation), e.g. between two regions. Where
+## two overlap the higher wins. Passes cut through them.
+var ridges: Array = []
+## Passes: [Vector2 centre, radius (m: no ridge at all within it), blend (m
+## over which the ridge comes back)]: gaps in the ridges (only the ridges:
+## hills and the noise stay), where roads cross.
+var passes: Array = []
 ## Hills: [Vector2 centre, radius (m), height (m; negative = a hollow)].
 var hills: Array = []
 ## Flat areas: [Vector2 centre, radius (m), blend (m of slope around it),
@@ -126,6 +143,12 @@ var _levels := PackedFloat32Array()
 ## Each water's level ground height (the surface is WATER_DROP below), by index.
 var _water_levels := PackedFloat32Array()
 var _stream_edge: FastNoiseLite
+## Road segments by ROAD_GRID square (Vector2i -> PackedInt32Array of
+## road index * 4096 + segment index): every segment within ROAD_GRID_PAD m
+## of the square (built by build(); road_distance's quick path).
+var _road_grid := {}
+## Per water: its centre x, z and water_reach (build()), for _beyond_water.
+var _water_circles := PackedFloat64Array()
 ## Per stream: the length along its line at each point, its surface every
 ## _stream_steps[i] m from the source, its blend there, and the box it shapes.
 var _stream_starts: Array[PackedFloat32Array] = []
@@ -166,6 +189,18 @@ func build() -> void:
 	_stream_edge.seed = noise_seed + 41
 	_stream_edge.frequency = 1.0 / STREAM_EDGE_WAVELENGTH
 	_count = cells() + 1
+	_road_grid.clear()
+	for r in roads.size():
+		var points: PackedVector2Array = roads[r][0]
+		for k in points.size() - 1:
+			var box := Rect2(points[k], Vector2.ZERO).expand(points[k + 1]) \
+					.grow(float(roads[r][1]) / 2.0 + ROAD_GRID_PAD)
+			for gz in range(floori(box.position.y / ROAD_GRID), floori(box.end.y / ROAD_GRID) + 1):
+				for gx in range(floori(box.position.x / ROAD_GRID), floori(box.end.x / ROAD_GRID) + 1):
+					var key := Vector2i(gx, gz)
+					var list: PackedInt32Array = _road_grid.get(key, PackedInt32Array())
+					list.append(r * 4096 + k)
+					_road_grid[key] = list
 	_levels.clear()
 	for flat: Array in flats:
 		var level := float(flat[3])
@@ -173,6 +208,9 @@ func build() -> void:
 			var centre: Vector2 = flat[0]
 			level = _unflattened(centre.x, centre.y)
 		_levels.append(quantize(level))
+	_water_circles.clear()
+	for i in waters.size():
+		_water_circles.append_array([waters[i][0].x, waters[i][0].y, water_reach(i)])
 	_water_levels.clear()
 	for water: Array in waters:
 		var level := float(water[5])
@@ -201,8 +239,24 @@ func build() -> void:
 
 ## The x/z of grid vertex (ix, iz).
 func vertex_xz(ix: int, iz: int) -> Vector2:
-	var half := size / 2.0
-	return Vector2(-half + ix * cell, -half + iz * cell)
+	var o := origin()
+	return Vector2(o.x + ix * cell, o.y + iz * cell)
+
+
+## The grid's lowest x/z corner (vertex (0, 0)).
+func origin() -> Vector2:
+	return center - Vector2(size, size) / 2.0
+
+
+## The map's ground, x/z (m).
+func bounds() -> Rect2:
+	return Rect2(origin(), Vector2(size, size))
+
+
+## Whether (x, z) is on the grid (its edges included).
+func has_point(x: float, z: float) -> bool:
+	var o := origin()
+	return x >= o.x and z >= o.y and x <= o.x + size and z <= o.y + size
 
 
 ## Height of grid vertex (ix, iz) (after build()).
@@ -256,9 +310,11 @@ func _flattened(x: float, z: float) -> float:
 ## shore is a clean line, not a wide strip at water level).
 func _water_bed(i: int, x: float, z: float, h: float) -> float:
 	var water: Array = waters[i]
-	var e := shore_offset(i, x, z)
 	var bank := maxf(float(water[3]), 0.01)
 	var blend := maxf(float(water[4]), 0.01)
+	if _beyond_water(i, x, z, bank + blend):
+		return h
+	var e := shore_offset(i, x, z)
 	if e >= bank + blend:
 		return h
 	var level := _water_levels[i]
@@ -294,6 +350,18 @@ func shore_offset(i: int, x: float, z: float) -> float:
 	return d - float(water[1]) * (1.0 + wobble)
 
 
+## Whether (x, z) is surely `margin` m or more past water i's shoreline
+## (shore_offset >= margin), without its noise: the shoreline never reaches
+## past water_reach. A quick test for big maps.
+func _beyond_water(i: int, x: float, z: float, margin: float) -> bool:
+	if _water_circles.size() != waters.size() * 3:
+		return false
+	var reach := _water_circles[i * 3 + 2] + margin
+	var dx := x - _water_circles[i * 3]
+	var dz := z - _water_circles[i * 3 + 1]
+	return dx * dx + dz * dz >= reach * reach
+
+
 ## Water i's surface height (m; visual only: nothing collides with it).
 func water_surface(i: int) -> float:
 	return _water_levels[i] - WATER_DROP
@@ -315,6 +383,8 @@ func water_index(x: float, z: float) -> int:
 	var best := -1
 	var best_offset := INF
 	for i in waters.size():
+		if _beyond_water(i, x, z, float(waters[i][3]) + float(waters[i][4])):
+			continue
 		var e := shore_offset(i, x, z)
 		if e < float(waters[i][3]) + float(waters[i][4]) and e < best_offset:
 			best = i
@@ -560,12 +630,12 @@ func _mark_fine(i: int) -> void:
 	for p in points:
 		box = box.expand(p)
 	box = box.grow(reach + cell)
-	var half := size / 2.0
+	var o := origin()
 	var n := cells()
-	var x0 := clampi(floori((box.position.x + half) / cell), 0, n - 1)
-	var x1 := clampi(floori((box.end.x + half) / cell), 0, n - 1)
-	var z0 := clampi(floori((box.position.y + half) / cell), 0, n - 1)
-	var z1 := clampi(floori((box.end.y + half) / cell), 0, n - 1)
+	var x0 := clampi(floori((box.position.x - o.x) / cell), 0, n - 1)
+	var x1 := clampi(floori((box.end.x - o.x) / cell), 0, n - 1)
+	var z0 := clampi(floori((box.position.y - o.y) / cell), 0, n - 1)
+	var z1 := clampi(floori((box.end.y - o.y) / cell), 0, n - 1)
 	for iz in range(z0, z1 + 1):
 		for ix in range(x0, x1 + 1):
 			var centre := vertex_xz(ix, iz) + Vector2(cell, cell) / 2.0
@@ -725,18 +795,60 @@ func _unflattened(x: float, z: float) -> float:
 	for hill: Array in hills:
 		var d: float = (Vector2(x, z) - hill[0]).length()
 		h += float(hill[2]) * smooth(1.0 - d / maxf(float(hill[1]), 0.01))
-	var edge := maxf(absf(x), absf(z))
+	var edge := maxf(absf(x - center.x), absf(z - center.y))
 	var rise := smooth((edge - edge_start) / maxf(size / 2.0 - edge_start, 0.01))
-	h += edge_height * rise * (0.7 + 0.3 * (_detail.get_noise_2d(x, z) + 1.0))
+	var ridge := ridge_height(x, z)
+	if rise > 0.0 or ridge > 0.0:
+		var variation := 0.7 + 0.3 * (_detail.get_noise_2d(x, z) + 1.0)
+		h += maxf(edge_height * rise, ridge) * variation
 	return h
+
+
+## The ridges' height at (x, z) before the edge mountains' variation (m): the
+## highest ridge's rise toward its crest (the edge mountains' profile, over
+## its width), lowered to nothing in a pass.
+func ridge_height(x: float, z: float) -> float:
+	var best := 0.0
+	var p := Vector2(x, z)
+	for ridge: Array in ridges:
+		var width := maxf(float(ridge[2]), 0.01)
+		var d := _line_distance(ridge[0], p)
+		if d < width:
+			best = maxf(best, float(ridge[1]) * smooth(1.0 - d / width))
+	if best > 0.0:
+		best *= pass_factor(x, z)
+	return best
+
+
+## How much of the ridges stands at (x, z): 0 inside a pass, rising back to
+## 1 over its blend.
+func pass_factor(x: float, z: float) -> float:
+	var f := 1.0
+	for gap: Array in passes:
+		var d: float = (Vector2(x, z) - gap[0]).length()
+		f = minf(f, smooth((d - float(gap[1])) / maxf(float(gap[2]), 0.01)))
+	return f
+
+
+## Meters from p to the nearest point of a line through `points`.
+static func _line_distance(points: PackedVector2Array, p: Vector2) -> float:
+	var best := INF
+	if points.size() == 1:
+		return (p - points[0]).length()
+	for i in points.size() - 1:
+		var a := points[i]
+		var ab := points[i + 1] - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		best = minf(best, (p - (a + ab * t)).length())
+	return best
 
 
 ## The ground height at (x, z): exactly the collision surface (the triangle
 ## the point is over). Outside the grid: the nearest edge vertex row.
 func surface_height(x: float, z: float) -> float:
-	var half := size / 2.0
-	var gx := clampf((x + half) / cell, 0.0, float(_count - 1))
-	var gz := clampf((z + half) / cell, 0.0, float(_count - 1))
+	var o := origin()
+	var gx := clampf((x - o.x) / cell, 0.0, float(_count - 1))
+	var gz := clampf((z - o.y) / cell, 0.0, float(_count - 1))
 	var ix := mini(int(gx), _count - 2)
 	var iz := mini(int(gz), _count - 2)
 	var fx := gx - ix
@@ -810,18 +922,31 @@ func flat_at(x: float, z: float) -> int:
 
 ## Meters from (x, z) to the nearest road's centre line minus half its width
 ## (negative = on a road). INF without roads.
-func road_distance(x: float, z: float) -> float:
+## With `within` (m, at most ROAD_GRID_PAD, after build()) it's quicker on a
+## big map: exact when under `within`, else only some value at least
+## `within` (INF far from every road).
+func road_distance(x: float, z: float, within := INF) -> float:
 	var best := INF
 	var p := Vector2(x, z)
+	if within <= ROAD_GRID_PAD and (roads.is_empty() or not _road_grid.is_empty()):
+		var key := Vector2i(floori(x / ROAD_GRID), floori(z / ROAD_GRID))
+		for id: int in _road_grid.get(key, PackedInt32Array()):
+			var road: Array = roads[id / 4096]
+			var points: PackedVector2Array = road[0]
+			best = minf(best, _segment_distance(p, points[id % 4096], points[id % 4096 + 1]) - float(road[1]) / 2.0)
+		return best
 	for road: Array in roads:
 		var points: PackedVector2Array = road[0]
 		for i in points.size() - 1:
-			var a := points[i]
-			var b := points[i + 1]
-			var ab := b - a
-			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-			best = minf(best, (p - (a + ab * t)).length() - float(road[1]) / 2.0)
+			best = minf(best, _segment_distance(p, points[i], points[i + 1]) - float(road[1]) / 2.0)
 	return best
+
+
+## Meters from p to the segment a-b.
+static func _segment_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	return (p - (a + ab * t)).length()
 
 
 ## The colour of a triangle centred on `c` with face normal `normal`: a
@@ -855,7 +980,7 @@ func triangle_color(c: Vector3, normal: Vector3) -> Color:
 				return Color(0.47, 0.45, 0.42).lerp(Color(0.41, 0.39, 0.37), _variation(c))
 			"dirt":
 				return Color(0.5, 0.42, 0.3).lerp(Color(0.45, 0.38, 0.27), _variation(c))
-	if road_distance(c.x, c.z) <= 0.0:
+	if road_distance(c.x, c.z, 0.5) <= 0.0:
 		return Color(0.52, 0.44, 0.32).lerp(Color(0.47, 0.4, 0.29), _variation(c))
 	if normal.y < 0.78 or c.y > 18.0:
 		return Color(0.4, 0.39, 0.37).lerp(Color(0.33, 0.32, 0.31), _variation(c))

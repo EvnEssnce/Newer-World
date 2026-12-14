@@ -52,12 +52,12 @@ static func surface_triangles(shape: TerrainShape, index: int) -> PackedVector3A
 	var bank := float(water[3])
 	var reach := shape.water_reach(index) + bank + shape.cell
 	var surface := shape.water_surface(index)
-	var half := shape.size / 2.0
+	var o := shape.origin()
 	var n := shape.cells()
-	var x0 := clampi(floori((centre.x - reach + half) / shape.cell), 0, n - 1)
-	var x1 := clampi(ceili((centre.x + reach + half) / shape.cell), 0, n - 1)
-	var z0 := clampi(floori((centre.y - reach + half) / shape.cell), 0, n - 1)
-	var z1 := clampi(ceili((centre.y + reach + half) / shape.cell), 0, n - 1)
+	var x0 := clampi(floori((centre.x - reach - o.x) / shape.cell), 0, n - 1)
+	var x1 := clampi(ceili((centre.x + reach - o.x) / shape.cell), 0, n - 1)
+	var z0 := clampi(floori((centre.y - reach - o.y) / shape.cell), 0, n - 1)
+	var z1 := clampi(ceili((centre.y + reach - o.y) / shape.cell), 0, n - 1)
 	for iz in range(z0, z1 + 1):
 		for ix in range(x0, x1 + 1):
 			var cell := shape.cell_triangles(ix, iz)
@@ -93,12 +93,12 @@ static func stream_triangles(shape: TerrainShape, index: int) -> PackedVector3Ar
 	for p in points:
 		box = box.expand(p)
 	box = box.grow(shape.stream_reach(index) + shape.cell)
-	var half := shape.size / 2.0
+	var o := shape.origin()
 	var n := shape.cells()
-	var x0 := clampi(floori((box.position.x + half) / shape.cell), 0, n - 1)
-	var x1 := clampi(floori((box.end.x + half) / shape.cell), 0, n - 1)
-	var z0 := clampi(floori((box.position.y + half) / shape.cell), 0, n - 1)
-	var z1 := clampi(floori((box.end.y + half) / shape.cell), 0, n - 1)
+	var x0 := clampi(floori((box.position.x - o.x) / shape.cell), 0, n - 1)
+	var x1 := clampi(floori((box.end.x - o.x) / shape.cell), 0, n - 1)
+	var z0 := clampi(floori((box.position.y - o.y) / shape.cell), 0, n - 1)
+	var z1 := clampi(floori((box.end.y - o.y) / shape.cell), 0, n - 1)
 	var heights := {}
 	for iz in range(z0, z1 + 1):
 		for ix in range(x0, x1 + 1):
@@ -195,7 +195,7 @@ static func stream_reed_spots(shape: TerrainShape, index: int, seed_value: int) 
 		if patches.get_noise_2d(p.x, p.y) < STREAM_REED_PATCHES:
 			continue
 		var e := shape.stream_offset(index, p.x, p.y)
-		if e < -0.4 or e > 0.5 or shape.pond_at(p.x, p.y) >= 0 or shape.road_distance(p.x, p.y) < 1.0:
+		if e < -0.4 or e > 0.5 or shape.pond_at(p.x, p.y) >= 0 or shape.road_distance(p.x, p.y, 1.0) < 1.0:
 			continue
 		if _near(reeds, p, 1.2):
 			continue

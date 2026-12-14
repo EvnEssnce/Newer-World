@@ -84,6 +84,178 @@ func test_edge_height_range_reads_the_outer_rows() -> void:
 	assert_true(edge.y > s.surface_height(0, 0) + 8.0, "the mountains are in it")
 
 
+func test_the_grid_can_be_centred_anywhere() -> void:
+	var s := TerrainShape.new()
+	s.size = 80.0
+	s.center = Vector2(100, -40)
+	s.edge_start = 30.0
+	s.edge_height = 20.0
+	s.build()
+	assert_eq(s.origin(), Vector2(60, -80))
+	assert_eq(s.bounds(), Rect2(60, -80, 80, 80))
+	assert_eq(s.vertex_xz(0, 0), Vector2(60, -80))
+	assert_eq(s.vertex_xz(s.cells(), s.cells()), Vector2(140, 0))
+	assert_true(s.has_point(140, 0) and not s.has_point(59, -40))
+	assert_eq(s.surface_height(64, -76), s.vertex_height(1, 1), "a vertex's own height")
+	# The edge mountains are measured from the centre.
+	assert_true(s.surface_height(138, -40) > s.surface_height(100, -40) + 8.0)
+	assert_true(s.surface_height(100, -2) > s.surface_height(100, -40) + 8.0)
+	var faces := s.faces()
+	assert_eq(faces.size(), s.cells() * s.cells() * 6)
+	for i in range(0, faces.size(), 3 * 13):
+		assert_true(s.has_point(faces[i].x, faces[i].z))
+	var scatter := DecorScatter.new()
+	scatter.threshold = -1.0
+	var rocks := scatter.scatter(s, 4, 40, 1.0, 1.0, false)
+	assert_true(rocks.size() > 10)
+	for r in rocks:
+		assert_true(s.bounds().grow(-scatter.edge_margin).has_point(Vector2(r.x, r.z)), "on this map's ground")
+
+
+func _ridged() -> TerrainShape:
+	var s := TerrainShape.new()
+	s.size = 160.0
+	s.noise_amplitude = 0.0
+	s.edge_start = 200.0  # no edge mountains
+	s.ridges.append([PackedVector2Array([Vector2(-100, 0), Vector2(100, 0)]), 30.0, 20.0])
+	s.passes.append([Vector2(40, 0), 10.0, 20.0])
+	s.build()
+	return s
+
+
+func test_a_ridge_rises_to_its_crest_and_a_pass_cuts_it() -> void:
+	var s := _ridged()
+	assert_true(s.surface_height(-40, 0) >= 30.0 * 0.7 - 0.02, "the crest (variation 0.7 to 1.3)")
+	assert_true(s.surface_height(-40, 10) < s.surface_height(-40, 0), "lower down its side")
+	assert_eq(s.surface_height(-40, 24), 0.0, "past its width: no ridge")
+	assert_eq(s.surface_height(40, 0), 0.0, "in the pass: no ridge at all")
+	assert_eq(s.ridge_height(44, 4), 0.0)
+	assert_true(s.ridge_height(40 + 25, 0) > 0.0, "it comes back over the blend")
+	assert_almost(s.ridge_height(-40, 0), 30.0, 0.0001, "untouched far from the pass")
+	assert_eq(s.pass_factor(40, 0), 0.0)
+	assert_eq(s.pass_factor(80, 0), 1.0)
+
+
+func test_ridges_overlapping_take_the_higher() -> void:
+	var s := _ridged()
+	s.ridges.append([PackedVector2Array([Vector2(-60, -60), Vector2(-60, 60)]), 10.0, 20.0])
+	s.build()
+	assert_almost(s.ridge_height(-60, 0), 30.0, 0.0001)
+	assert_almost(s.ridge_height(-60, 40), 10.0, 0.0001)
+
+
+## The world's ground (F6): x -400..400, z -600..200 (other regions are laid
+## out against these bounds), Ashvale the south.
+func test_the_world_spans_the_decided_bounds() -> void:
+	var map := GameMap.instantiate_map("ashvale")
+	var shape := (map.get_node("Terrain") as Terrain).shape()
+	assert_eq(shape.bounds(), Rect2(-400, -600, 800, 800))
+	map.free()
+
+
+## Growing the world kept Ashvale as it was: inside its old edge mountains
+## the ground is the old 400 x 400 m map's to the 1/64 m (its old edge is a
+## ridge of the same shape now, with passes cut where roads cross).
+func test_ashvale_keeps_its_ground() -> void:
+	var map := GameMap.instantiate_map("ashvale")
+	var terrain := map.get_node("Terrain") as Terrain
+	var now := terrain.shape()
+	var old := terrain.make_shape()
+	old.size = 400.0
+	old.center = Vector2.ZERO
+	old.edge_start = 165.0
+	old.ridges.clear()
+	old.passes.clear()
+	old.build()
+	for x in range(-196, 197, 7):
+		for z in range(-196, 197, 7):
+			if absf(x) > 160.0 or absf(z) > 160.0:
+				continue
+			assert_eq(now.surface_height(x + 0.5, z + 0.5), old.surface_height(x + 0.5, z + 0.5), "(%d, %d)" % [x, z])
+	# Along the old edge (no pass near): the same mountains.
+	for p: Vector2 in [Vector2(-60, -190), Vector2(190, -100), Vector2(-185, 120), Vector2(150, -198)]:
+		assert_eq(now.surface_height(p.x, p.y), old.surface_height(p.x, p.y), str(p))
+	map.free()
+
+
+## Ashvale's old edge reads as a wall between places: too steep to walk up
+## (over 45 degrees somewhere on the way over) except through its passes,
+## whose roads are walkable all the way.
+func test_the_old_edge_is_a_ridge_with_walkable_passes() -> void:
+	var map := GameMap.instantiate_map("ashvale")
+	var terrain := map.get_node("Terrain") as Terrain
+	var shape := terrain.shape()
+	var steep := cos(deg_to_rad(45.0))
+	# Straight over the north ridge, away from the passes.
+	for x in [-300, -200, -160, -60, 60, 150, 300]:
+		var lowest := 1.0
+		for z in range(-235, -164):
+			lowest = minf(lowest, shape.surface_normal(x, z).y)
+		assert_true(lowest < steep, "x %d: the ridge is a wall (normal y %.2f)" % [x, lowest])
+	# Every pass is a walkable way over (some straight line through it), and a
+	# road through one is walkable all the way. The north roads cross the old
+	# edge at two passes, the west and east roads at one each.
+	var walkable := cos(deg_to_rad(40.0))
+	var with_roads := 0
+	for gap: Array in shape.passes:
+		var centre: Vector2 = gap[0]
+		var reach := float(gap[1]) + float(gap[2]) + 10.0
+		var crossed := false
+		for dir: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(0.7071, 0.7071), Vector2(0.7071, -0.7071)]:
+			var flat_all_the_way := true
+			for k in range(-ceili(reach), ceili(reach) + 1):
+				var p := centre + dir * k
+				flat_all_the_way = flat_all_the_way and shape.surface_normal(p.x, p.y).y > walkable
+			crossed = crossed or flat_all_the_way
+		assert_true(crossed, "a walkable way through the pass at %s" % centre)
+		if shape.road_distance(centre.x, centre.y) < 0.0:
+			with_roads += 1
+	assert_true(with_roads >= 4, "%d passes with roads" % with_roads)
+	for gap: Array in shape.passes:
+		var centre: Vector2 = gap[0]
+		for road: Array in shape.roads:
+			var points: PackedVector2Array = road[0]
+			for i in points.size() - 1:
+				var a := points[i]
+				var b := points[i + 1]
+				var steps := ceili((b - a).length())
+				for k in steps + 1:
+					var p := a.lerp(b, float(k) / steps)
+					if (p - centre).length() > float(gap[1]) + float(gap[2]) + 20.0:
+						continue
+					assert_true(shape.surface_normal(p.x, p.y).y > walkable,
+							"walkable road at %s through the pass at %s" % [p, centre])
+	map.free()
+
+
+## Every marker and prop is on the map's ground, well inside its edge, and
+## on ground a player can stand on (under 40 degrees).
+func test_every_marker_is_inside_the_map_and_off_steep_ground() -> void:
+	for id in MAPS:
+		var map := GameMap.instantiate_map(id)
+		var terrain := map.get_node_or_null("Terrain") as Terrain
+		if terrain == null:
+			map.free()
+			continue
+		var shape := terrain.shape()
+		var inner := shape.bounds().grow(-(shape.size / 2.0 - terrain.edge_start))
+		var nodes: Array[Node3D] = []
+		for group_name in GameMap.MARKER_GROUPS:
+			nodes.append_array(map.markers(group_name))
+		for prop: Node in map.get_node(GameMap.PROPS).get_children():
+			if prop is Node3D:
+				nodes.append(prop)
+		assert_true(nodes.size() > 50, "%s: markers found" % id)
+		var flattest := cos(deg_to_rad(40.0))
+		for node in nodes:
+			var p := node.position
+			assert_true(inner.has_point(Vector2(p.x, p.z)), "%s %s inside the map, off the edge mountains" % [id, node.name])
+			assert_true(shape.ridge_height(p.x, p.z) == 0.0, "%s %s off the ridges" % [id, node.name])
+			assert_true(shape.surface_normal(p.x, p.z).y > flattest,
+					"%s %s on walkable ground (normal y %.2f)" % [id, node.name, shape.surface_normal(p.x, p.z).y])
+		map.free()
+
+
 func test_ashvale_edge_walls_stand_well_over_the_edge_ground() -> void:
 	var map := GameMap.instantiate_map("ashvale")
 	var terrain := map.get_node("Terrain") as Terrain
@@ -106,6 +278,18 @@ func test_road_distance() -> void:
 	assert_almost(s.road_distance(0, 0), -2.0)
 	assert_almost(s.road_distance(0, 7), 5.0)
 	assert_eq(TerrainShape.new().road_distance(0, 0), INF)
+	# The quick path (`within`) is exact under it and never under it otherwise.
+	s.roads.append([PackedVector2Array([Vector2(-40, -50), Vector2(-10, -20), Vector2(30, -45)]), 3.0])
+	s.build()
+	for x in range(-60, 61, 3):
+		for z in range(-60, 61, 3):
+			var exact := s.road_distance(x, z)
+			for within: float in [0.0, 2.0, 8.0]:
+				var quick := s.road_distance(x, z, within)
+				if exact < within:
+					assert_eq(quick, exact, "(%d, %d)" % [x, z])
+				else:
+					assert_true(quick >= within, "(%d, %d)" % [x, z])
 
 
 func test_decor_is_seeded_and_keeps_clear() -> void:
@@ -259,7 +443,7 @@ func test_the_zone_has_every_camp_kind_and_level_spawn_points() -> void:
 	for kind in ["husk", "dummy", "thorn", "seer", "crag"]:
 		assert_true(kinds.has(kind), "a %s is placed" % kind)
 	var terrain := map.get_node("Terrain") as Terrain
-	assert_eq(terrain.size, 400.0)
+	assert_eq(terrain.size, 800.0)
 	# Players appear in a ring around spawn points and towns (Recall).
 	for marker in map.markers("PlayerSpawns") + map.markers("Towns"):
 		var p := marker.position
