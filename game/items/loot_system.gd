@@ -175,9 +175,10 @@ func _process(_delta: float) -> void:
 		_hud.set_prompt(prompt, best.rarity_color(_db))
 	elif gathering and local and not local.state.is_equipping():
 		prompt = gathering.prompt_text(local)
+		var color := GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
 		if prompt.is_empty() and crafting and not crafting.panel_open():
 			prompt = crafting.prompt_text(local)
-		_hud.set_prompt(prompt, GATHER_PROMPT_COLOR)
+		_hud.set_prompt(prompt, color)
 	else:
 		_hud.set_prompt("", Color.WHITE)
 	if local and local.state.is_equipping():

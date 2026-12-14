@@ -44,6 +44,9 @@ class ItemDef:
 	var max_stack := 1
 	## items.cfg `icon` (one of ICONS), "" = from the slot (icon_id()).
 	var icon := ""
+	## items.cfg `icon_color` (resources, optional): the icon's colour; alpha 0
+	## = the neutral resource colour (ItemIcon.RESOURCE_COLOR).
+	var icon_color := Color(0, 0, 0, 0)
 	## Weapons only: the weapon file's [weapon] ranged (it throws or shoots),
 	## which picks the bow icon.
 	var ranged := false
@@ -178,6 +181,11 @@ static func from_tuning() -> ItemDatabase:
 		item.primary_base = Tuning.get_optional("items", id, "primary_base", 0.0)
 		item.max_stack = Tuning.get_optional("items", id, "max_stack", 1)
 		item.icon = Tuning.get_optional("items", id, "icon", "")
+		var icon_color: Variant = Tuning.get_optional("items", id, "icon_color", Color(0, 0, 0, 0))
+		if icon_color is Color:
+			item.icon_color = icon_color
+		else:
+			push_error("items.cfg: %s icon_color must be a Color(r, g, b, a)" % id)
 		if not item.weapon_type.is_empty():
 			item.ranged = Tuning.get_optional("weapon_" + item.weapon_type, "weapon", "ranged", false)
 		db.items[id] = item
@@ -227,6 +235,8 @@ func validate() -> PackedStringArray:
 			problems.append("item '%s' has unknown icon '%s'" % [item.id, item.icon])
 		elif item.icon_id().is_empty():
 			problems.append("resource '%s' needs an icon" % item.id)
+		if item.icon_color.a > 0.0 and not item.is_resource():
+			problems.append("item '%s': only resources take an icon_color" % item.id)
 		if item.is_resource():
 			if item.max_stack < 1:
 				problems.append("resource '%s' needs a max_stack of at least 1" % item.id)

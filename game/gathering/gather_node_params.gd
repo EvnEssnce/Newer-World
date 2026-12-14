@@ -12,6 +12,11 @@ static var _range_tolerance := 0.75
 ## The kind id (the section name without "node_"; a marker's metadata/kind).
 var id := ""
 var name := ""
+## The material tier (1-3, design/progression.md): the look only
+## (GatherNodeVisual's tier colours, the map icon's ring).
+var tier := 1
+## The level in `tradeskill` needed to gather it (1 = anyone).
+var level := 1
 ## The prompt's verb ("Mine").
 var action := "Gather"
 ## The resource item id (data/items.cfg, slot="resource").
@@ -63,6 +68,17 @@ func gather_anim() -> int:
 	return maxi(0, PlayerState.gather_anim_index(animation))
 
 
+## Whether a gatherer at `skill_level` in its tradeskill may gather it.
+func can_gather(skill_level: int) -> bool:
+	return skill_level >= level
+
+
+## Why a gatherer at `skill_level` can't gather it ("Needs Mining 40.", with
+## the skill's shown name), or "" when they can.
+func level_error(skill_level: int, skill_name: String) -> String:
+	return "" if can_gather(skill_level) else "Needs %s %d." % [skill_name, level]
+
+
 ## Ticks one gather takes with a tradeskill time multiplier (at least 1).
 func ticks_for(multiplier: float) -> int:
 	return maxi(1, roundi(gather_ticks * maxf(0.0, multiplier)))
@@ -73,8 +89,9 @@ func roll_yield(rng: RandomNumberGenerator, bonus: int) -> int:
 	return maxi(0, rng.randi_range(yield_min, maxi(yield_min, yield_max)) + bonus)
 
 
-## Problems with this kind against the item definitions; empty when fine.
-func validate(db: ItemDatabase) -> PackedStringArray:
+## Problems with this kind against the item definitions (and the tradeskills,
+## when given: a gathering skill, a level within its cap); empty when fine.
+func validate(db: ItemDatabase, skills: TradeskillDefs = null) -> PackedStringArray:
 	var problems := PackedStringArray()
 	var def: ItemDatabase.ItemDef = db.items.get(resource)
 	if def == null:
@@ -92,6 +109,13 @@ func validate(db: ItemDatabase) -> PackedStringArray:
 				% [id, reach, collider_radius])
 	if tradeskill.is_empty():
 		problems.append("node '%s' has no tradeskill" % id)
+	if tier < 1 or level < 1:
+		problems.append("node '%s' needs tier and level of at least 1" % id)
+	if skills != null:
+		if not skills.is_gathering(tradeskill):
+			problems.append("node '%s': '%s' isn't a gathering tradeskill" % [id, tradeskill])
+		elif level > skills.level_cap:
+			problems.append("node '%s' needs level %d, past the cap %d" % [id, level, skills.level_cap])
 	if PlayerState.gather_anim_index(animation) < 0:
 		problems.append("node '%s' has unknown animation '%s'" % [id, animation])
 	return problems
@@ -131,6 +155,8 @@ static func _load() -> void:
 		var p := GatherNodeParams.new()
 		p.id = section.trim_prefix(PREFIX)
 		p.name = Tuning.get_value("gathering", section, "name")
+		p.tier = int(Tuning.get_optional("gathering", section, "tier", 1))
+		p.level = int(Tuning.get_optional("gathering", section, "level", 1))
 		p.action = Tuning.get_optional("gathering", section, "action", "Gather")
 		p.resource = Tuning.get_value("gathering", section, "resource")
 		p.tradeskill = Tuning.get_value("gathering", section, "tradeskill")

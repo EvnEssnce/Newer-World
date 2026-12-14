@@ -25,6 +25,11 @@ const NODE_COLORS := {
 }
 ## A depleted node: this much of its colour's alpha.
 const DEPLETED_ALPHA := 0.35
+## A ring round the badge of a tier 2/3 node (GatherNodeVisual's tier colours).
+const TIER_RINGS := {2: Color(0.62, 0.8, 1.0), 3: Color(1.0, 0.45, 0.25)}
+## A node above your level: its symbol in this grey, the level beside it.
+const LOCKED := Color(0.55, 0.55, 0.58)
+const LOCKED_TEXT := Color(0.82, 0.82, 0.85)
 
 
 ## You: an arrowhead pointing along `direction` (a unit vector on the map).
@@ -81,9 +86,13 @@ static func draw_enemy(ci: CanvasItem, at: Vector2, size: float, dummy: bool) ->
 
 ## A gather node of `visual` (ore, wood, fiber): ore a cut stone, wood a
 ## bushy tree crown on a short trunk, fiber a tuft of three thin blades;
-## dimmed while depleted.
-static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, available: bool) -> void:
+## dimmed while depleted. A tier 2/3 node has a ring in its tier's colour; one
+## above your level (`locked_level` > 0) is grey with that level beside it.
+static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, available: bool,
+		tier := 1, locked_level := 0) -> void:
 	var color: Color = NODE_COLORS.get(visual, Color(0.8, 0.8, 0.8))
+	if locked_level > 0:
+		color = LOCKED
 	var alpha := 1.0 if available else DEPLETED_ALPHA
 	if not available:
 		color = color.lerp(Color(0.6, 0.6, 0.6), 0.5)
@@ -92,6 +101,19 @@ static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, 
 	var r := size * 0.5
 	# A dark badge behind the symbol so it reads on grass and forest alike.
 	ci.draw_circle(at, r + 2.5, Color(BADGE, BADGE.a * alpha))
+	if TIER_RINGS.has(tier):
+		var ring: Color = TIER_RINGS[tier]
+		if locked_level > 0:
+			ring = ring.lerp(LOCKED, 0.6)
+		ci.draw_arc(at, r + 2.5, 0.0, TAU, 20, Color(ring, 0.9 * alpha), 1.5, true)
+	if locked_level > 0:
+		var font := ThemeDB.fallback_font
+		var font_size := maxi(8, roundi(size * 0.75))
+		var text_at := at + Vector2(r + 4.0, font_size * 0.35)
+		ci.draw_string_outline(font, text_at, str(locked_level), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
+				3, Color(OUTLINE, OUTLINE.a * alpha))
+		ci.draw_string(font, text_at, str(locked_level), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
+				Color(LOCKED_TEXT, alpha))
 	match visual:
 		"wood":
 			# The trunk first, so the crown sits over its top.

@@ -152,7 +152,8 @@ func test_icons_come_from_the_data() -> void:
 		"lifeweave_gauntlet": "ranged", "padded_cap": "head", "padded_jerkin": "chest",
 		"padded_leggings": "legs", "cinder_plumes": "wings", "rustvein_ore": "ore",
 		"rustvein_ingot": "ingot", "pine_log": "log", "pine_plank": "plank",
-		"thistle_fiber": "fiber", "thistle_linen": "cloth"}
+		"thistle_fiber": "fiber", "thistle_linen": "cloth", "gloomsteel_ore": "ore",
+		"frostbark_plank": "plank", "ashbloom_silk": "cloth"}
 	for item_id: String in expected:
 		assert_eq(real.items[item_id].icon_id(), expected[item_id], item_id)
 

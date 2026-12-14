@@ -2964,6 +2964,7 @@ func _add_gathering_system() -> void:
 	gathering.name = "Gathering"
 	gathering.players = _players
 	gathering.loot = loot
+	gathering.tradeskills = tradeskills
 	gathering.markers = map.group_node("GatherNodes")
 	loot.gathering = gathering
 	add_child(gathering)

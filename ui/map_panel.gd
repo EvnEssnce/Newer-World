@@ -225,7 +225,7 @@ func _draw_map() -> void:
 	for i in _source.nodes.size():
 		var node := _source.nodes[i]
 		MapIcons.draw_node(c, at.call(MapSource.xz(node.position)), NODE_SIZE * k,
-				_source.node_visuals[i], node.is_available())
+				_source.node_visuals[i], node.is_available(), _source.node_tiers[i], _source.node_locked_level(i))
 	for station: Array in _source.stations:
 		var p: Vector2 = at.call(station[0])
 		MapIcons.draw_station(c, p, station_size)

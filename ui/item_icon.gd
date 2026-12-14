@@ -33,9 +33,15 @@ static func for_item(item: Item, db: ItemDatabase, side: float, empty_icon := ""
 		return tile
 	var def: ItemDatabase.ItemDef = db.items.get(item.item_id)
 	tile.icon = def.icon_id() if def else ""
-	tile.color = RESOURCE_COLOR if def == null or def.is_resource() else item.rarity_color(db)
+	tile.color = resource_color(def) if def == null or def.is_resource() else item.rarity_color(db)
 	tile.crafted = item.crafted
 	return tile
+
+
+## A resource's icon colour: its items.cfg icon_color (a tier's colour), else
+## RESOURCE_COLOR.
+static func resource_color(def: ItemDatabase.ItemDef) -> Color:
+	return def.icon_color if def != null and def.icon_color.a > 0.0 else RESOURCE_COLOR
 
 
 func _draw() -> void:

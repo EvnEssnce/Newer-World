@@ -18,8 +18,11 @@ extends Node
 ## (LootSystem.give_resources), the node loses a charge, and `gathered` fires.
 ## Never in snapshots: reliable _receive_node_state on a change, and every
 ## node's state to a player as they join (_receive_all_nodes).
-## Client: draws the nodes (GatherNodeVisual); LootSystem shows the prompt and
-## the progress bar. A --bot gathers once per cycle while circling (bot_move).
+## Client: draws the nodes (GatherNodeVisual, tinted by tier); LootSystem shows
+## the prompt (greyed with the level for a node above yours) and the progress bar.
+##
+## Levels: a node kind's `level` (data/gathering.cfg) is the gathering skill
+## level it needs; the server refuses below it ("Needs Mining 40."). A --bot gathers once per cycle while circling (bot_move).
 ##
 ## Tradeskill hooks (server; set by whoever builds tradeskills):
 ##   signal gathered(peer_id, skill_id, node_kind, amount) after each gather.
@@ -48,9 +51,15 @@ const BOT_TRIES := 3
 ## Bot: gives up on the run's first gather (bot_first_move) after this long (s).
 const BOT_FIRST_TIMEOUT := 6.0
 
+## A locked node's prompt (below its kind's gathering level): greyed.
+const LOCKED_PROMPT_COLOR := Color(0.6, 0.6, 0.62)
+
 ## World/Players and World/Loot. Set by World before adding this node.
 var players: Node3D
 var loot: LootSystem
+## World/Tradeskills: the gatherer's level for a node's `level` (the server's
+## copy of each player; a client's `local`). Set by World; unset = level 1.
+var tradeskills: TradeskillSystem
 ## World/Map/GatherNodes (the level's markers). Set by World.
 var markers: Node
 ## See the header.
@@ -107,15 +116,17 @@ func _ready() -> void:
 			add_child(visual)
 			visual.global_position = node.position
 			visual.rotation.y = fposmod(node.position.x * 1.7 + node.position.z * 0.9, TAU)
-			visual.setup(GatherNodeParams.get_kind(node.kind).visual)
+			var params := GatherNodeParams.get_kind(node.kind)
+			visual.setup(params.visual, params.tier)
 			_visuals.append(visual)
 
 
 func _build_nodes() -> void:
 	var db := ItemDatabase.current()
+	var skills := TradeskillDefs.current()
 	for p in GatherNodeParams.all_kinds():
 		_reach_of[p.id] = p.reach
-		for problem in p.validate(db):
+		for problem in p.validate(db, skills):
 			push_error("Gathering data: " + problem)
 	if markers == null:
 		return
@@ -230,6 +241,10 @@ func _gather_error(player: Player, node_id: int) -> String:
 		return "The %s is used up." % params.name
 	if not node.in_reach(player.global_position, params.reach + GatherNodeParams.range_tolerance()):
 		return "Too far from the %s." % params.name
+	var level_error := params.level_error(_server_level(player.peer_id, params.tradeskill),
+			TradeskillDefs.current().display_name(params.tradeskill))
+	if not level_error.is_empty():
+		return level_error
 	if loot.resource_room(player.peer_id, params.resource) <= 0:
 		return "Your inventory is full."
 	return ""
@@ -276,6 +291,11 @@ func finish_gather(player: Player) -> void:
 		print("[server] gathering: %d gathered %d %s from node %d (%d left)" % [
 				peer, added, params.resource, node.id, node.charges_left])
 	gathered.emit(peer, params.tradeskill, node.kind, added)
+
+
+## Server: a player's level in a gathering skill.
+func _server_level(peer: int, skill: String) -> int:
+	return tradeskills.level(peer, skill) if tradeskills else Tradeskills.START_LEVEL
 
 
 func _time_multiplier(peer: int, skill: String) -> float:
@@ -328,13 +348,37 @@ func target_node(local: Player) -> int:
 	return GatherNode.pick(nodes, _reach_of, local.global_position, ray.origin, ray.direction)
 
 
-## Client: "[F] Mine Rustvein Deposit" for the node F would gather, or "".
+## Client: "[F] Mine Rustvein Deposit" for the node F would gather, or "";
+## a node above your level: "Gloomsteel Vein: needs Mining 40" (prompt_locked).
 func prompt_text(local: Player) -> String:
 	var node_id := target_node(local)
 	if node_id < 0:
 		return ""
 	var params := GatherNodeParams.get_kind(nodes[node_id].kind)
+	if not params.can_gather(local_level(params.tradeskill)):
+		return "%s: needs %s %d" % [params.name,
+				TradeskillDefs.current().display_name(params.tradeskill), params.level]
 	return "[%s] %s %s" % [InputActions.key_label(&"pickup"), params.action, params.name]
+
+
+## Client: whether the node F means is above your level (its prompt is greyed).
+func prompt_locked(local: Player) -> bool:
+	var node_id := target_node(local)
+	return node_id >= 0 and locked_level(node_id) > 0
+
+
+## Client: the level node `node_id` needs when it's above yours, else 0 (the
+## map icons grey it with this number).
+func locked_level(node_id: int) -> int:
+	var params := GatherNodeParams.get_kind(nodes[node_id].kind)
+	if params == null or params.can_gather(local_level(params.tradeskill)):
+		return 0
+	return params.level
+
+
+## Client: your level in a gathering skill, as the server last sent it.
+func local_level(skill: String) -> int:
+	return tradeskills.local.level(skill) if tradeskills and tradeskills.local else Tradeskills.START_LEVEL
 
 
 func request_gather(node_id: int) -> void:
@@ -455,12 +499,13 @@ func bot_busy(local: Player) -> bool:
 	return false
 
 
+## Bot: the nearest available node it has the level for (locked ones skipped).
 func _nearest_available(from: Vector3, within: float) -> int:
 	var best := -1
 	var best_distance := within
 	for node in nodes:
 		var distance := Vector2(node.position.x - from.x, node.position.z - from.z).length()
-		if node.is_available() and distance <= best_distance:
+		if node.is_available() and distance <= best_distance and locked_level(node.id) == 0:
 			best_distance = distance
 			best = node.id
 	return best
