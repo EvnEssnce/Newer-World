@@ -137,13 +137,13 @@ bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections)
   higher recipe `level`), and tier 2 nodes placed on Ashvale's harder north (near the
   Cragmaw camps) until the new regions exist. `ItemDatabase.validate()` and the recipe
   checks cover the new entries.
-- **F4. Crafting past GS 140.** Gear recipes get a tier: the recipe's tier sets its gear
+- **Built (session 91, needs its hand check).** **F4. Crafting past GS 140.** Gear recipes get a tier: the recipe's tier sets its gear
   score band (F1's bands) and the crafter's level moves within it, in place of today's
   one band for everyone (`tradeskills.cfg [crafting]`, `TradeskillDefs.gear_score_range`).
   Tier 2/3 gear recipes for every weapon item and the armor pieces, needing tier 2/3
   refined materials and higher recipe levels. Unit tests on the ranges and on
   `CraftingRules`.
-- **F5. Tiered gear items and loot.** New item families per tier (items.cfg: each weapon
+- **Built (session 91, needs its hand check).** **F5. Tiered gear items and loot.** New item families per tier (items.cfg: each weapon
   type and the head/chest/legs pieces, plus at least one new armor family with a
   different stat lean than Padded; Wing Enhancements per class), loot tables that pick
   item families by the killed enemy's gear score band, and the bag and tooltips showing
@@ -165,7 +165,7 @@ bot runs on the real map (load time, `SUMMARY nav`, `SUMMARY perf`, corrections)
   region names and borders. Server side: a marker without `metadata/gear_score` takes its
   region's band. Recall already goes to the nearest `Towns` marker, so each region's
   outpost gets one.
-- **F8. Region 2 (tier 2).** North of Ashvale: an outpost with a Forge and a `Towns`
+- **Built (session 91, needs its hand check).** **F8. Region 2 (tier 2).** North of Ashvale: an outpost with a Forge and a `Towns`
   marker, a spawn shrine (`PlayerSpawns`), camps of today's kinds scaled to tier 2 gear
   scores (developer: ~10-12 kinds reused across tiers; one new kind may be proposed in
   `design/enemies.md` for Evan), tier 2 nodes from F3, roads, water and decor in its own
@@ -516,6 +516,32 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
 players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 91 (scheduled run, branch `claude/scheduled-2026-12-14-1210`, on top of session 90's `claude/scheduled-2026-12-14-0609`):**
+- **Tier 2/3 drops (F5):** give the server and clients `--tune=loot/tiers/min_enemy_gear_score=[0,100,300]`
+  (no spaces; every enemy then rolls tier 2) and `--tune=loot/table_husk/drop_chance=1.0`. Kill Husks,
+  pick up (F), open I: bag cards read "Head · T2 · GS 205", tooltips end "· Tier 2", about 1 drop in 5 is
+  tier 1, a Ringmail piece has more armor than a Wayfarer one at the same GS (1.3× / 0.75× Padded) and
+  their affixes lean (Ringmail: Hearth/Scorch, Wayfarer: Ferocity/Rage). Equip a Gloomsteel or Frostbark
+  weapon and your class's Gloaming Wing Enhancement: class locks hold, K's weapon slots follow the item.
+  `tools\roll_loot.ps1 -Table crag -GearScore 200` (and `-GearScore 320` for tier 3) prints the split.
+- **Tier 2/3 crafting (F4):** a fresh character with `--tune=testing/tradeskills/join_xp=5000000` (every
+  skill at 100): the Forge's Weaponforging and Armorcraft tabs list tier 2/3 rows ("Tier 2 · GS 290–300",
+  tier 1 now "GS 140–150" at level 100); the list scrolls (30 weapon / 15 armor rows a tab) and the odds
+  line fits. With a level-1 character the rows are greyed "Requires Weaponforging 40". Craft one tier 2
+  piece (materials via tuned recipes or gathering): the result window says "Tier 2 · Crafted", GS in band.
+  Not screenshotted here.
+- **Coldmarch (F8):** walk the North Road through NorthPass (20, −200): the Frostfang Stones (11 / 8.5 /
+  6.5 m) stand ahead on Frostfang Hill (5, −335); the ground fades to grey-green over ~40 m with no hard
+  line and the trees turn to firs (too strong or too weak?). Coldmarch Watch (−45, −285): the Forge at
+  (−36, −295), B recalls to "Coldmarch Watch" when it's nearest, dying nearby respawns you there. Camps:
+  Husks (−165, −262) GS 195, Thornlings (50, −295) 205 and (−250, −315) 215, Seers at the Hoarstone
+  circle (−150, −395) 235 and the Divide ruins (40, −455) 250, Husks (−130, −505) 260, Cragmaws North
+  Knoll (−60, −475) 275 and Rime Hollow (−250, −520) 295: nameplate GS, harder up north, no leash pulls
+  into the Watch. Ponds Rimewater (−110, −335) and Frostmere (−210, −455). 18 tier 2 nodes (greyed below
+  level 40); Frostbark nodes now grow forests round them (Ashvale's north too). Region banner and the full
+  map's Coldmarch tint. Frame rate at the Watch, Frostmere and the fir forests (software rendering only
+  here; server map load ~3.5 s, startup nav bake ~6 s on this machine, 70.9k polygons).
 
 **Session 90 (scheduled run, branch `claude/scheduled-2026-12-14-0609`, on top of `claude/project-thread-rx52hq`, which holds sessions 87-89):**
 - **The bigger world (F6):** walk north out of Ashvale on the North Road (past the Cragmaw ridge at
@@ -1014,6 +1040,27 @@ Each with what the developer said and the fix agreed on the call.
 
 Say "keep" or what to change.
 
+- **Decisions needed from Evan (session 91):**
+  - **Item names (F5):** Gloomsteel (tier 2 metal weapons: Broadsword, Spear, Hatchets, Halberd, Greataxe,
+    Maul, Talons, Knives, Gauntlet) and Frostbark (Longbow, Crossbow, Staff, Shortstaffs, Longstaff);
+    tier 3 Cinderglass / Embercedar; Silkreed Wraps and Ashbloom Wraps for Firebolts; armor Ringmail
+    Coif/Hauberk/Chausses, Wayfarer Hood/Coat/Breeches, Ashplate Helm/Cuirass/Greaves, Ashbloom
+    Cowl/Robe/Trousers; Wing Enhancements "Gloaming"/"Kindled" + Plumes (Fighter), Pinions (Juggernaut),
+    Vanes (Assassin), Quills (Ranger), Flares (Mage), Halos (Paladin). Keep or rename?
+  - **Drop tiers:** an enemy at GS ≥ 190 drops tier 2, ≥ 300 tier 3, 20% of drops one tier lower
+    (`loot.cfg [tiers]`); tables still list tier 1 items and the roller swaps each for the same kind at the
+    drop's tier, picking between the two armor families evenly. Keep?
+  - **Armor lean:** heavy 1.3× / light 0.75× Padded's armor; leaned affixes 3× as likely (`affix_weights`). Keep?
+  - **Crafted bands:** tier 1/2/3 GS 100-150 / 175-300 / 300-450, moving linearly from the tier's start
+    level (1/40/75) to level 100, a 10 GS spread; this raises a level-100 tier 1 craft to 140-150 (was
+    130-140). Recipe levels tier 2 weapons 40/45/50, armor 45/50/55; tier 3 75/80/85 and 80/85/90; same
+    material counts as tier 1 with that tier's refined materials. Keep?
+  - **Coldmarch (F8):** names (Coldmarch Watch, Frostfang Stones/Hill, Rimewater, Frostmere, Hoarstone
+    circle, Rime Hollow, North Knoll, West Fells), the camp gear scores 195-295, one spawn point at the
+    Watch's centre instead of a separate shrine, and the palette (ground 45% toward grey-green, 97% pines,
+    40 m blend; `data/regions.cfg`). Keep or change?
+  - **A fifth enemy kind?** `design/enemies.md` proposes the Gloamwarden (buffs campmates, slows players
+    nearby; needs enemies that place zones). Build it, or keep reusing the four kinds?
 - **Decisions needed from Evan (session 90)** (the tier plan is `design/progression.md`; every value is in `data/`):
   - **Names:** regions Coldmarch (tier 2) and Emberwaste (tier 3); outposts Coldmarch Watch and
     Cinderfall Camp; materials Gloomsteel / Frostbark / Silkreed (tier 2) and Cinderglass /
@@ -1513,6 +1560,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 88 | 2026-12-13 | Scheduled run on `claude/scheduled-2026-12-13-1803` (from session 87's unmerged `claude/project-thread-5mij1k`), three agents in worktrees (they branched from main `af83bf6`; merged onto session 87's work, one CLAUDE.md conflict: both kept). Every feedback and decided item was already built, so this run took Known issues and Later. **Navmesh tiles:** `NavTiles` (pure, 11 tests), one NavigationMesh + region per 32 m tile (`[navmesh] tile_size`), a wall rebakes only the tiles it touches (Ashvale: ~920 → 15–30 ms, live ~0.1 s after it goes up), edge connections off; `SUMMARY nav tiles= tile_bakes= max_wall_bake_ms=`. **Ruin walls** collide as stepped boxes from the same integer layout the model draws (`PropMeshes.ruin_wall_layout`/`ruin_wall_blocks`, `MapProp.colliders`, 6 tests). **Dedicated Server preset** (Linux x86_64, visuals stripped; `tools/export_server.sh`/`.ps1`, HOSTING.md "Rented server"), exported and run here with the official templates, a bot played on it. 1354 tests pass; smoke default and `-Party` passed on Linux (0 corrections). Skipped: shield bash / kneel (needs the developer's PC), the design-research suggestions (not accepted yet), everything awaiting his hand check |
 | 89 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-0010` (from `claude/project-thread-avo29h`: sessions 87-88 + the developer's answers), two agents in worktrees, merged clean. The two items he decided on 2026-12-13: **ruin pillar colliders** (`PropMeshes.ruin_pillar_layout`, shared by the model and the colliders, 1/64 m integers; `MapProp.hulls`: plinth box + hex prisms for the moulding, drums and fallen drum, which now lies in one of 8 directions; 8 tests against the model) and **server data beside its binary** (`Tuning.data_paths`, pure: per-file fallback to the pack; exported servers read `<exe dir>/data`, `--data-dir=PATH` for any run; export scripts copy `data/`; HOSTING.md "Rented server" on Tailscale; verified with a real Linux export; 6 tests). 1368 unit tests pass; smoke and smoke -Party pass on Linux with 0 corrections (a base-commit smoke run beforehand failed its recall check with 2 small corrections at seq 186/201: the known rare flake). Hand checks in §4 |
 | 90 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-0609` (from `claude/project-thread-rx52hq`: session 89 + Evan's "Next focus" list). **F1** `design/progression.md` (tier plan: regions, GS bands, node levels, material and family names, perk ideas). Three agents in worktrees: **F2+F3** node `tier`/`level` (server refuses "Needs Mining 40.", grey prompt and map icons, tier palettes, bot skips), 6 tier 2/3 resources + 6 refined + 6 node kinds + 6 refining recipes, 9 tier 2 nodes on Ashvale's north; **F6** 800 × 800 m world (`Terrain.center`, `Ridges`/`Passes` markers, Ashvale's ground unchanged to 1/64 m, roads through 4 passes, decor 2000/620, minimap picture 2048 px; map load ~1.7 s, startup nav bake ~4 s, 87.8k terrain triangles); **F7** regions (`data/regions.cfg`, `RegionRules`, `RegionBanner`, full map borders, region default GS for markers). Merge: two doc/UI conflicts (both kept); three tier 2 nodes moved off F6's new north-west road. 1393 unit tests pass; smoke default and `-Party` pass on Linux with 0 corrections; a merged Ashvale bot run 0 corrections, no errors. Hand checks and decisions in §4 |
+| 91 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-1210` (from session 90's `claude/scheduled-2026-12-14-0609`), two agents in worktrees, merged clean. **F5** tiered gear: tier 2/3 weapon, armor (Ringmail/Wayfarer, Ashplate/Ashbloom) and Wing Enhancement families in items.cfg (`tier`, optional `affix_weights` lean), the roller swaps each picked item for the same kind at the drop's tier by enemy GS (`loot.cfg [tiers]`, 20% one tier lower; tier 1 kills draw nothing extra from the RNG), "T2"/"Tier 2" in bag and tooltips, `roll_loot.ps1 -GearScore`. **F4** crafting bands per tier (`tradeskills.cfg [crafting]` tier bands and start levels; a recipe's tier = its output's), 45 tier 2/3 gear recipes, Forge rows show tier and GS. **F8** Coldmarch: Coldmarch Watch outpost (−45, −285) with Forge, town and spawn, 8 camps (20 enemies, GS 195-295), 18 tier 2 nodes, 2 ponds, Frostfang Stones landmark, roads, a region palette (`regions.cfg` ground/decor tint, pine share, 40 m blend), placement tests incl. a real navmesh bake. 1424 unit tests pass; on the merge smoke default (0 corrections) and `-Party` (0/1) pass; each agent saw one failure that passed on rerun (a -Party ally hit, a client that never logged in: not investigated). Ashvale bot run: 0 corrections, no errors, nav bake ~6.2 s (676 tiles, 70.9k polygons). Skipped: F9 (would collide with F8's map edits; next run), salvage/perks (wait on Evan's F1 answers). Hand checks and decisions in §4 |
 
 ---
 
