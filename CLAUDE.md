@@ -81,7 +81,8 @@ game/
                      the ponds' and streams' surfaces and plants, visual only; prewarms
                      water.gdshader) + water_meshes.gd (WaterMeshes: surface over the
                      ground below the water, depth tint, reeds and lily pads; unit tested),
-                     decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested),
+                     decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested;
+                     drawn in cells, decor_cells.gd: DecorCells, pure, tested),
                      decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
                      models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
                      flat-shaded tris/quads/boxes with a colour each, for models built in
@@ -354,7 +355,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      animations (locomotion speeds, clip markers, ability moves, weapon
                      guards, jumps, attacking on the move, gathering loops),
                      minimap (minimap size/radius/turning, full map size, picture size),
-                     settings (the settings panel's UI scale limits, step, default) (.cfg).
+                     settings (the settings panel's UI scale limits, step, default),
+                     graphics (drawing only: decor cells and view distances) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
                      animations.md: the Mixamo clips to download next (build order 6).
@@ -1690,7 +1692,13 @@ charges are cross-class).
   parses into hundreds of navmesh triangles). Drawn with one MultiMesh per model
   (session 71, `DecorMeshes`): 3 pines, 2 broadleaf, 1 autumn (`tree_variant`: pines
   more to the north), 4 rocks; flat-shaded ArrayMeshes coloured per face, one shared
-  vertex-colour material, seeded per variant. **Visual only:** a model may use trig;
+  vertex-colour material, seeded per variant. **Culling** (G1a, session 92): each
+  model's instances are split into `data/graphics.cfg [decor] cell_size` (128 m) cells
+  (`DecorCells`), one MultiMeshInstance3D per model per cell at the cell's centre with
+  `visibility_range_end` (`tree_view_distance` 320, `rock_view_distance` 200,
+  `fade_margin` 30); in the editor or with cell_size 0, one per model, always drawn.
+  `MapImage` sets every map node's `visibility_range_end` to 0 while it renders the
+  minimap picture and puts it back after. **Visual only:** a model may use trig;
   the colliders never come from it (a test keeps trunks inside their prism near the
   ground and rocks fitted to theirs). **Art is made in code** (developer, session 71),
   one family per session, in this style (palette constants at the top of the file),

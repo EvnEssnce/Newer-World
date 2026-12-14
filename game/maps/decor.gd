@@ -4,7 +4,7 @@ extends StaticBody3D
 ## Trees and rocks scattered over a map's Terrain (DecorScatter): procedural
 ## low-poly models (DecorMeshes: pines more to the north, broadleaf and some
 ## autumn trees to the south, four rock shapes) drawn with one MultiMesh per
-## model; trunks and rocks collide as hex prisms (layer 1: players, enemies
+## model per cell (data/graphics.cfg [decor]: far cells aren't drawn); trunks and rocks collide as hex prisms (layer 1: players, enemies
 ## and projectiles stop at them; the enemies' navmesh goes around them).
 ## Built on every machine when the map loads; kept off roads, flats (town,
 ## camps, spawn points), waters, streams and their banks, the map's markers and its
@@ -105,20 +105,18 @@ func _build_trees() -> void:
 		by_variant[DecorMeshes.tree_variant(t.x, t.z, share)].append(t)
 	for variant in by_variant.size():
 		var placed: Array = by_variant[variant]
-		var node := _multimesh("Trees%d" % variant, DecorMeshes.tree(variant))
-		node.multimesh.instance_count = placed.size()
-		for i in placed.size():
-			var t: Vector4 = placed[i]
+		var items: Array = []
+		for t: Vector4 in placed:
 			var s := t.w
 			# Cosmetic: a turn and a little height variety (the collider doesn't change).
 			var stretch := 0.9 + 0.2 * fposmod(t.x * 0.29 + t.z * 0.83, 1.0)
 			var turn := Basis(Vector3.UP, fposmod(t.x * 1.7 + t.z * 0.9, TAU)).scaled(Vector3(s, s * stretch, s))
-			node.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(t.x, t.y, t.z)))
 			var tint := 0.9 + 0.2 * fposmod(t.x * 0.37 + t.z * 0.61, 1.0)
 			var color := Color(tint, tint, tint)
 			if palette:
 				color *= palette.decor_tint(Vector2(t.x, t.z), bounds)
-			node.multimesh.set_instance_color(i, color)
+			items.append([Transform3D(turn, Vector3(t.x, t.y, t.z)), color])
+		_place("Trees%d" % variant, DecorMeshes.tree(variant), items, "tree_view_distance")
 	for t in trees:
 		var s := t.w
 		var collision := CollisionShape3D.new()
@@ -136,18 +134,16 @@ func _build_rocks() -> void:
 		by_variant[DecorMeshes.rock_variant(rocks[i].x, rocks[i].z)].append(rocks[i])
 	for variant in by_variant.size():
 		var placed: Array = by_variant[variant]
-		var node := _multimesh("Rocks%d" % variant, DecorMeshes.rock(variant))
-		node.multimesh.instance_count = placed.size()
-		for i in placed.size():
-			var r: Vector4 = placed[i]
+		var items: Array = []
+		for r: Vector4 in placed:
 			var s := r.w
 			var turn := Basis(Vector3.UP, fposmod(r.x * 2.3 + r.z * 1.1, TAU)).scaled(Vector3.ONE * s)
-			node.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(r.x, r.y, r.z)))
 			var tint := 0.85 + 0.25 * fposmod(r.x * 0.53 + r.z * 0.29, 1.0)
 			var color := Color(tint, tint, tint)
 			if palette:
 				color *= palette.decor_tint(Vector2(r.x, r.z), bounds, true)
-			node.multimesh.set_instance_color(i, color)
+			items.append([Transform3D(turn, Vector3(r.x, r.y, r.z)), color])
+		_place("Rocks%d" % variant, DecorMeshes.rock(variant), items, "rock_view_distance")
 	for r in rocks:
 		var s := r.w
 		var collision := CollisionShape3D.new()
@@ -170,6 +166,44 @@ static func hex_prism(radius: float, height: float) -> ConvexPolygonShape3D:
 	var shape := ConvexPolygonShape3D.new()
 	shape.points = points
 	return shape
+
+
+## Draws one model's instances (each [Transform3D in map space, Color]): one
+## MultiMesh per cell of data/graphics.cfg [decor] cell_size (`DecorCells`),
+## each node at its cell's centre and hidden past `view_key`'s distance from
+## the camera, with a fade. In the editor (no tuning) or with cell_size 0:
+## one MultiMesh for all, always drawn. Drawing only.
+func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String) -> void:
+	var size := 0.0
+	var view := 0.0
+	var fade := 0.0
+	if not Engine.is_editor_hint() and Tuning.has_value("graphics", "decor", "cell_size"):
+		size = float(Tuning.get_value("graphics", "decor", "cell_size"))
+		view = float(Tuning.get_value("graphics", "decor", view_key))
+		fade = float(Tuning.get_value("graphics", "decor", "fade_margin"))
+	var by_cell := {}
+	for item: Array in items:
+		var origin: Vector3 = (item[0] as Transform3D).origin
+		var cell := Vector2i.ZERO if size <= 0.0 else DecorCells.cell_of(origin.x, origin.z, size)
+		if not by_cell.has(cell):
+			by_cell[cell] = []
+		(by_cell[cell] as Array).append(item)
+	for cell: Vector2i in by_cell:
+		var in_cell: Array = by_cell[cell]
+		var node := _multimesh(node_name if size <= 0.0 else "%s_%d_%d" % [node_name, cell.x, cell.y], mesh)
+		var offset := Vector3.ZERO if size <= 0.0 else DecorCells.center(cell, size)
+		node.position = offset
+		node.multimesh.instance_count = in_cell.size()
+		for i in in_cell.size():
+			var xform: Transform3D = in_cell[i][0]
+			xform.origin -= offset
+			node.multimesh.set_instance_transform(i, xform)
+			node.multimesh.set_instance_color(i, in_cell[i][1])
+		if size > 0.0 and view > 0.0:
+			node.visibility_range_end = view
+			node.visibility_range_end_margin = fade
+			if fade > 0.0:
+				node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 func _multimesh(node_name: String, mesh: ArrayMesh) -> MultiMeshInstance3D:

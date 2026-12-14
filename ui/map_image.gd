@@ -35,6 +35,9 @@ var texture: Texture2D
 var _map: Node3D
 ## Nodes hidden for the render frame, shown again after it.
 var _hidden: Array[Node3D] = []
+## Map geometry drawn only near the camera (decor cells, visibility_range_end),
+## and that distance: set to 0 (always drawn) for the picture, put back after.
+var _ranged := {}
 var _pixels := 1024
 var _margin := 4.0
 var _viewport: SubViewport
@@ -91,12 +94,24 @@ func _process(_delta: float) -> void:
 			if is_instance_valid(node):
 				node.visible = true
 		_hidden.clear()
+		for node: GeometryInstance3D in _ranged:
+			if is_instance_valid(node):
+				node.visibility_range_end = _ranged[node]
+		_ranged.clear()
 		_finish()
 
 
-## Hides what the map's parent (World) holds besides the map: its 3D children
+## Draws the map's far decor too (`_ranged`), and hides what the map's
+## parent (World) holds besides the map: its 3D children
 ## and the 3D children of its systems (World/Gathering's node looks, ...).
 func _hide_others() -> void:
+	var stack: Array[Node] = [_map]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		if node is GeometryInstance3D and (node as GeometryInstance3D).visibility_range_end > 0.0:
+			_ranged[node] = (node as GeometryInstance3D).visibility_range_end
+			(node as GeometryInstance3D).visibility_range_end = 0.0
 	var world := _map.get_parent()
 	if world == null:
 		return
