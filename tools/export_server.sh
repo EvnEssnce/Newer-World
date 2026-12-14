@@ -1,7 +1,9 @@
 #!/bin/sh
 # Exports the dedicated server for Linux x86_64 (the "Dedicated Server" preset:
-# no textures or meshes, data/*.cfg packed inside) to build/export_server/ and
-# packs it as build/export_server/NewerWorldServer.tar.gz for a rented machine.
+# no textures or meshes, data/*.cfg packed inside) to build/export_server/, copies
+# data/*.cfg beside it (build/export_server/data/: the server reads those first,
+# so tuning is edited on the rented machine with no new export) and packs it all
+# as build/export_server/NewerWorldServer.tar.gz.
 # See HOSTING.md, "Rented server".
 #   GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64 sh tools/export_server.sh
 # (GODOT defaults to "godot" on PATH; on a Mac, the app in /Applications.)
@@ -27,6 +29,7 @@ fi
 OUT="$ROOT/build/export_server"
 mkdir -p "$OUT"
 rm -f "$OUT/NewerWorldServer.x86_64" "$OUT"/*.so "$OUT/NewerWorldServer.tar.gz"
+rm -rf "$OUT/data"
 STAMP="$ROOT/code_version.txt"
 trap 'rm -f "$STAMP"' EXIT
 
@@ -54,6 +57,10 @@ if ! ls "$OUT"/*.so >/dev/null 2>&1; then
     echo "The godot-sqlite library wasn't exported beside the server." >&2
     exit 1
 fi
-(cd "$OUT" && tar -czf NewerWorldServer.tar.gz NewerWorldServer.x86_64 ./*.so)
+# The tuning beside the binary (Tuning reads data/ next to an exported server,
+# falling back to the packed copy file by file).
+mkdir -p "$OUT/data"
+cp "$ROOT"/data/*.cfg "$OUT/data/"
+(cd "$OUT" && tar -czf NewerWorldServer.tar.gz NewerWorldServer.x86_64 ./*.so data)
 echo "Exported $OUT/NewerWorldServer.x86_64 (code version $VERSION)"
 echo "Copy $OUT/NewerWorldServer.tar.gz to the server (HOSTING.md, \"Rented server\")."

@@ -13,6 +13,14 @@ extends Node
 ## each client as it connects (send_to_peer), and the client replaces its own
 ## before the World is made (server_tuning_applied), so a client with older or
 ## edited data/*.cfg files still predicts exactly what the server simulates.
+##
+## An exported server (the Dedicated Server export, or an exported game run with
+## --server) also reads a data/ folder beside its executable when there is one,
+## so tuning on a rented machine is edited in place with no new export; any file
+## not there comes from the pack. --data-dir=PATH names such a folder for any
+## run (tests, a source checkout). Clients don't look beside their executable:
+## the server's tuning replaces theirs on connect anyway, and a stray folder
+## shouldn't change what a client shows before it connects. See data_paths().
 
 ## Client: the server's tuning arrived and replaced this client's.
 signal server_tuning_applied
@@ -100,17 +108,81 @@ func apply_packed(packed: PackedByteArray) -> bool:
 func reload() -> void:
 	version += 1
 	_files.clear()
-	for file_name in DirAccess.get_files_at(DATA_DIR):
-		if file_name.get_extension() != "cfg":
-			continue
+	var packed_names := DirAccess.get_files_at(DATA_DIR)
+	var outside := outside_data_dir()
+	var outside_names := PackedStringArray()
+	if outside != "":
+		if DirAccess.dir_exists_absolute(outside):
+			outside_names = DirAccess.get_files_at(outside)
+		elif LaunchArgs.get_value("data-dir") != "":
+			push_error("Tuning: --data-dir=%s isn't a folder; using the packed data" % outside)
+	var paths := data_paths(packed_names, outside_names, DATA_DIR, outside)
+	var from_outside := 0
+	for file: String in paths:
+		var path: String = paths[file]
 		var cfg := ConfigFile.new()
-		var err := cfg.load(DATA_DIR + file_name)
+		var err := cfg.load(path)
+		if err != OK and not path.begins_with(DATA_DIR) and (file + ".cfg") in packed_names:
+			# A broken file beside the server: the packed one keeps it running.
+			push_error("Tuning: could not load %s (%s); using the packed one" % [
+					path, error_string(err)])
+			path = DATA_DIR + file + ".cfg"
+			cfg = ConfigFile.new()
+			err = cfg.load(path)
 		if err != OK:
-			push_error("Tuning: could not load %s (%s)" % [file_name, error_string(err)])
+			push_error("Tuning: could not load %s (%s)" % [path, error_string(err)])
 			continue
-		_files[file_name.get_basename()] = cfg
+		if not path.begins_with(DATA_DIR):
+			from_outside += 1
+		_files[file] = cfg
+	if outside != "":
+		if outside_names.is_empty():
+			print("[tuning] no data files in %s: all %d packed" % [outside, _files.size()])
+		else:
+			print("[tuning] data from %s (%d files), packed for %d" % [
+					outside, from_outside, _files.size() - from_outside])
 	for override in LaunchArgs.get_values("tune"):
 		_apply_override(override)
+
+
+## The folder of data files that overrides the packed res://data/, or "" for
+## none: --data-dir=PATH if given, else data/ beside the executable for an
+## exported build (not the editor or a source run, where res://data/ is that
+## folder already) that runs as a server.
+static func outside_data_dir() -> String:
+	var flag := LaunchArgs.get_value("data-dir")
+	if flag != "" and flag.is_relative_path() and OS.get_environment("PWD") != "":
+		# Relative to where it was launched: Godot's own working folder moves
+		# to the project with --path. (Windows has no PWD: give a full path.)
+		return OS.get_environment("PWD").path_join(flag).simplify_path()
+	if flag != "":
+		return flag
+	var server := LaunchArgs.has_flag("server") or OS.has_feature("dedicated_server")
+	if OS.has_feature("template") and server:
+		return OS.get_executable_path().get_base_dir().path_join("data")
+	return ""
+
+
+## Which path each data file loads from: {name without ".cfg": path}. A file in
+## outside_names (the outside folder's listing) wins over the packed one of the
+## same name; every packed file not there stays packed, so a folder holding only
+## the edited files works. Only .cfg files count. Sorted by name. Pure.
+static func data_paths(packed_names: PackedStringArray, outside_names: PackedStringArray,
+		packed_dir: String, outside_dir: String) -> Dictionary:
+	var chosen := {}
+	for file_name in packed_names:
+		if file_name.get_extension() == "cfg":
+			chosen[file_name.get_basename()] = packed_dir.path_join(file_name)
+	if outside_dir != "":
+		for file_name in outside_names:
+			if file_name.get_extension() == "cfg":
+				chosen[file_name.get_basename()] = outside_dir.path_join(file_name)
+	var names := chosen.keys()
+	names.sort()
+	var paths := {}
+	for name: String in names:
+		paths[name] = chosen[name]
+	return paths
 
 
 ## "file/section/key=value". The value keeps the type of the value it replaces.

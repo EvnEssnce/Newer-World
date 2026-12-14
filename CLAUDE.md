@@ -36,7 +36,9 @@ codebase.** Update `PROGRESS.md` at the end of every session.
 ```
 project.godot        Autoloads: Tuning, Net. Main scene: game/main.tscn. 60 physics ticks/s.
 core/
-  tuning.gd          Autoload. Loads every res://data/*.cfg; the server sends its values to clients.
+  tuning.gd          Autoload. Loads every res://data/*.cfg (an exported server: data/ beside its
+                     binary wins file by file, `data_paths`, pure, tested; `--data-dir=`);
+                     the server sends its values to clients.
   net.gd             Autoload. ENet server/client setup, connection signals, ping.
   launch_args.gd     Command-line flags (after "--").
   code_version.gd    CodeVersion: a hash of the code files (not data/), or the one an export
@@ -1950,6 +1952,8 @@ don't collide. Within one checkout, run them one after the other: they share the
 
 Game flags (after `--`): `--server`, `--port=N`, `--connect`, `--address=host[:port]`,
 `--fake-version=X` (claim code version X: tests the version check),
+`--data-dir=PATH` (a folder of `*.cfg` files that win over `res://data/` file by
+file, any run; relative = to the launch folder on Linux/Mac; see "Export and hosting"),
 `--db=PATH` (server: the database, default `user://newer_world.db`; `:memory:` = fresh,
 gone at exit), `--class=ID` (client: the class the create-character screen offers first;
 a `--bot`'s class when it makes its character; default `fighter`, unknown = default),
@@ -2085,12 +2089,24 @@ use the smoke test instead.
   `tools/export_server.sh` (Linux/Mac, `GODOT` set) write `code_version.txt` like
   `export_client.ps1`, export to `build/export_server/NewerWorldServer.x86_64` with
   `libgdsqlite.linux.template_release.x86_64.so` beside it (Godot copies the
-  GDExtension's library; the scripts check it) and pack both into
+  GDExtension's library; the scripts check it) and a copy of `data/*.cfg` in
+  `build/export_server/data/`, and pack all three into
   `NewerWorldServer.tar.gz` (~33 MB). `main.gd` treats the `dedicated_server`
   feature tag like `--server`, and the export starts headless by itself (`--headless`
   harmless). Run: `./NewerWorldServer.x86_64 --headless -- --port=24565`; the default
   database is `~/.local/share/godot/app_userdata/Newer World/newer_world.db`.
-  Tuning is the packed `data/*.cfg` (+ `--tune`). HOSTING.md "Rented server".
+  **Tuning beside the binary** (session 89): an exported build run as a server
+  (`OS.has_feature("template")` and `--server`/`dedicated_server`) reads
+  `<executable folder>/data/*.cfg` first; a file missing there, or failing to load
+  (logged), comes from the pack (`Tuning.data_paths`: per file, outside wins).
+  `--data-dir=PATH` names such a folder for any run (a source run, a test).
+  Logged: `[tuning] data from <path> (N files), packed for M` (or `no data files in
+  <path>: all N packed`). Clients never look beside their executable (the server's
+  tuning replaces theirs on connect; a stray folder shouldn't change their menus),
+  and CodeVersion skips data/, so tuning edits on the VM refuse nobody: edit, restart
+  the server, clients get it as they connect. `--tune` still applies on top.
+  Playtests on the VM stay on Tailscale (developer, 2026-12-13). HOSTING.md
+  "Rented server".
   Verified on Linux (official 4.7.2 templates): the export ran Ashvale and
   the test map with a `--bot` from the editor (same code version accepted, login,
   gathering, a craft, 0 corrections). The release template prints "Attempt to

@@ -10,7 +10,8 @@ class_name LaunchArgs
 ## offers first; a --bot's class when it makes its character), --account= and
 ## --character= (--bot: who it logs in as, see AccountService), --menu-preview=,
 ## --quit-after=, --screenshot-dir=, --tune= (repeatable; see Tuning),
-## --fake-version= (tests: claim another code version, see CodeVersion).
+## --fake-version= (tests: claim another code version, see CodeVersion),
+## --data-dir= (a folder of data/*.cfg files that win over the packed ones, see Tuning).
 
 
 static func has_flag(flag_name: String) -> bool:

@@ -72,13 +72,27 @@ everyone gets the new values when they reconnect.
 
 To keep the server up without your PC, rent a small Linux x86_64 machine (e.g. a
 Hetzner VM) and run the **dedicated server** export there: no graphics, ~80 MB.
+Playtests stay on **Tailscale**: install it on the VM and share the VM with friends
+the way you share your PC above. Don't open the game port to the internet.
 
 1. Export it (needs the same export templates as above):
    `powershell -ExecutionPolicy Bypass -File tools\export_server.ps1`
    (on Linux or a Mac: `GODOT=/path/to/godot sh tools/export_server.sh`). It writes
-   `build\export_server\NewerWorldServer.tar.gz`: the server binary and the
-   godot-sqlite library, which must stay beside it.
-2. Copy it over and unpack it in a folder of its own:
+   `build\export_server\NewerWorldServer.tar.gz`: the server binary, the
+   godot-sqlite library (it must stay beside the binary) and a `data/` folder with
+   a copy of your `data\*.cfg` files.
+2. Tailscale on the VM, once:
+
+   ```sh
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up        # open the link it prints and sign in
+   tailscale ip -4          # the VM's 100.x.y.z address
+   ```
+
+   Then share the VM with each friend (Tailscale admin console, *Machines → the VM →
+   ⋯ → Share…*), like your PC. Leave the provider's firewall closed to the game's
+   port: Tailscale traffic gets through without an inbound rule.
+3. Copy the export over and unpack it in a folder of its own:
 
    ```sh
    scp build/export_server/NewerWorldServer.tar.gz you@SERVER:
@@ -91,15 +105,23 @@ Hetzner VM) and run the **dedicated server** export there: no graphics, ~80 MB.
    It always runs as a server (no `--server` needed). Run it inside `tmux` or
    `screen` so it keeps going after you log out; stop it with Ctrl+C (it saves
    everyone first).
-3. Open the UDP port: in the provider's firewall (Hetzner: *Firewalls*, an inbound
-   UDP rule for 24565) and on the VM if it runs one (`sudo ufw allow 24565/udp`).
-4. Friends type `SERVER_IP:24565` into the connect screen (or start with
-   `-- --address=SERVER_IP:24565`). No Tailscale needed, but anyone who knows the
-   address can reach the login screen.
+4. Friends type the VM's Tailscale address, `100.x.y.z:24565`, into the connect
+   screen (or start with `-- --address=100.x.y.z:24565`).
+
+**Tuning on the VM:** the server reads `newer-world/data/*.cfg` (the folder beside
+the binary) and prints `[tuning] data from .../data (N files), packed for M` as it
+starts. Edit a file there (`nano data/combat.cfg`), restart the server, and everyone
+gets the new values when they connect; no new export, and clients aren't refused
+(tuning isn't part of the code version). A file missing from that folder (or one that
+fails to load, logged) comes from the copy packed into the binary, so the folder may
+hold only the files you change. Keep edits you like in the project's `data\` too:
+unpacking a new export replaces the folder's files with the project's. A value the
+new code reads that an old file there lacks is logged as missing, so re-copy that
+file after a code update. `--tune=file/section/key=value` after `--` still overrides
+single values for one run.
 
 Accounts and characters live in
 `~/.local/share/godot/app_userdata/Newer World/newer_world.db` on the VM (back
 that file up; `--db=/path/file.db` puts it elsewhere). Its log is in `logs/` beside it.
-Tuning is packed into the export: after editing `data\*.cfg`, export and copy
-again, or override single values with `--tune=file/section/key=value` after `--`.
+
 After any code change, re-export **both** the server and the client zip.
