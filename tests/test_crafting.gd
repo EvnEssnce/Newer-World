@@ -130,6 +130,11 @@ func test_real_recipe_data_is_consistent() -> void:
 	assert_true(real.get_recipe("rustvein_ingot").inputs.has("rustvein_ore"))
 
 
+const REFINED := [["rustvein_ingot", "pine_plank", "thistle_linen"],
+		["gloomsteel_ingot", "frostbark_plank", "silkreed_weave"],
+		["cinderglass_ingot", "embercedar_plank", "ashbloom_silk"]]
+
+
 func test_real_gear_recipes() -> void:
 	var real := RecipeDefs.from_tuning()
 	var real_db := ItemDatabase.from_tuning()
@@ -141,14 +146,17 @@ func test_real_gear_recipes() -> void:
 		made[recipe.output] = true
 		assert_true(recipe.tradeskill in ["weaponsmithing", "armoring"], recipe.id)
 		assert_true(recipe.xp > 0, recipe.id + " gives XP")
+		var tier := recipe.gear_tier(real_db)
+		var skills_real := TradeskillDefs.from_tuning()
+		assert_true(recipe.level >= skills_real.gear_tier_start(tier), recipe.id + ": level within its tier")
 		for item_id in recipe.inputs:
-			assert_true(item_id in ["rustvein_ingot", "pine_plank", "thistle_linen"], recipe.id + ": refined materials")
+			assert_true(item_id in REFINED[tier - 1], recipe.id + ": its tier's refined materials")
 		if recipe.level == 1:
 			level_one[recipe.tradeskill] = true
 	assert_true(level_one.has("weaponsmithing") and level_one.has("armoring"), "a level-1 recipe per skill")
 	for item_id in real_db.items:
 		var def := real_db.items[item_id]
-		if def.tier == 1 and (def.slot == "weapon" or def.slot in ["head", "chest", "legs"]):
+		if def.slot == "weapon" or def.slot in ["head", "chest", "legs"]:
 			assert_true(made.has(item_id), "a recipe makes " + item_id)
 
 
@@ -173,14 +181,52 @@ func test_gear_recipes_validate() -> void:
 	assert_eq(defs.validate(db, skills).size(), 3, "a resource output, plus the empty weights")
 
 
+func _three_tiers() -> void:
+	skills.tier_gear_score_min = PackedInt32Array([100, 175, 300])
+	skills.tier_gear_score_max = PackedInt32Array([150, 300, 450])
+	skills.tier_start_level = PackedInt32Array([1, 40, 75])
+
+
 func test_gear_score_range_rises_with_level() -> void:
-	assert_eq(skills.gear_score_range(1), Vector2i(100, 110))
-	assert_eq(skills.gear_score_range(10), Vector2i(103, 113))
-	assert_eq(skills.gear_score_range(50), Vector2i(115, 125))
-	assert_eq(skills.gear_score_range(100), Vector2i(130, 140))
-	skills.gear_score_cap = 120
-	assert_eq(skills.gear_score_range(100), Vector2i(120, 120), "both ends capped")
-	assert_eq(skills.gear_score_range(0), Vector2i(100, 110), "never below level 1's")
+	_three_tiers()
+	assert_eq(skills.gear_score_range(1), Vector2i(100, 110), "tier 1 by default")
+	assert_eq(skills.gear_score_range(1, 1), Vector2i(100, 110))
+	assert_eq(skills.gear_score_range(50, 1), Vector2i(120, 130))
+	assert_eq(skills.gear_score_range(100, 1), Vector2i(140, 150), "the band's top at the cap")
+	assert_eq(skills.gear_score_range(0, 1), Vector2i(100, 110), "never below level 1's")
+	assert_eq(skills.gear_score_range(500, 1), Vector2i(140, 150), "never past the cap's")
+
+
+func test_gear_score_range_by_tier() -> void:
+	_three_tiers()
+	assert_eq(skills.gear_tier_count(), 3)
+	assert_eq(skills.gear_score_range(40, 2), Vector2i(175, 185), "tier 2 starts at level 40")
+	assert_eq(skills.gear_score_range(55, 2), Vector2i(204, 214))
+	assert_eq(skills.gear_score_range(100, 2), Vector2i(290, 300))
+	assert_eq(skills.gear_score_range(10, 2), Vector2i(175, 185), "below its start: the bottom")
+	assert_eq(skills.gear_score_range(75, 3), Vector2i(300, 310))
+	assert_eq(skills.gear_score_range(90, 3), Vector2i(384, 394))
+	assert_eq(skills.gear_score_range(100, 3), Vector2i(440, 450))
+	assert_eq(skills.gear_score_range(100, 9), Vector2i(440, 450), "past the data: the last band")
+	for level in range(1, 101):
+		var a := skills.gear_score_range(level, 2)
+		var b := skills.gear_score_range(level + 1, 2)
+		assert_true(b.x >= a.x and a.y - a.x == 10, "rises, 10 wide (level %d)" % level)
+	skills.tier_gear_score_max = PackedInt32Array([105, 300, 450])
+	assert_eq(skills.gear_score_range(100, 1), Vector2i(100, 105), "a band narrower than the spread")
+
+
+func test_validate_gear_tiers() -> void:
+	_three_tiers()
+	skills.skills["mining"].xp_per_gather = 10  # else "gives no XP"
+	assert_eq(skills.validate(), PackedStringArray())
+	skills.tier_start_level = PackedInt32Array([1, 75, 40])
+	assert_eq(skills.validate().size(), 1, "start levels must rise")
+	skills.tier_start_level = PackedInt32Array([1, 40])
+	assert_eq(skills.validate().size(), 1, "one entry per tier in every list")
+	skills.tier_start_level = PackedInt32Array([1, 40, 75])
+	skills.tier_gear_score_max = PackedInt32Array([150, 170, 450])
+	assert_eq(skills.validate().size(), 1, "max below min")
 
 
 func test_rarity_odds_shift_with_level() -> void:
@@ -262,7 +308,7 @@ func test_gear_rolls_are_seeded() -> void:
 	for seed_value in 30:
 		for entry: Dictionary in _roll_caps(seed_value, 1, 100):
 			var item := Item.from_dict(entry)
-			assert_true(item.gear_score >= 130 and item.gear_score <= 140, "level 100: GS %d" % item.gear_score)
+			assert_true(item.gear_score >= 140 and item.gear_score <= 150, "level 100: GS %d" % item.gear_score)
 			assert_true(item.rarity != "legendary")
 			scores[item.gear_score] = true
 	assert_true(scores.size() > 3, "spread over the range")
@@ -317,13 +363,13 @@ func test_gear_needs_the_level_and_an_rng() -> void:
 
 func test_gear_craft_xp_raises_the_roll() -> void:
 	var recipe := _cap_recipe()
-	skills.gear_score_per_level = 2.0
+	skills.tier_gear_score_max = PackedInt32Array([1000])  # (1000 - 10 - 100) / 99 = 8.99 a level
 	var mine := Tradeskills.new(skills)
 	var before := skills.gear_score_range(mine.level("armoring"))
 	# What CraftingSystem.finish_craft gives (TradeskillSystem.on_crafted): xp x quantity.
 	assert_eq(mine.add_xp(recipe.tradeskill, recipe.xp * 2), 1, "300 XP: level 2 (100), not 3 (283 more)")
 	assert_eq(mine.level("armoring"), 2)
-	assert_eq(skills.gear_score_range(mine.level("armoring")), before + Vector2i(2, 2))
+	assert_eq(skills.gear_score_range(mine.level("armoring")), before + Vector2i(9, 9))
 
 
 # --- Rules ---
@@ -447,3 +493,78 @@ func test_f_means_the_station_nearest_the_crosshair_in_reach() -> void:
 	assert_eq(CraftingStation.pick(stations, reach, Vector3.ZERO, eye, Vector3.RIGHT), 0)
 	assert_eq(CraftingStation.pick(stations, reach, Vector3(20.0, 0.0, 0.0), eye, Vector3.FORWARD), -1)
 	assert_true(stations[0].in_reach(Vector3(2.5, 5.0, 2.9), 3.0), "height doesn't count")
+
+
+# --- Tier 2 gear recipes (F4) ---
+
+## A tier 2 helm recipe (gear tier from the output item), level 40.
+func _tier_2_helm() -> RecipeDefs.Recipe:
+	_three_tiers()
+	_resource("steel", "Steel", 10)
+	var helm := ItemDatabase.ItemDef.new()
+	helm.id = "helm"
+	helm.name = "Helm"
+	helm.slot = "head"
+	helm.primary_stat = "armor"
+	helm.primary_base = 20.0
+	helm.tier = 2
+	db.items["helm"] = helm
+	var recipe := defs.add_recipe("helm", "armoring", "forge")
+	recipe.level = 40
+	recipe.xp = 300
+	recipe.inputs = {"steel": 4, "ingot": 1}
+	recipe.output_kind = RecipeDefs.OUTPUT_GEAR
+	recipe.output = "helm"
+	return recipe
+
+
+func test_tier_2_recipe_takes_its_tier_from_the_output() -> void:
+	var recipe := _tier_2_helm()
+	assert_eq(recipe.gear_tier(db), 2)
+	assert_eq(_cap_recipe().gear_tier(db), 1)
+	assert_eq(defs.validate(db, skills), PackedStringArray())
+
+
+func test_tier_2_recipe_needs_its_level_and_materials() -> void:
+	var recipe := _tier_2_helm()
+	var bag := Inventory.new(6)
+	bag.add_stack("steel", 10, 10)
+	bag.add_stack("ingot", 2, 10)
+	assert_eq(CraftingRules.check(recipe, 1, bag, 39, db, defs.max_batch, skills), "Requires Armorcraft 40.")
+	assert_eq(CraftingRules.max_quantity(recipe, bag, 39, db, defs.max_batch), 0)
+	assert_eq(CraftingRules.check(recipe, 1, bag, 40, db, defs.max_batch, skills), "")
+	assert_eq(CraftingRules.check(recipe, 3, bag, 40, db, defs.max_batch, skills), "Not enough Steel (10/12).")
+	assert_eq(CraftingRules.max_quantity(recipe, bag, 40, db, defs.max_batch), 2)
+
+
+func test_tier_2_gear_rolls_in_tier_2s_band() -> void:
+	var recipe := _tier_2_helm()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for level in [40, 55, 100]:
+		var gs_range := skills.gear_score_range(level, 2)
+		for i in 40:
+			var item := CraftingRules.roll_gear(recipe, level, db, skills, rng)
+			assert_eq(item.item_id, "helm")
+			assert_true(item.gear_score >= gs_range.x and item.gear_score <= gs_range.y,
+					"level %d: GS %d in %s" % [level, item.gear_score, gs_range])
+			assert_true(item.gear_score >= 175 and item.gear_score <= 300, "tier 2's band")
+	var bag := Inventory.new(6)
+	bag.add_stack("steel", 10, 10)
+	bag.add_stack("ingot", 2, 10)
+	var made: Array[Item] = []
+	assert_eq(CraftingRules.apply(recipe, 2, bag, 40, db, defs.max_batch, skills, rng, made), "")
+	assert_eq(made.size(), 2)
+	assert_eq(bag.count_of("steel"), 2)
+	for item in made:
+		assert_true(item.gear_score >= 175 and item.gear_score <= 185, "level 40: GS %d" % item.gear_score)
+		assert_true(item.crafted)
+
+
+func test_validate_tier_2_recipes() -> void:
+	var recipe := _tier_2_helm()
+	recipe.level = 20
+	assert_eq(defs.validate(db, skills).size(), 1, "below tier 2's start level")
+	recipe.level = 40
+	db.items["helm"].tier = 4
+	assert_eq(defs.validate(db, skills).size(), 1, "no band for tier 4")

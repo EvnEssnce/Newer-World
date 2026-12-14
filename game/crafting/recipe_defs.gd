@@ -8,7 +8,9 @@ extends RefCounted
 ## resources). OUTPUT_GEAR makes one piece of gear per craft, rolled through
 ## LootRoller.roll_item with a gear score range and rarity weights from the
 ## crafter's level (TradeskillDefs.gear_score_range / gear_rarity_weights;
-## CraftingRules.roll_gear).
+## CraftingRules.roll_gear). A gear recipe's **gear tier** is its output item's
+## items.cfg `tier` (Recipe.gear_tier): it picks the gear score band
+## (tradeskills.cfg [crafting] tier_*); recipes have no tier key of their own.
 
 const RECIPE_PREFIX := "recipe_"
 const STATION_PREFIX := "station_"
@@ -39,6 +41,12 @@ class Recipe:
 	## Ticks a batch of `quantity` takes.
 	func ticks_for(quantity: int) -> int:
 		return maxi(1, craft_ticks * maxi(1, quantity))
+
+	## The output item's tier (items.cfg), which sets a gear recipe's gear
+	## score band; 1 if the output is unknown.
+	func gear_tier(db: ItemDatabase) -> int:
+		var def: ItemDatabase.ItemDef = db.items.get(output) if db else null
+		return def.tier if def else 1
 
 	func display_name(db: ItemDatabase) -> String:
 		if not name.is_empty():
@@ -200,6 +208,10 @@ func validate(db: ItemDatabase, skills: TradeskillDefs) -> PackedStringArray:
 				problems.append("%s: a \"gear\" output must be gear ('%s' is a resource)" % [where, recipe.output])
 			if recipe.output_count != 1:
 				problems.append("%s: gear recipes make 1 per craft (output_count=1)" % where)
+			if out.tier > skills.gear_tier_count():
+				problems.append("%s: tier %d gear has no crafting band (tradeskills.cfg [crafting] tier_*)" % [where, out.tier])
+			elif recipe.level < skills.gear_tier_start(out.tier):
+				problems.append("%s: level %d is below tier %d's start level %d" % [where, recipe.level, out.tier, skills.gear_tier_start(out.tier)])
 	if recipes.values().any(func(r: Recipe) -> bool: return r.output_kind == OUTPUT_GEAR):
 		problems.append_array(_validate_gear_odds(db, skills))
 	return problems

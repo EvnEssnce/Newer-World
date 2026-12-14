@@ -577,11 +577,19 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   Forge on purpose once it has materials (`CraftingSystem.bot_trip`).
   Recipes have `output_kind` "item" (refining) or "gear": each piece is its own
   `CraftingRules.roll_gear` → `LootRoller.roll_item` (server RNG) at a gear score range and
-  rarity weights from the crafter's level (`TradeskillDefs.gear_score_range` /
-  `gear_rarity_weights`, `tradeskills.cfg [crafting]`: GS 100–110 at level 1 to 130–140 at
-  100; Common 85% → 30%; never Legendary) and needs its own free bag slot. Recipe tiers
-  1/4/8 (weapons) and 1/3/6 (Padded armor) add variety, not gear score. `SUMMARY crafting
-  ... gear_made=`.
+  rarity weights from the crafter's level (`TradeskillDefs.gear_score_range(level, tier)` /
+  `gear_rarity_weights`, `tradeskills.cfg [crafting]`; Common 85% → 30%; never Legendary)
+  and needs its own free bag slot. **Gear tier** (F4): a gear recipe's tier is its output
+  item's items.cfg `tier` (`Recipe.gear_tier`; recipes have no tier key). Each tier has a
+  band (`tier_gear_score_min`/`max`, `tier_start_level`: tier 1 100–150 from level 1, tier
+  2 175–300 from 40, tier 3 300–450 from 75); the roll is `gear_score_spread` (10) wide,
+  at the band's bottom at the start level and its top at the level cap, linear between
+  (tier 1 level 1 still 100–110; level 100 now 140–150, was 130–140). Tier 2/3 recipes
+  for every weapon and Ringmail/Wayfarer, Ashplate/Ashbloom armor (levels 40/45/50
+  weapons, 45/50/55 armor; 75/80/85 and 80/85/90), from that tier's refined materials;
+  `RecipeDefs.validate` refuses a level below its tier's start or a tier with no band. The
+  Forge rows show "Tier N · GS a–b". Levels 1/4/8 (weapons) and 1/3/6 (Padded) within a
+  tier add variety, not gear score. `SUMMARY crafting ... gear_made=`.
 - **Recall** (`World/Recall`, `RecallSystem`, both sides; towns are `Marker3D`s under
   `World/Map/Towns`, `metadata/name`, id = index): the recall key (B, `recall`) sends
   `_request_recall()` (no arguments: the server picks the town nearest the player,

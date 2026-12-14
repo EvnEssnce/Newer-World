@@ -471,7 +471,7 @@ func refresh() -> void:
 			input_label.text = "%s  %d/%d" % [def.name if def else item_id, have, need]
 			input_label.add_theme_color_override(&"font_color", HAVE_COLOR if have >= need else SHORT_COLOR)
 		if row["odds"] != null:
-			_show_odds(row["odds"], skills, level, db)
+			_show_odds(row["odds"], skills, level, recipe.gear_tier(db), db)
 		var error := CraftingRules.check(recipe, shown, bag, level, db, _system.defs.max_batch, skills)
 		if quantity == 0 and error.is_empty():
 			error = "Nothing to craft."
@@ -495,11 +495,12 @@ func refresh() -> void:
 		(row["craft"] as Button).disabled = quantity == 0 or not error.is_empty() or _system.crafting()
 
 
-## A gear recipe's roll at `level`: "GS 100-110", then "Rare 14%" per rarity
-## that can roll (others hidden).
-func _show_odds(odds: HBoxContainer, skills: TradeskillDefs, level: int, db: ItemDatabase) -> void:
-	var gs_range := skills.gear_score_range(level)
-	(odds.get_child(0) as Label).text = "GS %d–%d" % [gs_range.x, gs_range.y]
+## A gear recipe's roll at `level`: "Tier 2 · GS 175-185", then "Rare 14%"
+## per rarity that can roll (others hidden).
+func _show_odds(odds: HBoxContainer, skills: TradeskillDefs, level: int, tier: int,
+		db: ItemDatabase) -> void:
+	var gs_range := skills.gear_score_range(level, tier)
+	(odds.get_child(0) as Label).text = "Tier %d · GS %d–%d" % [tier, gs_range.x, gs_range.y]
 	var chances := skills.gear_rarity_odds(level)
 	for i in range(1, odds.get_child_count()):
 		var label := odds.get_child(i) as Label

@@ -37,11 +37,14 @@ var time_floor := 0.6
 var bonus_chance_per_level := 0.005
 var bonus_chance_max := 0.5
 var bonus_units := 1
-## Crafted gear ([crafting]): the gear score range at a level (gear_score_range)...
-var gear_score_base := 100
+## Crafted gear ([crafting]): per gear tier (index = tier - 1; the output
+## item's items.cfg tier) the band's lowest and highest gear score and the
+## level the crafter starts at its bottom (gear_score_range)...
+var tier_gear_score_min: PackedInt32Array = [100]
+var tier_gear_score_max: PackedInt32Array = [150]
+var tier_start_level: PackedInt32Array = [1]
+## ...and the width of one level's roll (GS points).
 var gear_score_spread := 10
-var gear_score_per_level := 0.3
-var gear_score_cap := 140
 ## ...and rarity id -> weight at level 1 and at the cap (gear_rarity_weights
 ## blends them). Empty until loaded (tests set them).
 var rarity_weights_start: Dictionary = {}
@@ -69,10 +72,10 @@ static func from_tuning() -> TradeskillDefs:
 	defs.bonus_chance_per_level = Tuning.get_value("tradeskills", "gathering", "bonus_chance_per_level")
 	defs.bonus_chance_max = Tuning.get_value("tradeskills", "gathering", "bonus_chance_max")
 	defs.bonus_units = Tuning.get_value("tradeskills", "gathering", "bonus_units")
-	defs.gear_score_base = Tuning.get_value("tradeskills", "crafting", "gear_score_base")
+	defs.tier_gear_score_min = PackedInt32Array(Tuning.get_value("tradeskills", "crafting", "tier_gear_score_min"))
+	defs.tier_gear_score_max = PackedInt32Array(Tuning.get_value("tradeskills", "crafting", "tier_gear_score_max"))
+	defs.tier_start_level = PackedInt32Array(Tuning.get_value("tradeskills", "crafting", "tier_start_level"))
 	defs.gear_score_spread = Tuning.get_value("tradeskills", "crafting", "gear_score_spread")
-	defs.gear_score_per_level = Tuning.get_value("tradeskills", "crafting", "gear_score_per_level")
-	defs.gear_score_cap = Tuning.get_value("tradeskills", "crafting", "gear_score_cap")
 	defs.rarity_weights_start = Tuning.get_value("tradeskills", "crafting", "rarity_weights_start")
 	defs.rarity_weights_end = Tuning.get_value("tradeskills", "crafting", "rarity_weights_end")
 	for id: String in Tuning.get_value("tradeskills", "tradeskills", "order"):
@@ -149,12 +152,36 @@ func bonus_chance(level: int) -> float:
 	return clampf(bonus_chance_per_level * (level - 1), 0.0, minf(1.0, bonus_chance_max))
 
 
-## Crafted gear's gear score range at a crafting level: Vector2i(low, high),
-## rolled evenly (CraftingRules.roll_gear).
-func gear_score_range(level: int) -> Vector2i:
-	var high_cap := maxi(1, gear_score_cap)
-	var low := mini(high_cap, gear_score_base + roundi(gear_score_per_level * maxi(0, level - 1)))
-	return Vector2i(low, mini(high_cap, low + maxi(0, gear_score_spread)))
+## Gear tiers with a crafting band ([crafting] tier_*).
+func gear_tier_count() -> int:
+	return mini(tier_gear_score_min.size(), mini(tier_gear_score_max.size(), tier_start_level.size()))
+
+
+## The crafting level a gear tier's band starts at (its bottom); 1 for an
+## unknown tier.
+func gear_tier_start(tier: int) -> int:
+	if tier < 1 or tier > gear_tier_count():
+		return Tradeskills.START_LEVEL
+	return tier_start_level[tier - 1]
+
+
+## Crafted gear's gear score range for a recipe of gear `tier` at a crafting
+## level: Vector2i(low, high), rolled evenly (CraftingRules.roll_gear). The
+## tier's band [min, max]: at its start level the roll is min..min + spread,
+## at the level cap max - spread..max, linearly between (and held at those
+## ends outside them). A tier past the data uses the last band.
+func gear_score_range(level: int, tier := 1) -> Vector2i:
+	var count := gear_tier_count()
+	if count == 0:
+		return Vector2i(100, 100)
+	var i := clampi(tier - 1, 0, count - 1)
+	var low_end := tier_gear_score_min[i]
+	var high_end := maxi(low_end, tier_gear_score_max[i])
+	var start := tier_start_level[i]
+	var spread := clampi(gear_score_spread, 0, high_end - low_end)
+	var t := clampf(float(level - start) / float(maxi(1, level_cap - start)), 0.0, 1.0)
+	var low := low_end + roundi(float(high_end - spread - low_end) * t)
+	return Vector2i(low, low + spread)
 
 
 ## Crafted gear's rarity id -> weight at a crafting level: rarity_weights_start
@@ -190,9 +217,18 @@ func gear_rarity_odds(level: int) -> Dictionary:
 ## Problems with the data, or none (a unit test runs it on the real file).
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
-	if gear_score_base < 1 or gear_score_spread < 0 or gear_score_per_level < 0.0 \
-			or gear_score_cap < gear_score_base:
-		problems.append("crafting gear_score_*: base >= 1, spread and per_level >= 0, cap >= base")
+	if gear_score_spread < 0:
+		problems.append("crafting gear_score_spread must be >= 0")
+	if gear_tier_count() < 1 or tier_gear_score_min.size() != tier_gear_score_max.size() \
+			or tier_gear_score_min.size() != tier_start_level.size():
+		problems.append("crafting tier_gear_score_min/max and tier_start_level need one entry per tier")
+	for i in gear_tier_count():
+		if tier_gear_score_min[i] < 1 or tier_gear_score_max[i] < tier_gear_score_min[i]:
+			problems.append("crafting tier %d: gear score min >= 1 and max >= min" % (i + 1))
+		if tier_start_level[i] < Tradeskills.START_LEVEL or tier_start_level[i] >= level_cap:
+			problems.append("crafting tier %d: start level must be %d..%d" % [i + 1, Tradeskills.START_LEVEL, level_cap - 1])
+		if i > 0 and (tier_start_level[i] <= tier_start_level[i - 1] or tier_gear_score_min[i] < tier_gear_score_min[i - 1]):
+			problems.append("crafting tier %d: start level and gear score min must rise tier by tier" % (i + 1))
 	for weights: Dictionary in [rarity_weights_start, rarity_weights_end]:
 		for id: Variant in weights:
 			if not id is String or not (weights[id] is float or weights[id] is int) or float(weights[id]) < 0.0:

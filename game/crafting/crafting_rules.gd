@@ -68,10 +68,11 @@ static func apply(recipe: RecipeDefs.Recipe, quantity: int, bag: Inventory, leve
 
 ## One piece of a gear recipe's output made at crafting `level`: the item rolled
 ## like loot (LootRoller.roll_item: main stat, affixes), its gear score evenly in
-## skills.gear_score_range(level) and its rarity from gear_rarity_weights(level).
+## skills.gear_score_range(level, the recipe's gear tier) and its rarity from
+## gear_rarity_weights(level).
 static func roll_gear(recipe: RecipeDefs.Recipe, level: int, db: ItemDatabase,
 		skills: TradeskillDefs, rng: RandomNumberGenerator) -> Item:
-	var gs_range := skills.gear_score_range(level)
+	var gs_range := skills.gear_score_range(level, recipe.gear_tier(db))
 	var rarity := LootRoller.pick_weighted(skills.gear_rarity_weights(level), rng)
 	if not db.rarities.has(rarity):  # no weights (validate() reports it): the lowest
 		rarity = db.rarity_order[0] if not db.rarity_order.is_empty() else rarity
