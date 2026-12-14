@@ -12,8 +12,8 @@ Notes for reading them:
 - Acts 1 and 2 end at the zone final quests: Act 1's last quest leads into Ashvale's "The
   Ash on the Ridge" (Old Cinderhide), and Act 2's "What the Winter Hides" fights the Rime
   Warden like Coldmarch's "The Thaw". The game would merge each pair (a zone's final quest
-  can be its act's last main story quest). The two Rime Warden takes still differ on where
-  the fight is (Rime Hollow or the Frostfang Stones), a choice for Evan.
+  can be its act's last main story quest). Evan chose Rime Hollow for the Rime Warden
+  fight (Dec 14), so both take it there; the frozen core still thaws at the Frostfang Stones.
 - Tradeskill levels use Evan's new bands (tier 2 at 20, tier 3 at 45, tier 4 at 80),
   which are still a decision (`design/world.md` decision 3); today's data unlocks tiers
   2 and 3 at 40 and 75.
@@ -162,7 +162,7 @@ The chain takes the player north from Ashvale after Old Cinderhide, with Archivi
 
 #### 2.5 What the Winter Hides (tier 2, Coldmarch)
 - **Giver and where:** Captain Sela Rimebright, at Coldmarch Watch, with Oren and Hollis at the signal fire.
-- **Story hook:** Now everyone knows what sits in Rime Hollow. "A giant warden, a stolen core, and the south's harvest burning cold in it. You can feel where it is. Go and put it out." This quest would merge with Coldmarch's zone final quest "The Thaw": both end at the Rime Warden, so in the game they become one quest (its ward camps are covered by 2.2, and its fight moves from the Frostfang Stones to Rime Hollow, or the other way round if Evan prefers the Stones).
+- **Story hook:** Now everyone knows what sits in Rime Hollow. "A giant warden, a stolen core, and the south's harvest burning cold in it. You can feel where it is. Go and put it out." This quest would merge with Coldmarch's zone final quest "The Thaw": both end at the Rime Warden, so in the game they become one quest (its ward camps are covered by 2.2, and both fight in Rime Hollow, Evan's choice).
 - **Goal:** Break the Rime Warden's hold on the winter and let the meltwater run south.
 - **Steps:**
   1. Talk to Sela and Oren at the signal fire. Then take the Rime Road to Rime Hollow (-250, -520), following the cold pull on your sense ring past the Hollow's Cragmaws (GS 295).
@@ -681,16 +681,16 @@ and 75. The game has no quest system yet, so each quest names what it would need
 
 ### The Thaw (tier 2, Coldmarch, zone final)
 - **Giver and where:** Captain Sela Rimebright, at Coldmarch Watch.
-- **Story hook:** The winter does not end because the Rime Warden holds it in place at
-  the Frostfang Stones. While it stands, nothing in Coldmarch can turn toward spring.
+- **Story hook:** The winter does not end because the Rime Warden holds it in place from
+  Rime Hollow (-250, -520). While it stands, nothing in Coldmarch can turn toward spring.
 - **Goal:** Break the Rime Warden's hold on Coldmarch.
 - **Steps:**
   1. Talk to Sela. Then break the three frost wards that feed the Warden: each one is
      a Gloamwarden camp, and the ward falls with its last warden.
   2. Oren Quillsong explains the Warden's shield: it holds while its wardens live.
-  3. Fight the Rime Warden at the Frostfang Stones. Kill its wardens first, and dodge
+  3. Fight the Rime Warden in Rime Hollow. Kill its wardens first, and dodge
      the frost rings it lays on the ground.
-  4. Take its heartcore of frost to the Stones. The first meltwater runs south.
+  4. Take its heartcore of frost to the Frostfang Stones. The first meltwater runs south.
   5. Report to Sela.
 - **Rewards:** 6,000 character XP. Rimebright's Coat, a chest piece at GS 290, Epic.
   **Tier 3 loot unlocked**. Default: Sunfall Vale's final quest unlocks tier 3 too, so

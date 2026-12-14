@@ -152,7 +152,7 @@ surface.
 | Boss | Tier, zone | Fight idea (today's systems where possible) |
 |---|---|---|
 | Old Cinderhide | 1, Ashvale (its north ridge) | a giant Cragmaw: slow cone slams that break guards, Thornlings join at half health. Ashvale's final quest |
-| The Rime Warden | 2, Coldmarch | a giant Gloamwarden: frost rings to dodge (enemy zones), shields its wardens, which must fall first |
+| The Rime Warden | 2, Coldmarch (Rime Hollow) | a giant Gloamwarden: frost rings to dodge (enemy zones), shields its wardens, which must fall first |
 | The Ashwing Matriarch | 3, Emberwaste | a huge hovering Harrier: swoops across the arena, calls Harriers, lands to rest (the time to hit hardest) |
 | The Stillkeeper | 4, Stillwood | Ashbane's lieutenant who stopped the seasons: freezes parts of the arena in place (roots, slows); reborn once with a stolen core |
 | The Corewright | 5, Moltenreach | the maker of the feathercore theft: Forgebound adds, an Ember-draining beam, cores that must be freed mid-fight |
