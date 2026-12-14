@@ -177,9 +177,10 @@ a corner.
 - **Collision on every machine** stays identical (CLAUDE.md "Maps"): the same rules
   apply to every chunk.
 
-## Decisions needed from Evan (also in PROGRESS.md §4)
+## Decisions (answered)
 
-Each has a default; nothing is built from this file until he answers.
+**Evan, 2026-12-14: "Keep all defaults."** Every default below is now the plan
+(PROGRESS.md §3 T6, T7 and F9 build the first ones).
 1. **Gear score bands for five tiers.** This morning: 120-199 / 200-299 / 300-399. Now:
    five linear 100-wide bands. Default: tier 1 100-199 with enemies and crafts from 120
    (unchanged), then 200-299, 300-399, 400-499, 500-599; drops capped at 599 (loot.cfg

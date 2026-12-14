@@ -15,7 +15,9 @@ The crafted unlock levels (40 / 75) are still open.
 **Long term (2026-12-14):** Evan's five-tier plan for a 4.5 km world is in
 `design/world.md`; where it differs from this table (bands past tier 3, tradeskill cap
 200 with unlocks at 20 / 45 / 80 / 130, Emberwaste's place) the choices wait for him
-there, and this table stays what's built.
+there. **He kept them all (2026-12-14)**: bands 100-199 ... 500-599, tradeskill cap
+200 with unlocks 20 / 45 / 80 / 130 (replacing 40 / 75 below), and Emberwaste moving
+north-east with Sunfall Vale (tier 2) in its place (PROGRESS.md §3 T6, T7, F9).
 
 Code word: map areas are **regions** (`Regions`, `RegionRules`, `data/regions.cfg`),
 because "zone" already means an area ability.

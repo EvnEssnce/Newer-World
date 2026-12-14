@@ -159,6 +159,26 @@ checks, and update `design/progression.md`, `design/enemies.md` and CLAUDE.md's 
   (its campmate buff ring and the frost Slow pulse), a camp or two in Coldmarch at tier 2
   gear scores. Unit tests for the new rules; the smoke test checks it spawns.
 
+**Evan kept every default of the world and story plan (2026-12-14, "Keep all
+defaults"; `design/world.md`, §4 "world and story plan"). Build these with the T items;
+they change T1 and T3 where they differ:**
+- **T6. Five gear score bands.** Tier bands are 100-199 / 200-299 / 300-399 / 400-499 /
+  500-599 (tier 1's enemies and crafts still start at 120, as T1 says; tiers 4 and 5
+  have no content yet, so only the band tables and validation need them). Region
+  `gs_min`/`gs_max` follow (Ashvale 100-199), `loot.cfg [drops] max_gear_score` = 599,
+  and `gear.cfg soft_cap` stays 500. T1's tier 1 band 120-199 becomes 100-199 for the
+  region; everything else in T1 stands.
+- **T7. Tradeskill cap 200, tier unlocks 20 / 45 / 80 / 130.** This answers the session
+  91 crafted-bands question (40 / 75 is replaced). `tradeskills.cfg level_cap` = 200;
+  `tier_start_level` = [1, 20, 45] for the built tiers (80 and 130 for tiers 4 and 5
+  later); tier 2/3 node `level`s (gathering.cfg) and recipe levels move with them
+  (tier 2 recipes about 20-30, tier 3 about 45-55, keeping their spacing). A tier's
+  crafted gear score rises across that tier's own level band and stays at its top
+  past it (tier 1 crafts reach 199 at level 20, tier 2 299 at 45, tier 3 399 at 80),
+  in place of rising to level 100. Stretch the XP curve so level 200 takes about as
+  long as you'd want (list the curve for Evan). T3's placeholder unlock uses 20 / 45.
+  Character level cap stays 30 for now. Unit tests on the new ranges.
+
 **Design first (one short step):**
 - **Built (session 90, needs its hand check).** **F1. A tier plan, `design/progression.md`** (no code): one table that the rest of this
   list follows. Per tier (1 = today's Ashvale, 2, 3): the region it lives in, enemy gear
@@ -220,10 +240,14 @@ checks, and update `design/progression.md`, `design/enemies.md` and CLAUDE.md's 
   every node, spawn, station and town marker on level, walkable ground, outside colliders,
   reachable on the enemy navmesh from the region's shrine; camps' leash never reaches the
   outpost.
-- **F9. Region 3 (tier 3).** The same pattern for tier 3 (north-east or north-west), with
-  tier 3 nodes and gear score bands from F1. **Hold until Evan answers decision 5 of
-  `design/world.md`** (2026-12-14: the 4.5 km world plan moves Emberwaste north-east,
-  outside today's map, and today's north-east strip would join a new tier 2 zone).
+- **F9. Region 3 (tier 3).** **Changed (Evan kept `design/world.md` decision 5,
+  2026-12-14):** Emberwaste stays tier 3 but moves north-east, outside today's map, so
+  it waits for the map to grow (after G1). Today's north-east strip
+  (`[region_emberwaste]`, x 100..400, z −200..−600) becomes **Sunfall Vale**, tier 2
+  (band 200-299, golden river farmland gone grey with ash; outpost Lanternford, landmark
+  the Harvest Sundial; `design/world.md`): rename the region, its tier and band, a
+  palette, and tier 2 camps and nodes in the same pattern as F8. The tier 3 nodes placed
+  in session 90 stay where they are for now.
 
 **After Evan's answers on F1:** salvage (gear back into materials, from the Later list)
 and gear perks with effects (the perk ideas in `design/progression.md`). Fast travel between shrines,
@@ -1158,7 +1182,9 @@ Each with what the developer said and the fix agreed on the call.
 
 Say "keep" or what to change.
 
-- **Decisions needed from Evan (world and story plan, 2026-12-14):** Evan's long-term
+- **Decisions from Evan (world and story plan, 2026-12-14). Answered 2026-12-14: "Keep
+  all defaults"** (all nine below; built as §3 T6, T7 and the changed F9; the names,
+  roster, materials and quest unlock wait until those tiers and quests are built): Evan's long-term
   plan (4.5 × 4.5 km map; 5 tiers of 100 GS with tradeskill bands 0-20 / 20-45 / 45-80 /
   80-130 / 130-200 and 1 / 2 / 2 / 3 / 5 zones; 10-12 mob kinds and 5-6 bosses; the
   Ashbane storyline) is written up in `design/world.md` (map layout of 13 zones, tiers,
