@@ -4,7 +4,9 @@ extends Control
 ## square in the middle of the screen, with everything the minimap shows plus
 ## names (camps with their enemy kind, count and gear score, stations), your
 ## view cone and a faint ring at your view radius (players and enemies past it
-## aren't known to this client), and a legend. An overlay, not a mouse panel:
+## aren't known to this client), the map's regions (data/regions.cfg: dashed
+## borders, a faint tint, each name with its tier and gear score band), and a
+## legend. An overlay, not a mouse panel:
 ## the mouse stays captured and you can keep moving. M or Esc closes it;
 ## opening it closes the mouse panels (I, K, P, the Forge), and opening one of
 ## them closes it. The minimap hides while it's open, and so do the loot
@@ -26,6 +28,10 @@ const HINT_COLOR := Color(0.7, 0.7, 0.74)
 const CAMP_TEXT := Color(1.0, 0.72, 0.66)
 const STATION_TEXT := Color(1.0, 0.85, 0.6)
 const VIEW_RING := Color(1.0, 0.86, 0.35, 0.35)
+## Regions: the fill's opacity, the border's width and dash length (pixels).
+const REGION_TINT := 0.06
+const REGION_BORDER_WIDTH := 2.0
+const REGION_DASH := 9.0
 const TITLE_HEIGHT := 34.0
 const LEGEND_HEIGHT := 30.0
 const PADDING := 10.0
@@ -174,6 +180,10 @@ func _draw() -> void:
 	draw_rect(area.grow(1.0), Color(FRAME, 0.8), false, 1.5)
 	var font := ThemeDB.fallback_font
 	var title := _source.map_name if _source else "Map"
+	var local: Player = _source.local_player() if _source else null
+	var here := _source.regions.region_at(local.global_position) if local else null
+	if here and here.name != title:
+		title += "  -  %s (%s)" % [here.name, here.band_text()]
 	_text(self, font, outer.position + Vector2(PADDING + 4.0, PADDING + 18.0), title, 20, TITLE_COLOR,
 			400.0, HORIZONTAL_ALIGNMENT_LEFT)
 	var hint := "%sWheel or %s / %s: zoom    %s or Esc: close" % [
@@ -207,6 +217,7 @@ func _draw_map() -> void:
 	# Icons and names grow with the zoom (names by less, so they don't crowd).
 	var k := MinimapMath.icon_scale(_zoom, _icon_growth, _icon_max_scale)
 	var text_k := sqrt(k)
+	_draw_regions(c, font, view, area, text_k)
 	var camp_size := CAMP_SIZE * k
 	var station_size := STATION_SIZE * k
 	var player_size := PLAYER_SIZE * k
@@ -250,11 +261,40 @@ func _draw_map() -> void:
 	MapIcons.draw_you(c, here, MinimapMath.heading(local.state.yaw, 0.0), YOU_SIZE * k)
 
 
+## The regions under the icons: a faint tint, a dashed border in the region's
+## colour, and its name with "Tier N  GS a-b" near the top of the part shown.
+func _draw_regions(c: Control, font: Font, view: Rect2, area: Rect2, text_k: float) -> void:
+	for region in _source.regions.regions:
+		var shown := region.rect.intersection(view)
+		if not shown.has_area():
+			continue
+		var top_left := MinimapMath.to_panel(region.rect.position, view, area.size)
+		var bottom_right := MinimapMath.to_panel(region.rect.end, view, area.size)
+		var box := Rect2(top_left, bottom_right - top_left).abs()
+		c.draw_rect(box, Color(region.color, REGION_TINT))
+		var corners := [box.position, Vector2(box.end.x, box.position.y), box.end,
+				Vector2(box.position.x, box.end.y)]
+		for i in 4:
+			c.draw_dashed_line(corners[i], corners[(i + 1) % 4], Color(region.color, 0.75),
+					REGION_BORDER_WIDTH, REGION_DASH, true)
+		var on_panel := Rect2(MinimapMath.to_panel(shown.position, view, area.size),
+				MinimapMath.to_panel(shown.end, view, area.size) - MinimapMath.to_panel(shown.position, view, area.size)).abs()
+		if on_panel.size.x < 60.0 or on_panel.size.y < 40.0:
+			continue
+		var name_at := Vector2(on_panel.position.x, on_panel.position.y + 26.0 * text_k)
+		_text(c, font, name_at, region.name.to_upper(), roundi(18 * text_k), Color(region.color, 0.95),
+				on_panel.size.x)
+		_text(c, font, name_at + Vector2(0.0, 16.0 * text_k), "Tier %d   %s" % [region.tier,
+				region.band_text()], roundi(12 * text_k), HINT_COLOR, on_panel.size.x)
+
+
 ## One row of icons with what they mean, under the map, spread across `width`
 ## (smaller text if it doesn't fit).
 func _draw_legend(font: Font, at: Vector2, width: float) -> void:
 	var entries := ["You", "Party", "Player", "Enemy", "Camp", "Ore", "Wood", "Fiber", "Station",
 			"Shrine", "View range"]
+	if _source and not _source.regions.regions.is_empty():
+		entries.append("Region border")
 	var font_size := 12
 	var icon_width := 22.0
 	var widths: Array[float] = []
@@ -285,6 +325,8 @@ func _draw_legend(font: Font, at: Vector2, width: float) -> void:
 			"Station": MapIcons.draw_station(self, icon, 11.0)
 			"Shrine": MapIcons.draw_shrine(self, icon, 11.0)
 			"View range": draw_arc(icon, 7.0, 0.0, TAU, 20, Color(VIEW_RING, 0.8), 1.5, true)
+			"Region border": draw_dashed_line(icon + Vector2(-8.0, 0.0), icon + Vector2(8.0, 0.0),
+					Color(0.85, 0.85, 0.85, 0.85), REGION_BORDER_WIDTH, 4.0, true)
 		_text(self, font, Vector2(x + icon_width - 4.0, at.y + 15.0), entries[i], font_size, TEXT_COLOR,
 				widths[i], HORIZONTAL_ALIGNMENT_LEFT)
 		x += widths[i] + gap

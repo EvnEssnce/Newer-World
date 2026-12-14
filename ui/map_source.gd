@@ -19,6 +19,8 @@ var stations: Array[Array] = []
 var shrines := PackedVector2Array()
 ## Camp marks (MinimapMath.group_camps) plus "name" (the kind's) and "gs_text".
 var camps: Array[Dictionary] = []
+## The map's regions (data/regions.cfg; none on a map without any).
+var regions := RegionRules.new()
 ## Meters: the view radius (network.cfg [interest] enter_radius).
 var view_radius := 60.0
 
@@ -46,6 +48,7 @@ func setup(world: World) -> void:
 	var map := world.map
 	if map == null:
 		return
+	regions = map.regions()
 	for marker in map.markers("PlayerSpawns"):
 		shrines.append(xz(marker.global_position))
 	var spawns: Array = []
@@ -56,13 +59,22 @@ func setup(world: World) -> void:
 			continue  # the training dummy isn't a camp
 		spawns.append({"pos": xz(marker.global_position), "kind": kind,
 				"camp": String(marker.get_meta("camp", "")),
-				"gear_score": int(marker.get_meta("gear_score", params.gear_score))})
+				"gear_score": _marker_gear_score(marker, params)})
 	var merge := float(Tuning.get_value("minimap", "full_map", "camp_merge"))
 	camps = MinimapMath.group_camps(spawns, merge)
 	for camp in camps:
 		var params := EnemyParams.for_kind(camp["kind"])
 		camp["name"] = params.display_name
 		camp["gs_text"] = MinimapMath.gear_score_text(camp)
+
+
+## A camp marker's gear score: its metadata/gear_score, else its region's
+## default (World.placed_gear_score's rule), else the kind's own.
+func _marker_gear_score(marker: Marker3D, params: EnemyParams) -> int:
+	if marker.has_meta("gear_score"):
+		return int(marker.get_meta("gear_score"))
+	var region_gs := regions.default_gear_score_at(marker.position)
+	return region_gs if region_gs >= 0 else params.gear_score
 
 
 static func xz(position: Vector3) -> Vector2:

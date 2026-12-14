@@ -144,6 +144,10 @@ func setup_minimap(world: World, open_map: bool) -> void:
 	_minimap = Minimap.new()
 	_minimap.setup(source, image)
 	add_child(_minimap)
+	var banner := RegionBanner.new()
+	banner.name = "RegionBanner"
+	banner.setup(source)
+	add_child(banner)
 	_map_panel = MapPanel.new()
 	_map_panel.setup(source, image, _minimap)
 	add_child(_map_panel)

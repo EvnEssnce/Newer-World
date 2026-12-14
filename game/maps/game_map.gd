@@ -34,6 +34,8 @@ const SPAWN_CLEARANCE := 4.0
 
 ## The map's Terrain, or null (a map built from boxes, like the test map).
 var terrain: Terrain
+## The id this map was made from (instantiate_map; data/regions.cfg's `map`).
+var map_id := ""
 
 
 ## The scene path of map `id`.
@@ -52,7 +54,15 @@ static func instantiate_map(id: String) -> GameMap:
 	if not ResourceLoader.exists(path):
 		push_error("No map '%s' (%s): check data/world.cfg [map] id" % [id, path])
 		return null
-	return (load(path) as PackedScene).instantiate() as GameMap
+	var map := (load(path) as PackedScene).instantiate() as GameMap
+	if map:
+		map.map_id = id
+	return map
+
+
+## This map's regions (data/regions.cfg; none for a map without any).
+func regions() -> RegionRules:
+	return RegionRules.for_map(map_id)
 
 
 ## Of `points`, the one nearest `position` (horizontally); `position` itself

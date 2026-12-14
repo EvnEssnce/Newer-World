@@ -794,6 +794,11 @@ func _reconcile(delta: float) -> void:
 		_smoothing.add_jump(global_position - drawn_at)
 
 
+## Where the body is drawn (the position plus a correction's glide; client).
+func drawn_position() -> Vector3:
+	return global_position + _draw_offset
+
+
 func get_camera_yaw() -> float:
 	return _camera_pivot.rotation.y if _camera_pivot else 0.0
 

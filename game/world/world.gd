@@ -2528,14 +2528,21 @@ func _spawn_enemies() -> void:
 
 
 ## The gear score enemy_id's marker places it at (metadata/gear_score; ids
-## count the EnemySpawns markers from -1, the same on every machine), or -1 for
-## its kind's own.
+## count the EnemySpawns markers from -1, the same on every machine); a marker
+## without one takes its region's default_gear_score (data/regions.cfg), except
+## a stationary kind (the training dummy); else -1 for its kind's own.
 func placed_gear_score(enemy_id: int) -> int:
 	var index := -enemy_id - 1
 	var spawns := map.markers("EnemySpawns")
 	if index < 0 or index >= spawns.size():
 		return -1
-	return int(spawns[index].get_meta("gear_score", -1))
+	var marker := spawns[index]
+	if marker.has_meta("gear_score"):
+		return int(marker.get_meta("gear_score"))
+	var params := EnemyParams.for_kind(String(marker.get_meta("kind", "husk")))
+	if params and params.stationary:
+		return -1
+	return map.regions().default_gear_score_at(marker.position)
 
 
 ## Server: `enemy` just started fighting (it was pulled): the idle members of
