@@ -79,12 +79,15 @@ func test_renderer_limits() -> void:
 	assert_eq(GraphicsQuality.unsupported(asked, "dummy").size(), 0, "headless: nothing drawn")
 	var compat := GraphicsQuality.resolve(_look(), _high(), COMPAT)
 	assert_false(compat["ssao"])
-	assert_eq(compat["screen_aa"], "fxaa", "SMAA becomes FXAA")
+	assert_eq(compat["screen_aa"], "none", "no screen-space AA on Compatibility")
 	assert_true(compat["glow"], "glow works on Compatibility")
 	assert_eq(compat["msaa"], 2)
 	var mobile := GraphicsQuality.resolve(_look(), _high(), MOBILE)
 	assert_false(mobile["ssao"])
 	assert_eq(mobile["screen_aa"], "smaa")
+	var low := {"screen_aa": "fxaa"}
+	assert_eq(Array(GraphicsQuality.unsupported(GraphicsQuality.resolve({}, low, FORWARD), COMPAT)), ["fxaa"])
+	assert_eq(GraphicsQuality.resolve({}, {}, COMPAT)["screen_aa"], "none")
 
 
 func test_valid_preset() -> void:

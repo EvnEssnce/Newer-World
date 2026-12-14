@@ -1717,7 +1717,7 @@ charges are cross-class).
   cascades, atlas size, softness; a preset may override a `[look]` key). `resolve`
   (pure, `tests/test_graphics_quality.gd`): fallback (neutral/off) → look → preset,
   wrong types ignored, clamped, then the renderer's limits (`unsupported`: SSAO is
-  Forward+ only; Compatibility has no SMAA → FXAA; logged once). `apply` puts it on the
+  Forward+ only; Compatibility has no FXAA/SMAA → none; logged once). `apply` puts it on the
   map's `WorldEnvironment` and `DirectionalLight3D` children and the window viewport
   (+ `RenderingServer` shadow atlas/soft quality, SSAO quality): from `World._ready`
   (client branch), `Main._on_server_tuning` and the O panel (`apply_in(tree)`, live).

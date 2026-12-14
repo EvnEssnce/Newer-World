@@ -104,20 +104,21 @@ static func resolve(look: Dictionary, preset: Dictionary, renderer: String) -> D
 	if not unsupported(v, renderer).is_empty():
 		if renderer != RENDERER_FORWARD:
 			v["ssao"] = false
-		if renderer == RENDERER_COMPATIBILITY and v["screen_aa"] == "smaa":
-			v["screen_aa"] = "fxaa"
+		if renderer == RENDERER_COMPATIBILITY:
+			v["screen_aa"] = "none"
 	return v
 
 
-## What `values` asks for that `renderer` can't draw ("ssao", "smaa"):
-## SSAO is Forward+ only, SMAA isn't on the Compatibility renderer. An
+## What `values` asks for that `renderer` can't draw ("ssao", "fxaa",
+## "smaa"): SSAO is Forward+ only, and the Compatibility renderer has no
+## screen-space AA at all (Godot 4.7 warns; MSAA still works there). An
 ## unknown renderer (the headless "dummy") lacks nothing: nothing is drawn.
 static func unsupported(values: Dictionary, renderer: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	if bool(values.get("ssao", false)) and renderer in [RENDERER_MOBILE, RENDERER_COMPATIBILITY]:
 		out.append("ssao")
-	if values.get("screen_aa", "") == "smaa" and renderer == RENDERER_COMPATIBILITY:
-		out.append("smaa")
+	if values.get("screen_aa", "none") != "none" and renderer == RENDERER_COMPATIBILITY:
+		out.append(values["screen_aa"])
 	return out
 
 
@@ -188,7 +189,7 @@ static func apply(map: Node, viewport: Viewport, values: Dictionary = {}) -> voi
 	var lacking := unsupported(_requested(), renderer())
 	if not lacking.is_empty() and _logged_renderer != renderer():
 		_logged_renderer = renderer()
-		print("[client] graphics: the %s renderer has no %s (turned off / FXAA instead)"
+		print("[client] graphics: the %s renderer has no %s (turned off)"
 				% [renderer(), ", ".join(lacking)])
 	for child in map.get_children():
 		if child is WorldEnvironment and (child as WorldEnvironment).environment:
@@ -207,7 +208,7 @@ static func renderer_note() -> String:
 	var lacking := unsupported(_requested(), renderer())
 	if lacking.is_empty():
 		return ""
-	return "This renderer (%s) has no %s: off, or FXAA instead." % [renderer(), ", ".join(lacking).to_upper()]
+	return "This renderer (%s) has no %s: turned off." % [renderer(), ", ".join(lacking).to_upper()]
 
 
 ## The current preset's values before the renderer's limits (for the log and
