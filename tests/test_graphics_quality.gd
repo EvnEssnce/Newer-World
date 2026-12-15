@@ -108,6 +108,18 @@ func test_valid_preset() -> void:
 	assert_eq(GraphicsQuality.valid_preset(2, "nonsense"), "medium")
 
 
+func test_default_preset_is_medium_and_a_saved_choice_wins() -> void:
+	var s := PlayerSettings.new()
+	assert_eq(GraphicsQuality.DEFAULT_PRESET, "medium", "G1b2: Medium when nothing is chosen")
+	assert_eq(GraphicsQuality.preset_for(s, null), "medium", "no data default: Medium")
+	assert_eq(GraphicsQuality.preset_for(s, "ultra"), "medium", "a wrong data default: Medium")
+	assert_eq(GraphicsQuality.preset_for(s, "medium"), "medium")
+	s.graphics_preset = "high"
+	assert_eq(GraphicsQuality.preset_for(s, "medium"), "high", "a machine with a saved choice keeps it")
+	s.graphics_preset = null
+	assert_eq(GraphicsQuality.preset_for(s, "medium"), "medium", "Defaults (O) go back to the default")
+
+
 func test_player_setting_defaults_saves_and_resets() -> void:
 	var s := PlayerSettings.new()
 	assert_eq(s.graphics_preset_or("high"), "high", "the data default")

@@ -26,12 +26,14 @@ class Region:
 	var level_max := 0
 	var color := Color.WHITE
 	## Palette (visual only): the ground's colours lerp toward ground_tint
-	## (linear) by ground_tint_amount (0 = none); trees and rocks are
-	## multiplied by tree_tint / rock_tint; pine_share = the chance a tree is
-	## a pine (-1 = the map's own rule). See RegionRules.palette_weight.
+	## (linear) by ground_tint_amount (0 = none); trees' leaves, their trunks
+	## and branches, and rocks are multiplied by tree_tint / trunk_tint /
+	## rock_tint; pine_share = the chance a tree is a pine (-1 = the map's own
+	## rule). See RegionRules.palette_weight.
 	var ground_tint := Color.WHITE
 	var ground_tint_amount := 0.0
 	var tree_tint := Color.WHITE
+	var trunk_tint := Color.WHITE
 	var rock_tint := Color.WHITE
 	var pine_share := -1.0
 	## Mood (G1f, visual only): sun, sky and fog values by GraphicsQuality key
@@ -43,8 +45,8 @@ class Region:
 
 	## True if it changes any colour or the tree mix.
 	func has_palette() -> bool:
-		return ground_tint_amount > 0.0 or tree_tint != Color.WHITE or rock_tint != Color.WHITE \
-				or pine_share >= 0.0
+		return ground_tint_amount > 0.0 or tree_tint != Color.WHITE or trunk_tint != Color.WHITE \
+				or rock_tint != Color.WHITE or pine_share >= 0.0
 
 	func _init(region_id: String = "", region_name: String = "", region_rect: Rect2 = Rect2(),
 			band_min: int = 0, band_max: int = 0, default_gs: int = 0, region_tier: int = 1) -> void:
@@ -128,6 +130,8 @@ static func _load(map_id: String) -> RegionRules:
 		region.ground_tint_amount = clampf(float(value.call("ground_tint_amount", 0.0)), 0.0, 1.0)
 		var trees: Variant = value.call("tree_tint", Color.WHITE)
 		region.tree_tint = trees if trees is Color else Color.WHITE
+		var trunks: Variant = value.call("trunk_tint", Color.WHITE)
+		region.trunk_tint = trunks if trunks is Color else Color.WHITE
 		var rocks: Variant = value.call("rock_tint", Color.WHITE)
 		region.rock_tint = rocks if rocks is Color else Color.WHITE
 		region.pine_share = float(value.call("pine_share", -1.0))
@@ -239,12 +243,22 @@ func frost_at(xz: Vector2, bounds: Rect2) -> float:
 	return out
 
 
-## The multiplier for a tree (rocks: `rocks` true) at `xz`: white, or the
-## palettes' tints mixed in by their weight.
+## The multiplier for a tree's leaves (rocks: `rocks` true) at `xz`: white,
+## or the palettes' tints mixed in by their weight.
 func decor_tint(xz: Vector2, bounds: Rect2, rocks := false) -> Color:
+	return _tint_at(xz, bounds, "rock_tint" if rocks else "tree_tint")
+
+
+## The multiplier for a tree's trunk and branches at `xz` (trunk_tint; G1b2:
+## Sunfall Vale's gold is on the leaves only).
+func trunk_tint(xz: Vector2, bounds: Rect2) -> Color:
+	return _tint_at(xz, bounds, "trunk_tint")
+
+
+func _tint_at(xz: Vector2, bounds: Rect2, key: String) -> Color:
 	var tint := Color.WHITE
 	for region in regions:
-		var own := region.rock_tint if rocks else region.tree_tint
+		var own: Color = region.get(key)
 		if own == Color.WHITE:
 			continue
 		var w := palette_weight(region, xz, bounds, palette_blend)

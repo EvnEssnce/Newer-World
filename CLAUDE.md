@@ -231,7 +231,10 @@ game/
                              charges/respawn, reach, the F choice and crosshair pick (pure, unit tested;
                              tiers: tests/test_node_tiers.gd).
   gathering/gathering_system.gd  World/Gathering: node state, gather requests, the busy lock,
-                             yields into the bag; client node looks (gather_node_visual.gd), prompt.
+                             yields into the bag; client node looks (gather_node_visual.gd; the ore
+                             rock, pine, stump and rubble are MeshBuilder models with stone/bark/
+                             leaves slots, gather_node_meshes.gd: GatherNodeMeshes, unit tested,
+                             on ModelTextures' material, the pine's swaying), prompt.
   tradeskills/tradeskill_defs.gd, tradeskills.gd  Skill defs (data/tradeskills.cfg) and one
                              player's levels/XP, gather speed and bonus yield; `node_xp` per node
                              kind = the tier's XP multiplier. Pure, unit tested.
@@ -247,7 +250,11 @@ game/
                              crafting_rules.gd: can-craft checks and an atomic apply (a bag copy
                              first: a failed craft loses nothing); crafting_station.gd: reach, pick.
                              Pure, unit tested. crafting_system.gd: World/Crafting (server checks,
-                             the busy lock, panel, prompt, bot); station_visual.gd: the Forge.
+                             the busy lock, panel, prompt, bot); station_visual.gd: the Forge
+                             (StationMeshes, station_meshes.gd: a MeshBuilder smithy corner, hearth
+                             + hood + chimney, bellows, anvil on a stump, quench trough, tool rack;
+                             stone/metal/wood slots on ModelTextures' material; coals their own
+                             flickering emissive mesh; inside FORGE_BOUNDS; unit tested).
                              recipe_pins.gd: RecipePins (client, up to 6 pinned recipe ids in
                              user://pinned_recipes.cfg; pure apart from load/save, tested).
                              salvage_rules.gd: SalvageRules (gear back into part of its recipe's
@@ -605,7 +612,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `GatheringSystem.prompt_locked`) and the map icon (`MapIcons.draw_node`: grey with the
   level beside it; tier 2/3 bigger, a tinted badge, a thick tier-coloured ring and tier pips; `MapSource.node_locked_level`) of a
   node above its `local` level; `GatherNodeVisual` takes the tier's palette and size
-  (`TIER_PALETTES`, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
+  (`TIER_PALETTES`, sRGB, made linear by `GatherNodeMeshes.lin`; tier 2 a blue tint,
+  not winter: blue-green needles, a steel-blue crown, blue resin, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
   tier: 3 raw + 1 refined of the tier below (level 20 / 45). Every tier gathers and respawns
   like tier 1 (Evan: locked by level only). Tradeskill cap 200 (`tradeskills.cfg
   level_cap`; tier starts 1 / 20 / 45 / 80 / 130). Server → owner
@@ -1716,9 +1724,13 @@ charges are cross-class).
   dashed border and name with tier and band near the top of its shown part, a "Region
   border" legend entry, and the title adds the region you're in when it isn't the
   map's name. **Palettes** (F8, visual only): a region's optional `ground_tint` (sRGB)
-  / `ground_tint_amount`, `tree_tint`, `rock_tint` and `pine_share` recolour the
+  / `ground_tint_amount`, `tree_tint` (leaves), `trunk_tint` (trunks and branches,
+  G1b2: Sunfall's gold is on the leaves only), `rock_tint` and `pine_share` recolour the
   ground (`Terrain._mesh` → `RegionRules.ground_color`), tint the decor's instance
-  colours and set its pine mix (`MapDecor`, `decor_tint`/`pine_chance`,
+  colours (trunk tint; the leaves' extra in the MultiMesh custom data,
+  `MapDecor.leaf_extra`, multiplied on leaf faces in `model.gdshaderinc`; the plain
+  material tints the whole tree by the leaves') and set its pine mix (`MapDecor`,
+  `decor_tint`/`trunk_tint`/`pine_chance`,
   `DecorMeshes.tree_variant(x, z, pine_share)`), fading in over `[palette] blend` m
   across the border (`palette_weight`; edges on the map's bounds don't fade). Heights,
   collision and decor positions never change; skipped in the editor (no tuning).
@@ -1784,7 +1796,9 @@ charges are cross-class).
   one family per session, in this style (palette constants at the top of the file),
   built with `MeshBuilder`. **Vertex colours are linear** (Godot's default): a
   palette constant is a linear value; a colour from the editor or a scene export is
-  sRGB, so convert it (`srgb_to_linear()`) or it renders washed out.
+  sRGB, so convert it (`srgb_to_linear()`) or it renders washed out. (Compatibility,
+  the xvfb `opengl3` checks, draws vertex colours darker than Forward+ relative to a
+  `StandardMaterial3D` albedo: judge colours under Forward+, lavapipe below.)
 - **Lighting and quality presets** (G1b, `GraphicsQuality`, `game/maps/graphics_quality.gd`,
   client only, drawing only): `data/graphics.cfg [look]` (tonemap AgX, exposure,
   saturation, sky colours, sun, depth fog, SSAO/glow strengths) + `[preset_low|medium|high]`
@@ -1798,7 +1812,7 @@ charges are cross-class).
   (client branch), `Main._on_server_tuning` and the O panel (`apply_in(tree)`, live).
   So the maps' own Environment/sun/sky values are editor-only now. The preset =
   `PlayerSettings.graphics_preset` (`[graphics] preset`, null = `[quality] default`,
-  high). Nothing cached. `MapImage` has its own camera Environment (no SSAO, fog, glow);
+  medium since G1b2, `GraphicsQuality.preset_for`; `DEFAULT_PRESET` medium if the data has none). Nothing cached. `MapImage` has its own camera Environment (no SSAO, fog, glow);
   only the sun's shadow settings reach its picture. The project is Forward+; xvfb
   checks with `--rendering-driver opengl3` run Compatibility (no SSAO); Vulkan through
   lavapipe (`VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`) runs Forward+ (~3 fps).
