@@ -9,7 +9,8 @@ extends Control
 ## in the middle, other players and enemies this client has (MapSource), gather
 ## nodes by kind (dimmed while depleted), stations, spawn shrines and camp
 ## marks. Party members and stations past the rim (the circle or the square's
-## edge, MinimapMath.clamp_to_frame) are pinned to it, so they
+## edge, MinimapMath.clamp_to_frame) are pinned to it (stations only within
+## [minimap] station_pin_range, MinimapMath.station_on_minimap), so they
 ## can always be found. Hidden while the full map (M) is open. Redrawn every
 ## frame; nothing is sent.
 
@@ -35,6 +36,7 @@ var _source: MapSource
 var _image: MapImage
 var _diameter := 230.0
 var _radius_m := 70.0
+var _station_pin_range := 150.0
 var _rotate := true
 var _square := false
 
@@ -48,6 +50,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_diameter = float(Tuning.get_value("minimap", "minimap", "size"))
 	_radius_m = float(Tuning.get_value("minimap", "minimap", "radius"))
+	_station_pin_range = float(Tuning.get_value("minimap", "minimap", "station_pin_range"))
 	_rotate = bool(Tuning.get_value("minimap", "minimap", "rotate"))
 	_square = bool(Tuning.get_value("minimap", "minimap", "square"))
 	var right := float(Tuning.get_value("minimap", "minimap", "margin_right"))
@@ -116,6 +119,8 @@ func _draw() -> void:
 		if MinimapMath.inside_frame(p - centre, inner - ENEMY_SIZE / 2.0, square):
 			MapIcons.draw_enemy(self, p, ENEMY_SIZE, enemy.params.stationary)
 	for station: Array in _source.stations:
+		if not MinimapMath.station_on_minimap(station[0], here, _station_pin_range, _radius_m):
+			continue
 		var p: Vector2 = at.call(station[0])
 		MapIcons.draw_station(self, centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square),
 				STATION_SIZE)

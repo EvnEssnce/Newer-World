@@ -237,3 +237,15 @@ func test_the_wood_icon_is_a_bushy_crown() -> void:
 	assert_true(farthest <= 8.0 + 0.001, "within its radius")
 	assert_true(nearest >= 4.8 - 0.001 and nearest < 8.0 * 0.85, "scalloped: dips between the bumps")
 	assert_false(Geometry2D.triangulate_polygon(crown).is_empty(), "a simple polygon that fills")
+
+
+func test_stations_show_on_the_minimap_only_within_the_pin_range() -> void:
+	var here := Vector2(100, -50)
+	assert_true(MinimapMath.station_on_minimap(here + Vector2(30, 0), here, 150.0, 70.0), "inside the rim")
+	assert_true(MinimapMath.station_on_minimap(here + Vector2(0, 120), here, 150.0, 70.0), "pinned to the rim")
+	assert_true(MinimapMath.station_on_minimap(here + Vector2(150, 0), here, 150.0, 70.0), "exactly at the range")
+	assert_false(MinimapMath.station_on_minimap(here + Vector2(120, 120), here, 150.0, 70.0),
+			"past 150 m (170 m away): not drawn")
+	assert_true(MinimapMath.station_on_minimap(here + Vector2(60, 0), here, 20.0, 70.0),
+			"a range under the radius never hides what the minimap shows")
+	assert_false(MinimapMath.station_on_minimap(here + Vector2(80, 0), here, 20.0, 70.0))

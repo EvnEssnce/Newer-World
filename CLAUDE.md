@@ -327,7 +327,8 @@ ui/                  connect_menu (client start screens: address, login/create a
                      panel; the square stays square to the screen as the map turns inside
                      it), turns with the camera unless the O panel says not to; party
                      members and stations pinned to its rim or square edge,
-                     `MinimapMath.clamp_to_frame`) and map_panel (M: the whole map north up,
+                     `MinimapMath.clamp_to_frame`; stations only within `[minimap]
+                     station_pin_range` (150 m), `MinimapMath.station_on_minimap`) and map_panel (M: the whole map north up,
                      camp/station names, view cone and view-radius ring, a legend; an
                      overlay, not `modal_ui`: the mouse stays captured; opening it closes
                      the mouse panels, one opening closes it; the wheel or = / - zoom it

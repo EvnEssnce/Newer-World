@@ -64,6 +64,15 @@ static func clamp_to_square(offset: Vector2, half: float) -> Vector2:
 	return offset * (half / reach)
 
 
+## True if a station at world point `xz` belongs on the minimap of a player at
+## `here` (world x, z): within `pin_range` meters (horizontal) or the
+## minimap's own `radius_m`, whichever is farther. Past the radius it is
+## pinned to the rim; past both it isn't drawn at all.
+static func station_on_minimap(xz: Vector2, here: Vector2, pin_range: float, radius_m: float) -> bool:
+	var reach := maxf(pin_range, radius_m)
+	return xz.distance_squared_to(here) <= reach * reach
+
+
 ## inside / inside_square by the minimap's shape (`square`).
 static func inside_frame(offset: Vector2, half: float, square: bool) -> bool:
 	return inside_square(offset, half) if square else inside(offset, half)
