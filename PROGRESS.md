@@ -1308,7 +1308,10 @@ more lines are added here as they come in).
   detail decisions (session 96's list) weren't covered yet.
 
 - **Passed (launch 2): salvage** (Evan, 2026-12-15: "I'm gonna go uh, salvage gear, which I
-  already tested once, has worked"). Tier 2 crafting is next on his list, not tested yet.
+  already tested once, has worked").
+- **Passed (launch 2): tier 2 crafting** (Evan, 2026-12-15: "I have successfully crafted a
+  tier two weapon, and uh, I'm gonna go test it out against some enemies."). One tier 2 weapon
+  crafted; fighting with it is still being tested.
 
 - **Map node icons: make tier 2 clearer than tier 1** (Evan, 2026-12-15, launch 2: "the icons
   on the map for the tier one nodes and the tier two nodes, the only way that they're different
