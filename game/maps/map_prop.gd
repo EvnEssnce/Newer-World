@@ -119,7 +119,11 @@ func _process(delta: float) -> void:
 	_light.light_energy = 1.0 + flicker * 2.0
 
 
-static func _lit() -> StandardMaterial3D:
+## The model's material: the shared textured one on a client (ModelTextures,
+## G1e), else plain vertex colours (the server, the editor).
+static func _lit() -> Material:
+	if not Engine.is_editor_hint() and ModelTextures.wanted():
+		return ModelTextures.material(false)
 	if _material == null:
 		_material = StandardMaterial3D.new()
 		_material.vertex_color_use_as_albedo = true

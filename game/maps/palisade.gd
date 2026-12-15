@@ -53,6 +53,16 @@ const IRON := Color(0.06, 0.06, 0.065)
 var _built: Array[Node] = []
 
 
+## Texture slots by palette colour (G1e, ModelTextures); every other colour
+## (the logs and their shades) is bark.
+static func palette_slots() -> Dictionary:
+	var out := {CUT_WOOD: ModelTextures.Slot.WOOD, ROOF: ModelTextures.Slot.WOOD,
+		IRON: ModelTextures.Slot.METAL}
+	for shade: Color in [PLANK, PLANK.darkened(0.15), PLANK.darkened(0.3)]:
+		out[shade] = ModelTextures.Slot.WOOD
+	return out
+
+
 func _ready() -> void:
 	rebuild()
 
@@ -160,6 +170,8 @@ func rebuild() -> void:
 	var ring := corners()
 	var b := MeshBuilder.new(17)
 	b.color_jitter = 0.08
+	b.slot = ModelTextures.Slot.BARK
+	b.palette_slots = palette_slots()
 	for i in count:
 		if in_gate(360.0 * (i + 0.5) / count):
 			continue
@@ -184,11 +196,8 @@ func rebuild() -> void:
 		for part: Array in gate_colliders(left, right):
 			_collider(part[0], part[1])
 		_gate(b, left, right)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
 	var mesh := b.to_mesh()
-	mesh.surface_set_material(0, material)
+	mesh.surface_set_material(0, BlockoutBuilding.model_material())
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	_add(node)

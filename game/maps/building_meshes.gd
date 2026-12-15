@@ -126,6 +126,13 @@ static func house(size: Vector3, roof_height: float, has_door: bool, wall_color:
 	var plaster := wall_color.srgb_to_linear().lightened(0.1)
 	roof_color = roof_color.srgb_to_linear()
 	var shutters: Color = SHUTTERS[posmod(seed_value, SHUTTERS.size())]
+	# Texture slots (G1e): the palette's parts by colour, the roof's
+	# shingles (any other colour) by default.
+	b.palette_slots = {TIMBER: ModelTextures.Slot.WOOD, STONE: ModelTextures.Slot.STONE,
+		STONE_DARK: ModelTextures.Slot.STONE, GLASS: ModelTextures.Slot.NONE,
+		DOOR: ModelTextures.Slot.WOOD, DOOR.darkened(0.12): ModelTextures.Slot.WOOD,
+		shutters: ModelTextures.Slot.WOOD, plaster: ModelTextures.Slot.PLASTER}
+	b.slot = ModelTextures.Slot.SHINGLES
 	# Plinth and the plastered body (its sides are the collider's).
 	b.color_jitter = 0.08
 	b.block(Vector3(0, (FLOOR - PLINTH_BURY) / 2.0, 0), Vector3(w + 0.2, FLOOR + PLINTH_BURY, d + 0.2), STONE)
@@ -228,7 +235,7 @@ static func _door(b: MeshBuilder, centre: Vector3, frame: Basis, bay: float, h: 
 	# Planks, alternately shaded, set slightly in front of the plaster.
 	var planks := 4
 	for i in planks:
-		var shade := DOOR if i % 2 == 0 else DOOR.darkened(0.12)
+		var shade := DOOR if i % 2 == 0 else DOOR.darkened(0.12)  # both in house()'s palette_slots
 		var x := -width / 2.0 + width * (i + 0.5) / planks
 		b.box(centre + a * x + Vector3.UP * (FLOOR + top) / 2.0 + normal * 0.045, frame,
 				Vector3(width / planks, top - FLOOR, PROUD), shade)

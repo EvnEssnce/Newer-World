@@ -47,9 +47,23 @@ const GOODS := [Color(0.55, 0.06, 0.04), Color(0.25, 0.45, 0.1), Color(0.75, 0.5
 	Color(0.4, 0.22, 0.4)]
 
 
+## Texture slots by palette colour (G1e, ModelTextures): stone, iron and
+## gilding, wood; everything else (cloth, goods, jars, fire) plain.
+static func palette_slots() -> Dictionary:
+	var out := {}
+	for c: Color in [STONE, STONE_DARK, STONE_LIGHT, MOSS, ASH_STONE]:
+		out[c] = ModelTextures.Slot.STONE
+	for c: Color in [IRON, IRON_DARK, GOLD, GOLD_DARK]:
+		out[c] = ModelTextures.Slot.METAL
+	for c: Color in WOODS + [WOOD_DARK, WEATHERED]:
+		out[c] = ModelTextures.Slot.WOOD
+	return out
+
+
 ## The model of `kind` for a box of `size`.
 static func build(kind: String, size: Vector3, seed_value: int) -> ArrayMesh:
 	var b := MeshBuilder.new(seed_value)
+	b.palette_slots = palette_slots()
 	match kind:
 		"brazier":
 			_brazier(b, size)

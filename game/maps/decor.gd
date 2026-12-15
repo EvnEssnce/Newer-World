@@ -31,6 +31,8 @@ const FOREST_KINDS: Array[String] = ["wood", "frostbark"]
 var trees: Array[Vector4] = []
 var rocks: Array[Vector4] = []
 var _built: Array[Node] = []
+## The plain vertex-colour material (the server, the editor, a headless
+## client); a client with a screen uses ModelTextures' (G1e).
 var _material: StandardMaterial3D
 
 
@@ -116,7 +118,7 @@ func _build_trees() -> void:
 			if palette:
 				color *= palette.decor_tint(Vector2(t.x, t.z), bounds)
 			items.append([Transform3D(turn, Vector3(t.x, t.y, t.z)), color])
-		_place("Trees%d" % variant, DecorMeshes.tree(variant), items, "tree_view_distance")
+		_place("Trees%d" % variant, DecorMeshes.tree(variant), items, "tree_view_distance", true)
 	for t in trees:
 		var s := t.w
 		var collision := CollisionShape3D.new()
@@ -173,7 +175,8 @@ static func hex_prism(radius: float, height: float) -> ConvexPolygonShape3D:
 ## each node at its cell's centre and hidden past `view_key`'s distance from
 ## the camera, with a fade. In the editor (no tuning) or with cell_size 0:
 ## one MultiMesh for all, always drawn. Drawing only.
-func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String) -> void:
+## Trees (`sways`) get the swaying material on a client with a screen.
+func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, sways := false) -> void:
 	var size := 0.0
 	var view := 0.0
 	var fade := 0.0
@@ -190,7 +193,8 @@ func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String) 
 		(by_cell[cell] as Array).append(item)
 	for cell: Vector2i in by_cell:
 		var in_cell: Array = by_cell[cell]
-		var node := _multimesh(node_name if size <= 0.0 else "%s_%d_%d" % [node_name, cell.x, cell.y], mesh)
+		var node := _multimesh(node_name if size <= 0.0 else "%s_%d_%d" % [node_name, cell.x, cell.y], mesh,
+				sways)
 		var offset := Vector3.ZERO if size <= 0.0 else DecorCells.center(cell, size)
 		node.position = offset
 		node.multimesh.instance_count = in_cell.size()
@@ -206,12 +210,15 @@ func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String) 
 				node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
-func _multimesh(node_name: String, mesh: ArrayMesh) -> MultiMeshInstance3D:
-	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.vertex_color_use_as_albedo = true
-		_material.roughness = 1.0
-	mesh.surface_set_material(0, _material)
+func _multimesh(node_name: String, mesh: ArrayMesh, sways: bool) -> MultiMeshInstance3D:
+	if not Engine.is_editor_hint() and ModelTextures.wanted():
+		mesh.surface_set_material(0, ModelTextures.material(sways))
+	else:
+		if _material == null:
+			_material = StandardMaterial3D.new()
+			_material.vertex_color_use_as_albedo = true
+			_material.roughness = 1.0
+		mesh.surface_set_material(0, _material)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

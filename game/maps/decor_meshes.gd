@@ -98,6 +98,7 @@ static func tree(variant: int) -> ArrayMesh:
 static func rock(variant: int) -> ArrayMesh:
 	var b := MeshBuilder.new(500 + variant)
 	b.color_jitter = 0.07
+	b.slot = ModelTextures.Slot.STONE
 	var pieces: Array = []  # [points, faces]
 	match variant:
 		0:  # a rounded boulder
@@ -203,8 +204,10 @@ static func _pine(variant: int) -> ArrayMesh:
 	var top: float = [7.2, 6.4, 8.2][variant]
 	var first := 1.5  # the lowest tier's rim
 	var step := (top - 1.6 - first) / float(tiers - 1)
+	b.slot = ModelTextures.Slot.BARK
 	_frustum(b, Vector3(0, TRUNK_BOTTOM, 0), 0.3, 0.1, first + step * (tiers - 1) + 0.5 - TRUNK_BOTTOM,
 			6, BARK, Vector3.ZERO, false)
+	b.slot = ModelTextures.Slot.LEAVES
 	var greens := [PINE_DARK, PINE_MID, PINE_DARK, PINE_MID, PINE_LIGHT]
 	for i in tiers:
 		var t := float(i) / float(tiers - 1)
@@ -242,6 +245,7 @@ static func _broadleaf(variant: int, autumn: bool) -> ArrayMesh:
 	var light := AUTUMN_LIGHT if autumn else LEAF_LIGHT
 	var trunk_top := 2.8 if variant == 0 else 3.4
 	var lean := Vector3(b.rng.randf_range(-0.25, 0.25), 0, b.rng.randf_range(-0.25, 0.25))
+	b.slot = ModelTextures.Slot.BARK
 	_frustum(b, Vector3(0, TRUNK_BOTTOM, 0), 0.3, 0.17, trunk_top - TRUNK_BOTTOM, 6, BARK, lean, true)
 	var fork := Vector3(lean.x, trunk_top, lean.z)
 	# Two branches out of the fork.
@@ -249,6 +253,7 @@ static func _broadleaf(variant: int, autumn: bool) -> ArrayMesh:
 		var angle := b.rng.randf() * PI + PI * i
 		var out := Vector3(cos(angle), 0, sin(angle)) * 1.0
 		_frustum(b, fork - Vector3(0, 0.4, 0), 0.13, 0.06, 1.3, 5, BARK_DARK, out, false)
+	b.slot = ModelTextures.Slot.LEAVES
 	# The crown: overlapping blobs, a big one over the fork and smaller around it.
 	var crown := fork + Vector3(0, 1.6 if variant == 0 else 1.9, 0)
 	var blobs := [[crown, Vector3(1.9, 1.5, 1.9)]]
