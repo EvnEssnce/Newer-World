@@ -1183,6 +1183,13 @@ refusals (full bag, mid-equip, offered in a trade); check 18's P panel to 200 an
 gear score bands; the older max-points check; and the multiplayer checks (for a playtest
 with friends).
 
+**Next multiplayer playtest: Wednesday 2026-12-23 at 4 PM Toronto time, Evan and three
+friends** (Evan: "I'm planning to do a playtest with three friends next Wednesday at four
+o'clock."). The multiplayer checks are saved for it: snapshot rotation and event culling (event
+range), the login timeout, the session 85/87 checks, session 95's own throw seen twice at
+high ping, and Kindle Life with a party. Have `data/testing.cfg [class_change] enabled` off
+and a fresh `NewerWorld.zip` export ready before then.
+
 - **No PvP in towns by default** (Evan's design decision, 2026-12-15): players can't hurt
   each other inside a town (Ashvale Hold, Coldmarch Watch, Lanternford, and any later
   `Towns` outpost) unless a later option turns it on. Today any two players outside a
