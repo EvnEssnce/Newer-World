@@ -250,7 +250,11 @@ game/
                              crafting_rules.gd: can-craft checks and an atomic apply (a bag copy
                              first: a failed craft loses nothing); crafting_station.gd: reach, pick.
                              Pure, unit tested. crafting_system.gd: World/Crafting (server checks,
-                             the busy lock, panel, prompt, bot); station_visual.gd: the Forge.
+                             the busy lock, panel, prompt, bot); station_visual.gd: the Forge
+                             (StationMeshes, station_meshes.gd: a MeshBuilder smithy corner, hearth
+                             + hood + chimney, bellows, anvil on a stump, quench trough, tool rack;
+                             stone/metal/wood slots on ModelTextures' material; coals their own
+                             flickering emissive mesh; inside FORGE_BOUNDS; unit tested).
                              recipe_pins.gd: RecipePins (client, up to 6 pinned recipe ids in
                              user://pinned_recipes.cfg; pure apart from load/save, tested).
                              salvage_rules.gd: SalvageRules (gear back into part of its recipe's
