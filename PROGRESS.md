@@ -1275,6 +1275,9 @@ more lines are added here as they come in).
   tier 2's blue resin glint so it still reads as tier 2. Do it with the texture rebuild of these
   nodes above. Fiber and ore nodes for tier 2 can be looked at the same way. Names (Frostbark,
   its log and gear) are unchanged unless Evan asks.
+- **Lighting quality setting (check 14, session 96 SDFGI): passed** (Evan, 2026-12-15:
+  "the lighting quality setting, uh, looks great as well. We can mark that as good to go.").
+  Nothing to change.
 - **Grass (check 11, session 94 region moods): passed** and **tree sway (check 12, session 95):
   passed** (Evan, 2026-12-15: "the trees sway with the grass um, quite well. Uh, they both look
   really nice. So I don't have any feedback there."). Projectile impacts (the rest of check 12)
