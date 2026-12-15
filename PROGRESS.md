@@ -1171,6 +1171,18 @@ Still open:
 Evan's hand playtest of sessions 87-96 (2026-12-15, given item by item on a voice call;
 more lines are added here as they come in).
 
+**Merged to main on 2026-12-15 with Evan's yes.** What wasn't tested stays open for a later
+playtest (Evan: "I think we can keep those items to test for later."): the other gear perks
+(Hamstringer, Ember Ward, Kindling, Executioner, Forager's Eye) and perks surviving a server
+restart; tier 2 enemy drops (check 15: Frostgate Husks mostly tier 2, Ringmail vs Wayfarer
+armor, a Gloomsteel weapon and a Gloaming Wing Enhancement worn); check 1's other moves
+(Diving Strike, the Tripwire kneel, Vault pressed in the air, the spins, the spear guard,
+Riposte, Perforate); check 2's recall kneel and prayer loop and Mouse 4/5 binding; check 9's
+FPS per preset; check 14's global illumination perf runs; check 17's salvage yield and
+refusals (full bag, mid-equip, offered in a trade); check 18's P panel to 200 and the Forge's
+gear score bands; the older max-points check; and the multiplayer checks (for a playtest
+with friends).
+
 - **No PvP in towns by default** (Evan's design decision, 2026-12-15): players can't hurt
   each other inside a town (Ashvale Hold, Coldmarch Watch, Lanternford, and any later
   `Towns` outpost) unless a later option turns it on. Today any two players outside a
