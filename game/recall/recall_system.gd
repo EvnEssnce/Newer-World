@@ -20,7 +20,11 @@ extends Node
 ## ([recall] cooldown) starts: kept per character id (AccountService) while
 ## the server runs, so logging out and in doesn't reset it; not saved.
 ## Server -> owner, reliable: notices (LootSystem.notify) and
-## _receive_recall_ended(result: RESULT_*) after every request.
+## _receive_recall_ended(result: RESULT_*) after every request, and
+## _receive_cooldown(seconds) with the cooldown left when it starts, when a
+## character joins with one still running (send_cooldown, from
+## World._client_ready) and when a request is refused while it runs: the HUD's
+## Recall line (Hud.setup_recall, RecallRules.hud_text). Drawing only.
 ## --bot-recall (with --bot; the smoke test's restart phase): the bot stands
 ## still once it has joined and recalls before doing anything else.
 
@@ -69,6 +73,9 @@ var _bot_asked := false
 var _bot_over := false
 var _sent := 0
 var _results_seen: Array[int] = [0, 0, 0]
+## The last cooldown the server sent (seconds left) and when it came (msec).
+var _cooldown_seconds := 0.0
+var _cooldown_received_msec := 0
 
 
 func _ready() -> void:
@@ -126,6 +133,8 @@ func _request_recall() -> void:
 	if not error.is_empty():
 		_refused += 1
 		loot.notify(peer, error)
+		if left > 0:
+			send_cooldown(peer)
 		_receive_recall_ended.rpc_id(peer, RESULT_REFUSED)
 		if _verbose:
 			print("[server] recall: %d refused (%s)" % [peer, error])
@@ -166,10 +175,19 @@ func finish_recall(player: Player) -> void:
 	var town: int = active[0]
 	teleport_hook.call(player, RecallRules.arrival(towns[town], randf() * TAU, World.SPAWN_RADIUS))
 	_ready_at[_cooldown_key(peer)] = Engine.get_physics_frames() + _cooldown_ticks
+	send_cooldown(peer)
 	_done += 1
 	loot.notify(peer, "You recalled to %s." % town_names[town])
 	_receive_recall_ended.rpc_id(peer, RESULT_DONE)
 	print("[server] recall: %d arrived at %s" % [peer, town_names[town]])
+
+
+## Server: tells `peer` how long until its Recall is ready, if it's waiting
+## (a join with the cooldown still running; nothing otherwise).
+func send_cooldown(peer: int) -> void:
+	var left := RecallRules.cooldown_left(_ready_at.get(_cooldown_key(peer), 0), Engine.get_physics_frames())
+	if left > 0:
+		_receive_cooldown.rpc_id(peer, float(left) / Engine.physics_ticks_per_second)
 
 
 ## The cooldown's key: the peer's character (AccountService), else the peer.
@@ -208,6 +226,20 @@ func _receive_recall_ended(result: int) -> void:
 		if LaunchArgs.has_flag("verbose"):
 			print("[client] recall ended: %s (frame %d)" % [
 					["done", "cancelled", "refused"][clampi(result, 0, 2)], Time.get_ticks_msec() / 250])
+
+
+## Server -> owner: the Recall cooldown has `seconds` left (the HUD counts down).
+@rpc("authority", "call_remote", "reliable")
+func _receive_cooldown(seconds: float) -> void:
+	_cooldown_seconds = maxf(0.0, seconds)
+	_cooldown_received_msec = Time.get_ticks_msec()
+	if LaunchArgs.has_flag("verbose"):
+		print("[client] recall cooldown %.1f s" % _cooldown_seconds)
+
+
+## Client: seconds until Recall is ready (0 = ready), as the server last said.
+func cooldown_seconds_left() -> float:
+	return RecallRules.seconds_left(_cooldown_seconds, _cooldown_received_msec, Time.get_ticks_msec())
 
 
 ## Bot (--bot-recall): stands still and recalls once, right after joining.

@@ -476,6 +476,7 @@ func _ready() -> void:
 		_hud.setup_equipment(loot)
 		_hud.setup_progression(progression)
 		_hud.setup_points(_builds)
+		_hud.setup_recall(recall)
 		# The minimap and the full map (M); --map-panel opens the full map, for screenshots.
 		_hud.setup_minimap(self, LaunchArgs.has_flag("map-panel"))
 		_mastery_panel = MasteryPanel.new()
@@ -815,6 +816,7 @@ func _client_ready() -> void:
 	player.state.stamina = player.state.max_stamina(player.params)  # and stamina
 	tradeskills.add_player(peer_id, save)
 	gathering.add_player(peer_id)
+	recall.send_cooldown(peer_id)  # a cooldown kept from an earlier visit: the HUD shows it
 	if saves:
 		saves.track(peer_id, save)
 	print("[server] peer %d joined as %s, a %s (%d players)" % [

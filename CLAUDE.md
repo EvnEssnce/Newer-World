@@ -650,9 +650,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   finish). On `Player.equip_finished` the server moves the player `World.SPAWN_RADIUS`
   m around the town (`World.teleport_player`: `note_teleport`, a server event, so no
   correction) and starts the `cooldown`, kept per character id (AccountService) while
-  the server runs (relogging doesn't reset it; not saved, a restart does). Owner RPC:
+  the server runs (relogging doesn't reset it; not saved, a restart does). Owner RPCs:
   `_receive_recall_ended(result)` (done/cancelled/refused; the bot and the client
-  summary). Nothing new in snapshots or `PlayerState`. `SUMMARY recall requests=
+  summary) and `_receive_cooldown(seconds)` (as the cooldown starts, on joining with
+  one running, on a refusal during it: `send_cooldown`) → the HUD's "[B] Recall 3:12"
+  / dim "[B] Recall ready" line over the Wing slots (`Hud.setup_recall`,
+  `RecallRules.hud_text`/`seconds_left`; drawing only). Nothing new in snapshots or `PlayerState`. `SUMMARY recall requests=
   started= cancelled= done= refused= towns=` (server); the smoke test's restart-phase
   bot recalls (`--bot-recall`, 0.5 s cast) and checks done ≥ 1 with no correction.
 - **Trade** (`World/Trade`, `TradeSystem`, rules in `TradeRules`; data/trade.cfg;

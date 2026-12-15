@@ -70,6 +70,20 @@ static func time_text(ticks: int, ticks_per_second: int) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
+## The HUD's Recall line: "[B] Recall 3:12" while `seconds_left` (> 0) runs,
+## else "[B] Recall ready". `key` = the bound key's label.
+static func hud_text(key: String, seconds_left: float) -> String:
+	if seconds_left <= 0.0:
+		return "[%s] Recall ready" % key
+	return "[%s] Recall %s" % [key, time_text(ceili(seconds_left * 1000.0), 1000)]
+
+
+## Client: seconds left at `now_msec` for a cooldown the server said had
+## `seconds` left when it arrived at `received_msec` (0 once it's over).
+static func seconds_left(seconds: float, received_msec: int, now_msec: int) -> float:
+	return maxf(0.0, seconds - float(now_msec - received_msec) / 1000.0)
+
+
 ## Ticks of cooldown left at tick `now` for a recall that becomes ready at
 ## `ready_at` (0 once it's ready).
 static func cooldown_left(ready_at: int, now: int) -> int:

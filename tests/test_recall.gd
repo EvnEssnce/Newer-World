@@ -162,3 +162,17 @@ func test_the_cast_kneels_for_everyone_until_it_ends() -> void:
 func test_the_data_names_a_real_pose() -> void:
 	var anim := str(Tuning.get_optional("recall", "recall", "animation", ""))
 	assert_true(PlayerState.gather_anim_index(anim) >= 0, anim)
+
+func test_hud_text_counts_down_then_says_ready() -> void:
+	assert_eq(RecallRules.hud_text("B", 192.0), "[B] Recall 3:12")
+	assert_eq(RecallRules.hud_text("B", 191.2), "[B] Recall 3:12", "rounds up")
+	assert_eq(RecallRules.hud_text("B", 0.01), "[B] Recall 0:01", "never 0:00 while waiting")
+	assert_eq(RecallRules.hud_text("B", 0.0), "[B] Recall ready")
+	assert_eq(RecallRules.hud_text("Mouse 4", -3.0), "[Mouse 4] Recall ready")
+
+
+func test_seconds_left_counts_from_when_it_arrived() -> void:
+	assert_almost(RecallRules.seconds_left(300.0, 10000, 10000), 300.0)
+	assert_almost(RecallRules.seconds_left(300.0, 10000, 70000), 240.0)
+	assert_almost(RecallRules.seconds_left(300.0, 10000, 400000), 0.0)  # never below 0
+	assert_almost(RecallRules.seconds_left(0.0, 0, 5000), 0.0)  # nothing sent: ready
