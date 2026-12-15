@@ -67,6 +67,7 @@ func setup(map: Node3D) -> void:
 	camera.far = top - bounds.position.y + CAMERA_CLEARANCE
 	camera.position = Vector3(square.get_center().x, top, square.get_center().y)
 	camera.rotation = Vector3(-PI / 2.0, 0.0, 0.0)  # straight down, north (-Z) at the top
+	camera.cull_mask &= ~MapGrass.RENDER_LAYER  # grass near the game camera stays out
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_CLEAR_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -160,7 +161,8 @@ static func map_bounds(map: Node3D) -> AABB:
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
 		stack.append_array(node.get_children())
-		if node is GeometryInstance3D and (node as GeometryInstance3D).visible:
+		if node is GeometryInstance3D and (node as GeometryInstance3D).visible \
+				and (node as GeometryInstance3D).layers != MapGrass.RENDER_LAYER:
 			var instance := node as GeometryInstance3D
 			var box := instance.global_transform * instance.get_aabb()
 			if box.size == Vector3.ZERO:
