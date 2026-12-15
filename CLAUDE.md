@@ -308,7 +308,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      row, Rebirth banner, debug info, the XP bar along the bottom edge and
                      "N unspent points (K): ..." under its label, `CharacterBuild.unspent_points`),
                      crafting_panel (the Forge: tabs Pinned + one per recipe skill
-                     (`CraftingPanel.tabs_for`), Pin buttons), craft_result_dialog (after a
+                     (`CraftingPanel.tabs_for`), Pin buttons; beside it forge_resources
+                     (ForgeResources: every bag resource and its count, raw then refined
+                     by tier, `rows` pure, tested; refreshed with the panel)),
+                     craft_result_dialog (after a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
                      side under the gear box: pinned recipes' have/need),
                      keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind),
@@ -356,7 +359,9 @@ ui/                  connect_menu (client start screens: address, login/create a
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
                      loot_hud (pickup prompt, loot feed, equip bar) and inventory_panel (I:
                      equipped cards + a bag grid sized to the viewport (max 1560x840; 40 slots
-                     fit at 1080p; gear cards: a Salvage... menu, Salvage naming its yield or
+                     fit at 1080p; every bag card the same fixed width,
+                     `InventoryPanel.card_width`, its text clipped inside, so columns never
+                     shift; gear cards: a Salvage... menu, Salvage naming its yield or
                      Discard), type/class filters and sort (client view only,
                      `InventoryPanel.bag_view`), comparisons with affixes
                      (`Item.stat_changes`), hover tooltips).
@@ -653,9 +658,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   finish). On `Player.equip_finished` the server moves the player `World.SPAWN_RADIUS`
   m around the town (`World.teleport_player`: `note_teleport`, a server event, so no
   correction) and starts the `cooldown`, kept per character id (AccountService) while
-  the server runs (relogging doesn't reset it; not saved, a restart does). Owner RPC:
+  the server runs (relogging doesn't reset it; not saved, a restart does). Owner RPCs:
   `_receive_recall_ended(result)` (done/cancelled/refused; the bot and the client
-  summary). Nothing new in snapshots or `PlayerState`. `SUMMARY recall requests=
+  summary) and `_receive_cooldown(seconds)` (as the cooldown starts, on joining with
+  one running, on a refusal during it: `send_cooldown`) → the HUD's "[B] Recall 3:12"
+  / dim "[B] Recall ready" line over the Wing slots (`Hud.setup_recall`,
+  `RecallRules.hud_text`/`seconds_left`; drawing only). Nothing new in snapshots or `PlayerState`. `SUMMARY recall requests=
   started= cancelled= done= refused= towns=` (server); the smoke test's restart-phase
   bot recalls (`--bot-recall`, 0.5 s cast) and checks done ≥ 1 with no correction.
 - **Trade** (`World/Trade`, `TradeSystem`, rules in `TradeRules`; data/trade.cfg;
@@ -1011,7 +1019,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   attacks, below death/roll/stagger, standing only: walking in range plays the walk):
   `[gather_<name>]`'s `clip` (default `gather_<name>`) loops start..end at `speed` from
   when the drawn gather began (`PlayerAnimation.gather_loop_time`, `gather_pose`; an
-  optional `in_clip` part plays first), crossfading `[gather] blend`; with `swings` (chop, mine: 2) the
+  optional `in_clip` part plays first), crossfading `[gather] blend`; with `swings` (chop, mine: 3, in a 4.5 s gather; pick 1.5 s) the
   speed fits that many whole loops into the gather's synced length
   (`PlayerState.gather_ticks`, `gather_speed`; the owner starts the clip where its
   predicted lock is, `gather_started_ago`); the hands' weapons are hidden meanwhile

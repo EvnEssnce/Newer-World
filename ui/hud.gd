@@ -84,6 +84,9 @@ const XP_BAR_HEIGHT := 10.0
 ## Magazine readout left of the ability bar (Throwing Knives): pips, a count
 ## and a reload bar.
 var _ammo_box: VBoxContainer
+## The Recall line right of the Wing slots (setup_recall).
+var _recall: RecallSystem
+var _recall_label: Label
 var _ammo_pips: HBoxContainer
 var _ammo_label: Label
 var _ammo_bar: ProgressBar
@@ -267,6 +270,8 @@ func _build_settings_panel() -> void:
 func _process(_delta: float) -> void:
 	if _keys_version != InputActions.version:
 		_relabel_keys()
+	if _recall_label:
+		_update_recall()
 	if _progression == null or _progression.local == null:
 		return
 	var levels := _progression.local
@@ -486,6 +491,36 @@ func _build_ability_bar() -> void:
 	_weapon_label.add_theme_constant_override("outline_size", 4)
 	add_child(_weapon_label)
 	_build_ammo(bar)
+
+
+## The Recall line, over the Wing slots (from the Z slot's left edge, on the
+## weapon line's row, clear of the minimap at 1280 x 720): "[B] Recall 3:12" while the cooldown runs
+## (RecallSystem.cooldown_seconds_left, as the server last said), a dimmer
+## "[B] Recall ready" once it's over.
+func setup_recall(recall: RecallSystem) -> void:
+	_recall = recall
+	_recall_label = Label.new()
+	_recall_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	var left := (SLOT_SIZE.x * 3 + 16) / 2.0 + 28.0
+	_recall_label.offset_left = left + 2.0
+	_recall_label.offset_right = left + 200.0
+	_recall_label.offset_top = -96.0 - SLOT_SIZE.y - 28.0
+	_recall_label.offset_bottom = -96.0 - SLOT_SIZE.y - 4.0
+	_recall_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_recall_label.add_theme_font_size_override("font_size", 14)
+	_recall_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_recall_label.add_theme_constant_override("outline_size", 3)
+	_recall_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_recall_label)
+	_update_recall()
+
+
+func _update_recall() -> void:
+	var seconds := _recall.cooldown_seconds_left()
+	var text := RecallRules.hud_text(InputActions.key_label(&"recall"), seconds)
+	if _recall_label.text != text:
+		_recall_label.text = text
+		_recall_label.modulate = Color(1, 1, 1, 0.6) if seconds <= 0.0 else Color(1.0, 0.85, 0.55)
 
 
 ## The magazine readout, right-aligned just left of the ability bar.

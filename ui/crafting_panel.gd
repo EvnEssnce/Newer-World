@@ -20,6 +20,8 @@ extends Control
 ## (each row's Pin button; CraftingSystem.pins, also listed on the HUD). The tab
 ## you last chose stays chosen. A gear craft's results come up one at a time in
 ## a CraftResultDialog over the panel: OK keeps it, Discard (twice) throws it away.
+## Beside it, a ForgeResources side window lists every resource in the bag
+## with its count (raw, then refined), refreshed with the panel.
 
 const PANEL_WIDTH := 780.0
 ## Most of the viewport's height the recipe list takes before it scrolls.
@@ -52,6 +54,8 @@ var _tab := ""
 var _recipes: Array[RecipeDefs.Recipe] = []
 ## Gear just crafted (one card at a time, over the panel).
 var _result: CraftResultDialog
+## The side window: the bag's resources and counts.
+var _materials: ForgeResources
 
 const TAB_PINNED := "pinned"
 const TAB_REFINING := "refining"
@@ -121,7 +125,14 @@ func _ready() -> void:
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(14)
 	panel.add_theme_stylebox_override(&"panel", style)
-	center.add_child(panel)
+	# The panel with the materials window on its right, centred together.
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override(&"separation", 8)
+	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(pair)
+	pair.add_child(panel)
+	_materials = ForgeResources.new()
+	pair.add_child(_materials)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
 	panel.add_child(column)
@@ -449,6 +460,8 @@ func refresh() -> void:
 	var db := ItemDatabase.current()
 	var skills := _system.tradeskills.defs
 	var bag := _system.local_bag()
+	_materials.show_bag(bag, db, ForgeResources.refined_ids_of(_system.defs),
+			get_viewport_rect().size.y * LIST_HEIGHT_FRACTION)
 	for child in _list.get_children():
 		if child.has_meta(&"skill"):
 			var skill: String = child.get_meta(&"skill")
