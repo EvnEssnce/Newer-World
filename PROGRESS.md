@@ -1260,13 +1260,25 @@ and a fresh `NewerWorld.zip` export ready before then.
   timing change: keep the thrust on the same hit window, and say the new windup in the hand
   check list). If no part of `lunge` reads as a push-off, a Mixamo step-in or lunge-start clip
   would need Evan's PC session and his OK.
-- **Rising Cut launch on a Shield Charged enemy** (Evan, 2026-12-15): the enemy going up should
+- **Built (session 98, `claude/project-thread-fwx7t8`, needs its hand check).** **Rising Cut launch on a Shield Charged enemy** (Evan, 2026-12-15): the enemy going up should
   look knocked back, but vertically: a launch pose (body tipped back, face up, limbs trailing)
   while it rises and falls, instead of today's stagger lean (`Enemy._show`: `STAGGER_TILT`
   forward). Code-made pose, drawing only: pick it while a forced move with a launch is under
   way (clients need to know: e.g. a drawn flag from the server's force start, or read it from
   the height change), ease back to standing on landing. Same idea for players launched (they
   show the stagger tilt while moved).
+  **Built** (`LaunchPose`, `game/combat/launch_pose.gd`, pure, 7 tests; drawing only, nothing
+  synced): a body being pushed more than `start_height` (0.3 m) off the ground counts as
+  launched; it tips back toward `max_tilt` (70°) by `full_height` (1.0 m), holds that while
+  falling, and eases back to its usual lean over `ease_back` (0.35 s) on landing
+  (`data/animations.cfg [launch_pose]`). Enemies read the height with a ray down under the
+  drawn position while staggered; players from where the drawn model left the floor while
+  forced (added to `RollPivot`). A push along the ground keeps today's lean; the dead pose wins.
+  **Hand check:** Shield Charge an enemy, then Rising Cut it: in the air it should tip back,
+  face up, and stay so while falling, then stand back up in about a third of a second on
+  landing. A plain knockback should look as before; one killed mid-air falls into its dead
+  pose. Same on a player hit by a launch (second window). Not yet seen on screen by anyone:
+  the bots never launched in the agent's run.
 - **Rising Cut's new animation: keep it** (Evan, 2026-12-15: "Rising cut looks way better ...
   I'm really glad we changed that animation").
 - **Streams (check 3, session 87): passed** (Evan, 2026-12-15: "the streams look good. I think
@@ -1653,6 +1665,27 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Session 98 hand checks** (`claude/project-thread-fwx7t8`, built on session 97's
+  `claude/scheduled-2026-12-15-1809`; the launch pose's check is under the Rising Cut item above):
+  1. **Minimap: fighting enemies** (Known issue): walk toward a camp without attacking: its
+     enemies are small, dull red diamonds. Pull one: every enemy chasing or swinging at you
+     turns bigger and bright red with a pale edge, drawn on top; leave them past leash and they
+     go dull again as they walk home. Press M mid-fight: the same on the full map, with a
+     "Fighting" legend entry; also check the square minimap (O panel). Only the round minimap
+     was checked by eye.
+  2. **Loot feed clear of the minimap** (Known issue): at 1280x720 with a few recipes pinned,
+     gather or loot fast so the feed fills: it never covers the minimap, the town "no PvP"
+     line, the gear box or the pinned box; with no room it shows fewer lines, newest at the
+     bottom. O → UI scale 1.5: still no overlap, fewer lines. At 1080p it looks as before.
+- **Decisions needed from Evan (session 98)** (every value is in `data/`; say "keep" or what to change):
+  - Launch pose: 70° back at 1 m up, 0.3 m before it counts, 0.35 s to stand back up
+    (`animations.cfg [launch_pose]`; 90° would lie flat face up). A player pushed while already
+    mid-jump gets the pose too: keep?
+  - Minimap fighting enemies: bright red 1.35× bigger with a pale rim, idle ones a muted red
+    (`minimap.cfg [enemies]`); staggered counts as fighting, walking home doesn't. Is the idle
+    red too dim on dark ground?
+  - Loot feed: 5 s per line, 6 lines at most, 8 px clear of the boxes (`loot.cfg [loot_feed]`).
+    When nothing fits it shows nothing: fine, or move it left of the boxes then?
 - **Decisions needed from Evan (session 97)** (every value is in `data/`; say "keep" or what to change):
   - Town safe areas: 40 m around Ashvale Hold and 30 m around the outposts, or one radius for
     every town, or follow the palisade's shape?
@@ -2120,9 +2153,13 @@ Water and maps (session 76):
 - No streams (the 4 m terrain grid is too coarse for a channel); the sand ring and deep
   tint follow the grid's triangles (zig-zag edges); no wading splash, slowdown or
   swimming; drops or zones landing in a pond sit on the bed.
-- Minimap: the picture is taken once at load; at 720p a long loot feed can reach the
-  minimap; enemies are all one red (fighting you or not); the minimap itself has no zoom
+- Minimap: the picture is taken once at load; the minimap itself has no zoom
   (the full map has since session 81, and the loot prompt/feed now hide under it).
+  (Session 98 fixed the loot feed reaching it at 720p and the one-red enemies.)
+- Loot feed (session 98): if no gap on the right fits even one line (a tiny window or a
+  huge UI scale) it shows nothing until room frees up, so a notice can go unseen. At UI
+  scale 1.5 and 720p the keybinds list overlaps the debug text and the party box, and the
+  Wing slots run under the minimap (seen by the agent, not fixed).
 - Spinning abilities walk the legs while they spin (feedback item 5); back-to-back
   swings of the same clip jump from end to start.
 
@@ -2325,6 +2362,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 95 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-0610` (from session 94's `claude/scheduled-2026-12-15-0010`), three agents in worktrees (one started from main: its commit cherry-picked clean), one merge conflict (`graphics.cfg`/`graphics_quality.gd` preset keys: both kept). **G1e** model textures: a texture slot per face from `MeshBuilder` (UV.x; bark, leaves, stone, wood, plaster, shingles, metal, by palette colour), `ModelTextures` + `model.gdshader`/`model_sway.gdshader` (box-projected, vertex colour as tint, plain under the map's ortho camera), `graphics.cfg [model_textures]`, off on Low; no files (`assets/textures/models/SOURCES.md`, `tools/fetch_model_textures.ps1`, ids unverified); without files the models match before (one pixel off by 2/255). **Tree sway** (Known issue) on the grass's wind, `[tree_sway]`, off on Low, colliders unchanged. **G1g** SDFGI trial: `graphics.cfg [sdfgi]`, only on High (`sdfgi_allowed`) and Forward+, default off; O → General checkbox (`PlayerSettings` `[graphics] sdfgi`), `--sdfgi=on|off`; `--perf-log`'s SUMMARY perf adds frames/avg_ms/avg_fps/over_16_7ms (`PerfStats`, `--perf-warmup`); software Vulkan only here (no visible change, ~39% slower: Evan measures on his GPU). **Projectile impacts** (Known issue): `ProjectileImpact` (pure) + `ProjectileImpactVisual` (client), flash and sparks on hits, dust on walls, sparks on bounces, `projectiles.cfg [impact]`, prewarmed; own throws no longer drawn twice on a late spawn. 1536 unit tests pass; smoke and smoke `-Party` pass on Linux (1 correction on one client in each, within the check; baseline before the merge had 0). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; Mixamo enemy animations need his login |
 | 96 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1210` (from session 95's `claude/scheduled-2026-12-15-0610`), two agents in worktrees, merged clean. **Salvage**: `SalvageRules` (pure: the gear recipe making the item, `recipes.cfg [salvage]` return fraction 0.3 × rarity multiplier, floor, main material ≥ 1, per-tier fallback for Wing Enhancements, atomic apply on a bag copy), `LootSystem._request_salvage(uid)` (server checks, bag sent and saved, feed line, `salvaged=`/`salvage_refused=` on `SUMMARY loot`), the I panel's "Salvage..." menu with the yield. **Gear perks**: `data/perks.cfg` + `PerkDefs` (validated), one perk at most per Rare+ item rolled last in `roll_item` (drops and crafts), `Item.perk` (only written when set: old saves unchanged; unknown ids dropped on load), 7 server-only perks (Kindling, Splinters, Ashen Step, Hamstringer, Executioner, Ember Ward, Forager's Eye; weapon perks only while that weapon is out), shown on cards/tooltips/trade/craft result/HUD, `SUMMARY perks`; Second Breath, Steady Hands, Quickened not built (predicted state). The smoke test now rolls perks on every drop. 1568 unit tests pass; smoke `-Party` passes (0 corrections); smoke default passed on the third run (first: no pickup after 3 kills; second: one bot never dodged; third: all pass, 0 corrections; the agents' own runs passed, one after a rerun: looks like timing flakiness on 4 cores, not investigated). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; the perk/salvage decisions |
 | 97 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1809` (from main after Evan's 2026-12-15 merge), four agents in worktrees, merged clean. Evan's 2026-12-15 feedback: **no PvP in towns** (`data/towns.cfg`, `TownSafety`, `World.town_blocks_pvp` refusing PvP damage, debuffs, force, zones, pokes, Rebirth burst and Splinters when either player is within 40 m of Ashvale Hold / 30 m of the outposts; `town_pvp_refused=`; "no PvP" hint; smoke tunes it off for its duel); **chop/mine 4.5 s, three swings**; **Recall cooldown on the HUD** (owner RPC `_receive_cooldown`); **bag grid fixed equal columns**; **Forge "Your materials" window**; **minimap Forges within 150 m**; **clearer tier 2/3 node icons** (bigger, tinted badge, thick ring, pips); **region banner "Recommended level N+"** (`regions.cfg recommended_level_min/max`); **full map pan and zoom** (cursor, right-drag, wheel about the cursor, Home re-centres); **textured gather nodes** (`GatherNodeMeshes`, tier 2 blue-green instead of snow); **a textured working Forge** (`StationMeshes`); **G1b2** (default preset Medium, Sunfall's gold on leaves only: `trunk_tint`). 1603 unit tests pass; smoke and smoke `-Party` pass on Linux, 0 corrections (agents saw one air-dodge and one loot-luck failure that passed on rerun). Skipped: Broadsword combo leg glide, Lunge push-off and the launch pose (feel/animation work for Evan's eye), the `-Tune` script parameter (a suggestion, not asked for). Hand checks and decisions in §4 |
+| 98 | 2026-12-15 | Extra run before the 7 PM scheduled run (Evan asked for more work through subagents), on `claude/project-thread-fwx7t8` = session 97's `claude/scheduled-2026-12-15-1809` + this work (not merged to main; the next run should stack on this branch). Three agents in worktrees, merged clean. **Launch pose** (Evan's Rising Cut feedback): `LaunchPose` (pure), enemies and players launched upward tip back face up, held while falling, eased back on landing; drawing only (`animations.cfg [launch_pose]`). **Minimap fighting enemies** (Known issue): `Enemy.drawn_mode` from the snapshot's mode, `MapIcons.enemy_fighting` (CHASE/ATTACK/STAGGERED) drawn bigger, bright and rimmed over idle ones on the minimap and full map (`minimap.cfg [enemies]`, legend "Fighting"). **Loot feed clear of the minimap** (Known issue): `LootFeedLayout` (pure) places the feed in the free gap between the boxes in `LootHud.KEEP_CLEAR_GROUP` (minimap, town hint, gear box, pinned recipes) and shows only the newest lines that fit, at any window size and UI scale (`loot.cfg [loot_feed]`, replacing `FEED_MS`/`MAX_FEED_LINES`). 1625 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (restart fingerprint, recall and version refusal checked). Still for Evan's eye: Broadsword combo leg glide, Lunge push-off; the `-Tune` script parameter (suggestion). Hand checks and decisions in §4 |
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 

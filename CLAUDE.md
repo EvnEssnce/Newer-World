@@ -150,6 +150,9 @@ game/
   combat/force_params.gd     An attack's forced movement (force_* keys): knockback/pull/push, launch.
   combat/forced_motion.gd    A push/launch in progress (players: in PlayerState; enemies);
                              pushed_into_wall (Tempest Wings). Unit tested.
+  combat/launch_pose.gd      LaunchPose: the tilt back of a body launched upward (height while
+                             pushed, held while falling, eased back on landing; animations.cfg
+                             `[launch_pose]`). Drawing only, nothing synced. Pure, unit tested.
   combat/heavy_counter.gd    Counts heavies once each (War Hammer Earthshaker). Unit tested.
   combat/hit_feedback.gd     Floating combat text over whoever was hit (client); combat_text_layout.gd
                              (CombatTextLayout: a free slot per new label, pure, unit tested;
@@ -370,7 +373,11 @@ ui/                  connect_menu (client start screens: address, login/create a
                      party_hud (party frames, invite prompt, party notices; built in code),
                      trade_panel (the trade window: your bag, you give, they give,
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
-                     loot_hud (pickup prompt, loot feed, equip bar) and inventory_panel (I:
+                     loot_hud (pickup prompt, loot feed, equip bar; the feed sits in the
+                     free gap between the Controls in `LootHud.KEEP_CLEAR_GROUP` (minimap,
+                     town hint, gear box, pinned recipes) showing the newest lines that fit,
+                     loot_feed_layout.gd: LootFeedLayout, pure, tested; data/loot.cfg
+                     `[loot_feed]`) and inventory_panel (I:
                      equipped cards + a bag grid sized to the viewport (max 1560x840; 40 slots
                      fit at 1080p; every bag card the same fixed width,
                      `InventoryPanel.card_width`, its text clipped inside, so columns never
@@ -1304,6 +1311,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   moves a target already staggered: Rising Cut) in the weapon or enemy file; shared
   limits in `[force]` of combat.cfg (max distance/height, pull gap). `ForceParams`
   computes the displacement, launch speed and ticks (at least the launch's airtime).
+  A launch (a push with height) draws the body tipped back, face up (`LaunchPose`):
+  enemies get the height from a ray down under the drawn position while staggered,
+  players from where the drawn model left the floor while forced (on `RollPivot`).
   Server only decides it: `World._force_player` / `_force_enemy`, after a hit that
   damaged or guard-broke (not evaded, blocked, parried or fatal), never between allies
   (`are_allies`). `PlayerState.start_force` refuses i-frames, death and
@@ -2082,8 +2092,11 @@ charges are cross-class).
   `GatheringSystem.nodes` (dimmed while depleted), `CraftingSystem.stations`,
   `PlayerSpawns` (shrines) and camp marks grouped from `EnemySpawns` markers
   (`MinimapMath.group_camps`: by `metadata/camp`, else same kind within
-  `[full_map] camp_merge` m; name from the kind, GS from the marker). Tuning:
-  `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
+  `[full_map] camp_merge` m; name from the kind, GS from the marker). Enemies fighting
+  (CHASE/ATTACK/STAGGERED: `MapIcons.enemy_fighting` on `Enemy.drawn_mode`, the
+  interpolated snapshot's mode, client only) are drawn bigger, bright and rimmed on top of
+  idle/returning ones (muted red); `[enemies]`, `MapIcons.EnemyStyle`; the full map's
+  legend has "Fighting". Tuning: `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
   (`map_zoom_in`/`map_zoom_out`, handled in `MapPanel._input` while it's open) step
   by `zoom_step` from 1× to `zoom_max`; the map frees the mouse while open (a cursor;
   World sends no attack or block while the mouse isn't captured, and the map takes
