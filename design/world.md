@@ -197,6 +197,10 @@ a corner.
 4. **Character level cap.** Today 30 (Wing tree full at 20, bonus points to 30). Five
    tiers may want more. Default: keep 30 until tier 3 is built, then decide (e.g. 60,
    about 12 levels per tier).
+   **Region recommended levels** (Evan, 2026-12-15): Ashvale 1-15, Coldmarch 15-30,
+   Sunfall Vale 15-30 (within today's cap of 30). The region banner shows "Recommended
+   level N+" in place of the tier and gear score line. Later tiers get theirs when the
+   cap is raised.
 5. **Emberwaste's place.** Default: it stays tier 3 and moves north-east (this layout);
    today's strip beside Coldmarch becomes part of Sunfall Vale, a new tier 2 zone. Built
    (F9).

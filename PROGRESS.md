@@ -1240,6 +1240,15 @@ more lines are added here as they come in).
   labels for zones and landmarks (ruins, ponds, streams, the north pass), so a spot given by
   coordinates is hard to find. Options: place names on the map, a cursor read-out of world
   coordinates, or both. Not to build until he says.
+- **Region banner: recommended level instead of tier and gear score** (Evan's decision,
+  2026-12-15). He likes the "Entering <region>" banner (check 6). Keep the region name; replace
+  the "Tier N    <band>" line (`RegionBanner`, ui/region_banner.gd) with "Recommended level
+  N+". **Recommended levels** (proposed on the call, Evan: "Yeah, that makes perfect sense."):
+  Ashvale 1-15, Coldmarch 15-30, Sunfall Vale 15-30, so the tier 2 banners read
+  "Recommended level 15+" (Ashvale "Recommended level 1+", or no line: his call when he sees
+  it). Build: `recommended_level_min`/`_max` per `[region_<id>]` in data/regions.cfg (read by
+  `RegionRules`, validated), the banner line from it; tier and band stay in the data (enemy
+  placement uses them) and on the full map if useful. Recorded in design/world.md too.
 
 ### Playtest feedback to build (2026-12-13, main)
 
