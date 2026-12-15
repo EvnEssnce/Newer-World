@@ -1311,7 +1311,8 @@ more lines are added here as they come in).
   already tested once, has worked").
 - **Passed (launch 2): tier 2 crafting** (Evan, 2026-12-15: "I have successfully crafted a
   tier two weapon, and uh, I'm gonna go test it out against some enemies."). One tier 2 weapon
-  crafted; fighting with it is still being tested.
+  crafted. In combat it passed too: "Yeah, it feels great. Like it's definitely noticeable
+  that it's easier to kill an enemy now while I have this equipped."
 
 - **Map node icons: make tier 2 clearer than tier 1** (Evan, 2026-12-15, launch 2: "the icons
   on the map for the tier one nodes and the tier two nodes, the only way that they're different
