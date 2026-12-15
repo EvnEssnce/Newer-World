@@ -1256,7 +1256,9 @@ more lines are added here as they come in).
   change.
 - **Graphics presets Low, Medium and High (session 93, G1b): passed** (Evan, 2026-12-15:
   "session 93 presets, uh, that looks great. We can mark that as good to go."). Nothing to
-  change. Culling (check 8) not reported yet.
+  change.
+- **Culling (check 8, session 92 G1a): passed** (Evan, 2026-12-15: "I'm not seeing anything
+  getting drawn or like added when it shouldn't be there or vice versa."). Nothing to change.
 
 ### Playtest feedback to build (2026-12-13, main)
 
