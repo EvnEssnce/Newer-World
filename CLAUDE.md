@@ -90,6 +90,10 @@ game/
                      weights per vertex and their mesh encoding; pure, tested) +
                      terrain_textures.gd (TerrainTextures: the ground's texture material,
                      client only) + terrain.gdshader (see "Maps", "Terrain textures"),
+                     grass.gd (MapGrass: grass tufts near the camera, client only,
+                     chunks on worker threads) + grass_scatter.gd (GrassScatter: a
+                     chunk's seeded tufts from the ground's grass weight; pure, tested)
+                     + grass.gdshader (wind, fade) (see "Maps", "Grass"),
                      decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
                      models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
                      flat-shaded tris/quads/boxes with a colour each, for models built in
@@ -368,7 +372,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
                      graphics (drawing only: decor cells and view distances; the ground's
-                     textures; the lighting look and quality presets) (.cfg).
+                     textures; grass; the lighting look and quality presets) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
                      animations.md: the Mixamo clips to download next (build order 6).
@@ -1776,6 +1780,32 @@ charges are cross-class).
   and colours untouched; `TerrainShape.flat_at` got a grid (same result, faster).
   Weights add ~1.1 s to a client's Ashvale load here (94k triangles; the flat grid
   saved ~0.4 s of it).
+- **Grass** (G1d, drawing only, client only): `GameMap._ready` adds `World/Map/Grass`
+  (`MapGrass`) when `MapGrass.wanted()` (a client with a screen, not the editor,
+  `data/graphics.cfg [grass] enabled`) and the map has a Terrain. Square chunks
+  (`chunk_size` 16 m) within `radius` (50 m, on x/z) of the camera, nearest first, at most
+  `chunks_per_frame` started a frame and 4 at once on `WorkerThreadPool` (they only
+  read the TerrainShape, regions and keep-out boxes built at setup), each one
+  MultiMesh of a code-built 5-blade tuft (`MapGrass.tuft_mesh`, 45 vertices, vertex
+  colour = a root-to-tip shade, UV.y = height) with instance colours from the
+  `GRASS_LUSH`/`GRASS_DRY` palette tinted by `RegionRules.ground_color` at the chunk's
+  centre; freed a chunk past the radius. Where (`GrassScatter`, pure,
+  `tests/test_grass_scatter.gd`): `candidates()` = chunk area × `tufts_per_m2` × the
+  preset's `grass_density`, each drawing the same 7 numbers from a
+  `RandomNumberGenerator` seeded by `chunk_seed(seed, chunk)` and kept where its roll is
+  under the density (bilinear over a `sample_step` grid): `density_from_weights` = the
+  ground's `TerrainShape.ground_weights` grass + `frost_share` × frost, 0 below
+  `min_normal_y`; so none on roads, stone/dirt flats (the plaza), sand, mud, under
+  water or rock, and none inside a `BlockoutBuilding`/`MapProp` box. `grass.gdshader`
+  (`world_vertex_coords`): wind sway × height², tufts shrink into the ground over the
+  last `fade` m; lit with an up normal on both sides; no shadows cast. Chunks draw on
+  render layer 20 (`MapGrass.RENDER_LAYER`), which `MapImage`'s camera and
+  `map_bounds` leave out. Presets: `grass`/`grass_density` (Low off, Medium 0.6, High 1)
+  → `MapGrass.set_quality` from `GraphicsQuality.apply` (a change rebuilds). No
+  colliders, navmesh, sim or network. `--perf-log` prints `[client] grass at (x, z):
+  chunks= tufts= built= build_ms_avg= build_ms_max=` every 5 s. Measured (Compatibility,
+  xvfb, High): ~30k tufts with the camera on the plaza, ~35-37k in the meadows and at
+  Mirror Lake, ~18k in Coldmarch, ~10 ms per chunk on a worker thread.
 - **Houses** (session 73, `BuildingMeshes`): a `BlockoutBuilding` with `roof_height`
   > 0 is drawn as a timber-frame house on its collider box (walls exactly on the box's
   sides, trim a few cm proud, door and step on −Z, ridge along X); `wall_color` /

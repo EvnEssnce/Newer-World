@@ -40,7 +40,18 @@ func test_missing_keys_never_turn_effects_on() -> void:
 	assert_false(v["fog_enabled"])
 	assert_eq(v["msaa"], 0)
 	assert_eq(v["screen_aa"], "none")
+	assert_false(v["grass"])
 	assert_eq(v.size(), GraphicsQuality.FALLBACK.size(), "every key present")
+
+
+func test_grass_switch_and_density_per_preset() -> void:
+	var low := GraphicsQuality.resolve({}, {"grass": false, "grass_density": 0.0}, FORWARD)
+	assert_false(low["grass"])
+	var medium := GraphicsQuality.resolve({}, {"grass": true, "grass_density": 0.6}, COMPAT)
+	assert_true(medium["grass"])
+	assert_almost(medium["grass_density"], 0.6, 0.0001)
+	assert_almost(GraphicsQuality.resolve({}, {"grass_density": -2}, FORWARD)["grass_density"], 0.0, 0.0001)
+	assert_almost(GraphicsQuality.resolve({}, {"grass_density": 99.0}, FORWARD)["grass_density"], 4.0, 0.0001)
 
 
 func test_wrong_types_and_unknown_names_fall_back() -> void:

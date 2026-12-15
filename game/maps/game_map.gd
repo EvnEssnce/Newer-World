@@ -81,6 +81,11 @@ static func nearest_point(points: PackedVector3Array, position: Vector3) -> Vect
 func _ready() -> void:
 	terrain = get_node_or_null("Terrain") as Terrain
 	snap_markers()
+	# Grass near the camera (G1d): clients with a screen only.
+	if terrain and MapGrass.wanted():
+		var grass := MapGrass.new()
+		add_child(grass)
+		grass.setup(terrain)
 
 
 ## Puts every marker of MARKER_GROUPS and every prop on the ground (with a
