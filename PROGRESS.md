@@ -1221,6 +1221,8 @@ more lines are added here as they come in).
   depleted stump, resin glint and motes as they are; ideally reuse a `DecorMeshes` pine so it
   matches the forest. The ore nodes are built the same way (no stone texture): do them with
   the stone slot in the same pass. Fiber can stay. The colliders don't change.
+- **Shield Wall pathing (check 4, session 88 navmesh): passed** (Evan, 2026-12-15: "the
+  shield wall pathing with the husks uh, is great, so uh, no concerns there."). Nothing to change.
 
 ### Playtest feedback to build (2026-12-13, main)
 
