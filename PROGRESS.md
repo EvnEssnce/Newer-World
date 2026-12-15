@@ -328,6 +328,10 @@ Evan accepts them.
   - **Built (session 94, needs its hand check).** **G1d. Grass and ground cover.** Chunked client-only MultiMesh grass near the camera
     (~40-60 m), wind shader, visibility-range fade, density from the terrain weights (none
     on roads, flats' plazas or under water); off on Low.
+  - **G1b2. Evan's graphics answers (2026-12-15), small build items:** the default graphics
+    preset becomes Medium (`PlayerSettings` default and Defaults in O; his PC keeps the
+    one he picks); Sunfall Vale's golden tint applies to tree leaves only, not trunks.
+    Unit test both. Every other session 93/94 choice stays as built (§4).
   - **Built (session 95, needs its hand check; no texture files yet: run `tools/fetch_model_textures.ps1` on the PC).** **G1e. Textures on rocks, trees, houses and props** (a small shared set or trim
     sheet, vertex colour kept as tint; shapes stay code-built).
   - **Built (session 94, needs its hand check).** **G1f. Region moods** (sun colour, sky, fog per region in `data/regions.cfg`;
@@ -1379,33 +1383,49 @@ Say "keep" or what to change.
   6. **Projectile impacts:** a shot that runs out shows nothing (or a faint fizzle?); a blocked projectile
      shows the same spark as a damaging hit (keep, or send the hit result so a block looks different?); the
      burst is 0.28 s with 8 sparks (keep, subtler or punchier?).
-- **Decisions needed from Evan (session 94)** (every value is in `data/`; say "keep" or what to change):
+- **Decisions from Evan (session 94), answered 2026-12-15** (every value is in `data/`; say "keep" or what to change):
   1. **Terrain textures (G1c):** fetch the suggested CC0 ambientCG sets with `tools\fetch_terrain_textures.ps1`
      (grass, dirt, sand, mud, rock, frost at 1K), pick others, or wait for your own painted set? Scales
      (metres per repeat) grass 4, dirt/sand/mud 3, rock 6, frost 4; tint strength 0.75; off on Low.
+    **Answered 2026-12-15: keep:** CC0 placeholders from ambientCG until Evan paints his own set (G1h);
+    the files are fetched on the PC (the cloud can't reach ambientCG), scales and tint as built.
   2. **Coldmarch frost:** 60% of its grass shows the frost layer (rock half that): more, less?
+    **Answered 2026-12-15: keep** 60% (look again in the playtest).
   3. **Region moods (G1f):** Coldmarch cool blue-silver sun and sky with a little more fog, Sunfall Vale a
      warm golden sun and ash haze, Ashvale unchanged; fading over 80 m at borders and 2 s after a Recall.
      Keep, stronger, subtler? Should Ashvale get its own mood too?
+    **Answered 2026-12-15: keep** as built; Ashvale gets no mood of its own (look again in the playtest).
   4. **Grass (G1d):** 3 tufts of 5 blades per m², 0.25-0.55 m tall, out to 50 m, off on Low and 60% on
      Medium; colours green with a dry tint mix. Denser/sparser, taller/shorter, farther?
-- **Decisions needed from Evan (session 93)** (every value is in `data/`; say "keep" or what to change):
+    **Answered 2026-12-15: keep** as built (look again in the playtest).
+- **Decisions from Evan (session 93), answered 2026-12-15** (every value is in `data/`; say "keep" or what to change):
   1. **Default graphics preset (G1b):** High (built: your RTX 5070 at 1440p) or Medium (safer on friends'
      unknown PCs)?
+    **Answered 2026-12-15: change (G1b2 in §3):** default Medium, safer on friends' PCs;
+    Evan sets High once in O on his own PC.
   2. **Anti-aliasing on High:** MSAA 2x + SMAA (built), SMAA only (cheaper), or MSAA 4x (crisper edges)?
+    **Answered 2026-12-15: keep** MSAA 2x + SMAA, unless the playtest shows High under 60 fps at 1440p.
   3. **Brightness:** the plaza ground reads very pale under AgX: lower `[look]` exposure 1.1 → 1.0, or leave
      it for G1c's terrain textures?
+    **Answered 2026-12-15: keep** exposure 1.1 for now; look again once the terrain textures are in.
   4. **Sunfall Vale names (F9):** Lanternford, the Harvest Sundial, the Sunfall River, Goldmere, SunfallPass,
      and the camps Sunfall Fields, Hedgerow, Granary ruins, Ashfield, Millrace, Barrowfield, Stubble Knoll:
      keep or rename?
+    **Answered 2026-12-15: keep** all.
   5. **Sunfall colours:** golden as built, more ash-grey, or greener farmland? (Tree trunks come out reddish:
      the tint covers trunks and leaves alike.)
+    **Answered 2026-12-15: change (G1b2 in §3):** golden kept, but the tint goes on the leaves
+    only, so trunks stay bark-coloured (look again in the playtest).
   6. **The Gloamwarden at Millrace:** keep it (a winter keeper in Coldmarch's story) or a fourth Husk until a
      Sunfall-themed kind exists?
+    **Answered 2026-12-15: keep.**
   7. **Tier 2 node looks:** Sunfall's nodes keep Coldmarch's frost-blue look and names (Frostbark Fir,
      Silkreed): one look per tier, or per-region variants?
+    **Answered 2026-12-15: keep:** one look per tier for now.
   8. **The Sundial:** a column with a sun disc (built) or a true slanted gnomon (stepped box colliders)?
+    **Answered 2026-12-15: keep** the column with the sun disc.
   9. **Water:** one river and one pond (built), or a wider river / a second pond for "river farmland"?
+    **Answered 2026-12-15: keep** one river and one pond.
 - **Decisions needed from Evan (session 92)** (every value is in `data/`; say "keep" or what to change):
   1. **Loot tier unlock (T3, placeholder):** until zone quests exist, tier 2 loot unlocks once the
      matching crafting skill reaches 20 (Weaponforging for weapons, Armorcraft for armor, the higher one
@@ -1990,6 +2010,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 96 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1210` (from session 95's `claude/scheduled-2026-12-15-0610`), two agents in worktrees, merged clean. **Salvage**: `SalvageRules` (pure: the gear recipe making the item, `recipes.cfg [salvage]` return fraction 0.3 × rarity multiplier, floor, main material ≥ 1, per-tier fallback for Wing Enhancements, atomic apply on a bag copy), `LootSystem._request_salvage(uid)` (server checks, bag sent and saved, feed line, `salvaged=`/`salvage_refused=` on `SUMMARY loot`), the I panel's "Salvage..." menu with the yield. **Gear perks**: `data/perks.cfg` + `PerkDefs` (validated), one perk at most per Rare+ item rolled last in `roll_item` (drops and crafts), `Item.perk` (only written when set: old saves unchanged; unknown ids dropped on load), 7 server-only perks (Kindling, Splinters, Ashen Step, Hamstringer, Executioner, Ember Ward, Forager's Eye; weapon perks only while that weapon is out), shown on cards/tooltips/trade/craft result/HUD, `SUMMARY perks`; Second Breath, Steady Hands, Quickened not built (predicted state). The smoke test now rolls perks on every drop. 1568 unit tests pass; smoke `-Party` passes (0 corrections); smoke default passed on the third run (first: no pickup after 3 kills; second: one bot never dodged; third: all pass, 0 corrections; the agents' own runs passed, one after a rerun: looks like timing flakiness on 4 cores, not investigated). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; the perk/salvage decisions |
 
 ---
+| 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 
 ## 7. Costs
 
