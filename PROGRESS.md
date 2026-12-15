@@ -1284,10 +1284,22 @@ more lines are added here as they come in).
 - **Projectile impacts (check 12, session 96): passed, so check 12 has passed in full** (Evan,
   2026-12-15: "this looks awesome when it hits, like, the trees and stuff. It has the little,
   like, dust cloud ... that looks great. This is awesome."). Nothing to change.
-- **Textures (check 13): terrain (G1c) and the rocks' and trees' (G1e) passed; buildings still
-  to check** (Evan, 2026-12-15: "the textures of, like, the the rocks, the ground, the trees, the
-  grass, all of that, um, everything looks great."). Still to look at in town: roofs, plaster
-  walls, planks and crates, the palisade, iron.
+- **Textures (check 13): passed** (Evan, 2026-12-15): terrain (G1c), rocks and trees (G1e)
+  ("the rocks, the ground, the trees, the grass, all of that, um, everything looks great."), then
+  buildings and props ("the buildings, barrels, crates, all that stuff, brazier, uh, looks
+  good."). This closes launch 1 of the hand check list (checks 1 to 14).
+- **The Forge looks bleak: textures and a working-forge shape** (Evan, 2026-12-15: "The the
+  forge itself looks a little like bleak because there's not really a lot. It's just some polys
+  put together. So we should try and add some textures as well to that. Maybe change up the
+  shape a little bit to make it look a little bit more like a working forge."). Cause: like the
+  gather nodes, `StationVisual._build_forge` (game/crafting/station_visual.gd) is Godot primitive
+  meshes (BoxMesh, CylinderMesh, SphereMesh) with plain `StandardMaterial3D`s, so it gets none
+  of G1e's textures. Build it with `MeshBuilder` and `ModelTextures.material(false)` (stone,
+  metal, wood slots) in the code-made style of `PropMeshes`, keeping its collider and the
+  embers' glow. Shape ideas (the coordinator's suggestion, not Evan's words): an anvil on a
+  stump, a stone hearth with glowing coals, bellows, a chimney or hood, a rack of tools, a water
+  trough. Code-made art only (no new art assets); Coldmarch Watch's and Lanternford's Forges
+  use the same visual, so they change too.
 
 ### Playtest feedback to build (2026-12-13, main)
 
