@@ -1349,6 +1349,17 @@ more lines are added here as they come in).
   Tradeskill levels and class passives still shorten it by the same fractions. Check that
   tests and the smoke test's gathering/Forge timing still pass (bot gathers take longer).
 
+- **Show the Recall cooldown in the HUD** (Evan, 2026-12-15, launch 2: "We should also add an
+  indicator somewhere in the UI that says how long is left. On my uh, recall timer, because
+  right now it only tells me once I try and hit recall and it says what the timer is.").
+  Cause: the cooldown lives only on the server (`RecallSystem._ready_at`, per character id),
+  so the client learns it only from the refusal notice. Fix: the server tells the owner when
+  their Recall is next ready (a new owner RPC on `World/Recall` with the seconds left, sent
+  when the cooldown starts and when the character joins with one still running), and the HUD
+  shows a small Recall indicator (the bound key via `InputActions.key_label("recall")`, a
+  countdown "Recall 3:12", "Recall ready" or hidden once ready; placement by eye, e.g. near
+  the ability bar or minimap). Drawing only: nothing in snapshots or `PlayerState`.
+
 - **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
