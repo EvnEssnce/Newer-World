@@ -1284,6 +1284,10 @@ more lines are added here as they come in).
 - **Projectile impacts (check 12, session 96): passed, so check 12 has passed in full** (Evan,
   2026-12-15: "this looks awesome when it hits, like, the trees and stuff. It has the little,
   like, dust cloud ... that looks great. This is awesome."). Nothing to change.
+- **Textures (check 13): terrain (G1c) and the rocks' and trees' (G1e) passed; buildings still
+  to check** (Evan, 2026-12-15: "the textures of, like, the the rocks, the ground, the trees, the
+  grass, all of that, um, everything looks great."). Still to look at in town: roofs, plaster
+  walls, planks and crates, the palisade, iron.
 
 ### Playtest feedback to build (2026-12-13, main)
 
