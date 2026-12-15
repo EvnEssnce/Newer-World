@@ -1008,7 +1008,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   attacks, below death/roll/stagger, standing only: walking in range plays the walk):
   `[gather_<name>]`'s `clip` (default `gather_<name>`) loops start..end at `speed` from
   when the drawn gather began (`PlayerAnimation.gather_loop_time`, `gather_pose`; an
-  optional `in_clip` part plays first), crossfading `[gather] blend`; with `swings` (chop, mine: 2) the
+  optional `in_clip` part plays first), crossfading `[gather] blend`; with `swings` (chop, mine: 3, in a 4.5 s gather; pick 1.5 s) the
   speed fits that many whole loops into the gather's synced length
   (`PlayerState.gather_ticks`, `gather_speed`; the owner starts the clip where its
   predicted lock is, `gather_started_ago`); the hands' weapons are hidden meanwhile
