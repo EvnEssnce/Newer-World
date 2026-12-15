@@ -3,7 +3,7 @@ extends RefCounted
 ## The regions of one map (data/regions.cfg [region_<id>] with that `map`):
 ## named rectangles on the ground with a tier and a gear score band. Pure: which
 ## region a point is in, the banner's stay-until-past-the-margin rule, the
-## default gear score for an enemy marker, palettes (a region's own colours,
+## default gear score for an enemy marker, moods (RegionMood), palettes (a region's own colours,
 ## faded across its border: palette_weight) and validate(). Read-only map data,
 ## the same on every machine (a client has the server's tuning). "Region", not
 ## "zone": a zone is an area ability here (World/Zones).
@@ -30,6 +30,9 @@ class Region:
 	var tree_tint := Color.WHITE
 	var rock_tint := Color.WHITE
 	var pine_share := -1.0
+	## Mood (G1f, visual only): sun, sky and fog values by GraphicsQuality key
+	## (RegionMood.keys(); only those the file sets). Empty = the [look] values.
+	var mood := {}
 
 	## True if it changes any colour or the tree mix.
 	func has_palette() -> bool:
@@ -65,6 +68,9 @@ var regions: Array[Region] = []
 ## Meters over which a region's palette fades in across its border (half
 ## outside, half inside; [palette] blend).
 var palette_blend := 40.0
+## Meters over which a region's mood (sun, sky, fog) fades in across its
+## border ([mood] blend; RegionMood.target).
+var mood_blend := 80.0
 
 
 ## The regions of map `map_id` from data/regions.cfg (cached; rebuilt when
@@ -111,8 +117,15 @@ static func _load(map_id: String) -> RegionRules:
 		var rocks: Variant = value.call("rock_tint", Color.WHITE)
 		region.rock_tint = rocks if rocks is Color else Color.WHITE
 		region.pine_share = float(value.call("pine_share", -1.0))
+		var raw := {}
+		for key in RegionMood.keys():
+			var v: Variant = value.call(key, null)
+			if v != null:
+				raw[key] = v
+		region.mood = RegionMood.parse(raw)
 		rules.regions.append(region)
 	rules.palette_blend = float(Tuning.get_optional("regions", "palette", "blend", 40.0))
+	rules.mood_blend = float(Tuning.get_optional("regions", "mood", "blend", 80.0))
 	return rules
 
 
@@ -256,6 +269,13 @@ func validate() -> PackedStringArray:
 					region.default_gear_score, region.gs_min, region.gs_max])
 		if region.pine_share > 1.0:
 			errors.append("%s: pine_share must be 0..1 (or -1 for the map's own)" % label)
+		for key: String in region.mood:
+			var problem := RegionMood.check(key, region.mood[key])
+			if not problem.is_empty():
+				errors.append("%s: %s" % [label, problem])
+		if region.mood.has("fog_begin") and region.mood.has("fog_end") \
+				and float(region.mood["fog_end"]) <= float(region.mood["fog_begin"]):
+			errors.append("%s: fog_end must be past fog_begin" % label)
 		for j in range(i + 1, regions.size()):
 			var other := regions[j]
 			if other.id == region.id:
@@ -275,7 +295,7 @@ static func validate_file() -> PackedStringArray:
 		return errors
 	var maps := {}
 	for section in Tuning.get_sections("regions"):
-		if section == "banner" or section == "palette":
+		if section == "banner" or section == "palette" or section == "mood":
 			continue
 		if not section.begins_with("region_"):
 			errors.append("regions.cfg: unknown section [%s]" % section)
@@ -286,6 +306,10 @@ static func validate_file() -> PackedStringArray:
 			continue
 		if not (Tuning.get_optional("regions", section, "color", null) is Color):
 			errors.append("regions.cfg: [%s] color must be a Color(...)" % section)
+		for key in RegionMood.keys():
+			var raw: Variant = Tuning.get_optional("regions", section, key, null)
+			if raw != null and not RegionMood.check(key, raw).is_empty():
+				errors.append("regions.cfg: [%s] %s" % [section, RegionMood.check(key, raw)])
 		maps[map_id] = true
 	for map_id: String in maps:
 		for error in _load(map_id).validate():

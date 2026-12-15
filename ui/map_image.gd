@@ -88,6 +88,7 @@ func _process(_delta: float) -> void:
 	_frames -= 1
 	if _frames == 0:
 		_hide_others()
+		RegionMoodDriver.suspend(_map, true)  # the sun as without region moods
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	elif _frames < 0:
 		for node in _hidden:
@@ -98,6 +99,7 @@ func _process(_delta: float) -> void:
 			if is_instance_valid(node):
 				node.visibility_range_end = _ranged[node]
 		_ranged.clear()
+		RegionMoodDriver.suspend(_map, false)
 		_finish()
 
 

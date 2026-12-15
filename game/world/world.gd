@@ -464,6 +464,9 @@ func _ready() -> void:
 		# The lighting and quality preset (data/graphics.cfg, PlayerSettings) on the
 		# map's environment, sun and the window's viewport: drawing, client only.
 		GraphicsQuality.apply(map, get_viewport())
+		# Region moods (data/regions.cfg): the sun, sky and fog of the region
+		# the camera is in, over that look.
+		RegionMoodDriver.attach(map, GraphicsQuality.current_values())
 		_hud = HUD_SCENE.instantiate()
 		add_child(_hud)
 		_hud.setup_equipment(loot)

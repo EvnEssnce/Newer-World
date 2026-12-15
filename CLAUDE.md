@@ -98,7 +98,10 @@ game/
                      `kind`), region_rules.gd (RegionRules: a map's regions from
                      data/regions.cfg, `region_at`, the banner's border margin, markers'
                      default gear score, validate(); pure, unit tested;
-                     `GameMap.regions()`), palisade.gd
+                     `GameMap.regions()`), region_mood.gd (RegionMood: a region's
+                     sun/sky/fog blended across borders and eased; pure, unit tested)
+                     + region_mood_driver.gd (RegionMoodDriver, World/Map/RegionMood,
+                     client only: puts it on the environment and sun), palisade.gd
                      (Palisade: the town wall and its gatehouses, colliders + one
                      procedural mesh; openings/gate colliders unit tested; @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
@@ -351,7 +354,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      name_filter (words names can't contain),
                      world (which map the server runs),
                      regions (map regions per map id: bounds, tier, GS band, default
-                     gear score, map colour; the entering banner),
+                     gear score, map colour, palettes, moods; the entering banner),
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
                      recall (Recall's cast time, cooldown, out-of-combat rule), progression
@@ -1669,6 +1672,22 @@ charges are cross-class).
   Coldmarch has one (frosty blue-grey ground, blue firs, silvery rocks, 97% pines; T4),
   Sunfall Vale too (straw-gold ground greyed with ash, gold-tinted trees, 15% pines,
   ash-pale rocks; F9).
+  **Moods** (G1f, client drawing only): a region's optional `sun_color`/`sun_energy`,
+  sky colours (`sky_top_color`, `sky_horizon_color`, `ground_bottom_color`,
+  `ground_horizon_color`), `sky_energy` and fog (`fog_color`, `fog_density`,
+  `fog_begin`/`fog_end`, `fog_sky_affect`): the `GraphicsQuality` keys they replace
+  (left out = `data/graphics.cfg [look]`'s; Ashvale has none, so it looks as before).
+  `RegionMood.target` (pure, `tests/test_region_mood.gd`): a weighted average of the
+  base and each moody region by `palette_weight` over `[mood] blend` m (80); then
+  `ease_toward` (`[mood] ease` s, exponential). `RegionMoodDriver` (added by `World`'s
+  client branch under `World/Map` as "RegionMood"; never on the server) reads the
+  camera's position every `[mood] interval` s and sets only those environment/sun
+  properties, only when changed past `[mood] epsilon`. `GraphicsQuality.apply` runs its
+  values through `RegionMoodDriver.over` (sets the driver's base, keeps the shown mood),
+  so a preset change or the server's tuning never wipes the mood and the mood never
+  touches the preset. `MapImage` calls `RegionMoodDriver.suspend` around its render
+  (the picture shares the sun). Coldmarch: cooler paler sun, bluer sky, silver horizon,
+  more blue-grey fog; Sunfall Vale: warm gold sun, ash-grey sky top, gold-grey haze.
 - **Terrain** (`Terrain`, `TerrainShape`): a 4 m grid of heights from seeded noise
   (`size` m square around `center`, an x/z in the scene: the map needn't be centred on
   the origin; `TerrainShape.origin()`/`bounds()`),

@@ -186,6 +186,8 @@ static func apply_in(tree: SceneTree) -> void:
 static func apply(map: Node, viewport: Viewport, values: Dictionary = {}) -> void:
 	if values.is_empty():
 		values = current_values()
+	# The region mood (RegionMoodDriver, sun/sky/fog colours) stays on top.
+	values = RegionMoodDriver.over(map, values)
 	var lacking := unsupported(_requested(), renderer())
 	if not lacking.is_empty() and _logged_renderer != renderer():
 		_logged_renderer = renderer()
