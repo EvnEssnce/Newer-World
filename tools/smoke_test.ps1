@@ -142,6 +142,11 @@ $tune = @('--tune=combat/health/max=150', '--tune=combat/death/respawn_time=0.5'
     # one command line, and a bare quote or space there turned this into {}.
     '--tune=loot/table_husk/items={\"padded_cap\":1,\"padded_jerkin\":1,\"padded_leggings\":1}')
 
+# Gear perks (data/perks.cfg): every drop rolls one, so the bots wear perks
+# (SUMMARY perks counts what goes off; no checks).
+$tune += '--tune=perks/roll/common=1.0'
+$tune += '--tune=perks/roll/rare=1.0'
+$tune += '--tune=perks/roll/epic=1.0'
 # Recall (World/Recall): a 0.5 s cast (8 s in the real data), so the restart
 # phase's bot (--bot-recall: it recalls first thing after joining, standing
 # still) reaches the test map's town before the Husks reach it.

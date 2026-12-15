@@ -351,6 +351,9 @@ func _equipped_card(equip_slot: String) -> Control:
 	text.add_theme_color_override(&"font_color", item.rarity_color(_db))
 	if item.crafted:
 		line.add_child(_label("Crafted", 12, ItemIcon.CRAFTED_COLOR))
+	var perk: PerkDefs.PerkDef = _db.perks.get_perk(item.perk)
+	if perk:
+		line.add_child(_label(perk.name, 12, _db.perks.color))
 	line.add_child(_label("GS %d" % item.gear_score, 12, HINT_COLOR))
 	var take_off := _button("Take off")
 	take_off.pressed.connect(_loot.request_unequip.bind(equip_slot))
@@ -393,12 +396,17 @@ func _item_card(item: Item) -> Control:
 	var resource := def != null and def.is_resource()
 	top.add_child(_label("Resource · T%d · ×%d" % [item.tier(_db), item.count] if resource
 			else "%s · T%d · GS %d" % [_kind_short(def), item.tier(_db), item.gear_score], 12, HINT_COLOR))
-	# Second line: "Crafted" (crafted gear), then the comparison or why not.
+	# Second line: "Crafted" (crafted gear), its perk, then the comparison or why not.
 	var detail := HBoxContainer.new()
 	detail.add_theme_constant_override(&"separation", 6)
 	text.add_child(detail)
 	if item.crafted:
 		detail.add_child(_label("Crafted", 12, ItemIcon.CRAFTED_COLOR))
+	# Its perk's name in the perk colour (the tooltip says what it does).
+	var perk: PerkDefs.PerkDef = _db.perks.get_perk(item.perk)
+	if perk:
+		var perk_label := _label(perk.name, 12, _db.perks.color)
+		detail.add_child(perk_label)
 
 	var tooltip := _item_tooltip(item)
 	var buttons := HBoxContainer.new()

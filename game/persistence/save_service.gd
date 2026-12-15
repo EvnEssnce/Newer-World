@@ -63,6 +63,10 @@ func load_character(character_id: int) -> CharacterSave:
 		_dropped_items += dropped.size()
 		print("[server] %s: dropped saved items no longer in data/items.cfg: %s" % [
 				save.name, ", ".join(dropped)])
+	var dropped_perks := save.drop_unknown_perks(ItemDatabase.current())
+	if not dropped_perks.is_empty():
+		print("[server] %s: cleared saved perks no longer in data/perks.cfg: %s" % [
+				save.name, ", ".join(dropped_perks)])
 	_loads += 1
 	return save
 

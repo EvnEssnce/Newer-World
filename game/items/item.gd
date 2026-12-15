@@ -22,6 +22,9 @@ var count := 1
 ## Made at a crafting station (CraftingRules.roll_gear), not found as loot. The
 ## inventory marks it.
 var crafted := false
+## Its perk (data/perks.cfg id, PerkDefs), "" = none. Rare-or-better gear may
+## roll one (LootRoller.roll_item); the server applies it while equipped.
+var perk := ""
 
 
 ## A stack of `amount` of a resource (no rarity, gear score or stats).
@@ -33,7 +36,7 @@ static func resource(id: String, amount: int) -> Item:
 
 
 func to_dict() -> Dictionary:
-	return {
+	var data := {
 		"uid": uid,
 		"item": item_id,
 		"rarity": rarity,
@@ -43,6 +46,9 @@ func to_dict() -> Dictionary:
 		"count": count,
 		"crafted": crafted,
 	}
+	if not perk.is_empty():
+		data["perk"] = perk  # left out without one, so older dicts compare the same
+	return data
 
 
 static func from_dict(data: Dictionary) -> Item:
@@ -54,6 +60,7 @@ static func from_dict(data: Dictionary) -> Item:
 	item.gear_score = data.get("gs", 0)
 	item.primary_value = data.get("primary", 0.0)
 	item.crafted = data.get("crafted", false)  # older dicts: found gear
+	item.perk = str(data.get("perk", ""))  # older dicts: no perk
 	var rolled: Dictionary = data.get("affixes", {})
 	for affix_id: String in rolled:
 		item.affixes[affix_id] = rolled[affix_id]
@@ -166,7 +173,19 @@ func stat_lines(db: ItemDatabase) -> PackedStringArray:
 		var affix: ItemDatabase.AffixDef = db.affixes.get(affix_id)
 		var stat := affix.stat if affix else affix_id
 		lines.append("%s: %s" % [affix.name if affix else affix_id, display_stat(stat, affixes[affix_id])])
+	var perk_text := perk_line(db)
+	if not perk_text.is_empty():
+		lines.append(perk_text)
 	return lines
+
+
+## Its perk as one line, "Perk · Executioner: +10% damage to targets under 30%
+## health." ("" without one, or with a perk the data doesn't know).
+func perk_line(db: ItemDatabase) -> String:
+	if perk.is_empty():
+		return ""
+	var text := db.perks.line(perk)
+	return "" if text.is_empty() else "Perk · " + text
 
 
 ## "+3.1% crit chance", "+42 max health", "-6.0% stamina cost of blocked hits".

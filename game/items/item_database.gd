@@ -133,6 +133,9 @@ var own_class_weight := 1.0
 var other_class_weight := 1.0
 ## The gear score curve items' main stats follow.
 var gear := GearScore.new()
+## Gear perks (data/perks.cfg): what LootRoller.roll_item rolls on Rare+ gear.
+## Empty in hand-built databases (tests), so nothing rolls a perk there.
+var perks := PerkDefs.new()
 ## Item tiers by the killed enemy's gear score (loot.cfg [tiers]): entry N =
 ## the lowest enemy GS whose drops are tier N + 1. One entry = only tier 1.
 var tier_min_enemy_gear_score: PackedInt32Array = [0]
@@ -162,6 +165,7 @@ static func current() -> ItemDatabase:
 static func from_tuning() -> ItemDatabase:
 	var db := ItemDatabase.new()
 	db.gear = GearScore.current()
+	db.perks = PerkDefs.current()
 	db.rarity_order = PackedStringArray(Tuning.get_value("loot", "rarities", "order"))
 	for id in db.rarity_order:
 		var r := RarityDef.new()
@@ -367,6 +371,7 @@ func validate() -> PackedStringArray:
 			if not (weight is float or weight is int) or float(weight) < 0.0:
 				problems.append("item '%s': affix_weights '%s' needs a weight >= 0" % [item.id, affix_id])
 	problems.append_array(_validate_tiers())
+	problems.append_array(perks.validate(rarity_order))
 	for affix: AffixDef in affixes.values():
 		if affix.min_per_100_gs > affix.max_per_100_gs:
 			problems.append("affix '%s' has min above max" % affix.id)

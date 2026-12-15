@@ -51,19 +51,23 @@ tier's lowest enemy GS rolls that tier's families (F5), but never above the high
 the player has unlocked (T3: for now the crafting level that tier's recipes need; later a
 mission or a zone's final quest). A drop's gear score stays inside its tier's band.
 
-## Perk ideas (later, after Evan's answers)
+## Perk ideas
 
-Perks are effects, not stats; one per Rare+ item at most, from a pool by slot:
+Perks are effects, not stats; one per Rare+ item at most, from a pool by slot
+(session 96: built as `data/perks.cfg` / `PerkDefs`; see CLAUDE.md "Loot and gear").
+**Built** = in the game and rolling; **not built** = in data with `built=false`
+(they change stamina or cooldowns the client predicts):
 
-- **Kindling** (Wing Enhancement): a kill gives 5 Ember.
-- **Second Breath** (chest): a perfect-timed block (in its first 0.2 s) refunds its stamina.
-- **Ashen Step** (legs): a dodge through an enemy's swing heals 2% max health.
-- **Splinters** (chest): an attacker that hits your guard takes 10% of the blocked damage.
-- **Quickened** (weapon): a crit takes 1 s off that weapon's longest cooldown.
-- **Hamstringer** (weapon): heavies Slow for 1 s.
-- **Ember Ward** (head): Rebirth needs 5 less Ember.
-- **Forager's Eye** (head): gathering takes 10% less time.
-- **Executioner** (weapon): +10% damage to targets under 30% health.
-- **Steady Hands** (legs): stamina regen +15% while blocking.
+- **Kindling** (Wing Enhancement): a kill gives 5 Ember. *Built* (every player with kill credit).
+- **Second Breath** (chest): a perfect-timed block (in its first 0.2 s) refunds its stamina. *Not built.*
+- **Ashen Step** (legs): a dodge through an enemy's swing heals 2% max health. *Built* (any evade, once per hit).
+- **Splinters** (chest): an attacker that hits your guard takes 10% of the blocked damage. *Built* (10% of the hit's damage before the block).
+- **Quickened** (weapon): a crit takes 1 s off that weapon's longest cooldown. *Not built.*
+- **Hamstringer** (weapon): heavies Slow for 1 s. *Built* (melee heavies).
+- **Ember Ward** (head): Rebirth needs 5 less Ember. *Built.*
+- **Forager's Eye** (head): gathering takes 10% less time. *Built.*
+- **Executioner** (weapon): +10% damage to targets under 30% health. *Built.*
+- **Steady Hands** (legs): stamina regen +15% while blocking. *Not built.*
 
-Salvage (gear back into materials, a fraction of its recipe by tier) comes with the perks.
+Salvage (gear back into materials, a fraction of its recipe by tier) comes with the perks
+(not built yet).

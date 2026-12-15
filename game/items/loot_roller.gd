@@ -77,6 +77,7 @@ static func class_item_weights(weights: Dictionary, db: ItemDatabase, class_id: 
 ## out affixes whose min_rarity this rarity doesn't reach), never the same one
 ## twice, each value rolled in its range and scaled by gear score / 100. An
 ## item with affix_weights (its family's lean) picks them by those weights.
+## Then its perk, if any (roll_perk).
 static func roll_item(def: ItemDatabase.ItemDef, rarity: String, gear_score: int,
 		db: ItemDatabase, rng: RandomNumberGenerator) -> Item:
 	var item := Item.new()
@@ -93,7 +94,19 @@ static func roll_item(def: ItemDatabase.ItemDef, rarity: String, gear_score: int
 		pool.remove_at(index)
 		var value := rng.randf_range(affix.min_per_100_gs, affix.max_per_100_gs)
 		item.affixes[affix.id] = value * gear_score / 100.0
+	item.perk = roll_perk(def, rarity, db, rng)
 	return item
+
+
+## The perk an item rolls (PerkDefs.roll by slot and rarity), drawn last, after
+## everything else about the item. It draws from rng only when the rarity has a
+## perk chance and the slot a pool, so a database without perks (tests) or a
+## Common item rolls exactly as before perks existed.
+static func roll_perk(def: ItemDatabase.ItemDef, rarity: String, db: ItemDatabase,
+		rng: RandomNumberGenerator) -> String:
+	if def.is_resource():
+		return ""
+	return db.perks.roll(def.slot, rarity, rng)
 
 
 ## Index into `pool` picked by affix id -> weight (missing = 1.0).

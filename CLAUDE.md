@@ -210,6 +210,8 @@ game/
                              touches (pure, unit tested). `SUMMARY nav ... tiles= startup_bake_ms=
                              max_wall_bake_ms= max_wall_tiles=`.
   items/item_database.gd     Rarity, item, affix and loot table definitions; validate().
+  items/perk_defs.gd         PerkDefs: gear perks (data/perks.cfg), the roll by rarity and
+                             slot, validate(), the effects' maths. Pure, unit tested (see "Loot and gear").
   items/item.gd              One rolled item (plain data, to_dict/from_dict).
   items/loot_roller.gd       Rolls loot tables and items (and a kill: one roll per contributor).
                              Pure logic, unit tested.
@@ -366,7 +368,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      class_<id> (fighter, juggernaut, assassin, ranger, mage, paladin),
                      mastery (shared tree rules), mastery_<weapon>, wings_<class> (Wing
                      abilities), mastery_wings_<class> (Wing tree), ember (Ember + Rebirth),
-                     loot (rarities + loot tables), items, affixes, gear (gear score curve,
+                     loot (rarities + loot tables), items, affixes, perks (gear perks, perk chance per rarity), gear (gear score curve,
                      armor, equip time), party, status_effects, projectiles, zones, navigation, gathering
                      (node kinds), tradeskills (skills, XP curve, gathering effects),
                      recipes (refining/crafting recipes, [salvage]), stations (station kinds),
@@ -541,7 +543,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the World after both the connection and the tuning (`_enter_world`). `Tuning.version`
   moves on every load; every class that caches tuning (`PlayerParams.current()`,
   `ItemDatabase`, `StatusDefs`, `GearScore`, `ClassDef`, `MasteryTree`, `EnemyParams`,
-  `ProjectileParams`/`ProjectileVisual`, `ZoneParams`, `AimRay.tuned()`, `GatherNodeParams`, `TradeskillDefs`, `RecipeDefs`) rebuilds when it
+  `ProjectileParams`/`ProjectileVisual`, `ZoneParams`, `AimRay.tuned()`, `GatherNodeParams`, `TradeskillDefs`, `RecipeDefs`, `PerkDefs`) rebuilds when it
   does: **a new cache must do the same**. Friends' builds only need the same code
   (the version check above enforces it).
 - **Lag compensation** (`[lag_compensation]` in network.cfg): the server records every
@@ -2226,6 +2228,35 @@ key (`InputActions.key_label`); server notices that name a key carry a
 - `SUMMARY gear equips= unequips=` (LootSystem) and `SUMMARY gear_combat gear_crits=
   armored_hits= armor_stopped=` (World); the smoke test checks an equip (its Husks
   drop only armor there, so any class can wear it).
+- **Perks** (session 96, `data/perks.cfg`, `PerkDefs`; design/progression.md "Perk
+  ideas"): effects, not stats; at most one per item (`Item.perk`, an id; in `to_dict`
+  only when set, so older dicts load and compare the same), rolled last in
+  `LootRoller.roll_item` (so crafted gear too) with `[roll] <rarity>` chance (Common 0,
+  Rare 0.5, Epic 0.75, Legendary 1) from the built perks of the item's slot by `weight`;
+  no draw without a chance or a pool (hand-built test databases have no perks).
+  `Equipment.stats` → `Stats.perks` (head, chest, legs, Wing Enhancement: on while worn)
+  and `Stats.weapon_perks` (weapon type → perk); `Player.perk(id)` (server) = the
+  definition if it works now: **a weapon perk only while its weapon is out and not
+  during a Wing ability** (a projectile's at the hit, by the weapon out then).
+  **Server only, none touches `PlayerState` beyond existing server events**: Kindling
+  (wings: Ember per enemy kill to everyone with kill credit, `World._kindling`),
+  Splinters (chest: on `HIT_BLOCKED` the attacker, enemy or hostile player, takes
+  `amount` of the hit's unblocked damage like damage over time, `_splinters`; an enemy
+  killed mid-swing stops swinging), Ashen Step (legs: an evade heals `amount` of max
+  health through `_heal_player`, once per hit, `_ashen_step`), Hamstringer (weapon: a
+  damaging melee heavy gives `status` for `duration`, `_hamstringer`; projectile heavies
+  don't), Executioner (weapon: × (1 + amount) under `threshold` health, folded into
+  `_execute_scale` by attacker id), Ember Ward (head: added to `start_rebirth`'s server
+  discount; the HUD shows the lower threshold from the client's equipment copy),
+  Forager's Eye (head: `_gather_time_multiplier`). **Not built** (`built=false`, never
+  roll): Second Breath, Steady Hands, Quickened (they change predicted stamina or
+  cooldowns). A built perk must be in `PerkDefs.IMPLEMENTED` (`validate()`). Unknown
+  perk ids do nothing and are cleared on load (`CharacterSave.drop_unknown_perks`, item
+  kept, logged). UI: the perk's name in the perk colour (`[roll] color`) on bag and
+  equipped cards, "Perk · Name: text" last in `Item.stat_lines` (tooltips, trade, the
+  craft result window, coloured there), "Perk: Name" in the HUD gear box. `SUMMARY
+  perks <id>=... splinter_damage= ashen_healed= kindling_ember=` (World; no checks;
+  the smoke test tunes every rarity's chance to 1 so the bots wear perks).
 
 ## Parties and allies
 

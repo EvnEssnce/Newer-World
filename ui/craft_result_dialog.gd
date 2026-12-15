@@ -139,8 +139,9 @@ func _show_first() -> void:
 	for child in _stats.get_children():
 		_stats.remove_child(child)
 		child.queue_free()
+	var perk_line := item.perk_line(db)
 	for stat in item.stat_lines(db):
-		_stats.add_child(_label(stat, 14, STAT_COLOR))
+		_stats.add_child(_label(stat, 14, db.perks.color if stat == perk_line else STAT_COLOR))
 	_discard.text = "Discard"
 	_discard.add_theme_color_override(&"font_color", Color.WHITE)
 	visible = true

@@ -28,6 +28,22 @@ class Stats:
 	## Affix stat (e.g. "crit_chance") -> total.
 	var bonuses: Dictionary[String, float] = {}
 	var average_gear_score := 0.0
+	## Perk ids (PerkDefs) of the equipped head, chest, legs and Wing
+	## Enhancement: on while worn.
+	var perks: Dictionary[String, bool] = {}
+	## Weapon type -> its item's perk id: on only while that weapon is out
+	## (Player.perk).
+	var weapon_perks: Dictionary[String, String] = {}
+	## Perk id -> its name, for summary_lines.
+	var perk_names: Dictionary[String, String] = {}
+
+	## True if a worn non-weapon item has this perk.
+	func has_perk(id: String) -> bool:
+		return perks.has(id)
+
+	## The perk of the weapon item of this type ("" = none).
+	func weapon_perk(weapon_type: String) -> String:
+		return weapon_perks.get(weapon_type, "")
 
 	func bonus(stat: String) -> float:
 		return bonuses.get(stat, 0.0)
@@ -72,6 +88,11 @@ class Stats:
 			return ia < ib if ia != ib else a < b)
 		for stat: String in stats:
 			lines.append(Item.display_stat(stat, bonuses[stat]))
+		for id: String in perks:
+			lines.append("Perk: %s" % perk_names.get(id, id))
+		for weapon_type: String in weapon_perks:
+			var id := weapon_perks[weapon_type]
+			lines.append("Perk: %s (%s)" % [perk_names.get(id, id), weapon_type.capitalize()])
 		return lines
 
 
@@ -168,6 +189,7 @@ func sync_weapons(loadout: PackedStringArray, db: ItemDatabase) -> Array[Item]:
 
 ## What the equipped items add up to. In the average gear score every empty
 ## slot counts as the base gear score (a plain weapon's), so gear only raises it.
+## Perks the data doesn't know (db.perks) are left out.
 func stats(db: ItemDatabase, weights: Dictionary) -> Stats:
 	var result := Stats.new()
 	var weighted := 0.0
@@ -195,6 +217,13 @@ func stats(db: ItemDatabase, weights: Dictionary) -> Stats:
 			var affix: ItemDatabase.AffixDef = db.affixes.get(affix_id)
 			var stat := affix.stat if affix else affix_id
 			result.bonuses[stat] = result.bonus(stat) + item.affixes[affix_id]
+		var perk: PerkDefs.PerkDef = db.perks.get_perk(item.perk)
+		if perk and def:
+			result.perk_names[perk.id] = perk.name
+			if def.slot == "weapon":
+				result.weapon_perks[def.weapon_type] = perk.id
+			else:
+				result.perks[perk.id] = true
 	if total_weight > 0.0:
 		result.average_gear_score = weighted / total_weight
 	return result
