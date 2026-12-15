@@ -330,10 +330,13 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `MinimapMath.clamp_to_frame`; stations only within `[minimap]
                      station_pin_range` (150 m), `MinimapMath.station_on_minimap`) and map_panel (M: the whole map north up,
                      camp/station names, view cone and view-radius ring, a legend; an
-                     overlay, not `modal_ui`: the mouse stays captured; opening it closes
-                     the mouse panels, one opening closes it; the wheel or = / - zoom it
-                     up to `[full_map] zoom_max`, centred on you and kept inside the map
-                     (`MinimapMath.zoomed_square`), icons growing by `icon_scale`; it hides
+                     overlay, not `modal_ui`: it frees the mouse while open (no attack/block
+                     reaches the game, WASD still moves) and puts it back on closing; opening
+                     it closes the mouse panels, one opening closes it; the wheel (toward the
+                     cursor, `MinimapMath.zoom_focus`) or = / - zoom it up to `[full_map]
+                     zoom_max`, right-drag pans (`pan_focus`), kept inside the map
+                     (`MinimapMath.zoomed_square`); opens centred on you, Home (`map_center`)
+                     or a middle click re-centres; icons growing by `icon_scale`; it hides
                      LootHud while open, `MapPanel.open_in`), both over map_image
                      (MapImage: the map rendered once straight down by an orthographic
                      camera, then a texture; none headless) with map_source (MapSource: what
@@ -2057,9 +2060,14 @@ charges are cross-class).
   `[full_map] camp_merge` m; name from the kind, GS from the marker). Tuning:
   `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
   (`map_zoom_in`/`map_zoom_out`, handled in `MapPanel._input` while it's open) step
-  by `zoom_step` from 1× to `zoom_max`; the mouse is captured, so it zooms on you,
-  not a cursor: the shown square is centred on you and slid back inside the map's
-  (`MinimapMath.zoomed_square`, `to_panel`); icons × `icon_scale` (zoom ^
+  by `zoom_step` from 1× to `zoom_max`; the map frees the mouse while open (a cursor;
+  World sends no attack or block while the mouse isn't captured, and the map takes
+  every mouse button press so Player doesn't recapture it; WASD, jump, dodge and the
+  ability keys still work), so the wheel zooms toward the point under the cursor
+  (`MinimapMath.zoom_focus`) and right-drag pans (`pan_focus`); it opens centred on
+  you and follows you until moved, Home (`map_center`) or a middle click centres it
+  again; the shown square always stays inside the map's (`MinimapMath.zoomed_square`,
+  `clamp_focus`, `to_panel`); icons × `icon_scale` (zoom ^
   `icon_growth`, ≤ `icon_max_scale`), names × its square root; the zoom is kept
   between openings unless `reset_zoom_on_open`. The loot prompt, feed and equip bar
   hide while the full map is open (`LootHud._process`). Only checked under the Compatibility renderer (xvfb):
@@ -2079,7 +2087,7 @@ or Esc closes it), T/Y/N/L/Delete party (see below), F interact (pick up your lo
 reach, else gather a node, else use a station: nearest the crosshair within each), P
 tradeskills, G trade with the player at the crosshair (Y/N answer a request while no
 party invite waits; the trade panel's Cancel or Esc ends it), I
-inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; the wheel or = / - zoom it; the minimap is always
+inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; it frees the mouse: right-drag pans, the wheel or = / - zoom it, Home re-centres; the minimap is always
 on, bottom right), B recall to the nearest town (stand still for the cast), F3 hitboxes, F1 shows/hides the keybinds list (bottom
 left, `KeybindsPanel`: keys read from `InputActions`), Esc frees the mouse. Aimed area abilities
 (their zone lands at the crosshair) cast when their key is **released**; holding shows
