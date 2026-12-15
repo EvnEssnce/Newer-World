@@ -148,6 +148,11 @@ func setup_minimap(world: World, open_map: bool) -> void:
 	banner.name = "RegionBanner"
 	banner.setup(source)
 	add_child(banner)
+	if world.recall:
+		var hint := TownHint.new()
+		hint.name = "TownHint"
+		hint.setup(source, world.recall)
+		add_child(hint)
 	_map_panel = MapPanel.new()
 	_map_panel.setup(source, image, _minimap)
 	add_child(_map_panel)

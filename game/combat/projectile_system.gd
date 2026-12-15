@@ -429,7 +429,8 @@ func _nearest_hostile(proj: Projectile, from: Vector3, radius: float, heading: V
 			candidates.append(enemy)
 	for player: Player in players.get_children():
 		if (not player.state.dead and player.peer_id != proj.owner_id and proj.can_hit(player.peer_id)
-				and not world.are_allies(proj.owner_id, player.peer_id)):
+				and not world.are_allies(proj.owner_id, player.peer_id)
+				and not world.town_blocks_pvp(proj.owner_id, player.peer_id)):
 			candidates.append(player)
 	for c in candidates:
 		var to := c.global_position - from

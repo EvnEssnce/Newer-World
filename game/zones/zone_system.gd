@@ -322,8 +322,13 @@ func _targets_in(zone: Zone) -> Array[Node3D]:
 	for player: Player in players.get_children():
 		if player.state.dead or not zone.contains(player.global_position, Player.BODY_RADIUS):
 			continue
-		if reaches(affects, zone.owner_id, player.peer_id, world.are_allies(zone.owner_id, player.peer_id)):
-			result.append(player)
+		if not reaches(affects, zone.owner_id, player.peer_id, world.are_allies(zone.owner_id, player.peer_id)):
+			continue
+		# No PvP in towns: a player's harmful zone leaves a protected stranger
+		# be (a trap isn't set off by one either).
+		if affects != ZoneParams.AFFECTS_ALLY and world.town_blocks_pvp(zone.owner_id, player.peer_id):
+			continue
+		result.append(player)
 	if reaches(affects, zone.owner_id, -1, false):
 		for enemy: Enemy in enemies.get_children():
 			if not enemy.dead and zone.contains(enemy.global_position, Enemy.BODY_RADIUS):

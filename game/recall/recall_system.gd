@@ -42,6 +42,10 @@ var teleport_hook: Callable
 ## Town positions and names, by id.
 var towns := PackedVector3Array()
 var town_names := PackedStringArray()
+## Each town's metadata/safe_radius (-1 = data/towns.cfg [pvp] default_radius).
+var _safe_overrides := PackedFloat32Array()
+var _safe_radii := PackedFloat32Array()
+var _safe_version := -1
 var _is_client := false
 # Server
 var _verbose := false
@@ -77,6 +81,7 @@ func _ready() -> void:
 			if marker is Marker3D:
 				towns.append((marker as Marker3D).global_position)
 				town_names.append(str(marker.get_meta("name", marker.name)))
+				_safe_overrides.append(float(marker.get_meta("safe_radius", -1.0)))
 	if multiplayer.is_server():
 		_verbose = LaunchArgs.has_flag("verbose")
 		var tps := Engine.physics_ticks_per_second
@@ -90,6 +95,30 @@ func _ready() -> void:
 	_is_client = true
 	_bot = LaunchArgs.has_flag("bot")
 	_bot_recall = _bot and LaunchArgs.has_flag("bot-recall")
+
+
+## Each town's safe radius (TownSafety, no PvP in towns), rebuilt when the
+## tuning moves.
+func safe_radii() -> PackedFloat32Array:
+	if _safe_version != Tuning.version:
+		_safe_version = Tuning.version
+		var default_radius := float(Tuning.get_optional("towns", "pvp", "default_radius", 0.0))
+		_safe_radii = PackedFloat32Array()
+		for override in _safe_overrides:
+			_safe_radii.append(TownSafety.radius_of(override, default_radius))
+	return _safe_radii
+
+
+## Whether PvP is on in towns (data/towns.cfg [pvp] pvp_in_towns).
+func pvp_in_towns() -> bool:
+	return bool(Tuning.get_optional("towns", "pvp", "pvp_in_towns", true))
+
+
+## The town whose safe area holds `pos` (-1 = none, or PvP is on in towns).
+func safe_town_at(pos: Vector3) -> int:
+	if pvp_in_towns():
+		return -1
+	return TownSafety.town_at(pos, towns, safe_radii())
 
 
 func _physics_process(_delta: float) -> void:

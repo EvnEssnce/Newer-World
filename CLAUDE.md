@@ -277,6 +277,8 @@ game/
   recall/recall_rules.gd     RecallRules: nearest town, start refusals, what interrupts a cast,
                              cooldown text, arrival point. Pure, unit tested. recall_system.gd:
                              World/Recall (RecallSystem; see "Recall" under "Networking model").
+                             town_safety.gd: TownSafety, no PvP in towns (safe radius per
+                             Towns marker, the rule; pure, unit tested; see "Parties and allies").
   party/party_rules.gd       Parties, invites, ally rule. Pure logic, unit tested.
   party/party_system.gd      World/Party: party RPCs, server validation, client keys/HUD/bot.
   trade/trade_rules.gd       TradeRules: trade requests, both offers (bag uids, part of a
@@ -382,7 +384,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      gear score, map colour, palettes, moods; the entering banner),
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
-                     recall (Recall's cast time, cooldown, out-of-combat rule), progression
+                     recall (Recall's cast time, cooldown, out-of-combat rule), towns (no PvP
+                     in towns: pvp_in_towns, default safe radius), progression
                      (character/mastery level caps and XP curves, tree points per level),
                      animations (locomotion speeds, clip markers, ability moves, weapon
                      guards, jumps, attacking on the move, gathering loops),
@@ -2265,6 +2268,21 @@ key (`InputActions.key_label`); server notices that name a key carry a
   Use it for anything that targets friends or foes (heals, shields, buffs). It's
   authoritative on the server; a client only knows its own party. PvE-first: party
   members never damage each other.
+- **No PvP in towns** (Evan, 2026-12-15; `data/towns.cfg [pvp]`, `TownSafety`, server
+  rule): with `pvp_in_towns=false` two players who aren't allies can't harm each other
+  while either stands in a town's safe area (horizontal radius round each `Towns` marker:
+  its `metadata/safe_radius`, else `default_radius` 40 m; Ashvale Hold 40 (palisade r 34),
+  Coldmarch Watch and Lanternford 30). `World.town_blocks_pvp(a, b)` (current server
+  positions; never true for allies, enemies or oneself) is a separate check from
+  `are_allies`, which stays "same party" (heals and buffs ignore towns). Refused:
+  `resolve_strike` (melee, beams, projectiles fly on, Recall knives; like an ally, once
+  per attack), `_give_status` debuffs (taunts included), `_force_player`, Splinters,
+  Hold the Line pokes, the Rebirth burst, hostile/"both" zones (`ZoneSystem._targets_in`:
+  traps aren't set off; `zone_effect` too) and the zone-capstone burst, homing
+  candidates. Hits on and from enemies unchanged. `SUMMARY party ... town_pvp_refused=`
+  (no check). Client: `TownHint` ("Ashvale Hold: no PvP" above the minimap while inside,
+  `RecallSystem.safe_town_at`). The smoke test tunes `towns/pvp/pvp_in_towns=true` (its
+  duel is beside the test map's Test Yard).
 - `PartyRules` (pure, unit tested) holds parties and invites: only a leader (or a
   player not in a party) invites; one pending invite per target; pending invites count
   toward `max_size`; the party is created on the first accepted invite; invites expire

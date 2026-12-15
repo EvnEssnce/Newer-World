@@ -46,6 +46,10 @@ $tune = @('--tune=combat/health/max=150', '--tune=combat/death/respawn_time=0.5'
     # bots' scheduled checks (Husks, the Forge, the dummy, the camps) are laid
     # out for it.
     '--tune=world/map/id=test_map',
+    # PvP in towns on: the bots duel next to the test map's Towns marker (the
+    # Test Yard, (10, 12)), whose safe area would refuse every hit between them
+    # (data/towns.cfg; the rule itself is unit tested, tests/test_town_safety.gd).
+    '--tune=towns/pvp/pvp_in_towns=true',
     # Interest management on a small radius, so the far camps are left out of the
     # bots' snapshots near the spawn, and players and Husks drop out of view and
     # come back as the bots walk to the Forge (checked: hidden_enemies).

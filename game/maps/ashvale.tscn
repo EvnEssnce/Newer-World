@@ -2114,7 +2114,9 @@ metadata/name = "Ashvale Hold"
 [node name="ColdmarchWatch" type="Marker3D" parent="Towns"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -45, 0, -285)
 metadata/name = "Coldmarch Watch"
+metadata/safe_radius = 30.0
 
 [node name="Lanternford" type="Marker3D" parent="Towns"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
 metadata/name = "Lanternford"
+metadata/safe_radius = 30.0

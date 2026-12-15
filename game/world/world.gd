@@ -157,6 +157,9 @@ var _heal_threat := 0
 var _pvp_hits := 0
 ## Player attacks that touched an ally and were ignored (once per attack and ally).
 var _ally_hits_ignored := 0
+## Player-vs-player harm refused because one of them stood in a town (no PvP
+## in towns, town_blocks_pvp).
+var _town_pvp_refused := 0
 var _ability_uses := 0
 ## Ability hits that connected with a player or enemy (including blocked/parried).
 var _ability_hits := 0
@@ -1082,6 +1085,12 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 		results[target.peer_id] = true  # counted once per attack
 		_ally_hits_ignored += 1
 		return -1
+	if town_blocks_pvp(attacker_id, target.peer_id):
+		# No PvP in towns: like an ally, nothing at all (once per attack; a
+		# projectile flies on).
+		results[target.peer_id] = true
+		_town_pvp_refused += 1
+		return -1
 	if target.state.is_invulnerable(target.params):
 		if results.has(target.peer_id):
 			return -1
@@ -1186,6 +1195,9 @@ func _splinters(target: Player, attacker_id: int, unblocked: float) -> void:
 	var attacker := _player_by_id(attacker_id)
 	if attacker == null or attacker == target or attacker.state.dead \
 			or are_allies(attacker_id, target.peer_id):
+		return
+	if town_blocks_pvp(attacker_id, target.peer_id):
+		_town_pvp_refused += 1
 		return
 	_count_perk("splinters", damage)
 	attacker.health = maxf(0.0, attacker.health - damage)
@@ -1306,6 +1318,7 @@ func _hold_the_line(player: Player) -> void:
 	for target: Player in _players.get_children():
 		if (target != player and not target.state.dead
 				and not are_allies(player.peer_id, target.peer_id)
+				and not town_blocks_pvp(player.peer_id, target.peer_id)
 				and MeleeHitbox.hits(pos, yaw, poke, target.global_position,
 					Player.BODY_RADIUS, Player.BODY_HEIGHT)):
 			inside[target.peer_id] = true
@@ -2118,6 +2131,9 @@ func zone_effect(zone: Zone, target: Node3D) -> void:
 			_heal_player(player, p.heal, zone.owner_id)
 		_sanctuary(zone, player)
 		return
+	if player and p.affects != ZoneParams.AFFECTS_ALLY and town_blocks_pvp(zone.owner_id, player.peer_id):
+		_town_pvp_refused += 1
+		return
 	if p.damage > 0.0:
 		if player:
 			var damage := (p.damage * player.state.statuses.damage_taken_multiplier(player.params.statuses)
@@ -2202,6 +2218,7 @@ func on_decoy_ended(zone: Zone) -> void:
 			_give_status(owner.peer_id, enemy, status, 1, -1)
 	for player: Player in _players.get_children():
 		if (player.state.dead or are_allies(owner.peer_id, player.peer_id)
+				or town_blocks_pvp(owner.peer_id, player.peer_id)
 				or player.global_position.distance_to(zone.position) > node.threshold):
 			continue
 		player.health = maxf(0.0, player.health - node.amount)
@@ -2589,6 +2606,9 @@ func _force_player(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 		return
 	if are_allies(attacker_id, target.peer_id):
 		return
+	if town_blocks_pvp(attacker_id, target.peer_id):
+		_town_pvp_refused += 1
+		return
 	var p := target.params
 	var tps := float(Engine.physics_ticks_per_second)
 	var moved := target.state.start_force(p,
@@ -2773,6 +2793,9 @@ func _give_status(source_id: int, target: Node3D, index: int, stacks: int,
 	if def.is_debuff() and between_allies:
 		_ally_statuses_refused += 1
 		return false
+	if def.is_debuff() and town_blocks_pvp(source_id, target_id):
+		_town_pvp_refused += 1
+		return false
 	var applied := false
 	var cap := _stack_cap(source_id, def)
 	if player:
@@ -2868,6 +2891,7 @@ func _rebirth_burst(player: Player) -> void:
 	var center := player.global_position
 	for target: Player in _players.get_children():
 		if (target.state.dead or are_allies(player.peer_id, target.peer_id)
+				or town_blocks_pvp(player.peer_id, target.peer_id)
 				or not _in_burst(center, target.global_position, radius)):
 			continue
 		var damage := (target.max_health() * fraction
@@ -3065,6 +3089,33 @@ func _print_ember_summary() -> void:
 ## Authoritative on the server; a client only knows its own party.
 func are_allies(a: int, b: int) -> bool:
 	return party.are_allies(a, b)
+
+
+## Server: no PvP in towns (data/towns.cfg [pvp], TownSafety): true when a and
+## b are two players who aren't allies (allies never harm each other anyway)
+## and either stands in a town's safe area now, so no damage, debuff, forced
+## movement or other harm passes between them. An id that isn't a player now
+## (an enemy, a gone owner) leaves only the other's position to decide; two
+## players are needed for the rule. Counted by the callers that refuse
+## something (note_town_pvp_refused). are_allies stays "same party": heals
+## and buffs don't follow this.
+func town_blocks_pvp(a: int, b: int) -> bool:
+	if a <= 0 or b <= 0 or a == b or recall == null or recall.pvp_in_towns():
+		return false
+	if are_allies(a, b):
+		return false
+	var pa := _player_by_id(a)
+	var pb := _player_by_id(b)
+	if pa == null and pb == null:
+		return false
+	return ((pa != null and recall.safe_town_at(pa.global_position) >= 0)
+			or (pb != null and recall.safe_town_at(pb.global_position) >= 0))
+
+
+## Server: harm (a hit, debuff, push, zone effect) refused by town_blocks_pvp
+## (SUMMARY party ... town_pvp_refused=).
+func note_town_pvp_refused() -> void:
+	_town_pvp_refused += 1
 
 
 ## World/Party must exist on the server and every client: its RPCs are matched
@@ -4289,9 +4340,9 @@ func print_summary() -> void:
 				_kind_counts(spawned), _kind_counts(_kills_by_kind), _camp_alerts,
 				_projectiles.enemy_summary(), fall_resets, _enemy_zone_casts])
 		enemy_navigation.print_summary()
-		print("SUMMARY party formed=%d parties=%d pvp_hits=%d ally_hits_ignored=%d shield_wall_covers=%d" % [
+		print("SUMMARY party formed=%d parties=%d pvp_hits=%d ally_hits_ignored=%d shield_wall_covers=%d town_pvp_refused=%d" % [
 				party.rules.formed_count, party.rules.party_count(), _pvp_hits, _ally_hits_ignored,
-				_shield_wall_covers])
+				_shield_wall_covers, _town_pvp_refused])
 		print("SUMMARY abilities uses=%d ability_hits=%d parries=%d swaps=%d builds=%d builds_refused=%d line_pokes=%d light_chains=%d light_finishers=%d" % [
 				_ability_uses, _ability_hits, _parries, _swaps, _builds.accepted, _builds.rejected,
 				_line_pokes, _light_chains, _light_finishers])
