@@ -328,7 +328,7 @@ Evan accepts them.
   - **Built (session 94, needs its hand check).** **G1d. Grass and ground cover.** Chunked client-only MultiMesh grass near the camera
     (~40-60 m), wind shader, visibility-range fade, density from the terrain weights (none
     on roads, flats' plazas or under water); off on Low.
-  - **G1b2. Evan's graphics answers (2026-12-15), small build items:** the default graphics
+  - **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **G1b2. Evan's graphics answers (2026-12-15), small build items:** the default graphics
     preset becomes Medium (`PlayerSettings` default and Defaults in O; his PC keeps the
     one he picks); Sunfall Vale's golden tint applies to tree leaves only, not trunks.
     Unit test both. Every other session 93/94 choice stays as built (§4).
@@ -629,6 +629,48 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Session 97 (branch `claude/scheduled-2026-12-15-1809`, from main; Evan's 2026-12-15 feedback list):**
+1. **No PvP in towns:** two players not in a party (`-NoBot`), both inside Ashvale Hold: light,
+   heavy, a projectile, a debuff or knockback ability and a zone (Arrow Rain) on each other do
+   nothing (no numbers, no push); "Ashvale Hold: no PvP" shows above the minimap. Past ~40 m
+   from the plaza the hint goes and PvP works again. One player just outside hitting one just
+   inside (and the reverse) is refused. Husks and Seers are still hit normally in town; party
+   heals/buffs (Pyre Heart, Mending Beam, Sanctified Ground) still work there. Coldmarch Watch
+   and Lanternford: 30 m. (`data/towns.cfg`; the smoke test turns it off for its duel.)
+2. **Chop and mine:** about 4.5 s with three whole swings, the last ending as the gather
+   finishes; fiber still 1.5 s; the swing speed looks as before.
+3. **Recall cooldown:** recall (B), then "[B] Recall 5:00" counts down above the Z/C slots;
+   log out and in: still counting (not checked by the agent); a dim "[B] Recall ready" after;
+   the key follows a rebind.
+4. **Bag grid:** I with a mixed bag: equal column widths; discarding or salvaging a middle item
+   changes no card's width; long names end in "…" (the tooltip shows everything). The item type
+   moved to the card's second line.
+5. **Forge materials window:** open the Forge: "Your materials" to the right of the panel,
+   Raw then Refined with counts, updating within a moment after a craft or gather; no overlap
+   at your resolution.
+6. **Minimap Forges:** walking north from Ashvale Hold, the Coldmarch Watch and Lanternford
+   Forge icons appear only within ~150 m (pinned to the rim until within the minimap's 70 m);
+   M still shows every Forge.
+7. **Node icons:** M and the minimap near the Cragmaw camps or in Coldmarch: tier 2 nodes
+   bigger, a blue-tinted badge, a thick ring and two pips on top; tier 1 as before; locked (grey
+   "20") and depleted nodes still readable; a "Tier 2" legend entry.
+8. **Region banner:** "Recommended level 1+" in Ashvale, "Recommended level 15+" entering
+   Coldmarch or Sunfall Vale; no tier/GS on the banner (M still shows them).
+9. **Full map pan and zoom:** M frees the mouse (a cursor); right-drag pans and stops at the
+   edges; the wheel zooms toward the spot under the cursor; Home or middle click re-centres;
+   right click never raises the guard while it's open; WASD still moves; M/Esc closes and the
+   mouse is captured again. Left click does nothing and the camera doesn't turn while it's open.
+10. **Gather node textures:** wood and ore nodes carry the same bark, leaf and stone textures as
+    the nearby trees and rocks, the pine sways, resin/veins/motes still shimmer; Frostbark Firs
+    (Coldmarch, Sunfall) blue-green with no snow; stump and rubble textured.
+11. **The Forge:** at all three Forges (Ashvale (9, 95), Coldmarch Watch, Lanternford): a
+    textured stone hearth with flickering coals under a hood and chimney, bellows, an anvil on
+    a stump, a trough and a tool rack; no clipping with nearby crates/barrels/houses; F opens
+    the panel from the same distance.
+12. **G1b2:** on a machine with no saved setting O shows Medium (pick High, restart: stays
+    High); in Sunfall Vale tree trunks are bark-brown with gold leaves; Coldmarch's firs look
+    unchanged.
 
 **Session 77 (developer's hand playtest, 2026-12-10, branch `claude/hopeful-goldberg-ipyzo6`):**
 passed: water (banks, reeds, frame rate, enemies wade through: tested with the Seers'
@@ -1190,7 +1232,7 @@ range), the login timeout, the session 85/87 checks, session 95's own throw seen
 high ping, and Kindle Life with a party. Have `data/testing.cfg [class_change] enabled` off
 and a fresh `NewerWorld.zip` export ready before then.
 
-- **No PvP in towns by default** (Evan's design decision, 2026-12-15): players can't hurt
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **No PvP in towns by default** (Evan's design decision, 2026-12-15): players can't hurt
   each other inside a town (Ashvale Hold, Coldmarch Watch, Lanternford, and any later
   `Towns` outpost) unless a later option turns it on. Today any two players outside a
   party can damage each other anywhere (`World.are_allies`). Build: a town area (e.g. the
@@ -1229,7 +1271,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   I'm really glad we changed that animation").
 - **Streams (check 3, session 87): passed** (Evan, 2026-12-15: "the streams look good. I think
   they're designed quite well."). Nothing to change.
-- **Choppable trees have no textures** (Evan, 2026-12-15): the wood gather nodes didn't get
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Choppable trees have no textures** (Evan, 2026-12-15): the wood gather nodes didn't get
   session 95's bark and leaf textures, so they don't blend in with the scenery trees. Cause
   (checked in code): `GatherNodeVisual._build_wood` builds them from Godot's primitive meshes
   (CylinderMesh, SphereMesh) with a plain `StandardMaterial3D` per palette colour
@@ -1245,7 +1287,7 @@ and a fresh `NewerWorld.zip` export ready before then.
 - **Ruin walls and pillars (check 5): passed** (Evan, 2026-12-15: "the walls look quite good.
   I don't have any concerns about them. Um, the textures also match everything else."). Nothing
   to change.
-- **Full map: pan and zoom away from the player** (Evan, 2026-12-15: "when you have the full map
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Full map: pan and zoom away from the player** (Evan, 2026-12-15: "when you have the full map
   open, you should be able to right click and navigate around and zoom on other places that
   aren't where the character is."). Today M keeps the mouse captured (an overlay, not
   `modal_ui`) and `MinimapMath.zoomed_square` centres the view on the player. Build: while the
@@ -1259,7 +1301,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   labels for zones and landmarks (ruins, ponds, streams, the north pass), so a spot given by
   coordinates is hard to find. Options: place names on the map, a cursor read-out of world
   coordinates, or both. Not to build until he says.
-- **Region banner: recommended level instead of tier and gear score** (Evan's decision,
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Region banner: recommended level instead of tier and gear score** (Evan's decision,
   2026-12-15). He likes the "Entering <region>" banner (check 6). Keep the region name; replace
   the "Tier N    <band>" line (`RegionBanner`, ui/region_banner.gd) with "Recommended level
   N+". **Recommended levels** (proposed on the call, Evan: "Yeah, that makes perfect sense."):
@@ -1284,7 +1326,7 @@ and a fresh `NewerWorld.zip` export ready before then.
 - **Sunfall Vale (check 10, session 93 F9): colours and lighting good** (same words). Nothing
   to change there.
   The sundial: keep it as it is (Evan: "The sundial looks really nice in uh, Sunfall Vale.").
-- **Tier 2 choppable trees: a general blue tint, not winter** (Evan, 2026-12-15, low
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Tier 2 choppable trees: a general blue tint, not winter** (Evan, 2026-12-15, low
   priority: "since Cold March and Sunfall Vale are both level two zones, and the trees and wood
   ... are sort of like cold winter related, they seem a little off in Sunfall Vale ... maybe we
   should just have them focus more on like a general blue tint. Rather than being like a winter
@@ -1307,7 +1349,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   ("the rocks, the ground, the trees, the grass, all of that, um, everything looks great."), then
   buildings and props ("the buildings, barrels, crates, all that stuff, brazier, uh, looks
   good."). This closes launch 1 of the hand check list (checks 1 to 14).
-- **The Forge looks bleak: textures and a working-forge shape** (Evan, 2026-12-15: "The the
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **The Forge looks bleak: textures and a working-forge shape** (Evan, 2026-12-15: "The the
   forge itself looks a little like bleak because there's not really a lot. It's just some polys
   put together. So we should try and add some textures as well to that. Maybe change up the
   shape a little bit to make it look a little bit more like a working forge."). Cause: like the
@@ -1333,7 +1375,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   crafted. In combat it passed too: "Yeah, it feels great. Like it's definitely noticeable
   that it's easier to kill an enemy now while I have this equipped."
 
-- **Map node icons: make tier 2 clearer than tier 1** (Evan, 2026-12-15, launch 2: "the icons
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Map node icons: make tier 2 clearer than tier 1** (Evan, 2026-12-15, launch 2: "the icons
   on the map for the tier one nodes and the tier two nodes, the only way that they're different
   is the uh, the colored ring around them. We should try and make that a little bit more
   clear."). Now: `MapIcons.draw_node` (ui/map_icons.gd) draws the same badge and adds only a
@@ -1351,7 +1393,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   `design/progression.md` "Pacing check". The first real check comes with quest XP and
   rewards.
 
-- **Minimap: pin Forges only within 150 m** (Evan, 2026-12-15, launch 2: "the forge icons
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Minimap: pin Forges only within 150 m** (Evan, 2026-12-15, launch 2: "the forge icons
   from the tier 2 zones are always visible on the minimap even when I'm nowhere near them.
   Let's cap those to a certain distance away from where I am. I would say probably 150
   meters."). Cause: `ui/minimap.gd` draws every station and pins any past the rim to it
@@ -1361,7 +1403,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   shows as now, between the radius and 150 m it stays pinned to the rim. The full map (M)
   keeps showing every station. Unit test the distance rule in `MinimapMath`.
 
-- **Chopping and mining: three swings, 50% longer** (Evan, 2026-12-15, launch 2: "the
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Chopping and mining: three swings, 50% longer** (Evan, 2026-12-15, launch 2: "the
   gathering time for trees and pickaxes currently is two pickaxe swings or two axe swings. I'd
   like to adjust it so that the duration is actually three swings long. So we should extend
   the time it takes to harvest one node by 50%."). Data edits: `data/gathering.cfg`
@@ -1372,7 +1414,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   Tradeskill levels and class passives still shorten it by the same fractions. Check that
   tests and the smoke test's gathering/Forge timing still pass (bot gathers take longer).
 
-- **Show the Recall cooldown in the HUD** (Evan, 2026-12-15, launch 2: "We should also add an
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Show the Recall cooldown in the HUD** (Evan, 2026-12-15, launch 2: "We should also add an
   indicator somewhere in the UI that says how long is left. On my uh, recall timer, because
   right now it only tells me once I try and hit recall and it says what the timer is.").
   Cause: the cooldown lives only on the server (`RecallSystem._ready_at`, per character id),
@@ -1383,7 +1425,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   countdown "Recall 3:12", "Recall ready" or hidden once ready; placement by eye, e.g. near
   the ability bar or minimap). Drawing only: nothing in snapshots or `PlayerState`.
 
-- **Forge panel: a side window with your resource counts** (Evan, 2026-12-15, launch 2: "when
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Forge panel: a side window with your resource counts** (Evan, 2026-12-15, launch 2: "when
   we're in the forge, we should have a little side window that exists that shows how many of
   each resource the user currently has. Because right now it's a little unclear."). Add a
   small panel beside `ui/crafting_panel.gd` while it's open: every resource in the bag
@@ -1392,7 +1434,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   view only, from the bag the client already gets; nothing new sent. Check it fits beside
   the Forge panel at 1080p and a smaller window (`--crafting-panel`).
 
-- **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
+- **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
   the 4 columns in the bag have a fixed width at all times and that they're even across, uh, the
@@ -1611,6 +1653,21 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Decisions needed from Evan (session 97)** (every value is in `data/`; say "keep" or what to change):
+  - Town safe areas: 40 m around Ashvale Hold and 30 m around the outposts, or one radius for
+    every town, or follow the palisade's shape?
+  - PvP is refused when either player is in town (outside can't hit in, inside can't hit out).
+    Keep, or count only the target's position?
+  - Draw the town safe ring on the full map (M)? (Not built.)
+  - Region banner in Ashvale: keep "Recommended level 1+", or hide the line when the minimum is 1?
+  - Full map re-centre key: Home (+ middle click), or another key? With the map open left click
+    does nothing and the camera doesn't turn: fine, or should left-drag pan too?
+  - Recall indicator when ready: keep a dim "[B] Recall ready", or hide it until a cooldown runs?
+  - Bag cards: the weapon/armor type moved to the second line so long names fit; keep, or put it
+    back on top and cut names shorter?
+  - Coldmarch trunks keep their blue tint (`trunk_tint` in regions.cfg); make them plain bark
+    like Sunfall's now?
+  - Tier 2 tree crown: steel-blue; bluer, greener, or keep?
 - **Decisions needed from Evan (session 96)** (every value is in `data/`; say "keep" or what to change):
   1. **Salvage amount:** 30% of the item's recipe, rounded down (× 1.25 Rare, 1.5 Epic, 2 Legendary; the main material at least 1), so most Common gear returns 1 ingot (`recipes.cfg [salvage]`). Keep, raise to 40-50%, or round to nearest?
   2. **Salvage where:** anywhere from the bag (built), or only at a Forge?
@@ -2267,6 +2324,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 94 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-0010` (from session 93's `claude/scheduled-2026-12-14-1810` + `claude/project-thread-v64jqy`'s Rime Warden design note), three agents in worktrees. **G1c** terrain texture pipeline: `TerrainWeights` (six layers per vertex: grass, dirt, sand, mud, rock, frost; from `TerrainShape.ground_kind`, now shared with the colours), weights in CUSTOM0/1, `terrain.gdshader` (world UVs, triplanar slopes, detiling, vertex colour as macro tint, plain colours under the map's ortho camera; sRGB converted in-shader so Compatibility matches Forward+), `TerrainTextures` loader, `graphics.cfg [terrain_textures]`, off on Low, Coldmarch `frost`; **no texture files** (ambientCG/Poly Haven blocked from this container; no images generated): `assets/textures/terrain/SOURCES.md` + `tools/fetch_terrain_textures.ps1` (ids unverified) for the PC; without files the ground is pixel-identical; collision byte-identical; `flat_at` on a grid (−0.4 s map build). **G1f** region moods: per-region sun/sky/fog keys in `regions.cfg`, `RegionMood` (pure border blend over 80 m, 2 s ease), `RegionMoodDriver` (client, on top of `GraphicsQuality` presets; MapImage unaffected); Coldmarch cool blue-silver, Sunfall warm gold, Ashvale unchanged. **G1d** grass: `GrassScatter` (pure, seeded per 16 m chunk, density from the G1c weights), `MapGrass` (client only, chunks within 50 m built on worker threads, wind shader, layer 20 kept out of the map picture), `graphics.cfg [grass]`, off on Low. Software rendering only (no GPU frame times). 1504 unit tests pass; smoke and smoke `-Party` pass on Linux, 0 corrections (one earlier `-Party` run had 1 on a client, still a pass). Hand checks and decisions in §4. Next: G1e (textures on rocks/trees/houses/props: needs texture files too), G1g (SDFGI trial) |
 | 95 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-0610` (from session 94's `claude/scheduled-2026-12-15-0010`), three agents in worktrees (one started from main: its commit cherry-picked clean), one merge conflict (`graphics.cfg`/`graphics_quality.gd` preset keys: both kept). **G1e** model textures: a texture slot per face from `MeshBuilder` (UV.x; bark, leaves, stone, wood, plaster, shingles, metal, by palette colour), `ModelTextures` + `model.gdshader`/`model_sway.gdshader` (box-projected, vertex colour as tint, plain under the map's ortho camera), `graphics.cfg [model_textures]`, off on Low; no files (`assets/textures/models/SOURCES.md`, `tools/fetch_model_textures.ps1`, ids unverified); without files the models match before (one pixel off by 2/255). **Tree sway** (Known issue) on the grass's wind, `[tree_sway]`, off on Low, colliders unchanged. **G1g** SDFGI trial: `graphics.cfg [sdfgi]`, only on High (`sdfgi_allowed`) and Forward+, default off; O → General checkbox (`PlayerSettings` `[graphics] sdfgi`), `--sdfgi=on|off`; `--perf-log`'s SUMMARY perf adds frames/avg_ms/avg_fps/over_16_7ms (`PerfStats`, `--perf-warmup`); software Vulkan only here (no visible change, ~39% slower: Evan measures on his GPU). **Projectile impacts** (Known issue): `ProjectileImpact` (pure) + `ProjectileImpactVisual` (client), flash and sparks on hits, dust on walls, sparks on bounces, `projectiles.cfg [impact]`, prewarmed; own throws no longer drawn twice on a late spawn. 1536 unit tests pass; smoke and smoke `-Party` pass on Linux (1 correction on one client in each, within the check; baseline before the merge had 0). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; Mixamo enemy animations need his login |
 | 96 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1210` (from session 95's `claude/scheduled-2026-12-15-0610`), two agents in worktrees, merged clean. **Salvage**: `SalvageRules` (pure: the gear recipe making the item, `recipes.cfg [salvage]` return fraction 0.3 × rarity multiplier, floor, main material ≥ 1, per-tier fallback for Wing Enhancements, atomic apply on a bag copy), `LootSystem._request_salvage(uid)` (server checks, bag sent and saved, feed line, `salvaged=`/`salvage_refused=` on `SUMMARY loot`), the I panel's "Salvage..." menu with the yield. **Gear perks**: `data/perks.cfg` + `PerkDefs` (validated), one perk at most per Rare+ item rolled last in `roll_item` (drops and crafts), `Item.perk` (only written when set: old saves unchanged; unknown ids dropped on load), 7 server-only perks (Kindling, Splinters, Ashen Step, Hamstringer, Executioner, Ember Ward, Forager's Eye; weapon perks only while that weapon is out), shown on cards/tooltips/trade/craft result/HUD, `SUMMARY perks`; Second Breath, Steady Hands, Quickened not built (predicted state). The smoke test now rolls perks on every drop. 1568 unit tests pass; smoke `-Party` passes (0 corrections); smoke default passed on the third run (first: no pickup after 3 kills; second: one bot never dodged; third: all pass, 0 corrections; the agents' own runs passed, one after a rerun: looks like timing flakiness on 4 cores, not investigated). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; the perk/salvage decisions |
+| 97 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1809` (from main after Evan's 2026-12-15 merge), four agents in worktrees, merged clean. Evan's 2026-12-15 feedback: **no PvP in towns** (`data/towns.cfg`, `TownSafety`, `World.town_blocks_pvp` refusing PvP damage, debuffs, force, zones, pokes, Rebirth burst and Splinters when either player is within 40 m of Ashvale Hold / 30 m of the outposts; `town_pvp_refused=`; "no PvP" hint; smoke tunes it off for its duel); **chop/mine 4.5 s, three swings**; **Recall cooldown on the HUD** (owner RPC `_receive_cooldown`); **bag grid fixed equal columns**; **Forge "Your materials" window**; **minimap Forges within 150 m**; **clearer tier 2/3 node icons** (bigger, tinted badge, thick ring, pips); **region banner "Recommended level N+"** (`regions.cfg recommended_level_min/max`); **full map pan and zoom** (cursor, right-drag, wheel about the cursor, Home re-centres); **textured gather nodes** (`GatherNodeMeshes`, tier 2 blue-green instead of snow); **a textured working Forge** (`StationMeshes`); **G1b2** (default preset Medium, Sunfall's gold on leaves only: `trunk_tint`). 1603 unit tests pass; smoke and smoke `-Party` pass on Linux, 0 corrections (agents saw one air-dodge and one loot-luck failure that passed on rerun). Skipped: Broadsword combo leg glide, Lunge push-off and the launch pose (feel/animation work for Evan's eye), the `-Tune` script parameter (a suggestion, not asked for). Hand checks and decisions in §4 |
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 
