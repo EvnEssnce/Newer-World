@@ -1360,6 +1360,15 @@ more lines are added here as they come in).
   countdown "Recall 3:12", "Recall ready" or hidden once ready; placement by eye, e.g. near
   the ability bar or minimap). Drawing only: nothing in snapshots or `PlayerState`.
 
+- **Forge panel: a side window with your resource counts** (Evan, 2026-12-15, launch 2: "when
+  we're in the forge, we should have a little side window that exists that shows how many of
+  each resource the user currently has. Because right now it's a little unclear."). Add a
+  small panel beside `ui/crafting_panel.gd` while it's open: every resource in the bag
+  (`slot="resource"` items, icon + name + total count via `Inventory.count_of`, grouped raw
+  then refined, tier order), updated when the bag changes (after each craft too). Client
+  view only, from the bag the client already gets; nothing new sent. Check it fits beside
+  the Forge panel at 1080p and a smaller window (`--crafting-panel`).
+
 - **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
