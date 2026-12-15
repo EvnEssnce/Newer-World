@@ -20,6 +20,10 @@ class Region:
 	var gs_min := 0
 	var gs_max := 0
 	var default_gear_score := 0
+	## The character levels this region is meant for (regions.cfg
+	## recommended_level_min/max; 0 = not given): the banner's line.
+	var level_min := 0
+	var level_max := 0
 	var color := Color.WHITE
 	## Palette (visual only): the ground's colours lerp toward ground_tint
 	## (linear) by ground_tint_amount (0 = none); trees and rocks are
@@ -61,6 +65,11 @@ class Region:
 	## "GS 100-185".
 	func band_text() -> String:
 		return "GS %d-%d" % [gs_min, gs_max]
+
+	## "Recommended level 15+" (the region banner's line), or "" with no
+	## recommended level.
+	func level_text() -> String:
+		return "Recommended level %d+" % level_min if level_min > 0 else ""
 
 
 static var _cache: Dictionary = {}
@@ -110,6 +119,8 @@ static func _load(map_id: String) -> RegionRules:
 		var region := Region.new(section.trim_prefix("region_"), String(value.call("name", "")), rect,
 				int(value.call("gs_min", 0)), int(value.call("gs_max", 0)),
 				int(value.call("default_gear_score", 0)), int(value.call("tier", 1)))
+		region.level_min = int(value.call("recommended_level_min", 0))
+		region.level_max = int(value.call("recommended_level_max", 0))
 		var color: Variant = value.call("color", Color.WHITE)
 		region.color = color if color is Color else Color.WHITE
 		var tint: Variant = value.call("ground_tint", Color.WHITE)
@@ -264,7 +275,8 @@ func by_id(id: String) -> Region:
 
 
 ## Problems with these regions (empty = fine): a missing name, an empty
-## rectangle, a bad band or default, duplicate names, overlaps.
+## rectangle, a bad band or default, bad recommended levels, duplicate names,
+## overlaps.
 func validate() -> PackedStringArray:
 	var errors := PackedStringArray()
 	for i in regions.size():
@@ -281,6 +293,12 @@ func validate() -> PackedStringArray:
 		if region.default_gear_score < region.gs_min or region.default_gear_score > region.gs_max:
 			errors.append("%s: default_gear_score %d is outside its band %d-%d" % [label,
 					region.default_gear_score, region.gs_min, region.gs_max])
+		if region.level_min < 0 or region.level_max < 0:
+			errors.append("%s: recommended levels can't be negative" % label)
+		elif (region.level_min > 0) != (region.level_max > 0):
+			errors.append("%s: give both recommended_level_min and recommended_level_max" % label)
+		elif region.level_max < region.level_min:
+			errors.append("%s: recommended_level_max must be at least recommended_level_min" % label)
 		if region.pine_share > 1.0:
 			errors.append("%s: pine_share must be 0..1 (or -1 for the map's own)" % label)
 		for key: String in region.mood:
@@ -318,6 +336,8 @@ static func validate_file() -> PackedStringArray:
 		if map_id.is_empty():
 			errors.append("regions.cfg: [%s] has no map" % section)
 			continue
+		if int(Tuning.get_optional("regions", section, "recommended_level_min", 0)) < 1:
+			errors.append("regions.cfg: [%s] needs recommended_level_min (1 or more)" % section)
 		if not (Tuning.get_optional("regions", section, "color", null) is Color):
 			errors.append("regions.cfg: [%s] color must be a Color(...)" % section)
 		for key in RegionMood.keys():

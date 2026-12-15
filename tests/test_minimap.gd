@@ -237,3 +237,82 @@ func test_the_wood_icon_is_a_bushy_crown() -> void:
 	assert_true(farthest <= 8.0 + 0.001, "within its radius")
 	assert_true(nearest >= 4.8 - 0.001 and nearest < 8.0 * 0.85, "scalloped: dips between the bumps")
 	assert_false(Geometry2D.triangulate_polygon(crown).is_empty(), "a simple polygon that fills")
+
+
+func test_stations_show_on_the_minimap_only_within_the_pin_range() -> void:
+	var here := Vector2(100, -50)
+	assert_true(MinimapMath.station_on_minimap(here + Vector2(30, 0), here, 150.0, 70.0), "inside the rim")
+	assert_true(MinimapMath.station_on_minimap(here + Vector2(0, 120), here, 150.0, 70.0), "pinned to the rim")
+	assert_true(MinimapMath.station_on_minimap(here + Vector2(150, 0), here, 150.0, 70.0), "exactly at the range")
+	assert_false(MinimapMath.station_on_minimap(here + Vector2(120, 120), here, 150.0, 70.0),
+			"past 150 m (170 m away): not drawn")
+	assert_true(MinimapMath.station_on_minimap(here + Vector2(60, 0), here, 20.0, 70.0),
+			"a range under the radius never hides what the minimap shows")
+	assert_false(MinimapMath.station_on_minimap(here + Vector2(80, 0), here, 20.0, 70.0))
+
+
+func test_tier_pips_one_per_tier_in_a_row_over_the_badge() -> void:
+	var at := Vector2(50, 40)
+	assert_eq(MapIcons.tier_pips(at, 14.0, 1).size(), 0, "tier 1: no pips")
+	for tier in [2, 3]:
+		var pips := MapIcons.tier_pips(at, 14.0, tier)
+		assert_eq(pips.size(), tier)
+		var mid := Vector2.ZERO
+		for pip in pips:
+			assert_almost(pip.y, pips[0].y, 0.001, "one row")
+			assert_true(pip.y < at.y - 7.0, "above the badge")
+			mid += pip
+		assert_almost(mid.x / tier, at.x, 0.001, "centred over the icon")
+		assert_true(pips[1].x - pips[0].x > 14.0 * MapIcons.TIER_PIP_RADIUS * 2.0, "pips don't touch")
+
+
+func test_tier_nodes_draw_bigger() -> void:
+	assert_almost(MapIcons.tier_size(14.0, 1), 14.0, 0.001)
+	assert_true(MapIcons.tier_size(14.0, 2) > 14.0)
+	assert_true(MapIcons.tier_size(14.0, 3) > MapIcons.tier_size(14.0, 2))
+
+
+const MAP := Rect2(-400, -600, 800, 800)  # the world square, x/z
+const BOX := Vector2(400, 400)  # panel pixels
+
+
+func test_pan_moves_the_view_with_the_drag_and_keeps_it_inside_the_map() -> void:
+	# At 4x the view is 200 m across in 400 px: 2 px a metre.
+	var focus := Vector2(0, -200)
+	var panned := MinimapMath.pan_focus(MAP, 4.0, focus, Vector2(40, -20), BOX)
+	assert_almost_vec(panned, Vector2(-20, -190), "dragging right/up shows what's west/south")
+	var far := MinimapMath.pan_focus(MAP, 4.0, focus, Vector2(-5000, 5000), BOX)
+	assert_almost_vec(far, Vector2(300, -500), "stops with the view at the map's north-east corner")
+	assert_almost_vec(MinimapMath.pan_focus(MAP, 1.0, focus, Vector2(100, 100), BOX), MAP.get_center(),
+			"at 1x the whole map shows: nothing to pan")
+
+
+func test_pan_starts_from_where_the_view_really_is() -> void:
+	# A focus past the edge (you near the map's corner) is slid inside first,
+	# so the first drag moves the view at once.
+	var corner := Vector2(390, 190)
+	var view := MinimapMath.zoomed_square(MAP, 4.0, corner)
+	var panned := MinimapMath.pan_focus(MAP, 4.0, corner, Vector2(20, 0), BOX)
+	assert_almost_vec(panned, view.get_center() - Vector2(10, 0))
+
+
+func test_zoom_keeps_the_point_under_the_cursor() -> void:
+	var focus := Vector2(-100, -250)
+	var point := Vector2(300, 100)  # panel pixels
+	var view := MinimapMath.zoomed_square(MAP, 2.0, focus)
+	var under := view.position + point / BOX * view.size
+	var new_focus := MinimapMath.zoom_focus(MAP, 2.0, 3.0, focus, point, BOX)
+	var new_view := MinimapMath.zoomed_square(MAP, 3.0, new_focus)
+	assert_almost_vec(new_view.position + point / BOX * new_view.size, under, "the same world point")
+	assert_almost(new_view.size.x, 800.0 / 3.0, 0.001)
+	# Zooming about the middle keeps the focus.
+	assert_almost_vec(MinimapMath.zoom_focus(MAP, 2.0, 3.0, focus, BOX / 2.0, BOX), focus)
+
+
+func test_zoom_about_a_point_near_the_edge_stays_inside_the_map() -> void:
+	var new_focus := MinimapMath.zoom_focus(MAP, 1.0, 1.25, MAP.get_center(), Vector2(0, 0), BOX)
+	var view := MinimapMath.zoomed_square(MAP, 1.25, new_focus)
+	assert_true(MAP.encloses(view), "inside the map")
+	assert_almost_vec(view.position, MAP.position, "zoomed toward the north-west corner")
+	assert_almost_vec(MinimapMath.zoom_focus(MAP, 3.0, 1.0, Vector2(250, 100), Vector2(10, 10), BOX),
+			MAP.get_center(), "back to 1x: the whole map")

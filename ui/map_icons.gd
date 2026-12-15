@@ -27,6 +27,16 @@ const NODE_COLORS := {
 const DEPLETED_ALPHA := 0.35
 ## A ring round the badge of a tier 2/3 node (GatherNodeVisual's tier colours).
 const TIER_RINGS := {2: Color(0.62, 0.8, 1.0), 3: Color(1.0, 0.45, 0.25)}
+## Pixels: the tier ring's width.
+const TIER_RING_WIDTH := 2.6
+## How much of the tier's colour tints a tier 2/3 node's dark badge.
+const TIER_BADGE_TINT := 0.3
+## A tier 2/3 node's icon is this much bigger than its `size` (per tier past 1).
+const TIER_GROWTH := 0.12
+## A tier 2/3 node's pips (one per tier) in a row over its badge: each pip's
+## radius and the gap between their centres, as fractions of the icon's size.
+const TIER_PIP_RADIUS := 0.17
+const TIER_PIP_SPACING := 0.5
 ## A node above your level: its symbol in this grey, the level beside it.
 const LOCKED := Color(0.55, 0.55, 0.58)
 const LOCKED_TEXT := Color(0.82, 0.82, 0.85)
@@ -86,8 +96,9 @@ static func draw_enemy(ci: CanvasItem, at: Vector2, size: float, dummy: bool) ->
 
 ## A gather node of `visual` (ore, wood, fiber): ore a cut stone, wood a
 ## bushy tree crown on a short trunk, fiber a tuft of three thin blades;
-## dimmed while depleted. A tier 2/3 node has a ring in its tier's colour; one
-## above your level (`locked_level` > 0) is grey with that level beside it.
+## dimmed while depleted. A tier 2/3 node is a little bigger, its badge tinted
+## and ringed in its tier's colour, with one pip per tier in a row over it;
+## one above your level (`locked_level` > 0) is grey with that level beside it.
 static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, available: bool,
 		tier := 1, locked_level := 0) -> void:
 	var color: Color = NODE_COLORS.get(visual, Color(0.8, 0.8, 0.8))
@@ -98,14 +109,25 @@ static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, 
 		color = color.lerp(Color(0.6, 0.6, 0.6), 0.5)
 	color.a = alpha
 	var outline := Color(OUTLINE, OUTLINE.a * alpha)
+	var tiered := TIER_RINGS.has(tier)
+	size = tier_size(size, tier) if tiered else size
 	var r := size * 0.5
-	# A dark badge behind the symbol so it reads on grass and forest alike.
-	ci.draw_circle(at, r + 2.5, Color(BADGE, BADGE.a * alpha))
-	if TIER_RINGS.has(tier):
-		var ring: Color = TIER_RINGS[tier]
+	var ring := Color.WHITE
+	if tiered:
+		ring = TIER_RINGS[tier]
 		if locked_level > 0:
 			ring = ring.lerp(LOCKED, 0.6)
-		ci.draw_arc(at, r + 2.5, 0.0, TAU, 20, Color(ring, 0.9 * alpha), 1.5, true)
+	# A dark badge behind the symbol so it reads on grass and forest alike
+	# (tinted by a tier 2/3 node's colour).
+	var badge := BADGE.lerp(Color(ring, BADGE.a), TIER_BADGE_TINT) if tiered else BADGE
+	ci.draw_circle(at, r + 2.5, Color(badge, badge.a * alpha))
+	if tiered:
+		ci.draw_arc(at, r + 2.5, 0.0, TAU, 24, Color(OUTLINE, OUTLINE.a * alpha), TIER_RING_WIDTH + 1.6, true)
+		ci.draw_arc(at, r + 2.5, 0.0, TAU, 24, Color(ring, 0.95 * alpha), TIER_RING_WIDTH, true)
+		var pip := size * TIER_PIP_RADIUS
+		for pip_at in tier_pips(at, size, tier):
+			ci.draw_circle(pip_at, pip + 1.1, Color(OUTLINE, OUTLINE.a * alpha))
+			ci.draw_circle(pip_at, pip, Color(ring, alpha))
 	if locked_level > 0:
 		var font := ThemeDB.fallback_font
 		var font_size := maxi(8, roundi(size * 0.75))
@@ -142,6 +164,27 @@ static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, 
 			_outlined(ci, stone, color, outline)
 			ci.draw_line(at + Vector2(-r * 0.5, -r * 0.2), at + Vector2(r * 0.4, r * 0.3),
 					Color(color.lightened(0.45), alpha), 1.2)
+
+
+## A tier 2/3 node's icon size: `size` grown by TIER_GROWTH per tier past 1.
+## Pure.
+static func tier_size(size: float, tier: int) -> float:
+	return size * (1.0 + TIER_GROWTH * maxi(tier - 1, 0))
+
+
+## The centres of a node's tier pips: none for tier 1, else `tier` of them in
+## a row centred over the badge of an icon `size` wide at `at` (just above its
+## ring, so they stay clear of the symbol and the locked level on the right).
+## Pure.
+static func tier_pips(at: Vector2, size: float, tier: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if tier < 2:
+		return out
+	var spacing := size * TIER_PIP_SPACING
+	var y := at.y - (size * 0.5 + 2.5 + TIER_RING_WIDTH * 0.5 + size * TIER_PIP_RADIUS * 0.6)
+	for i in tier:
+		out.append(Vector2(at.x + (i - (tier - 1) / 2.0) * spacing, y))
+	return out
 
 
 ## A crafting station: an anvil.

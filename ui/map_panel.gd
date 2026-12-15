@@ -6,16 +6,22 @@ extends Control
 ## view cone and a faint ring at your view radius (players and enemies past it
 ## aren't known to this client), the map's regions (data/regions.cfg: dashed
 ## borders, a faint tint, each name with its tier and gear score band), and a
-## legend. An overlay, not a mouse panel:
-## the mouse stays captured and you can keep moving. M or Esc closes it;
-## opening it closes the mouse panels (I, K, P, the Forge), and opening one of
-## them closes it. The minimap hides while it's open, and so do the loot
-## prompt and feed (LootHud checks `MapPanel.open_in`).
+## legend. An overlay, not a mouse panel (not `modal_ui`): opening it frees
+## the mouse (a cursor; the camera stops turning) and closing it puts the mouse
+## back as it was. While it's free, World sends no attack or block, so clicks
+## never reach the game; WASD, jump, dodge and the ability keys still work, so
+## you can keep moving. Every mouse button press is taken here (Player would
+## recapture the mouse). M or Esc closes it; opening it closes the mouse panels
+## (I, K, P, the Forge), and opening one of them closes it. The minimap hides
+## while it's open, and so do the loot prompt and feed (LootHud checks
+## `MapPanel.open_in`).
 ##
-## Zoom: the mouse wheel or = / - (map_zoom_in/out), from 1x (the whole map) to
-## [full_map] zoom_max; zoomed in, the square stays centred on you (slid back
-## inside the map near its edges, MinimapMath.zoomed_square), since the mouse
-## stays captured and has no cursor to zoom toward. Icons grow by
+## Zoom: the mouse wheel (toward the point under the cursor,
+## MinimapMath.zoom_focus) or = / - (map_zoom_in/out, about the middle), from
+## 1x (the whole map) to [full_map] zoom_max. Right-drag pans
+## (MinimapMath.pan_focus); the shown square always stays inside the map. It
+## opens centred on you and follows you until dragged or wheel-zoomed; Home
+## (map_center) or a middle click centres it on you again. Icons grow by
 ## MinimapMath.icon_scale. --map-zoom=N opens at that zoom (screenshots).
 
 const FRAME := Color(0.62, 0.5, 0.32)
@@ -59,6 +65,15 @@ var _zoom_step := 1.25
 var _icon_growth := 0.5
 var _icon_max_scale := 2.0
 var _reset_zoom_on_open := false
+## True: the map is centred on you (moving with you); false: on _focus (world
+## x, z), where it was dragged or zoomed to.
+var _follow := true
+var _focus := Vector2.ZERO
+## A right-drag in progress and the cursor's last spot on the map square.
+var _dragging := false
+var _drag_from := Vector2.ZERO
+## The mouse mode before the map opened (put back when it closes).
+var _mouse_before := Input.MOUSE_MODE_CAPTURED
 ## The map square: icons, names and rings are drawn on it, clipped to it.
 var _view: Control
 
@@ -117,17 +132,25 @@ func set_open(open: bool) -> void:
 	if open == visible:
 		return
 	visible = open
-	if open and _reset_zoom_on_open:
-		_zoom = 1.0
-	if open and InventoryPanel.other_modal_open(self):
-		InventoryPanel.hide_other_modals(self)
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # back to the game, like closing them
+	_dragging = false
+	if open:
+		_follow = true
+		if _reset_zoom_on_open:
+			_zoom = 1.0
+		_mouse_before = Input.mouse_mode
+		if InventoryPanel.other_modal_open(self):
+			InventoryPanel.hide_other_modals(self)
+			_mouse_before = Input.MOUSE_MODE_CAPTURED  # back to the game, like closing them
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif not InventoryPanel.other_modal_open(self):
+		Input.mouse_mode = _mouse_before  # a mouse panel opening over it keeps the mouse free
 	if _minimap:
 		_minimap.visible = not open
 
 
 ## Esc closes the map (before Player's Esc handling frees the mouse); the
-## wheel and = / - zoom it (held keys repeat).
+## wheel and = / - zoom it (held keys repeat), right-drag pans it, Home or a
+## middle click centres it on you. Every mouse button press is taken.
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
@@ -140,11 +163,57 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"map_zoom_out", true):
 		zoom_by(-1.0)
 		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed \
-			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		var steps: float = event.factor if event.factor > 0.0 else 1.0
-		zoom_by(steps if event.button_index == MOUSE_BUTTON_WHEEL_UP else -steps)
+	elif event.is_action_pressed(&"map_center"):
+		_follow = true
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		_mouse_button(event)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _dragging:
+		var at: Vector2 = (_view.make_input_local(event) as InputEventMouseMotion).position
+		_focus = MinimapMath.pan_focus(_square(), _zoom, _current_focus(), at - _drag_from, _view.size)
+		_follow = false
+		_drag_from = at
+		get_viewport().set_input_as_handled()
+
+
+func _mouse_button(event: InputEventMouseButton) -> void:
+	var at: Vector2 = (_view.make_input_local(event) as InputEventMouseButton).position
+	var on_map := Rect2(Vector2.ZERO, _view.size).has_point(at)
+	match event.button_index:
+		MOUSE_BUTTON_RIGHT:
+			_dragging = event.pressed and on_map
+			_drag_from = at
+		MOUSE_BUTTON_MIDDLE:
+			if event.pressed:
+				_follow = true
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			if not event.pressed:
+				return
+			var steps: float = event.factor if event.factor > 0.0 else 1.0
+			if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				steps = -steps
+			if not on_map:
+				zoom_by(steps)
+				return
+			var new_zoom := MinimapMath.step_zoom(_zoom, steps, _zoom_step, _zoom_max)
+			_focus = MinimapMath.zoom_focus(_square(), _zoom, new_zoom, _current_focus(), at, _view.size)
+			_follow = false
+			_zoom = new_zoom
+
+
+## The world square the map picture covers.
+func _square() -> Rect2:
+	return _image.square if _image else Rect2(-30, -30, 60, 60)
+
+
+## Where the map is centred (world x, z): you while it follows you, else
+## where it was dragged or zoomed to.
+func _current_focus() -> Vector2:
+	if _follow:
+		var local: Player = _source.local_player() if _source else null
+		return MapSource.xz(local.global_position) if local else _square().get_center()
+	return _focus
 
 
 func _process(_delta: float) -> void:
@@ -182,16 +251,29 @@ func _draw() -> void:
 	var title := _source.map_name if _source else "Map"
 	var local: Player = _source.local_player() if _source else null
 	var here := _source.regions.region_at(local.global_position) if local else null
-	if here and here.name != title:
-		title += "  -  %s (%s)" % [here.name, here.band_text()]
-	_text(self, font, outer.position + Vector2(PADDING + 4.0, PADDING + 18.0), title, 20, TITLE_COLOR,
-			400.0, HORIZONTAL_ALIGNMENT_LEFT)
-	var hint := "%sWheel or %s / %s: zoom    %s or Esc: close" % [
+	var hint := "%sRight drag: move    Wheel or %s / %s: zoom    %s: centre    %s or Esc: close" % [
 			"" if _zoom <= 1.0 else "%.1fx    " % _zoom,
 			InputActions.key_label(&"map_zoom_in"), InputActions.key_label(&"map_zoom_out"),
-			InputActions.key_label(&"toggle_map")]
-	_text(self, font, Vector2(outer.end.x - PADDING - 420.0, outer.position.y + PADDING + 16.0),
-			hint, 13, HINT_COLOR, 420.0, HORIZONTAL_ALIGNMENT_RIGHT)
+			InputActions.key_label(&"map_center"), InputActions.key_label(&"toggle_map")]
+	# The hint shares the title row: smaller text when the frame is narrow, and
+	# the title drops the region you're in when even that doesn't fit.
+	var row := outer.size.x - PADDING * 2.0 - 28.0
+	var hint_size := 13
+	var long_title := title
+	if here and here.name != title:
+		long_title += "  -  %s (%s)" % [here.name, here.band_text()]
+	var fits := func(text: String, small: int) -> bool:
+		return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x \
+				+ font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x <= row
+	if fits.call(long_title, 9) or not fits.call(title, 9):
+		title = long_title
+	while hint_size > 9 and not fits.call(title, hint_size):
+		hint_size -= 1
+	_text(self, font, outer.position + Vector2(PADDING + 4.0, PADDING + 18.0), title, 20, TITLE_COLOR,
+			400.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var hint_width := outer.size.x - PADDING * 2.0 - 8.0
+	_text(self, font, Vector2(outer.end.x - PADDING - hint_width, outer.position.y + PADDING + 16.0),
+			hint, hint_size, HINT_COLOR, hint_width, HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_legend(font, Vector2(area.position.x, area.end.y + 8.0), area.size.x)
 
 
@@ -200,10 +282,9 @@ func _draw_map() -> void:
 	var c := _view
 	var area := Rect2(Vector2.ZERO, _view.size)
 	c.draw_rect(area, GROUND)
-	var square := _image.square if _image else Rect2(-30, -30, 60, 60)
+	var square := _square()
 	var local: Player = _source.local_player() if _source else null
-	var focus := MapSource.xz(local.global_position) if local else square.get_center()
-	var view := MinimapMath.zoomed_square(square, _zoom, focus)
+	var view := MinimapMath.zoomed_square(square, _zoom, _current_focus())
 	if _image and _image.texture:
 		var texels := _image.texture.get_size()
 		var region := Rect2(MinimapMath.uv(view.position, square) * texels, view.size / square.size * texels)
@@ -291,8 +372,8 @@ func _draw_regions(c: Control, font: Font, view: Rect2, area: Rect2, text_k: flo
 ## One row of icons with what they mean, under the map, spread across `width`
 ## (smaller text if it doesn't fit).
 func _draw_legend(font: Font, at: Vector2, width: float) -> void:
-	var entries := ["You", "Party", "Player", "Enemy", "Camp", "Ore", "Wood", "Fiber", "Station",
-			"Shrine", "View range"]
+	var entries := ["You", "Party", "Player", "Enemy", "Camp", "Ore", "Wood", "Fiber", "Tier 2",
+			"Station", "Shrine", "View range"]
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
 	var font_size := 12
@@ -322,6 +403,7 @@ func _draw_legend(font: Font, at: Vector2, width: float) -> void:
 			"Ore": MapIcons.draw_node(self, icon, NODE_SIZE, "ore", true)
 			"Wood": MapIcons.draw_node(self, icon, NODE_SIZE, "wood", true)
 			"Fiber": MapIcons.draw_node(self, icon, NODE_SIZE, "fiber", true)
+			"Tier 2": MapIcons.draw_node(self, icon + Vector2(0.0, 2.0), NODE_SIZE * 0.72, "ore", true, 2)
 			"Station": MapIcons.draw_station(self, icon, 11.0)
 			"Shrine": MapIcons.draw_shrine(self, icon, 11.0)
 			"View range": draw_arc(icon, 7.0, 0.0, TAU, 20, Color(VIEW_RING, 0.8), 1.5, true)

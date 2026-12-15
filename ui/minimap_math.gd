@@ -64,6 +64,15 @@ static func clamp_to_square(offset: Vector2, half: float) -> Vector2:
 	return offset * (half / reach)
 
 
+## True if a station at world point `xz` belongs on the minimap of a player at
+## `here` (world x, z): within `pin_range` meters (horizontal) or the
+## minimap's own `radius_m`, whichever is farther. Past the radius it is
+## pinned to the rim; past both it isn't drawn at all.
+static func station_on_minimap(xz: Vector2, here: Vector2, pin_range: float, radius_m: float) -> bool:
+	var reach := maxf(pin_range, radius_m)
+	return xz.distance_squared_to(here) <= reach * reach
+
+
 ## inside / inside_square by the minimap's shape (`square`).
 static func inside_frame(offset: Vector2, half: float, square: bool) -> bool:
 	return inside_square(offset, half) if square else inside(offset, half)
@@ -129,6 +138,32 @@ static func zoomed_square(square: Rect2, zoom: float, focus: Vector2) -> Rect2:
 	var high := square.end - half
 	var centre := Vector2(clampf(focus.x, low.x, high.x), clampf(focus.y, low.y, high.y))
 	return Rect2(centre - half, side)
+
+
+## The focus (world x, z) the full map is really centred on at `zoom`: `focus`
+## slid back so the shown square stays inside `square` (zoomed_square's centre).
+static func clamp_focus(square: Rect2, zoom: float, focus: Vector2) -> Vector2:
+	return zoomed_square(square, zoom, focus).get_center()
+
+
+## The full map's focus after dragging it by `drag` panel pixels (the ground
+## follows the cursor) in a panel box of `box` pixels, kept inside `square`.
+static func pan_focus(square: Rect2, zoom: float, focus: Vector2, drag: Vector2, box: Vector2) -> Vector2:
+	var view := zoomed_square(square, zoom, focus)
+	return clamp_focus(square, zoom, view.get_center() - drag / fit_scale(view, box))
+
+
+## The full map's focus after zooming from `zoom` to `new_zoom` about panel
+## point `point` (pixels from the box's top left, a box of `box` pixels): the
+## world point under it stays under it, unless that would show past `square`
+## (then slid back inside).
+static func zoom_focus(square: Rect2, zoom: float, new_zoom: float, focus: Vector2, point: Vector2,
+		box: Vector2) -> Vector2:
+	var view := zoomed_square(square, zoom, focus)
+	var fraction := Vector2(point.x / maxf(box.x, 1.0), point.y / maxf(box.y, 1.0))
+	var world := view.position + fraction * view.size
+	var side := square.size / maxf(new_zoom, 1.0)
+	return clamp_focus(square, new_zoom, world - fraction * side + side / 2.0)
 
 
 ## World point `xz` in a panel box of `box` pixels showing world square `view`
