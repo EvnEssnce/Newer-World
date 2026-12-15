@@ -1338,6 +1338,17 @@ more lines are added here as they come in).
   shows as now, between the radius and 150 m it stays pinned to the rim. The full map (M)
   keeps showing every station. Unit test the distance rule in `MinimapMath`.
 
+- **Chopping and mining: three swings, 50% longer** (Evan, 2026-12-15, launch 2: "the
+  gathering time for trees and pickaxes currently is two pickaxe swings or two axe swings. I'd
+  like to adjust it so that the duration is actually three swings long. So we should extend
+  the time it takes to harvest one node by 50%."). Data edits: `data/gathering.cfg`
+  `gather_time` 3.0 → 4.5 for every chop and mine node (node_ore, node_wood,
+  node_gloomsteel, node_frostbark, node_cinderglass, node_scorched_cedar; fiber-type "pick"
+  nodes stay 1.5), and `data/animations.cfg` `[gather_chop]` and `[gather_mine]` `swings`
+  2 → 3 (and their comments: three swings in a 4.5 s gather keeps the same play speed).
+  Tradeskill levels and class passives still shorten it by the same fractions. Check that
+  tests and the smoke test's gathering/Forge timing still pass (bot gathers take longer).
+
 - **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
