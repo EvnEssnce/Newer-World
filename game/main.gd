@@ -15,6 +15,9 @@ const DEFAULT_DB := "user://newer_world.db"
 
 ## Frames slower than this are logged with --perf-log (ms).
 const PERF_SPIKE_MS := 50.0
+## --perf-log: seconds after the World appears before frames count toward the
+## average (map build, shader compiles, SDFGI's first fill); --perf-warmup=S.
+const PERF_WARMUP_S := 3.0
 
 var _world: World
 var _menu: ConnectMenu
@@ -35,6 +38,14 @@ var _last_menu_frame := -1
 var _perf_spikes := 0
 var _perf_worst_ms := 0.0
 var _perf_worst_physics_ms := 0.0
+## --perf-log: the counted frames (after the warm-up), and when counting starts
+## (msec since launch; -1 = no World yet).
+var _perf_stats := PerfStats.new()
+var _perf_count_from := -1
+var _perf_summary_printed := false
+## --perf-log: when the last frame started (usec). Wall time, not `delta`: Godot
+## clamps delta to max_physics_steps_per_frame ticks (133 ms) on a slow machine.
+var _perf_last_usec := -1
 
 
 func _ready() -> void:
@@ -307,7 +318,14 @@ func _process(delta: float) -> void:
 	# Time spent in the last physics step(s): the sim, hit checks, snapshots.
 	_perf_worst_physics_ms = maxf(_perf_worst_physics_ms,
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-	var ms := delta * 1000.0
+	var now := Time.get_ticks_usec()
+	var ms := delta * 1000.0 if _perf_last_usec < 0 else (now - _perf_last_usec) / 1000.0
+	_perf_last_usec = now
+	if _world and _perf_count_from < 0:
+		_perf_count_from = Time.get_ticks_msec() + int(1000.0
+				* float(LaunchArgs.get_value("perf-warmup", str(PERF_WARMUP_S))))
+	if _perf_count_from >= 0 and Time.get_ticks_msec() >= _perf_count_from:
+		_perf_stats.add(ms)
 	if ms < PERF_SPIKE_MS:
 		return
 	_perf_spikes += 1
@@ -330,15 +348,31 @@ func _quit_after(seconds: float) -> void:
 	if Net.is_server:  # (multiplayer.is_server() is true on a disconnected client too)
 		_version_check.print_summary()
 		_accounts.print_summary()
-	if _perf_log:
-		print("SUMMARY perf spikes=%d worst_ms=%.0f worst_physics_ms=%.1f" % [
-				_perf_spikes, _perf_worst_ms, _perf_worst_physics_ms])
+	_print_perf_summary()
 	_quit()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_print_perf_summary()
 		_quit()
+
+
+## --perf-log: the run's frame times (PerfStats: average over the frames after
+## the warm-up) and, on a client, what it drew with, so runs compare.
+func _print_perf_summary() -> void:
+	if not _perf_log or _perf_summary_printed:
+		return
+	_perf_summary_printed = true
+	var line := "SUMMARY perf spikes=%d worst_ms=%.0f worst_physics_ms=%.1f %s" % [
+			_perf_spikes, _perf_worst_ms, _perf_worst_physics_ms, _perf_stats.summary()]
+	if not Net.is_server:
+		var values := GraphicsQuality.current_values()
+		line += " preset=%s sdfgi=%s renderer=%s resolution=%dx%d vsync=%s" % [
+				GraphicsQuality.current_preset(), "on" if values["sdfgi"] else "off",
+				GraphicsQuality.renderer(), get_window().size.x, get_window().size.y,
+				DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED]
+	print(line)
 
 
 ## Disconnects cleanly first, so the server drops this player immediately.

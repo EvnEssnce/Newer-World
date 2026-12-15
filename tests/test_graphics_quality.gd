@@ -123,3 +123,113 @@ func test_player_setting_defaults_saves_and_resets() -> void:
 	cfg.save(PATH)
 	assert_eq(PlayerSettings.load_from(PATH).graphics_preset, null, "an unknown preset is ignored")
 	DirAccess.remove_absolute(PATH)
+
+
+func _sdfgi() -> Dictionary:
+	return {"enabled": true, "cascades": 6, "min_cell_size": 0.4, "y_scale": 50,
+			"use_occlusion": true, "bounce_feedback": 0.8, "ray_count": 32,
+			"frames_to_converge": 20, "frames_to_update_light": 8}
+
+
+func test_sdfgi_only_on_a_preset_that_allows_it() -> void:
+	var high := _high()
+	high["sdfgi_allowed"] = true
+	var v := GraphicsQuality.resolve(_look(), high, FORWARD, _sdfgi())
+	assert_true(v["sdfgi"], "High allows it and [sdfgi] enabled")
+	assert_eq(v["sdfgi_cascades"], 6, "[sdfgi] keys come in as sdfgi_<key>")
+	assert_almost(v["sdfgi_min_cell_size"], 0.4, 0.0001)
+	assert_eq(v["sdfgi_y_scale"], 50)
+	assert_true(v["sdfgi_use_occlusion"])
+	assert_eq(v["sdfgi_ray_count"], 32)
+	assert_eq(v["sdfgi_frames_to_converge"], 20)
+	assert_eq(v["sdfgi_frames_to_update_light"], 8)
+	assert_false(GraphicsQuality.resolve(_look(), _high(), FORWARD, _sdfgi())["sdfgi"],
+			"a preset without sdfgi_allowed (Low, Medium) never runs it")
+	var sneaky := _sdfgi()
+	sneaky["allowed"] = true
+	assert_false(GraphicsQuality.resolve(_look(), _high(), FORWARD, sneaky)["sdfgi"],
+			"only a preset can allow it")
+	assert_false(GraphicsQuality.resolve({}, {}, FORWARD)["sdfgi"], "off with nothing said")
+	var off := _sdfgi()
+	off["enabled"] = false
+	assert_false(GraphicsQuality.resolve(_look(), high, FORWARD, off)["sdfgi"], "the data default off")
+
+
+func test_sdfgi_player_choice_wins_over_the_data() -> void:
+	var high := _high()
+	high["sdfgi_allowed"] = true
+	var off := _sdfgi()
+	off["enabled"] = false
+	assert_true(GraphicsQuality.resolve(_look(), high, FORWARD, off, true)["sdfgi"], "switched on")
+	assert_false(GraphicsQuality.resolve(_look(), high, FORWARD, _sdfgi(), false)["sdfgi"], "switched off")
+	assert_true(GraphicsQuality.resolve(_look(), high, FORWARD, _sdfgi(), null)["sdfgi"], "null = data")
+	assert_false(GraphicsQuality.resolve(_look(), _high(), FORWARD, off, true)["sdfgi"],
+			"the player can't turn it on where the preset doesn't allow it")
+
+
+func test_sdfgi_dropped_off_forward_plus() -> void:
+	var high := _high()
+	high["sdfgi_allowed"] = true
+	var asked := GraphicsQuality.resolve(_look(), high, FORWARD, _sdfgi())
+	assert_eq(GraphicsQuality.unsupported(asked, FORWARD).size(), 0)
+	assert_eq(Array(GraphicsQuality.unsupported(asked, COMPAT)), ["ssao", "sdfgi", "smaa"])
+	assert_eq(Array(GraphicsQuality.unsupported(asked, MOBILE)), ["ssao", "sdfgi"])
+	assert_false(GraphicsQuality.resolve(_look(), high, COMPAT, _sdfgi())["sdfgi"])
+	assert_false(GraphicsQuality.resolve(_look(), high, MOBILE, _sdfgi())["sdfgi"])
+	var no_ssao := high.duplicate()
+	no_ssao["ssao"] = false
+	no_ssao["screen_aa"] = "none"
+	assert_false(GraphicsQuality.resolve(_look(), no_ssao, MOBILE, _sdfgi())["sdfgi"],
+			"dropped even when it's the only thing missing")
+
+
+func test_sdfgi_clamping() -> void:
+	var high := {"sdfgi_allowed": true}
+	var v := GraphicsQuality.resolve({}, high, FORWARD, {"enabled": true, "cascades": 20,
+			"min_cell_size": 0.0, "y_scale": 80, "bounce_feedback": 5.0, "energy": -1.0,
+			"ray_count": 100, "frames_to_converge": 3, "frames_to_update_light": 3})
+	assert_eq(v["sdfgi_cascades"], 8)
+	assert_almost(v["sdfgi_min_cell_size"], 0.01, 0.0001)
+	assert_eq(v["sdfgi_y_scale"], 75, "rounded down to 50/75/100")
+	assert_almost(v["sdfgi_bounce_feedback"], 1.99, 0.0001)
+	assert_almost(v["sdfgi_energy"], 0.0, 0.0001)
+	assert_eq(v["sdfgi_ray_count"], 96)
+	assert_eq(v["sdfgi_frames_to_converge"], 5, "the smallest when below it")
+	assert_eq(v["sdfgi_frames_to_update_light"], 2)
+	for key in ["sdfgi_ray_count", "sdfgi_frames_to_converge", "sdfgi_frames_to_update_light", "sdfgi_y_scale"]:
+		var table: Dictionary = {"sdfgi_ray_count": GraphicsQuality.SDFGI_RAY_COUNTS,
+				"sdfgi_frames_to_converge": GraphicsQuality.SDFGI_CONVERGE,
+				"sdfgi_frames_to_update_light": GraphicsQuality.SDFGI_UPDATE_LIGHT,
+				"sdfgi_y_scale": GraphicsQuality.SDFGI_Y_SCALES}[key]
+		assert_true(table.has(v[key]), key + " has an engine value")
+		assert_true(table.has(GraphicsQuality.FALLBACK[key]), key + "'s fallback has one")
+
+
+func test_parse_switch() -> void:
+	assert_eq(GraphicsQuality.parse_switch("on"), true)
+	assert_eq(GraphicsQuality.parse_switch(" OFF "), false)
+	assert_eq(GraphicsQuality.parse_switch("1"), true)
+	assert_eq(GraphicsQuality.parse_switch("false"), false)
+	assert_eq(GraphicsQuality.parse_switch(""), null)
+	assert_eq(GraphicsQuality.parse_switch("maybe"), null)
+
+
+func test_player_sdfgi_setting_saves_and_resets() -> void:
+	var s := PlayerSettings.new()
+	assert_eq(s.sdfgi, null)
+	assert_false(s.sdfgi_or(false), "the data default")
+	s.sdfgi = true
+	assert_true(s.sdfgi_or(false))
+	s.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).sdfgi, true)
+	s.sdfgi = false
+	s.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).sdfgi, false)
+	s.sdfgi = null
+	s.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).sdfgi, null, "Defaults: not saved")
+	var cfg := ConfigFile.new()
+	cfg.set_value("graphics", "sdfgi", "on")
+	cfg.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).sdfgi, null, "a non-bool is ignored")
+	DirAccess.remove_absolute(PATH)
