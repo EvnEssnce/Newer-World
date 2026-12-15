@@ -3,7 +3,8 @@ extends Control
 ## The Settings panel (O, client only, built in code). General tab: the UI
 ## scale, whether the minimap turns with the camera and whether it's square,
 ## the graphics quality (Low / Medium / High, GraphicsQuality, applied to the
-## map at once). Keys tab: every
+## map at once) and SDFGI global illumination (a checkbox, usable only on a
+## preset that allows it: High). Keys tab: every
 ## InputActions.KEY_BINDINGS action with its two keys; click one, press a key
 ## or a side mouse button (Mouse 4 / 5) (Esc cancels; right click clears a
 ## second key). A key another action has is
@@ -34,6 +35,8 @@ var _rotate_box: CheckBox
 var _square_box: CheckBox
 var _quality: OptionButton
 var _quality_note: Label
+var _sdfgi_box: CheckBox
+var _sdfgi_note: Label
 var _dragging := false
 var _hint: Label
 var _key_scroll: ScrollContainer
@@ -134,6 +137,13 @@ func _ready() -> void:
 		_quality.add_item(GraphicsQuality.NAMES[id])
 	_quality.item_selected.connect(_on_quality_selected)
 	quality_row.add_child(_quality)
+	_sdfgi_box = _check_box("Global illumination (SDFGI)")
+	_sdfgi_box.toggled.connect(_on_sdfgi_toggled)
+	general.add_child(_sdfgi_box)
+	_sdfgi_note = _label("", 12, HINT_COLOR)
+	_sdfgi_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sdfgi_note.custom_minimum_size.x = PANEL_WIDTH - 28.0
+	general.add_child(_sdfgi_note)
 	_quality_note = _label("", 12, HINT_COLOR)
 	_quality_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quality_note.custom_minimum_size.x = PANEL_WIDTH - 28.0
@@ -390,7 +400,17 @@ func _refresh() -> void:
 	_square_box.set_pressed_no_signal(_settings.minimap_square_or(_data_square()))
 	_quality.select(GraphicsQuality.PRESETS.find(GraphicsQuality.current_preset()))
 	_quality_note.text = GraphicsQuality.renderer_note()
+	_refresh_sdfgi()
 	_refresh_keys()
+
+
+## The SDFGI checkbox: greyed with a hint unless the preset allows it.
+func _refresh_sdfgi() -> void:
+	var allowed := GraphicsQuality.sdfgi_allowed()
+	_sdfgi_box.disabled = not allowed
+	_sdfgi_box.set_pressed_no_signal(allowed and GraphicsQuality.sdfgi_wanted())
+	_sdfgi_note.text = "Bounced light from the sun and sky. Costly: try it and watch the frame rate." \
+			if allowed else "Only on High quality."
 
 
 func _on_scale_changed(value: float) -> void:
@@ -419,6 +439,16 @@ func _on_quality_selected(index: int) -> void:
 	_settings.graphics_preset = GraphicsQuality.PRESETS[index]
 	_settings.save()
 	GraphicsQuality.apply_in(get_tree())
+	_refresh_sdfgi()
+	_quality_note.text = GraphicsQuality.renderer_note()
+
+
+func _on_sdfgi_toggled(on: bool) -> void:
+	_settings.sdfgi = on
+	_settings.save()
+	GraphicsQuality.clear_run_sdfgi()
+	GraphicsQuality.apply_in(get_tree())
+	_quality_note.text = GraphicsQuality.renderer_note()
 
 
 ## Forgets the General tab's choices: the data defaults again (keys have
@@ -428,7 +458,9 @@ func _reset() -> void:
 	_settings.minimap_rotate = null
 	_settings.minimap_square = null
 	_settings.graphics_preset = null
+	_settings.sdfgi = null
 	_settings.save()
+	GraphicsQuality.clear_run_sdfgi()
 	PlayerSettings.apply_ui_scale(get_window(), _settings.tuned_ui_scale())
 	GraphicsQuality.apply_in(get_tree())
 	_refresh()

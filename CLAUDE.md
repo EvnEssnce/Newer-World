@@ -41,6 +41,8 @@ core/
                      the server sends its values to clients.
   net.gd             Autoload. ENet server/client setup, connection signals, ping.
   launch_args.gd     Command-line flags (after "--").
+  perf_stats.gd      PerfStats: `--perf-log`'s frame totals (average ms/FPS, frames past
+                     60 fps) for its SUMMARY perf line. Pure, unit tested.
   code_version.gd    CodeVersion: a hash of the code files (not data/), or the one an export
                      packed in (code_version.txt). Unit tested. version_check.gd: VersionCheck
                      (/root/Main/VersionCheck), refuses a client on other code; see "Networking model".
@@ -84,8 +86,8 @@ game/
                      decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested;
                      drawn in cells, decor_cells.gd: DecorCells, pure, tested),
                      graphics_quality.gd (GraphicsQuality: the lighting look and
-                     Low/Medium/High presets on the map's environment, sun and viewport;
-                     client only; `resolve` pure, tested; see "Maps"),
+                     Low/Medium/High presets on the map's environment, sun and viewport,
+                     SDFGI on High (G1g); client only; `resolve` pure, tested; see "Maps"),
                      terrain_weights.gd (TerrainWeights: the ground's six texture layer
                      weights per vertex and their mesh encoding; pure, tested) +
                      terrain_textures.gd (TerrainTextures: the ground's texture material,
@@ -296,8 +298,9 @@ ui/                  connect_menu (client start screens: address, login/create a
                      side under the gear box: pinned recipes' have/need),
                      keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind),
                      settings_panel (O: a General tab (UI scale slider, minimap turning,
-                     square minimap, graphics quality Low/Medium/High; Defaults resets
-                     these) and a Keys tab (every action's two
+                     square minimap, graphics quality Low/Medium/High, "Global
+                     illumination (SDFGI)" (greyed unless the preset allows it: High);
+                     Defaults resets these) and a Keys tab (every action's two
                      keys: click, press a key (it never reaches the game), Esc cancels the
                      wait and keeps the panel open, right click clears a second; Reset keys);
                      a modal_ui panel on its own layer 2, made by `Hud`) over player_settings
@@ -372,7 +375,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
                      graphics (drawing only: decor cells and view distances; the ground's
-                     textures; grass; the lighting look and quality presets) (.cfg).
+                     textures; grass; the lighting look and quality presets; SDFGI) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
                      animations.md: the Mixamo clips to download next (build order 6).
@@ -1757,6 +1760,20 @@ charges are cross-class).
   only the sun's shadow settings reach its picture. The project is Forward+; xvfb
   checks with `--rendering-driver opengl3` run Compatibility (no SSAO); Vulkan through
   lavapipe (`VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`) runs Forward+ (~3 fps).
+  **SDFGI** (G1g, a trial: kept only if it fits 60 fps at 1440p on the target PC):
+  `data/graphics.cfg [sdfgi]` (`enabled` false, cascades, min cell size, y scale,
+  occlusion, bounce, energy, biases, read sky light, and the global ray count /
+  frames to converge / frames to update light) comes into `resolve` as `sdfgi` /
+  `sdfgi_<key>`; it runs only on a preset with `sdfgi_allowed=true` (High) and on
+  Forward+ (`unsupported` lists "sdfgi" elsewhere, dropped and logged). The choice:
+  a run's `--sdfgi=on|off` (not saved; clicking the O checkbox clears it), else
+  `PlayerSettings.sdfgi` (`[graphics] sdfgi`), else `enabled`
+  (`GraphicsQuality.sdfgi_choice`). It reads the sky and sun, which
+  `RegionMoodDriver` eases: the probes take that in over a few frames
+  (`frames_to_update_light`/`frames_to_converge`); the driver never touches SDFGI
+  keys and `MapImage`'s own Environment has none. Measure with `--perf-log
+  --sdfgi=on` vs `off` (and Godot's `--disable-vsync` before `--`, else frames
+  cap at the refresh rate).
 - **Terrain textures** (G1c, drawing only, client only): `Terrain._mesh` on a client
   with a screen (`TerrainTextures.wanted()`: not the server, the editor or a headless
   client; `data/graphics.cfg [terrain_textures] enabled`) puts six weights per vertex in
@@ -2303,7 +2320,13 @@ opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same
 `--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
-`SUMMARY perf` line with the worst frame and worst physics step; for chasing lag),
+`SUMMARY perf` line with the worst frame and worst physics step, and `PerfStats` over
+the frames from `--perf-warmup=S` (default 3) s after the World appears: `frames=
+avg_ms= avg_fps= worst_counted_ms= over_16_7ms=`; a client adds `preset= sdfgi=
+renderer= resolution= vsync=`; printed at `--quit-after` or on closing the window;
+for chasing lag and comparing settings),
+`--sdfgi=on|off` (client: SDFGI for this run, over the O panel's saved choice; only on
+High and Forward+; not saved),
 `--screenshot-dir=PATH` (save the game window every 0.25 s as `frame_<N>.png`, for
 checking visuals; a relative path avoids trouble with the space in the project path; a
 bot's camera then turns to where it aims, and with `--verbose` it prints
