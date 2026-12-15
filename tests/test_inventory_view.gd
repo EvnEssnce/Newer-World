@@ -109,3 +109,14 @@ func test_sorts_by_type_gear_score_and_rarity() -> void:
 			["sword140", "cap130", "sword120", "jerkin110", "cap100"])
 	assert_eq(_ids(InventoryPanel.bag_view(bag, db, "", "", {}, InventoryPanel.Sort.RARITY)),
 			["cap130", "jerkin110", "cap100", "sword140", "sword120"])
+
+
+func test_bag_cards_share_the_width_equally() -> void:
+	# 1080p: 1532 px inside the window, less the scroll bar's room, 4 columns.
+	var width := InventoryPanel.card_width(1518.0, 4, 6.0)
+	assert_almost(width, 375.0)
+	assert_true(width * 4 + 6 * 3 <= 1518.0, "four cards and three gaps fit")
+	assert_almost(InventoryPanel.card_width(1198.0, 3, 6.0), 395.0)  # 1280 x 720: three
+	assert_almost(InventoryPanel.card_width(361.0, 1, 6.0), 361.0)  # one column: all of it
+	assert_almost(InventoryPanel.card_width(100.0, 0, 6.0), 100.0)  # no columns counts as one
+	assert_almost(InventoryPanel.card_width(10.0, 4, 6.0), 1.0)  # never below a pixel

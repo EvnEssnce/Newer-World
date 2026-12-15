@@ -23,6 +23,9 @@ const CARD_MIN_WIDTH := 360.0
 const MAX_COLUMNS := 4
 const EQUIPPED_COLUMNS := 3
 const GAP := 6
+## Width kept free beside the bag for the scroll bar (px), so the cards fit
+## whether or not it shows.
+const SCROLL_BAR_ROOM := 14.0
 ## Item symbols (ItemIcon), px: a bag card's two lines, an equipped card's one.
 const BAG_ICON_SIZE := 34.0
 const EQUIPPED_ICON_SIZE := 26.0
@@ -49,6 +52,8 @@ var _equipped: GridContainer
 var _totals: Label
 var _bag_header: Label
 var _bag: GridContainer
+## Every bag card's width (px): the bag's columns equal and fixed (_fit).
+var _card_width := CARD_MIN_WIDTH
 var _type_picker: OptionButton
 var _class_picker: OptionButton
 ## Item slot (ItemDatabase.SLOTS) shown, "" = every type.
@@ -178,6 +183,18 @@ func _fit() -> void:
 	var columns := clampi(floori((inner + GAP) / (CARD_MIN_WIDTH + GAP)), 1, MAX_COLUMNS)
 	_bag.columns = columns
 	_equipped.columns = mini(EQUIPPED_COLUMNS, columns)
+	_card_width = card_width(inner - SCROLL_BAR_ROOM, columns, GAP)
+	for card in _bag.get_children():
+		if card is PanelContainer:
+			(card as Control).custom_minimum_size.x = _card_width
+
+
+## One bag card's width: `inner` px shared by `columns` equal columns with
+## `gap` px between them (whole pixels), so the columns never change with
+## what the cards say.
+static func card_width(inner: float, columns: int, gap: float) -> float:
+	var count := maxi(1, columns)
+	return maxf(1.0, floorf((inner - gap * (count - 1)) / count))
 
 
 ## The keys as bound (InputActions).
@@ -371,13 +388,18 @@ func _empty_slot_text(equip_slot: String) -> String:
 	return "Empty"
 
 
-## Two lines: name, kind and gear score; then how it compares with what it
-## would replace (or which class it's for). Hover: every stat, and the
-## comparison stat by stat.
+## Two lines: name, tier and gear score (or stack count); then its kind and
+## how it compares with what it would replace (or which class it's for). The
+## card is _card_width wide whatever it says (the name ends in "...", the
+## second line clips). Hover: every stat, and the comparison stat by stat.
 func _item_card(item: Item) -> Control:
 	var def: ItemDatabase.ItemDef = _db.items.get(item.item_id)
 	var color := item.rarity_color(_db)
 	var card := _card(color)
+	# A fixed width, not filling the column: every column stays the same
+	# whatever the cards say (their text clips inside).
+	card.size_flags_horizontal = Control.SIZE_FILL
+	card.custom_minimum_size.x = _card_width
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 8)
 	card.add_child(line)
@@ -392,21 +414,22 @@ func _item_card(item: Item) -> Control:
 	var name_label := _label(item.display_name(_db), 14, color)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	top.add_child(name_label)
 	var resource := def != null and def.is_resource()
-	top.add_child(_label("Resource · T%d · ×%d" % [item.tier(_db), item.count] if resource
-			else "%s · T%d · GS %d" % [_kind_short(def), item.tier(_db), item.gear_score], 12, HINT_COLOR))
-	# Second line: "Crafted" (crafted gear), its perk, then the comparison or why not.
-	var detail := HBoxContainer.new()
-	detail.add_theme_constant_override(&"separation", 6)
-	text.add_child(detail)
+	top.add_child(_label("T%d · ×%d" % [item.tier(_db), item.count] if resource
+			else "T%d · GS %d" % [item.tier(_db), item.gear_score], 12, HINT_COLOR))
+	# Second line, one clipped rich text (so it never widens the card): its
+	# kind (gear), "Crafted" (crafted gear), its perk in the perk colour (the tooltip says
+	# what it does), then the comparison or why not.
+	var detail: Array[String] = []
+	if not resource:
+		detail.append(_bb(_kind_short(def), HINT_COLOR))  # what it is: Broadsword, Head...
 	if item.crafted:
-		detail.add_child(_label("Crafted", 12, ItemIcon.CRAFTED_COLOR))
-	# Its perk's name in the perk colour (the tooltip says what it does).
+		detail.append(_bb("Crafted", ItemIcon.CRAFTED_COLOR))
 	var perk: PerkDefs.PerkDef = _db.perks.get_perk(item.perk)
 	if perk:
-		var perk_label := _label(perk.name, 12, _db.perks.color)
-		detail.add_child(perk_label)
+		detail.append(_bb(perk.name, _db.perks.color))
 
 	var tooltip := _item_tooltip(item)
 	var buttons := HBoxContainer.new()
@@ -415,23 +438,21 @@ func _item_card(item: Item) -> Control:
 	line.add_child(buttons)
 	var refusal := "" if resource else _refusal(item, def)
 	if resource:
-		detail.add_child(_label("Crafting material (stacks to %d)" % def.max_stack, 12, HINT_COLOR))
+		detail.append(_bb("Resource · stacks to %d" % def.max_stack, HINT_COLOR))
 	elif def and refusal.is_empty():
 		var compare := _comparison(item, def)
 		if compare.is_empty():
-			detail.add_child(_label(_replaces_text(), 12, HINT_COLOR))
+			detail.append(_bb(_replaces_text(), HINT_COLOR))
 		else:
-			detail.add_child(_rich(compare[0]))
+			detail.append(compare[0])
 			tooltip.append("")
 			tooltip.append_array(compare[1])
 		buttons.add_child(_equip_button(item, def))
 	else:
-		var refused := _label(refusal, 12, WORSE_COLOR)
-		refused.clip_text = true
-		refused.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		detail.add_child(refused)
+		detail.append(_bb(refusal, WORSE_COLOR))
 		tooltip.append("")
 		tooltip.append(refusal)
+	text.add_child(_rich("  ".join(detail)))
 
 	if resource or def == null:
 		var discard := _button("Discard")
@@ -654,6 +675,11 @@ func _card(color: Color) -> PanelContainer:
 	style.content_margin_bottom = 3
 	card.add_theme_stylebox_override(&"panel", style)
 	return card
+
+
+## `text` as BBCode in `color` (its brackets escaped).
+static func _bb(text: String, color: Color) -> String:
+	return "[color=#%s]%s[/color]" % [color.to_html(false), text.replace("[", "[lb]")]
 
 
 func _rich(bbcode: String) -> RichTextLabel:

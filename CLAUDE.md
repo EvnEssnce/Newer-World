@@ -354,7 +354,9 @@ ui/                  connect_menu (client start screens: address, login/create a
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
                      loot_hud (pickup prompt, loot feed, equip bar) and inventory_panel (I:
                      equipped cards + a bag grid sized to the viewport (max 1560x840; 40 slots
-                     fit at 1080p; gear cards: a Salvage... menu, Salvage naming its yield or
+                     fit at 1080p; every bag card the same fixed width,
+                     `InventoryPanel.card_width`, its text clipped inside, so columns never
+                     shift; gear cards: a Salvage... menu, Salvage naming its yield or
                      Discard), type/class filters and sort (client view only,
                      `InventoryPanel.bag_view`), comparisons with affixes
                      (`Item.stat_changes`), hover tooltips).
