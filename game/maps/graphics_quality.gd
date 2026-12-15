@@ -7,7 +7,8 @@ extends RefCounted
 ## turns the config into one dictionary of values for a renderer; `apply` puts
 ## them on the map's WorldEnvironment (tonemap, SSAO, glow, fog, sky colours),
 ## its sun (shadow distance, cascades), its Terrain (the ground's textures on
-## or off, G1c), its grass (MapGrass: on or off and how dense, G1d) and the viewport (MSAA, screen-space AA,
+## or off, G1c), its grass (MapGrass: on or off and how dense, G1d), the
+## models' textures and the trees' sway (ModelTextures, G1e) and the viewport (MSAA, screen-space AA,
 ## the shadow atlas). Nothing is cached: every apply reads Tuning, so the
 ## server's tuning arriving is just another apply.
 ##
@@ -55,6 +56,7 @@ const FALLBACK := {
 	"msaa": 0, "screen_aa": "none",
 	"shadow_distance": 100.0, "shadow_splits": 4, "shadow_size": 4096, "shadow_softness": 2,
 	"terrain_textures": false, "grass": false, "grass_density": 1.0,
+	"model_textures": false, "tree_sway": false,
 }
 
 ## The renderer whose limits were last logged (one line per renderer).
@@ -205,6 +207,7 @@ static func apply(map: Node, viewport: Viewport, values: Dictionary = {}) -> voi
 			(child as Terrain).set_textures_enabled(values["terrain_textures"])
 		elif child is MapGrass:
 			(child as MapGrass).set_quality(values["grass"], values["grass_density"])
+	ModelTextures.set_quality(values["model_textures"], values["tree_sway"])
 	viewport.msaa_3d = MSAA[values["msaa"]]
 	viewport.screen_space_aa = SCREEN_AA[values["screen_aa"]]
 	RenderingServer.directional_shadow_atlas_set_size(values["shadow_size"], true)

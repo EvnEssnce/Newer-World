@@ -42,3 +42,6 @@ hand and save the colour map under the file name in the table.
 When a file is replaced, update its row (source, id, licence). Textures look best
 colour-graded toward the ground's own colours: the shader keeps the vertex colours as a
 macro tint (`macro_tint`, 0.75), so mostly their light and dark detail shows.
+
+The models (trees, rocks, houses, props, palisade) have their own set: `assets/textures/models/SOURCES.md`
+(G1e, `tools/fetch_model_textures.ps1`).

@@ -13,6 +13,13 @@ var colors := PackedColorArray()
 var rng := RandomNumberGenerator.new()
 ## How much each face's colour varies (fraction).
 var color_jitter := 0.05
+## The texture slot of the faces added from now on (ModelTextures.Slot).
+var slot := 0
+## Palette colours -> texture slot, checked before `slot` (the colour as
+## passed in, before the jitter).
+var palette_slots := {}
+var uvs := PackedVector2Array()
+var _slotted := false
 
 
 func _init(seed_value := 0) -> void:
@@ -21,14 +28,15 @@ func _init(seed_value := 0) -> void:
 
 ## One triangle facing away from `inside` (a point inside its piece).
 func tri(a: Vector3, b: Vector3, c: Vector3, color: Color, inside: Vector3) -> void:
-	_emit(a, b, c, _shade(color), inside)
+	_emit(a, b, c, _shade(color), inside, slot_for(color))
 
 
 ## A flat four-cornered face (corners in order around it), one colour.
 func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, inside: Vector3) -> void:
 	var shaded := _shade(color)
-	_emit(a, b, c, shaded, inside)
-	_emit(a, c, d, shaded, inside)
+	var face_slot := slot_for(color)
+	_emit(a, b, c, shaded, inside, face_slot)
+	_emit(a, c, d, shaded, inside, face_slot)
 
 
 ## A box of `size` along `basis`'s axes (unit length) around `center`.
@@ -76,6 +84,8 @@ func to_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	if _slotted:
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -93,12 +103,17 @@ func _ring(centre: Vector3, axis: Vector3, r: float, sides: int, turn: float) ->
 	return out
 
 
+## The texture slot a face of `color` gets.
+func slot_for(color: Color) -> int:
+	return int(palette_slots.get(color, slot))
+
+
 func _shade(color: Color) -> Color:
 	var k := 1.0 + rng.randf_range(-color_jitter, color_jitter)
 	return Color(color.r * k, color.g * k, color.b * k)
 
 
-func _emit(a: Vector3, b: Vector3, c: Vector3, color: Color, inside: Vector3) -> void:
+func _emit(a: Vector3, b: Vector3, c: Vector3, color: Color, inside: Vector3, face_slot := 0) -> void:
 	var n := (b - a).cross(c - a)
 	if n.length_squared() < 1e-10:
 		return
@@ -113,3 +128,6 @@ func _emit(a: Vector3, b: Vector3, c: Vector3, color: Color, inside: Vector3) ->
 		verts.append(p)
 		normals.append(n)
 		colors.append(color)
+		uvs.append(Vector2(face_slot, 0.0))
+	if face_slot != 0:
+		_slotted = true

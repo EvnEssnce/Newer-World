@@ -94,6 +94,10 @@ game/
                      chunks on worker threads) + grass_scatter.gd (GrassScatter: a
                      chunk's seeded tufts from the ground's grass weight; pure, tested)
                      + grass.gdshader (wind, fade) (see "Maps", "Grass"),
+                     model_textures.gd (ModelTextures: the code-built models' material,
+                     texture slots, the trees' sway; client only; `resolve`/`sway_weight`
+                     pure, tested) + model.gdshader / model_sway.gdshader (both
+                     model.gdshaderinc) (see "Maps", "Model textures"),
                      decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
                      models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
                      flat-shaded tris/quads/boxes with a colour each, for models built in
@@ -1780,6 +1784,31 @@ charges are cross-class).
   and colours untouched; `TerrainShape.flat_at` got a grid (same result, faster).
   Weights add ~1.1 s to a client's Ashvale load here (94k triangles; the flat grid
   saved ~0.4 s of it).
+- **Model textures and tree sway** (G1e, drawing only, client only): every
+  `MeshBuilder` face carries a texture slot in UV.x (`ModelTextures.Slot`: none, bark,
+  leaves, stone, wood, plaster, shingles, metal; `slot`, or `palette_slots` = exact
+  palette colour → slot first; no UVs when all none): trees bark/leaves, rocks stone,
+  houses by palette (plaster walls, timber wood, stone plinth, glass none, roof =
+  default shingles), props `PropMeshes.palette_slots()` (cloth, goods, jars, fire
+  none), palisade `Palisade.palette_slots()` (logs = default bark). On a client with a
+  screen (`ModelTextures.wanted()`: `[model_textures]` or `[tree_sway] enabled`)
+  `MapDecor`, `BlockoutBuilding.model_material()` (houses, palisade) and `MapProp._lit`
+  use the two shared `ShaderMaterial`s (`ModelTextures.material(sways)`; else the old
+  plain `StandardMaterial3D`): `model.gdshader` box-projects the slot's texture in model
+  space along the face's main axis (`<slot>_scale` m), tinted like the terrain's
+  (`tint`); sRGB decoded in the shader; ortho camera (MapImage) = plain. Trees use
+  `model_sway.gdshader` while sway is on (a separate shader: even an unused sway branch
+  moved edge pixels): model-space vertices pushed along the grass's wind (`[grass]
+  wind_speed`/`wind_scale`, same direction, the gust read at the tree's root) ×
+  `strength` × `sway_weight` (0 below `start_height`, squared to 1 at `full_height`,
+  leaves × `leaf_factor`, + `flutter`); hex-prism colliders never move; shadows sway
+  too. Presets: `model_textures`, `tree_sway` (off on Low) → `ModelTextures.set_quality`
+  from `GraphicsQuality.apply` (swaps the trees' shader). Uniforms re-set on the same
+  two materials when `Tuning.version` moves. Missing files (none ship:
+  `assets/textures/models/SOURCES.md`, `tools/fetch_model_textures.ps1`, ids
+  unverified; `TerrainTextures.load_texture` shared) keep that slot plain, logged once;
+  with none and sway off the models render as before (checked by screenshot: identical
+  but one pixel off by 2/255 on a stall). `tests/test_model_textures.gd`.
 - **Grass** (G1d, drawing only, client only): `GameMap._ready` adds `World/Map/Grass`
   (`MapGrass`) when `MapGrass.wanted()` (a client with a screen, not the editor,
   `data/graphics.cfg [grass] enabled`) and the map has a Terrain. Square chunks

@@ -43,7 +43,7 @@ static func material() -> ShaderMaterial:
 		var path := String(value.call(layer, ""))
 		var scale := maxf(float(value.call(layer + "_scale", 4.0)), 0.1)
 		_material.set_shader_parameter("scale_" + layer, scale)
-		var texture := _load(path)
+		var texture := load_texture(path, "terrain textures", "that layer keeps the plain ground colours")
 		_material.set_shader_parameter("use_" + layer, texture != null)
 		if texture:
 			_material.set_shader_parameter("tex_" + layer, texture)
@@ -62,10 +62,12 @@ static func set_enabled(on: bool) -> void:
 				on and int(_material.get_meta("textures_loaded", 0)) > 0)
 
 
-## The texture at `path` with mipmaps, or null (logged once) if there's no
-## such file. An imported texture loads as a resource; a plain image file
-## Godot hasn't imported (e.g. one under build/ for a test) loads straight.
-static func _load(path: String) -> Texture2D:
+## The texture at `path` with mipmaps, or null (logged once: "[client]
+## <what>: no <path> (<fallback>)") if there's no such file. An imported
+## texture loads as a resource; a plain image file Godot hasn't imported
+## (e.g. one under build/ for a test) loads straight. Shared with
+## ModelTextures.
+static func load_texture(path: String, what: String, fallback: String) -> Texture2D:
 	if path.is_empty():
 		return null
 	var image: Image
@@ -80,7 +82,7 @@ static func _load(path: String) -> Texture2D:
 	if image == null or image.is_empty():
 		if not _logged.has(path):
 			_logged[path] = true
-			print("[client] terrain textures: no %s (that layer keeps the plain ground colours)" % path)
+			print("[client] %s: no %s (%s)" % [what, path, fallback])
 		return null
 	if image.is_compressed():
 		image.decompress()

@@ -65,15 +65,23 @@ func rebuild() -> void:
 			_add(ramp)
 		# A house: the procedural model (BuildingMeshes), visual only.
 		var house := BuildingMeshes.house(size, roof_height, door, wall_color, roof_color, style_seed())
-		var material := StandardMaterial3D.new()
-		material.vertex_color_use_as_albedo = true
-		material.roughness = 1.0
-		house.surface_set_material(0, material)
+		house.surface_set_material(0, model_material())
 		var node := MeshInstance3D.new()
 		node.mesh = house
 		_add(node)
 		return
 	_box(size, Vector3.UP * size.y / 2.0, wall_color)
+
+
+## The house's material: the shared textured one on a client (ModelTextures,
+## G1e), else plain vertex colours (the server, the editor).
+static func model_material() -> Material:
+	if not Engine.is_editor_hint() and ModelTextures.wanted():
+		return ModelTextures.material(false)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	return material
 
 
 ## Picks a house's shutter colour and chimney: from where it stands, so two
