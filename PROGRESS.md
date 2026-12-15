@@ -1280,8 +1280,10 @@ more lines are added here as they come in).
   Nothing to change.
 - **Grass (check 11, session 94 region moods): passed** and **tree sway (check 12, session 95):
   passed** (Evan, 2026-12-15: "the trees sway with the grass um, quite well. Uh, they both look
-  really nice. So I don't have any feedback there."). Projectile impacts (the rest of check 12)
-  still to check.
+  really nice. So I don't have any feedback there.").
+- **Projectile impacts (check 12, session 96): passed, so check 12 has passed in full** (Evan,
+  2026-12-15: "this looks awesome when it hits, like, the trees and stuff. It has the little,
+  like, dust cloud ... that looks great. This is awesome."). Nothing to change.
 
 ### Playtest feedback to build (2026-12-13, main)
 
