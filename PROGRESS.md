@@ -1223,6 +1223,23 @@ more lines are added here as they come in).
   the stone slot in the same pass. Fiber can stay. The colliders don't change.
 - **Shield Wall pathing (check 4, session 88 navmesh): passed** (Evan, 2026-12-15: "the
   shield wall pathing with the husks uh, is great, so uh, no concerns there."). Nothing to change.
+- **Ruin walls and pillars (check 5): passed** (Evan, 2026-12-15: "the walls look quite good.
+  I don't have any concerns about them. Um, the textures also match everything else."). Nothing
+  to change.
+- **Full map: pan and zoom away from the player** (Evan, 2026-12-15: "when you have the full map
+  open, you should be able to right click and navigate around and zoom on other places that
+  aren't where the character is."). Today M keeps the mouse captured (an overlay, not
+  `modal_ui`) and `MinimapMath.zoomed_square` centres the view on the player. Build: while the
+  full map is open, right-click drag pans the shown square (kept inside the map), the wheel
+  zooms toward the point under the cursor, and the view starts centred on the player as now
+  (a key or button to snap back). This needs the mouse free while the map is open (a cursor),
+  and right click must not reach the game as block meanwhile; keep the rest of the game's
+  input as it is today. Pure parts (pan clamp, zoom about a point) in `MinimapMath`, unit tested.
+- **Possible related idea, for Evan to decide** (not his words: noted while he looked for the
+  ruins from coordinates in the hand check list): the full map shows no coordinates or place
+  labels for zones and landmarks (ruins, ponds, streams, the north pass), so a spot given by
+  coordinates is hard to find. Options: place names on the map, a cursor read-out of world
+  coordinates, or both. Not to build until he says.
 
 ### Playtest feedback to build (2026-12-13, main)
 
