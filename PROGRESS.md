@@ -1210,6 +1210,17 @@ more lines are added here as they come in).
   I'm really glad we changed that animation").
 - **Streams (check 3, session 87): passed** (Evan, 2026-12-15: "the streams look good. I think
   they're designed quite well."). Nothing to change.
+- **Choppable trees have no textures** (Evan, 2026-12-15): the wood gather nodes didn't get
+  session 95's bark and leaf textures, so they don't blend in with the scenery trees. Cause
+  (checked in code): `GatherNodeVisual._build_wood` builds them from Godot's primitive meshes
+  (CylinderMesh, SphereMesh) with a plain `StandardMaterial3D` per palette colour
+  (`_material`), not with `MeshBuilder` and `ModelTextures.material()` like `DecorMeshes`' trees,
+  so no face carries a texture slot. Fix: build the wood node's trunk and crown with
+  `MeshBuilder` (bark and leaves slots, the node palette's tints per tier) and give it
+  `ModelTextures.material(true)` (with sway) when `ModelTextures.wanted()`, keeping the
+  depleted stump, resin glint and motes as they are; ideally reuse a `DecorMeshes` pine so it
+  matches the forest. The ore nodes are built the same way (no stone texture): do them with
+  the stone slot in the same pass. Fiber can stay. The colliders don't change.
 
 ### Playtest feedback to build (2026-12-13, main)
 
