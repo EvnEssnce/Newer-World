@@ -45,8 +45,14 @@ const EVENT_REDIRECT := 5
 ## Homing: a redirect is sent once it has turned this much (radians) since the
 ## last one, so clients' copies stay close.
 const HOMING_SYNC_ANGLE := 0.07
-## Ticks an unconfirmed cosmetic copy waits for the server's spawn.
+## Ticks an unconfirmed cosmetic copy is drawn while it waits for the
+## server's spawn (a throw the server never made: a misprediction).
 const UNCONFIRMED_TICKS := 30
+## Ticks a copy is kept (hidden) for the server: an unconfirmed one for its
+## spawn (a late spawn, a ping spike, would otherwise find nothing to confirm
+## and draw the throw a second time from the hand), one that ended on its own
+## (its flight ran out first) for the server's end event (its impact).
+const KEEP_TICKS := 120
 ## Meters back along a projectile's path that a guard, parry or knockback
 ## treats as where it came from.
 const SOURCE_BACKOFF := 2.0
@@ -84,6 +90,7 @@ var _flying: Array[Flying] = []
 var _by_id: Dictionary[int, Flying] = {}
 var _spawns_seen := 0
 var _cosmetic_fired := 0
+var _impacts := 0
 # Client: invisible warm-up looks (ProjectileVisual.prewarm_looks) and frames
 # left before they go (-1 = not placed yet, 0 = done).
 var _prewarm_node: Node3D
@@ -105,6 +112,14 @@ class Flying:
 	var events: Array[Array] = []
 	var end_age := -1
 	var end_position := Vector3.ZERO
+	## The server's END_* reason (ProjectileImpact.style_for).
+	var end_type := 0
+	## Physics ticks since this copy was made, and since its flight ended on
+	## its own (-1 = flying).
+	var life := 0
+	var ended_at := -1
+	## Bursts drawn so far (its bounces): seeds the next one.
+	var bursts := 0
 	## Drawn offset after a server course correction (a homing redirect): the
 	## look glides onto the corrected path; the flight itself is exact.
 	var smoothing: CorrectionSmoothing
@@ -636,6 +651,8 @@ func _receive_spawn(id: int, kind: String, owner_id: int, origin: Vector3, veloc
 			if not f.confirmed and f.flight.params == p:
 				f.confirmed = true
 				f.flight.id = id
+				if f.ended_at >= 0:
+					f.ended_at = f.life  # now waits for its end event
 				_by_id[id] = f
 				return
 	var f := _add_flying(p, origin, velocity, owner_id)
@@ -688,9 +705,18 @@ func _client_step(delta: float) -> void:
 				break
 			f.flight.step(delta, _return_target(f.flight.owner_id, f.flight))
 			_apply_events(f, delta)
-		var over := f.end_age >= 0 and f.flight.age >= f.end_age
-		var unconfirmed_too_long := not f.confirmed and f.flight.age > UNCONFIRMED_TICKS
-		if over or f.flight.ended != Projectile.END_NONE or unconfirmed_too_long:
+		f.life += 1
+		if f.end_age >= 0 and f.flight.age >= f.end_age:
+			# The server's end: its impact, once (the copy goes with it).
+			_impact(f, f.end_type, f.end_position, f.flight.velocity, 0)
+			_remove(f)
+			continue
+		if f.flight.ended == Projectile.END_NONE:
+			f.ended_at = -1
+		elif f.ended_at < 0:
+			f.ended_at = f.life
+		var waited := f.life - f.ended_at if f.ended_at >= 0 else 0
+		if waited > KEEP_TICKS or (not f.confirmed and f.life > KEEP_TICKS):
 			_remove(f)
 
 
@@ -703,6 +729,9 @@ func _apply_events(f: Flying, delta: float) -> void:
 		if event[1] == EVENT_REDIRECT:
 			# A bounce or homing turn: rewind to it and fly the difference again.
 			var was_at := f.flight.position
+			if event[4]:
+				f.bursts += 1
+				_impact(f, ProjectileImpact.EVENT_BOUNCE, event[2], f.flight.velocity, f.bursts)
 			var since := f.flight.age - age
 			f.flight.age = age
 			f.flight.position = event[2]
@@ -716,6 +745,7 @@ func _apply_events(f: Flying, delta: float) -> void:
 		if event[1] != EVENT_TURN:
 			f.end_age = age
 			f.end_position = event[2]
+			f.end_type = event[1]
 			continue
 		var late := f.flight.age - age
 		f.flight.age = age
@@ -739,6 +769,27 @@ static func smooth_redirect(smoothing: CorrectionSmoothing, jump: Vector3, bounc
 		smoothing.add_jump(jump)
 
 
+## Client: the impact burst of `event_type` (Projectile.END_* or
+## ProjectileImpact.EVENT_BOUNCE) at `at`, if the kind has one there. Only
+## from a server event a copy reached (never a copy's own end), so once each.
+func _impact(f: Flying, event_type: int, at: Vector3, velocity: Vector3, burst: int) -> void:
+	var p := f.flight.params
+	var style := ProjectileImpact.style_for(p, event_type)
+	if style == ProjectileImpact.NONE:
+		return
+	var look := ProjectileImpactVisual.new()
+	look.setup(style, p, at, velocity, ProjectileImpact.seed_for(f.flight.id, burst),
+			ProjectileImpact.tuned())
+	add_child(look)
+	_impacts += 1
+
+
+## A copy is drawn while it flies, unless it's the local player's and the
+## server hasn't confirmed it within UNCONFIRMED_TICKS.
+static func is_drawn(flying: bool, confirmed: bool, life: int) -> bool:
+	return flying and (confirmed or life <= UNCONFIRMED_TICKS)
+
+
 func _remove(f: Flying) -> void:
 	_flying.erase(f)
 	if _by_id.get(f.flight.id) == f:
@@ -757,6 +808,9 @@ func _process(delta: float) -> void:
 		var flight := f.flight
 		var fraction := Engine.get_physics_interpolation_fraction()
 		var offset := f.smoothing.step(delta)
+		if not is_drawn(flight.ended == Projectile.END_NONE, f.confirmed, f.life):
+			f.visual.visible = false
+			continue
 		if not f.local_clock:
 			var exact := render_tick - f.spawn_tick
 			if render_tick < 0.0 or exact < 0.0:
@@ -790,6 +844,7 @@ func _prewarm_step() -> void:
 	if camera == null:
 		return
 	_prewarm_node = ProjectileVisual.prewarm_looks()
+	_prewarm_node.add_child(ProjectileImpactVisual.prewarm_looks())
 	_prewarm_node.position = Vector3(0.0, 0.0, -4.0)
 	_prewarm_node.scale = Vector3.ONE * 0.2
 	camera.add_child(_prewarm_node)
@@ -797,5 +852,5 @@ func _prewarm_step() -> void:
 
 
 func print_client_summary() -> void:
-	print("SUMMARY client=%d projectiles_seen=%d cosmetic=%d" % [
-			multiplayer.get_unique_id(), _spawns_seen, _cosmetic_fired])
+	print("SUMMARY client=%d projectiles_seen=%d cosmetic=%d impacts=%d" % [
+			multiplayer.get_unique_id(), _spawns_seen, _cosmetic_fired, _impacts])

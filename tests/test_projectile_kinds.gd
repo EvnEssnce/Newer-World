@@ -46,3 +46,9 @@ func test_every_attack_names_a_kind() -> void:
 				if not kind.is_empty():
 					assert_true(ProjectileParams.get_kind(kind) != null,
 							"%s.cfg [%s] projectile=%s" % [file, section, kind])
+
+
+func test_impact_settings_load() -> void:
+	var s := ProjectileImpact.Settings.from_tuning()
+	assert_true(s.min_size > 0.0 and s.max_size >= s.min_size, "impact sizes")
+	assert_true(s.spark_duration > 0.0 and s.dust_duration > 0.0, "impact durations")

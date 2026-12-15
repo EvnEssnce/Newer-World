@@ -166,6 +166,11 @@ game/
   combat/projectile_visual.gd  Client look: feather (quill + vane + streak), spinning axe or
                              wave (a crescent on the ground: Shockwave). F3: a red sphere of
                              the kind's `hit_radius` (`_hit_sphere`).
+  combat/projectile_impact.gd  ProjectileImpact: a stop's burst style (hit = flash + sparks,
+                             wall = dust puff, bounce = small spark, expiry/catch/`hits=false`
+                             = none), size from the kind, seeded spark directions, curves
+                             (projectiles.cfg `[impact]`, per kind `impact`/`impact_color`).
+                             Pure, unit tested. projectile_impact_visual.gd: its look (client).
   build/class_def.gd         A class (data/class_<id>.cfg): allowed weapons, default loadout,
                              base health, its gathering passive (`[gathering]`: skill, name,
                              time_multiplier, bonus_chance; `World._gather_time_multiplier` /
@@ -878,6 +883,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   it gliding onto the new path (`CorrectionSmoothing`, `ProjectileSystem.smooth_redirect`,
   network.cfg `[client] redirect_smoothing`); bounces and jumps over
   `redirect_snap_distance` snap.
+  **Impacts** (client only, cosmetic): `ProjectileSystem._impact` draws a
+  `ProjectileImpactVisual` only when a copy reaches the server's END_* event (and
+  for each bounce redirect), never on a copy's own end, so once per projectile;
+  seeded by its server id (`ProjectileImpact.seed_for`), prewarmed with the looks.
+  A copy whose flight ends on its own stays, hidden, up to `KEEP_TICKS` (2 s) for
+  that event; an own copy unconfirmed past `UNCONFIRMED_TICKS` is hidden, not
+  removed, until then, so a late spawn (ping spike, short lifetime) confirms it
+  instead of drawing the throw a second time (`is_drawn`). `SUMMARY client=N ...
+  impacts=`.
   **Embedded knives** (session 41): light/heavy knives (`embeds="embedded_knife"`) that
   damage a target stay in it (`EmbeddedKnives`, server; the `embedded_knife` status shows
   the count; at most 8 per thrower, 10 s; missed knives just drop). Recall

@@ -47,6 +47,11 @@ var length := 1.0
 var color := Color.WHITE
 ## Radians per second around the vertical axis.
 var spin := 0.0
+## Its impact burst (ProjectileImpact): "auto" (sparks on a hit, dust on a wall
+## or the ground), "spark" or "dust" (that on both), "none".
+var impact := "auto"
+## The impact's colour (sparks and flash); defaults to `color`.
+var impact_color := Color.WHITE
 ## How strongly it glows: scales its halo and trail (ProjectileVisual). 0 = none.
 var glow := 1.0
 ## Server-side flight extras. bounces: after a hit that would stop it, it flies
@@ -115,6 +120,8 @@ static func from_tuning(kind_id: String, tps: float) -> ProjectileParams:
 	p.length = _value(section, "length")
 	p.color = _value(section, "color")
 	p.spin = deg_to_rad(_optional(section, "spin", 0.0))
+	p.impact = str(_optional(section, "impact", "auto"))
+	p.impact_color = _optional(section, "impact_color", p.color)
 	p.glow = maxf(0.0, _optional(section, "glow", 1.0))
 	p.bounces = _optional(section, "bounces", 0)
 	p.bounce_range = _optional(section, "bounce_range", 0.0)
@@ -170,4 +177,6 @@ func validate() -> String:
 		return "%s: a returning projectile needs return_speed > 0 and return_after < lifetime" % id
 	if not visual in [VISUAL_FEATHER, VISUAL_AXE, VISUAL_WAVE]:
 		return "%s: visual must be \"feather\", \"axe\" or \"wave\"" % id
+	if not impact in ["auto", "spark", "dust", "none"]:
+		return "%s: impact must be \"auto\", \"spark\", \"dust\" or \"none\"" % id
 	return ""
