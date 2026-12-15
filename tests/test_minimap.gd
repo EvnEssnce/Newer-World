@@ -316,3 +316,18 @@ func test_zoom_about_a_point_near_the_edge_stays_inside_the_map() -> void:
 	assert_almost_vec(view.position, MAP.position, "zoomed toward the north-west corner")
 	assert_almost_vec(MinimapMath.zoom_focus(MAP, 3.0, 1.0, Vector2(250, 100), Vector2(10, 10), BOX),
 			MAP.get_center(), "back to 1x: the whole map")
+
+
+func test_enemies_in_a_fight_are_drawn_as_fighting() -> void:
+	assert_true(MapIcons.enemy_fighting(EnemyBrain.Mode.CHASE), "chasing")
+	assert_true(MapIcons.enemy_fighting(EnemyBrain.Mode.ATTACK), "attacking")
+	assert_true(MapIcons.enemy_fighting(EnemyBrain.Mode.STAGGERED), "staggered")
+	assert_false(MapIcons.enemy_fighting(EnemyBrain.Mode.IDLE), "idle at its camp")
+	assert_false(MapIcons.enemy_fighting(EnemyBrain.Mode.RETURN), "walking home has given up")
+
+
+func test_fighting_enemies_are_drawn_bigger() -> void:
+	var style := MapIcons.EnemyStyle.new()
+	style.fighting_scale = 1.5
+	assert_almost(MapIcons.enemy_size(8.0, true, style), 12.0, 0.001, "fighting grows")
+	assert_almost(MapIcons.enemy_size(8.0, false, style), 8.0, 0.001, "idle keeps its size")

@@ -84,6 +84,9 @@ var status_damage := 0.0
 
 # Client
 var _snapshots: Array[Array] = []  # [server_time, pos, yaw, mode, attack_tick, dead]
+## Client: its brain mode (EnemyBrain.Mode) as drawn, from the interpolated
+## snapshot (the maps draw a fighting enemy apart: MapIcons.enemy_fighting).
+var drawn_mode: int = EnemyBrain.Mode.IDLE
 ## The last sample interpolate() dropped (before _snapshots[0]): with it, a
 ## body past its newest sample carries on (SnapshotGap).
 var _dropped: Array = []
@@ -380,6 +383,7 @@ func interpolate(render_time: float, max_ahead := 0.0, max_speed := 0.0) -> void
 				SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1]), render_time, max_ahead, max_speed)
 	global_position = pos
 	dead = from[5]
+	drawn_mode = from[3]
 	_show(yaw, from[3] == EnemyBrain.Mode.STAGGERED, attack_tick)
 	_update_meter()
 
