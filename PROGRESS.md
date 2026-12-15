@@ -1369,20 +1369,27 @@ Say "keep" or what to change.
   7. **Perks not built:** Second Breath, Steady Hands and Quickened change stamina or cooldowns (predicted state); build them as server events, or pick other chest/legs/weapon perks?
   8. **Weapon perks** apply only while that weapon is out (built), or both equipped weapons always?
   9. **Perk details:** Kindling on enemy kills only (or player kills too?); Splinters on blocks from any attacker incl. projectiles, not guard breaks (keep?); Hamstringer melee heavies only (bow/crossbow heavies too?); Ashen Step heals on every evaded hit, each projectile too (add an internal cooldown?).
-- **Decisions needed from Evan (session 95)** (every value is in `data/`; say "keep" or what to change):
+- **Decisions from Evan (session 95), answered 2026-12-15: keep all six as built** (every value is in `data/`; say "keep" or what to change):
   1. **Model textures (G1e):** fetch the suggested CC0 ambientCG sets with `tools\fetch_model_textures.ps1`,
      pick others, or wait for your own painted set? Tint strength 0.8 (palette dominant, texture grain shows):
      keep, or about 0.6 so the textures' own colour shows more?
+    **Answered 2026-12-15: keep:** the CC0 ambientCG sets (fetched on the PC, commit c042cd7), tint 0.8.
   2. **Leaves:** a tiling texture on the low-poly crowns may read as noise: texture the leaves, or leave
      foliage plain (an empty `leaves=` path) and texture only trunks?
+    **Answered 2026-12-15: keep** as built: leaves textured (Moss002). Plain leaves = an empty `leaves=`
+    in `data/graphics.cfg` (look again in the playtest).
   3. **Stall awnings (cloth):** stay plain, or add a cloth texture slot later?
+    **Answered 2026-12-15: keep** plain.
   4. **Tree sway:** 0.2 m at the top of an 8 m tree (subtle): keep, or 0.3 for more motion?
+    **Answered 2026-12-15: keep** 0.2 m (look again in the playtest).
   5. **SDFGI (G1g):** if it fits 60 fps, (a) keep it off by default with the opt-in checkbox, or (b) on by
      default on High? High only, or allow it on Medium too? If it costs too much: try cheaper settings first
      (`cascades=3`, `y_scale=50`, `ray_count=8`) or drop it?
+    **Answered 2026-12-15: keep** off by default with the opt-in, High only; Evan measures it on his PC.
   6. **Projectile impacts:** a shot that runs out shows nothing (or a faint fizzle?); a blocked projectile
      shows the same spark as a damaging hit (keep, or send the hit result so a block looks different?); the
      burst is 0.28 s with 8 sparks (keep, subtler or punchier?).
+    **Answered 2026-12-15: keep** as built (look again in the playtest).
 - **Decisions from Evan (session 94), answered 2026-12-15** (every value is in `data/`; say "keep" or what to change):
   1. **Terrain textures (G1c):** fetch the suggested CC0 ambientCG sets with `tools\fetch_terrain_textures.ps1`
      (grass, dirt, sand, mud, rock, frost at 1K), pick others, or wait for your own painted set? Scales
@@ -2009,6 +2016,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 95 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-0610` (from session 94's `claude/scheduled-2026-12-15-0010`), three agents in worktrees (one started from main: its commit cherry-picked clean), one merge conflict (`graphics.cfg`/`graphics_quality.gd` preset keys: both kept). **G1e** model textures: a texture slot per face from `MeshBuilder` (UV.x; bark, leaves, stone, wood, plaster, shingles, metal, by palette colour), `ModelTextures` + `model.gdshader`/`model_sway.gdshader` (box-projected, vertex colour as tint, plain under the map's ortho camera), `graphics.cfg [model_textures]`, off on Low; no files (`assets/textures/models/SOURCES.md`, `tools/fetch_model_textures.ps1`, ids unverified); without files the models match before (one pixel off by 2/255). **Tree sway** (Known issue) on the grass's wind, `[tree_sway]`, off on Low, colliders unchanged. **G1g** SDFGI trial: `graphics.cfg [sdfgi]`, only on High (`sdfgi_allowed`) and Forward+, default off; O → General checkbox (`PlayerSettings` `[graphics] sdfgi`), `--sdfgi=on|off`; `--perf-log`'s SUMMARY perf adds frames/avg_ms/avg_fps/over_16_7ms (`PerfStats`, `--perf-warmup`); software Vulkan only here (no visible change, ~39% slower: Evan measures on his GPU). **Projectile impacts** (Known issue): `ProjectileImpact` (pure) + `ProjectileImpactVisual` (client), flash and sparks on hits, dust on walls, sparks on bounces, `projectiles.cfg [impact]`, prewarmed; own throws no longer drawn twice on a late spawn. 1536 unit tests pass; smoke and smoke `-Party` pass on Linux (1 correction on one client in each, within the check; baseline before the merge had 0). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; Mixamo enemy animations need his login |
 | 96 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1210` (from session 95's `claude/scheduled-2026-12-15-0610`), two agents in worktrees, merged clean. **Salvage**: `SalvageRules` (pure: the gear recipe making the item, `recipes.cfg [salvage]` return fraction 0.3 × rarity multiplier, floor, main material ≥ 1, per-tier fallback for Wing Enhancements, atomic apply on a bag copy), `LootSystem._request_salvage(uid)` (server checks, bag sent and saved, feed line, `salvaged=`/`salvage_refused=` on `SUMMARY loot`), the I panel's "Salvage..." menu with the yield. **Gear perks**: `data/perks.cfg` + `PerkDefs` (validated), one perk at most per Rare+ item rolled last in `roll_item` (drops and crafts), `Item.perk` (only written when set: old saves unchanged; unknown ids dropped on load), 7 server-only perks (Kindling, Splinters, Ashen Step, Hamstringer, Executioner, Ember Ward, Forager's Eye; weapon perks only while that weapon is out), shown on cards/tooltips/trade/craft result/HUD, `SUMMARY perks`; Second Breath, Steady Hands, Quickened not built (predicted state). The smoke test now rolls perks on every drop. 1568 unit tests pass; smoke `-Party` passes (0 corrections); smoke default passed on the third run (first: no pickup after 3 kills; second: one bot never dodged; third: all pass, 0 corrections; the agents' own runs passed, one after a rerun: looks like timing flakiness on 4 cores, not investigated). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; the perk/salvage decisions |
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
+| 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 
 ---
 
