@@ -77,6 +77,9 @@ const EDGE_WALL_BELOW := 2.0
 
 var _shape: TerrainShape
 var _built: Array[Node] = []
+## True once the mesh carries texture weights and the texture material
+## (TerrainTextures.wanted(): a client with a screen).
+var _textured := false
 
 
 func _ready() -> void:
@@ -232,11 +235,22 @@ func _palette() -> RegionRules:
 	return null
 
 
+## Turns the ground's textures on or off (GraphicsQuality, the preset's
+## terrain_textures); nothing without the texture material.
+func set_textures_enabled(on: bool) -> void:
+	if _textured:
+		TerrainTextures.set_enabled(on)
+
+
 func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 	var palette := _palette()
 	var bounds := _shape.bounds()
-	# Only triangles near a tinted region look it up (most of a map has none).
+	_textured = not Engine.is_editor_hint() and TerrainTextures.wanted()
+	var regions: RegionRules = null
+	# Only triangles near a tinted (or frosted) region look it up (most of a
+	# map has none).
 	var reach := Rect2()
+	var frost_reach := Rect2()
 	if palette:
 		var first := true
 		for region in palette.regions:
@@ -244,10 +258,30 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 				var r := region.rect.grow(palette.palette_blend / 2.0 + 1.0)
 				reach = r if first else reach.merge(r)
 				first = false
+	if _textured:
+		var map := get_parent() as GameMap
+		if map and not map.map_id.is_empty():
+			regions = map.regions()
+			var first := true
+			for region in regions.regions:
+				if region.frost > 0.0:
+					var r := region.rect.grow(regions.palette_blend / 2.0 + 1.0)
+					frost_reach = r if first else frost_reach.merge(r)
+					first = false
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	normals.resize(faces.size())
 	colors.resize(faces.size())
+	var custom0 := PackedInt32Array()
+	var custom1 := PackedInt32Array()
+	if _textured:
+		custom0.resize(faces.size())
+		custom1.resize(faces.size())
+	# A vertex shared by up to six triangles: what the ground is there (and
+	# its frost) is worked out once, and its weights once for all its level
+	# faces (only slope rock depends on the face).
+	var kinds := {}
+	var level := {}
 	for i in range(0, faces.size(), 3):
 		var a := faces[i]
 		var b := faces[i + 1]
@@ -257,15 +291,45 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 		var color := _shape.triangle_color(centre, normal)
 		if palette and reach.has_point(Vector2(centre.x, centre.z)):
 			color = palette.ground_color(Vector2(centre.x, centre.z), color, bounds)
+		var flat := TerrainWeights.is_level(normal.y)
 		for k in 3:
 			normals[i + k] = normal
 			colors[i + k] = color
+			if _textured:
+				var p := faces[i + k]
+				var packed: Variant = level.get(p) if flat else null
+				if packed == null:
+					var known: Variant = kinds.get(p)
+					if known == null:
+						var frost := 0.0
+						if regions and frost_reach.has_point(Vector2(p.x, p.z)):
+							frost = regions.frost_at(Vector2(p.x, p.z), bounds)
+						var kind := _shape.ground_kind(p)
+						var road := INF
+						if int(kind.x) == TerrainWeights.KIND_LAND:
+							road = _shape.road_distance(p.x, p.z, TerrainWeights.ROAD_BLEND)
+						known = Vector4(kind.x, kind.y, frost, road)
+						kinds[p] = known
+					packed = TerrainWeights.pack(TerrainWeights.encode(TerrainWeights.weights(
+							int(known.x), known.y, known.w, normal.y, p.y, known.z)))
+					if flat:
+						level[p] = packed
+				custom0[i + k] = (packed as Vector2i).x
+				custom1[i + k] = (packed as Vector2i).y
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = faces
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh := ArrayMesh.new()
+	if _textured:
+		arrays[Mesh.ARRAY_CUSTOM0] = custom0.to_byte_array()
+		arrays[Mesh.ARRAY_CUSTOM1] = custom1.to_byte_array()
+		var format := (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
+				| (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
+		mesh.surface_set_material(0, TerrainTextures.material())
+		return mesh
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true

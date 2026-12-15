@@ -86,6 +86,10 @@ game/
                      graphics_quality.gd (GraphicsQuality: the lighting look and
                      Low/Medium/High presets on the map's environment, sun and viewport;
                      client only; `resolve` pure, tested; see "Maps"),
+                     terrain_weights.gd (TerrainWeights: the ground's six texture layer
+                     weights per vertex and their mesh encoding; pure, tested) +
+                     terrain_textures.gd (TerrainTextures: the ground's texture material,
+                     client only) + terrain.gdshader (see "Maps", "Terrain textures"),
                      decor_meshes.gd (DecorMeshes: the procedural low-poly tree and rock
                      models, visual only; unit tested), mesh_builder.gd (MeshBuilder:
                      flat-shaded tris/quads/boxes with a colour each, for models built in
@@ -363,8 +367,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      guards, jumps, attacking on the move, gathering loops),
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
-                     graphics (drawing only: decor cells and view distances; the lighting
-                     look and quality presets) (.cfg).
+                     graphics (drawing only: decor cells and view distances; the ground's
+                     textures; the lighting look and quality presets) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
                      enemies.md: the enemy kinds and camps (build order 5.1).
                      animations.md: the Mixamo clips to download next (build order 6).
@@ -1749,6 +1753,29 @@ charges are cross-class).
   only the sun's shadow settings reach its picture. The project is Forward+; xvfb
   checks with `--rendering-driver opengl3` run Compatibility (no SSAO); Vulkan through
   lavapipe (`VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`) runs Forward+ (~3 fps).
+- **Terrain textures** (G1c, drawing only, client only): `Terrain._mesh` on a client
+  with a screen (`TerrainTextures.wanted()`: not the server, the editor or a headless
+  client; `data/graphics.cfg [terrain_textures] enabled`) puts six weights per vertex in
+  the mesh (CUSTOM0/CUSTOM1, RGBA8, summing to 255: `TerrainWeights.encode`/`pack`):
+  grass, dirt (roads with a 1 m soft edge, dirt flats), sand (waterlines, half of
+  gravel), mud (pond/stream beds, a little on damp banks), rock (slopes from normal.y
+  0.9 to 0.74, high ground over ~18 m, stone flats), frost (a region's `frost` in
+  regions.cfg, Coldmarch 0.6, fading like its palette: `RegionRules.frost_at`), from
+  `TerrainShape.ground_kind` (the same classification `triangle_color` uses; colours
+  unchanged) and `TerrainWeights.weights` (pure, `tests/test_terrain_weights.gd`).
+  `game/maps/terrain.gdshader` blends the layers' textures: world-space UVs
+  (`<layer>_scale` m per repeat), triplanar on slopes, a second rotated sample over
+  noise patches (`detile_strength`), `macro_tint` of the vertex colour kept (texture ×
+  vertex colour ÷ the texture's average colour); textures decoded from sRGB in the
+  shader (no `source_color`: Compatibility left them sRGB). A missing file (none ship:
+  `assets/textures/terrain/SOURCES.md`, `tools/fetch_terrain_textures.ps1`, ids
+  unverified) leaves its layer on the vertex colour, logged once; with none the ground
+  renders exactly as the plain material (checked pixel for pixel). Orthographic camera
+  (MapImage) = plain vertex colours. The preset's `terrain_textures` (off on Low)
+  → `Terrain.set_textures_enabled` from `GraphicsQuality.apply`. Collision, heights
+  and colours untouched; `TerrainShape.flat_at` got a grid (same result, faster).
+  Weights add ~1.1 s to a client's Ashvale load here (94k triangles; the flat grid
+  saved ~0.4 s of it).
 - **Houses** (session 73, `BuildingMeshes`): a `BlockoutBuilding` with `roof_height`
   > 0 is drawn as a timber-frame house on its collider box (walls exactly on the box's
   sides, trim a few cm proud, door and step on −Z, ridge along X); `wall_color` /
