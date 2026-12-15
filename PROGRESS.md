@@ -1264,6 +1264,16 @@ more lines are added here as they come in).
   from a, a color perspective and a lighting perspective.").
 - **Sunfall Vale (check 10, session 93 F9): colours and lighting good** (same words). Nothing
   to change there.
+- **Tier 2 choppable trees: a general blue tint, not winter** (Evan, 2026-12-15, low
+  priority: "since Cold March and Sunfall Vale are both level two zones, and the trees and wood
+  ... are sort of like cold winter related, they seem a little off in Sunfall Vale ... maybe we
+  should just have them focus more on like a general blue tint. Rather than being like a winter
+  theme."). Today tier 2's palette (`GatherNodeVisual.TIER_PALETTES[2]`) gives the Frostbark Fir
+  a snowy white crown (`crown` 0.82, 0.9, 0.95), pale frost motes and a pale stump. Change: a
+  blue-leaning tree that fits both zones (blue-green needles and crown, no snow white), keeping
+  tier 2's blue resin glint so it still reads as tier 2. Do it with the texture rebuild of these
+  nodes above. Fiber and ore nodes for tier 2 can be looked at the same way. Names (Frostbark,
+  its log and gear) are unchanged unless Evan asks.
 - **Grass (check 11, session 94 region moods): passed** and **tree sway (check 12, session 95):
   passed** (Evan, 2026-12-15: "the trees sway with the grass um, quite well. Uh, they both look
   really nice. So I don't have any feedback there."). Projectile impacts (the rest of check 12)
