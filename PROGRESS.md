@@ -320,7 +320,7 @@ Evan accepts them.
     glow, SMAA or MSAA 2x, fog, sun shadow distance, sky colours; Low/Medium/High in the
     O panel's General tab (`PlayerSettings`, `user://settings.cfg`), applied to the
     map's WorldEnvironment and viewport on the client only.
-  - **G1c. Terrain texture shader.** 4-6 tiling textures (grass, dirt/road, sand, mud
+  - **Built (session 94, needs its hand check; no texture files yet: this container can't reach ambientCG, run `tools/fetch_terrain_textures.ps1` on the PC).** **G1c. Terrain texture shader.** 4-6 tiling textures (grass, dirt/road, sand, mud
     bed, slope rock, frost for Coldmarch) blended by per-vertex weights from
     `TerrainShape`'s ground kinds (weights pure and unit tested), world-space UVs
     (triplanar on slopes) with light detiling, region colours kept as a macro tint;
@@ -330,7 +330,7 @@ Evan accepts them.
     on roads, flats' plazas or under water); off on Low.
   - **G1e. Textures on rocks, trees, houses and props** (a small shared set or trim
     sheet, vertex colour kept as tint; shapes stay code-built).
-  - **G1f. Region moods** (sun colour, sky, fog per region in `data/regions.cfg`;
+  - **Built (session 94, needs its hand check).** **G1f. Region moods** (sun colour, sky, fog per region in `data/regions.cfg`;
     Coldmarch blue and silver, Emberwaste warm).
   - **G1g. SDFGI trial** on High only, measured; kept only if it fits 60 fps at 1440p
     on Evan's PC (RTX 5070).
@@ -688,6 +688,26 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
 players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 94 (scheduled run, branch `claude/scheduled-2026-12-15-0010`, on top of session 93's `claude/scheduled-2026-12-14-1810` + `claude/project-thread-v64jqy`):**
+- **Terrain textures (G1c):** no texture files are in the repo yet (this container can't reach ambientCG or
+  Poly Haven, and no images were generated). First, with none: the ground must look exactly as before
+  (plaza, hills, Mirror Lake, Coldmarch), with six "terrain textures: no ..." lines once in the client log.
+  Then run `tools\fetch_terrain_textures.ps1` (its ambientCG ids and URL format weren't verifiable from
+  here: Grass004, Ground037, Ground033 sand, Ground049 mud, Rock030, Snow006 at 1K; swap any you dislike,
+  `assets/textures/terrain/SOURCES.md`) and look again: grass outside, dirt on roads with a soft 1 m edge,
+  rock on steep slopes and stone flats (no stretching on cliffs: triplanar), sand at the waterlines, mud in
+  the pond and stream beds, frost over Coldmarch's ground past NorthPass; no obvious tiling repeat from a
+  hill (detiling). The region colours should still show through as a tint (`[terrain_textures]
+  macro_tint` 0.75). O → Low turns the textures off (plain colours), Medium/High on. The M map and minimap
+  picture keep plain colours. Frame rate on High at 1440p with textures. A client's Ashvale load is ~0.6 s
+  longer (the weights); the server's is ~0.4 s shorter (`flat_at` on a grid).
+- **Region moods (G1f):** Ashvale looks as before. Walk through NorthPass into Coldmarch: over ~80 m the
+  sun cools, the sky turns clear blue over a silver horizon and the fog thickens a little and starts nearer
+  (blue-grey). Into Sunfall Vale (SunfallPass): a warm golden sun and a gold-grey ash haze on the horizon.
+  Recall or die in another region: the change eases over ~2 s instead of snapping. Switch presets in O
+  while in Coldmarch: the mood stays. The M map picture isn't tinted. Too strong, too weak, right? Values:
+  `data/regions.cfg` mood keys per region, `[mood]` blend/ease.
 
 **Session 93 (scheduled run, branch `claude/scheduled-2026-12-14-1810`, on top of session 92's `claude/project-thread-e6wv6h` + `claude/project-thread-3afgow`):**
 - **Lighting and quality presets (G1b):** O → General → "Graphics quality": switch Low / Medium / High on
@@ -1294,6 +1314,14 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Decisions needed from Evan (session 94)** (every value is in `data/`; say "keep" or what to change):
+  1. **Terrain textures (G1c):** fetch the suggested CC0 ambientCG sets with `tools\fetch_terrain_textures.ps1`
+     (grass, dirt, sand, mud, rock, frost at 1K), pick others, or wait for your own painted set? Scales
+     (metres per repeat) grass 4, dirt/sand/mud 3, rock 6, frost 4; tint strength 0.75; off on Low.
+  2. **Coldmarch frost:** 60% of its grass shows the frost layer (rock half that): more, less?
+  3. **Region moods (G1f):** Coldmarch cool blue-silver sun and sky with a little more fog, Sunfall Vale a
+     warm golden sun and ash haze, Ashvale unchanged; fading over 80 m at borders and 2 s after a Recall.
+     Keep, stronger, subtler? Should Ashvale get its own mood too?
 - **Decisions needed from Evan (session 93)** (every value is in `data/`; say "keep" or what to change):
   1. **Default graphics preset (G1b):** High (built: your RTX 5070 at 1440p) or Medium (safer on friends'
      unknown PCs)?
