@@ -71,3 +71,29 @@ Perks are effects, not stats; one per Rare+ item at most, from a pool by slot
 
 Salvage (gear back into materials, a fraction of its recipe by tier) comes with the perks
 (not built yet).
+
+## Pacing check: the main story against levels, gear and tradeskills (ongoing)
+
+Evan (2026-12-15, playtest call): "One thing that we should add to the overall, like, design notes and and progress as
+we're testing this is to check how the progression of the main storyline quest also matches
+with the difficulty of enemies, the gear needed to approach those enemies. And then how much
+trade skill level you get in needing to make all of those level, because I would hate to have
+the the average gameplay experience be that someone finishes the main storyline for act 1, is
+ready to enter the next area, but their their character level, trade skill level, all of that
+stuff is just way lower than it should be considering where they are in the main storyline."
+
+**A standing design check, not a build item.** Whenever quests, XP curves, enemy gear
+scores, loot or crafting bands change, and at each playtest, check that a player who
+finishes an act's main story chain (`design/quests.md`: Act 1 = 1.1-1.5 in Ashvale) arrives
+at the next region's recommended level (Ashvale 1-15, Coldmarch and Sunfall Vale 15-30,
+`design/world.md`) with gear and tradeskill levels that fit it:
+- **Character level:** the XP from the act's quests, the kills and gathers they ask for, and
+  the ordinary play between them reaches the next region's recommended level (not far below).
+- **Gear:** the drops and crafts reachable during the act (enemy gear scores, loot bands,
+  crafting gear score by tradeskill level) are enough for the next region's enemies.
+- **Tradeskills:** the gathering and crafting the act leads the player into reaches the next
+  tier's unlock (20 for tier 2 nodes and recipes) without a separate grind.
+Write down the numbers each time (a short table: per act, expected level, gear score and
+tradeskill levels at the end vs the next region's needs) and flag any gap in PROGRESS.md §4
+for Evan. Quest XP and rewards aren't built yet, so the first real check comes with them.
+

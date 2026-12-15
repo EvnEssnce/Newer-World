@@ -1320,6 +1320,14 @@ more lines are added here as they come in).
   per tier, or a slightly larger icon. Keep depleted dimming and the locked-level number
   readable. Check by eye with `--map-panel` in Coldmarch.
 
+- **Ongoing design check: does the main story keep pace with levels, gear and tradeskills?**
+  (Evan, 2026-12-15, playtest call: he'd hate for a player to finish Act 1's main story, ready
+  for the next area, with character and tradeskill levels "way lower than it should be".) Not
+  a build item: a check to run whenever quests, XP curves, enemy gear scores, loot or crafting
+  bands change, and at each playtest. What to check and how to record it is in
+  `design/progression.md` "Pacing check". The first real check comes with quest XP and
+  rewards.
+
 - **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
