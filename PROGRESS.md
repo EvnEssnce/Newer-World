@@ -1301,6 +1301,12 @@ more lines are added here as they come in).
   trough. Code-made art only (no new art assets); Coldmarch Watch's and Lanternford's Forges
   use the same visual, so they change too.
 
+- **Passed (launch 2): gear perks** (Evan, 2026-12-15): Husks drop gear with perks ("I can
+  confirm that the husks did drop gear with uh, perks on them, so that's great."); Ashen Step
+  heals on a dodged hit ("the Ashen Step perk does in fact correctly heal me uh, when I dodge a
+  hit."); Splinters works ("Yep, the Splinters perk did work."). The other perks and the perk
+  detail decisions (session 96's list) weren't covered yet.
+
 - **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
