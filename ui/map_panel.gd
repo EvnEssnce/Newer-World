@@ -63,6 +63,7 @@ var _zoom := 1.0
 var _zoom_max := 4.0
 var _zoom_step := 1.25
 var _icon_growth := 0.5
+var _enemy_style := MapIcons.EnemyStyle.new()
 var _icon_max_scale := 2.0
 var _reset_zoom_on_open := false
 ## True: the map is centred on you (moving with you); false: on _focus (world
@@ -95,6 +96,7 @@ func _ready() -> void:
 	_icon_growth = float(Tuning.get_value("minimap", "full_map", "icon_growth"))
 	_icon_max_scale = float(Tuning.get_value("minimap", "full_map", "icon_max_scale"))
 	_reset_zoom_on_open = bool(Tuning.get_value("minimap", "full_map", "reset_zoom_on_open"))
+	_enemy_style = MapIcons.enemy_style_from_tuning()
 	var start_zoom := LaunchArgs.get_value("map-zoom")
 	if start_zoom.is_valid_float():
 		_zoom = clampf(start_zoom.to_float(), 1.0, maxf(_zoom_max, 1.0))
@@ -323,10 +325,13 @@ func _draw_map() -> void:
 		MapIcons.draw_station(c, p, station_size)
 		_text(c, font, p + Vector2(-100.0, -station_size - 2.0), station[1], roundi(12 * text_k),
 				STATION_TEXT, 200.0)
-	for enemy in _source.enemies():
-		if not enemy.dead:
-			MapIcons.draw_enemy(c, at.call(MapSource.xz(enemy.global_position)), ENEMY_SIZE * k,
-					enemy.params.stationary)
+	# Idle enemies first, so fighting ones are drawn on top of them.
+	for fighting_pass: bool in [false, true]:
+		for enemy in _source.enemies():
+			var fighting := MapIcons.enemy_fighting(enemy.drawn_mode) and not enemy.params.stationary
+			if not enemy.dead and fighting == fighting_pass:
+				MapIcons.draw_enemy(c, at.call(MapSource.xz(enemy.global_position)), ENEMY_SIZE * k,
+						enemy.params.stationary, fighting, _enemy_style)
 	if local == null:
 		return
 	var pin_area := area.grow(-player_size)
@@ -372,7 +377,7 @@ func _draw_regions(c: Control, font: Font, view: Rect2, area: Rect2, text_k: flo
 ## One row of icons with what they mean, under the map, spread across `width`
 ## (smaller text if it doesn't fit).
 func _draw_legend(font: Font, at: Vector2, width: float) -> void:
-	var entries := ["You", "Party", "Player", "Enemy", "Camp", "Ore", "Wood", "Fiber", "Tier 2",
+	var entries := ["You", "Party", "Player", "Enemy", "Fighting", "Camp", "Ore", "Wood", "Fiber", "Tier 2",
 			"Station", "Shrine", "View range"]
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
@@ -398,7 +403,8 @@ func _draw_legend(font: Font, at: Vector2, width: float) -> void:
 			"You": MapIcons.draw_you(self, icon, Vector2(0, -1), 14.0)
 			"Party": MapIcons.draw_player(self, icon, PLAYER_SIZE, true, false)
 			"Player": MapIcons.draw_player(self, icon, PLAYER_SIZE, false, false)
-			"Enemy": MapIcons.draw_enemy(self, icon, ENEMY_SIZE + 1.0, false)
+			"Enemy": MapIcons.draw_enemy(self, icon, ENEMY_SIZE + 1.0, false, false, _enemy_style)
+			"Fighting": MapIcons.draw_enemy(self, icon, ENEMY_SIZE + 1.0, false, true, _enemy_style)
 			"Camp": MapIcons.draw_camp(self, icon, 13.0, 0.95)
 			"Ore": MapIcons.draw_node(self, icon, NODE_SIZE, "ore", true)
 			"Wood": MapIcons.draw_node(self, icon, NODE_SIZE, "wood", true)

@@ -39,6 +39,7 @@ var _radius_m := 70.0
 var _station_pin_range := 150.0
 var _rotate := true
 var _square := false
+var _enemy_style := MapIcons.EnemyStyle.new()
 
 
 func setup(source: MapSource, image: MapImage) -> void:
@@ -53,6 +54,7 @@ func _ready() -> void:
 	_station_pin_range = float(Tuning.get_value("minimap", "minimap", "station_pin_range"))
 	_rotate = bool(Tuning.get_value("minimap", "minimap", "rotate"))
 	_square = bool(Tuning.get_value("minimap", "minimap", "square"))
+	_enemy_style = MapIcons.enemy_style_from_tuning()
 	var right := float(Tuning.get_value("minimap", "minimap", "margin_right"))
 	var bottom := float(Tuning.get_value("minimap", "minimap", "margin_bottom"))
 	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -112,12 +114,16 @@ func _draw() -> void:
 		if MinimapMath.inside_frame(p - centre, inner - NODE_SIZE / 2.0, square):
 			MapIcons.draw_node(self, p, NODE_SIZE, _source.node_visuals[i], node.is_available(),
 					_source.node_tiers[i], _source.node_locked_level(i))
-	for enemy in _source.enemies():
-		if enemy.dead:
-			continue
-		var p: Vector2 = at.call(MapSource.xz(enemy.global_position))
-		if MinimapMath.inside_frame(p - centre, inner - ENEMY_SIZE / 2.0, square):
-			MapIcons.draw_enemy(self, p, ENEMY_SIZE, enemy.params.stationary)
+	# Idle enemies first, so fighting ones are drawn on top of them.
+	for fighting_pass: bool in [false, true]:
+		for enemy in _source.enemies():
+			var fighting := MapIcons.enemy_fighting(enemy.drawn_mode) and not enemy.params.stationary
+			if enemy.dead or fighting != fighting_pass:
+				continue
+			var p: Vector2 = at.call(MapSource.xz(enemy.global_position))
+			var half := MapIcons.enemy_size(ENEMY_SIZE, fighting, _enemy_style) / 2.0
+			if MinimapMath.inside_frame(p - centre, inner - half, square):
+				MapIcons.draw_enemy(self, p, ENEMY_SIZE, enemy.params.stationary, fighting, _enemy_style)
 	for station: Array in _source.stations:
 		if not MinimapMath.station_on_minimap(station[0], here, _station_pin_range, _radius_m):
 			continue

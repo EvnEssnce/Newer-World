@@ -9,7 +9,6 @@ const OUTLINE := Color(0.05, 0.05, 0.07, 0.9)
 const YOU := Color(1.0, 0.86, 0.35)
 const PARTY := Color(0.35, 0.9, 0.75)
 const OTHER_PLAYER := Color(0.92, 0.94, 1.0)
-const ENEMY := Color(0.93, 0.25, 0.2)
 const DUMMY := Color(0.75, 0.68, 0.55)
 const DEAD := Color(0.45, 0.45, 0.48)
 const STATION := Color(0.95, 0.66, 0.3)
@@ -79,19 +78,65 @@ static func draw_player(ci: CanvasItem, at: Vector2, size: float, party: bool, d
 		ci.draw_arc(at, size * 0.5 + 2.6, 0.0, TAU, 16, Color(PARTY, 0.85), 1.4, true)
 
 
-## An enemy: a small diamond (the training dummy a muted square).
-static func draw_enemy(ci: CanvasItem, at: Vector2, size: float, dummy: bool) -> void:
+## How enemy icons look (data/minimap.cfg [enemies]): one fighting (chasing,
+## attacking or staggered: `enemy_fighting`) is bigger, bright, with a pale
+## rim; one idle or walking home is a dimmer, muted red. The defaults here are
+## the file's values (the legend and tests use them as they are).
+class EnemyStyle:
+	var fighting_color := Color(1.0, 0.16, 0.1)
+	var idle_color := Color(0.62, 0.33, 0.3)
+	var fighting_scale := 1.35
+	var rim_color := Color(1.0, 0.86, 0.8)
+	var rim_width := 1.3
+
+
+## The enemy style from data/minimap.cfg [enemies].
+static func enemy_style_from_tuning() -> EnemyStyle:
+	var style := EnemyStyle.new()
+	style.fighting_color = Tuning.get_value("minimap", "enemies", "fighting_color")
+	style.idle_color = Tuning.get_value("minimap", "enemies", "idle_color")
+	style.fighting_scale = float(Tuning.get_value("minimap", "enemies", "fighting_scale"))
+	style.rim_color = Tuning.get_value("minimap", "enemies", "rim_color")
+	style.rim_width = float(Tuning.get_value("minimap", "enemies", "rim_width"))
+	return style
+
+
+## Whether an enemy in brain mode `mode` (EnemyBrain.Mode, as the client draws
+## it from its snapshots) is drawn as fighting: chasing, attacking or staggered.
+## Idle and walking home (RETURN: it has given up) are not.
+static func enemy_fighting(mode: int) -> bool:
+	return mode == EnemyBrain.Mode.CHASE or mode == EnemyBrain.Mode.ATTACK \
+			or mode == EnemyBrain.Mode.STAGGERED
+
+
+## The width in pixels of an enemy icon drawn at `size` (fighting ones grow).
+static func enemy_size(size: float, fighting: bool, style: EnemyStyle) -> float:
+	return size * style.fighting_scale if fighting else size
+
+
+## An enemy: a small diamond (the training dummy a muted square, never
+## fighting). `fighting` (`enemy_fighting`) draws it bigger and brighter with
+## a pale rim; `style` defaults to EnemyStyle's defaults.
+static func draw_enemy(ci: CanvasItem, at: Vector2, size: float, dummy: bool, fighting := false,
+		style: EnemyStyle = null) -> void:
 	var r := size * 0.55
 	if dummy:
 		ci.draw_rect(Rect2(at - Vector2(r, r) * 0.8, Vector2(r, r) * 1.6), OUTLINE)
 		ci.draw_rect(Rect2(at - Vector2(r, r) * 0.55, Vector2(r, r) * 1.1), DUMMY)
 		return
-	var outer := PackedVector2Array([at + Vector2(0, -r - 1.3), at + Vector2(r + 1.3, 0),
-			at + Vector2(0, r + 1.3), at + Vector2(-r - 1.3, 0)])
-	ci.draw_colored_polygon(outer, OUTLINE)
-	var inner := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0),
-			at + Vector2(0, r), at + Vector2(-r, 0)])
-	ci.draw_colored_polygon(inner, ENEMY)
+	if style == null:
+		style = EnemyStyle.new()
+	r = enemy_size(size, fighting, style) * 0.55
+	var rim := style.rim_width if fighting else 0.0
+	ci.draw_colored_polygon(_diamond(at, r + rim + 1.3), OUTLINE)
+	if rim > 0.0:
+		ci.draw_colored_polygon(_diamond(at, r + rim), style.rim_color)
+	ci.draw_colored_polygon(_diamond(at, r), style.fighting_color if fighting else style.idle_color)
+
+
+static func _diamond(at: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r),
+			at + Vector2(-r, 0)])
 
 
 ## A gather node of `visual` (ore, wood, fiber): ore a cut stone, wood a
