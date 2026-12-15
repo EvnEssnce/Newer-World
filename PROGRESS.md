@@ -1307,6 +1307,9 @@ more lines are added here as they come in).
   hit."); Splinters works ("Yep, the Splinters perk did work."). The other perks and the perk
   detail decisions (session 96's list) weren't covered yet.
 
+- **Passed (launch 2): salvage** (Evan, 2026-12-15: "I'm gonna go uh, salvage gear, which I
+  already tested once, has worked"). Tier 2 crafting is next on his list, not tested yet.
+
 - **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
