@@ -49,6 +49,7 @@ func setup(source: MapSource, image: MapImage) -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group(LootHud.KEEP_CLEAR_GROUP)  # the loot feed stays clear of it
 	_diameter = float(Tuning.get_value("minimap", "minimap", "size"))
 	_radius_m = float(Tuning.get_value("minimap", "minimap", "radius"))
 	_station_pin_range = float(Tuning.get_value("minimap", "minimap", "station_pin_range"))

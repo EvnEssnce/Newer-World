@@ -20,6 +20,7 @@ func setup(source: MapSource, recall: RecallSystem) -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group(LootHud.KEEP_CLEAR_GROUP)  # the loot feed stays clear of it
 	add_theme_color_override("font_color", COLOR)
 	add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	add_theme_constant_override("outline_size", 5)

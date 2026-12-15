@@ -30,6 +30,7 @@ func setup(system: CraftingSystem) -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group(LootHud.KEEP_CLEAR_GROUP)  # the loot feed stays clear of it
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	offset_right = -MARGIN
 	offset_left = -MARGIN - WIDTH
