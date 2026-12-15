@@ -1259,6 +1259,9 @@ more lines are added here as they come in).
   change.
 - **Culling (check 8, session 92 G1a): passed** (Evan, 2026-12-15: "I'm not seeing anything
   getting drawn or like added when it shouldn't be there or vice versa."). Nothing to change.
+- **Region light shifts (check 11, session 94 G1f): Coldmarch passed, Sunfall Vale still to
+  check** (Evan, 2026-12-15: "confirming it works for Cold March. I will check uh, Sunfall when
+  I get there.").
 
 ### Playtest feedback to build (2026-12-13, main)
 
