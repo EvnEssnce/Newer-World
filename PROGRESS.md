@@ -1249,6 +1249,11 @@ more lines are added here as they come in).
   it). Build: `recommended_level_min`/`_max` per `[region_<id>]` in data/regions.cfg (read by
   `RegionRules`, validated), the banner line from it; tier and band stay in the data (enemy
   placement uses them) and on the full map if useful. Recorded in design/world.md too.
+- **North pass and region banners (check 6): passed** apart from the banner line above
+  (Evan raised nothing else, 2026-12-15).
+- **Coldmarch (check 7, sessions 91 and 92: Frostfang Stones, Coldmarch Watch, the frost-blue
+  colours, the Gloamwarden): passed** (Evan, 2026-12-15: "all that looks great"). Nothing to
+  change.
 
 ### Playtest feedback to build (2026-12-13, main)
 
