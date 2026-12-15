@@ -2321,7 +2321,7 @@ opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step, and `PerfStats` over
-the frames from `--perf-warmup=S` (default 3) s after the World appears: `frames=
+the frames (wall time: Godot clamps `delta` at 133 ms) from `--perf-warmup=S` (default 3) s after the World appears: `frames=
 avg_ms= avg_fps= worst_counted_ms= over_16_7ms=`; a client adds `preset= sdfgi=
 renderer= resolution= vsync=`; printed at `--quit-after` or on closing the window;
 for chasing lag and comparing settings),

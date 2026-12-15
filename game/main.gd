@@ -43,6 +43,9 @@ var _perf_worst_physics_ms := 0.0
 var _perf_stats := PerfStats.new()
 var _perf_count_from := -1
 var _perf_summary_printed := false
+## --perf-log: when the last frame started (usec). Wall time, not `delta`: Godot
+## clamps delta to max_physics_steps_per_frame ticks (133 ms) on a slow machine.
+var _perf_last_usec := -1
 
 
 func _ready() -> void:
@@ -315,7 +318,9 @@ func _process(delta: float) -> void:
 	# Time spent in the last physics step(s): the sim, hit checks, snapshots.
 	_perf_worst_physics_ms = maxf(_perf_worst_physics_ms,
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-	var ms := delta * 1000.0
+	var now := Time.get_ticks_usec()
+	var ms := delta * 1000.0 if _perf_last_usec < 0 else (now - _perf_last_usec) / 1000.0
+	_perf_last_usec = now
 	if _world and _perf_count_from < 0:
 		_perf_count_from = Time.get_ticks_msec() + int(1000.0
 				* float(LaunchArgs.get_value("perf-warmup", str(PERF_WARMUP_S))))
