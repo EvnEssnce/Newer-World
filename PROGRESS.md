@@ -328,11 +328,11 @@ Evan accepts them.
   - **Built (session 94, needs its hand check).** **G1d. Grass and ground cover.** Chunked client-only MultiMesh grass near the camera
     (~40-60 m), wind shader, visibility-range fade, density from the terrain weights (none
     on roads, flats' plazas or under water); off on Low.
-  - **G1e. Textures on rocks, trees, houses and props** (a small shared set or trim
+  - **Built (session 95, needs its hand check; no texture files yet: run `tools/fetch_model_textures.ps1` on the PC).** **G1e. Textures on rocks, trees, houses and props** (a small shared set or trim
     sheet, vertex colour kept as tint; shapes stay code-built).
   - **Built (session 94, needs its hand check).** **G1f. Region moods** (sun colour, sky, fog per region in `data/regions.cfg`;
     Coldmarch blue and silver, Emberwaste warm).
-  - **G1g. SDFGI trial** on High only, measured; kept only if it fits 60 fps at 1440p
+  - **Built (session 95, off by default; Evan measures it on his PC, §4).** **G1g. SDFGI trial** on High only, measured; kept only if it fits 60 fps at 1440p
     on Evan's PC (RTX 5070).
   - **G1h. Local Blender session on EVPC2025** (hero assets, enemy models for Mixamo,
     Evan's own texture set; can share a session with G1w).
@@ -688,6 +688,35 @@ below), the Hold the Line poke (session 82, below); node icons in the same sessi
 the login timeout with a friend over Tailscale (session 83, below: a normal login never
 trips it); session 85's three checks (below): zones seen late, drops out of props, the cap on
 players and enemies per snapshot (replaced by session 87's rotation: check that instead).
+
+**Session 95 (scheduled run, branch `claude/scheduled-2026-12-15-0610`, on top of session 94's `claude/scheduled-2026-12-15-0010`):**
+- **Model textures (G1e):** no texture files yet (same as G1c). First, without them: town, forests, rocks,
+  props and the palisade look exactly as before; the client log shows seven "model textures: no ..." lines once.
+  Then run `tools\fetch_model_textures.ps1` (suggested ambientCG ids, unverified: Bark007, Moss002 for leaves,
+  Rock023, Planks021, Plaster001, RoofingTiles006, Metal032; `assets/textures/models/SOURCES.md`) and look:
+  bark on trunks and palisade logs, plank grain on timber, crates and stalls, plaster on walls, shingles on
+  roofs, stone on rocks, ruins and plinths, iron on hoops and brazier bowls, all still in their region colours
+  (`[model_textures] tint` 0.8); no stretching on slanted faces. Cloth, goods and fire stay plain. O → Low: plain.
+- **Tree sway:** trees lean gently with the grass's gusts (same wind), trunk bases still, crowns and shadows
+  moving; you still can't walk through a trunk (colliders unchanged). O → Low: still trees; Medium/High sway.
+  FPS on High at 1440p in the densest forest (−357, 125) with sway and textures on. Values: `data/graphics.cfg
+  [tree_sway]`.
+- **SDFGI trial (G1g), the measurement only you can make:** two runs at 2560x1440 on High with Godot's
+  `--disable-vsync` before `--` and `--perf-log --sdfgi=off`, then `--sdfgi=on`; stand on the town plaza
+  about a minute each and close the window; compare the `SUMMARY perf` line's `avg_ms`, `avg_fps` and
+  `over_16_7ms`. Keep it if "on" stays under 16.7 ms with margin. With it on, look at shade under eaves,
+  house walls facing away from the sun, the palisade's shadow side: bounced colour and softer shade are good;
+  light leaking through walls (try `[sdfgi] use_occlusion=true`), blotches or a flickering ground are bad. Walk
+  into Coldmarch or Sunfall: the shade follows the mood smoothly. O → General: the "Global illumination
+  (SDFGI)" checkbox works live on High, greyed with a hint on Medium/Low; Defaults resets it. (Here it only
+  ran under software Vulkan: it built its distance field but the picture didn't visibly change, ~39% slower.)
+- **Projectile impacts:** as a Ranger or Assassin against Husks at normal frame rate: a white-hot flash and
+  sparks in the projectile's colour on a hit, a dust puff (plus a few sparks) on walls and ground, a small spark
+  at each Ricochet bounce, nothing when Boomerang Axe or Recall knives are caught or a shot runs out. Do hits read
+  at 10-25 m? Is the fireball burst too big? The first impact of a session shouldn't hitch. Shockwave into a
+  wall: dust on the ground. Values: `data/projectiles.cfg [impact]`.
+- **Own throw seen twice (fix):** with a high ping (a friend over Tailscale), your own short throws (Scatter
+  Bolt) never appear twice. A mispredicted throw now waits hidden up to 2 s for the server instead of vanishing.
 
 **Session 94 (scheduled run, branch `claude/scheduled-2026-12-15-0010`, on top of session 93's `claude/scheduled-2026-12-14-1810` + `claude/project-thread-v64jqy`):**
 - **Terrain textures (G1c):** no texture files are in the repo yet (this container can't reach ambientCG or
@@ -1322,6 +1351,20 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Decisions needed from Evan (session 95)** (every value is in `data/`; say "keep" or what to change):
+  1. **Model textures (G1e):** fetch the suggested CC0 ambientCG sets with `tools\fetch_model_textures.ps1`,
+     pick others, or wait for your own painted set? Tint strength 0.8 (palette dominant, texture grain shows):
+     keep, or about 0.6 so the textures' own colour shows more?
+  2. **Leaves:** a tiling texture on the low-poly crowns may read as noise: texture the leaves, or leave
+     foliage plain (an empty `leaves=` path) and texture only trunks?
+  3. **Stall awnings (cloth):** stay plain, or add a cloth texture slot later?
+  4. **Tree sway:** 0.2 m at the top of an 8 m tree (subtle): keep, or 0.3 for more motion?
+  5. **SDFGI (G1g):** if it fits 60 fps, (a) keep it off by default with the opt-in checkbox, or (b) on by
+     default on High? High only, or allow it on Medium too? If it costs too much: try cheaper settings first
+     (`cascades=3`, `y_scale=50`, `ray_count=8`) or drop it?
+  6. **Projectile impacts:** a shot that runs out shows nothing (or a faint fizzle?); a blocked projectile
+     shows the same spark as a damaging hit (keep, or send the hit result so a block looks different?); the
+     burst is 0.28 s with 8 sparks (keep, subtler or punchier?).
 - **Decisions needed from Evan (session 94)** (every value is in `data/`; say "keep" or what to change):
   1. **Terrain textures (G1c):** fetch the suggested CC0 ambientCG sets with `tools\fetch_terrain_textures.ps1`
      (grass, dirt, sand, mud, rock, frost at 1K), pick others, or wait for your own painted set? Scales
@@ -1643,7 +1686,7 @@ Say "keep" or what to change.
 Gameplay:
 - A heavy's hitbox can hit both Husks at once when they stand together. Attacks pass
   through crates (hitboxes ignore world geometry).
-- No projectile impact effect; rarely a thrower sees its own throw twice.
+- (Fixed in session 95: projectile impact bursts (`ProjectileImpact`, `projectiles.cfg [impact]`), and an own throw no longer drawn twice when the server's spawn arrives late.)
 - Statuses only tick while a player's inputs arrive (keeps prediction exact; a lagging
   player's bleed pauses). Bloodlust survives a weapon swap.
 - Blocked hits never push; bodies pass through each other when knocked back.
@@ -1681,7 +1724,7 @@ Maps (session 64):
   for the moulding, drums and a fallen drum.) The smoke test's gathering check failed once in
   session 75 (the bot's one gather cancelled, so nothing to craft; the test map has no
   props); the rerun passed.
-- No ambient sounds; roads are colour only. Trees don't sway. Houses have no interiors (solid boxes, as
+- No ambient sounds; roads are colour only. Trees sway since session 95 (`[tree_sway]`). Houses have no interiors (solid boxes, as
   before). The gates are always open (no closing doors).
 - The palisade's gaps are whole wall segments, so its gates aren't all `gate_width`
   wide: on Ashvale the east one is 2 segments (~6 m between posts), west and north 3
@@ -1929,6 +1972,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 92 | 2026-12-14 | Dev run on `claude/project-thread-e6wv6h` (from `claude/project-thread-v64jqy`: sessions 90-91, the world plan), Evan's tier plan T1-T7 (§3). **T1/T6** five GS bands 100-199 … 500-599 (`ItemDatabase.tier_band`/`clamp_to_tier`: no drop or craft leaves its band), regions Ashvale 100-199 / Coldmarch 200-299 / Emberwaste 300-399, Frostgate Husks 195 → 200, loot `min_enemy_gear_score` [0, 200, 300], `max_gear_score` 599. **T2** tier 2/3 nodes gather and respawn like tier 1. **T3** loot tier capped per player by `LootRules.unlocked_tier` (placeholder: crafting skill 20 / 45), `roll_loot.ps1 -UnlockedTier`. **T7** tradeskill cap 200, tier starts [1, 20, 45, 80, 130], node and recipe levels moved, crafted GS climbs each tier's band over that tier's levels, per-level gathering effects halved. **T4** Coldmarch palette blue/silver (checked with screenshots). **T5** the Gloamwarden: enemy zone casts (`EnemyCasts`, `[cast_<id>]`), `ZoneSystem.reaches` for enemy-owned zones, Gloamward and Chilled statuses, look, loot table, placed at Frostgate and Rimewood (and the test map). 1446 unit tests pass; smoke default passes (0 corrections) and `-Party` passed 2 of 3 (one run's Seers died before throwing: the enemy projectile check is luck-dependent there); a smoke run with the Gloamwarden pulled to the bots: 6 casts, 44 statuses from its rings. Hand checks and decisions in §4 |
 | 93 | 2026-12-14 | Scheduled run on `claude/scheduled-2026-12-14-1810` (from session 92's `claude/project-thread-e6wv6h`, with `claude/project-thread-3afgow`'s PROGRESS notes merged: one conflict, both kept), two agents in worktrees, merged clean. **G1b** lighting pass and quality presets: `GraphicsQuality` (pure `resolve`: fallbacks → `graphics.cfg [look]` → `[preset_<name>]`, type checks, clamps, drops what the renderer lacks; `apply` to the map's WorldEnvironment, sky, sun and the viewport, client only, again on the server's tuning), AgX, SSAO, glow, SMAA/MSAA, shadow distance per preset, Low/Medium/High in O → General (`PlayerSettings` `[graphics] preset`, default High); Compatibility has no SSAO or screen-space AA (turned off, logged). Software rendering only here (lavapipe, ~133 ms a frame on every preset: no real perf numbers). **F9** Sunfall Vale: `[region_emberwaste]` → `[region_sunfall_vale]` (tier 2, GS 200-299, golden palette), SunfallPass (290, −200), Lanternford outpost (240, −310: town, shrine, Forge, 3 houses, lantern braziers), the Harvest Sundial (new `sundial` prop kind, box colliders in 1/64 m), the Sunfall River and Goldmere, 7 camps (19 enemies, GS 205-295, a Gloamwarden at Millrace), 18 tier 2 nodes, shared `RegionTestCase` placement checks (Coldmarch's, now for both). Ashvale: server map load 2.7 s, nav bake 4.0 s, 0 corrections. No tier 3 nodes were on the map after all (session 90's note was wrong). 1465 unit tests pass; smoke and smoke `-Party` pass on Linux, 0 corrections. Hand checks and decisions in §4. Next: G1c (terrain texture shader) |
 | 94 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-0010` (from session 93's `claude/scheduled-2026-12-14-1810` + `claude/project-thread-v64jqy`'s Rime Warden design note), three agents in worktrees. **G1c** terrain texture pipeline: `TerrainWeights` (six layers per vertex: grass, dirt, sand, mud, rock, frost; from `TerrainShape.ground_kind`, now shared with the colours), weights in CUSTOM0/1, `terrain.gdshader` (world UVs, triplanar slopes, detiling, vertex colour as macro tint, plain colours under the map's ortho camera; sRGB converted in-shader so Compatibility matches Forward+), `TerrainTextures` loader, `graphics.cfg [terrain_textures]`, off on Low, Coldmarch `frost`; **no texture files** (ambientCG/Poly Haven blocked from this container; no images generated): `assets/textures/terrain/SOURCES.md` + `tools/fetch_terrain_textures.ps1` (ids unverified) for the PC; without files the ground is pixel-identical; collision byte-identical; `flat_at` on a grid (−0.4 s map build). **G1f** region moods: per-region sun/sky/fog keys in `regions.cfg`, `RegionMood` (pure border blend over 80 m, 2 s ease), `RegionMoodDriver` (client, on top of `GraphicsQuality` presets; MapImage unaffected); Coldmarch cool blue-silver, Sunfall warm gold, Ashvale unchanged. **G1d** grass: `GrassScatter` (pure, seeded per 16 m chunk, density from the G1c weights), `MapGrass` (client only, chunks within 50 m built on worker threads, wind shader, layer 20 kept out of the map picture), `graphics.cfg [grass]`, off on Low. Software rendering only (no GPU frame times). 1504 unit tests pass; smoke and smoke `-Party` pass on Linux, 0 corrections (one earlier `-Party` run had 1 on a client, still a pass). Hand checks and decisions in §4. Next: G1e (textures on rocks/trees/houses/props: needs texture files too), G1g (SDFGI trial) |
+| 95 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-0610` (from session 94's `claude/scheduled-2026-12-15-0010`), three agents in worktrees (one started from main: its commit cherry-picked clean), one merge conflict (`graphics.cfg`/`graphics_quality.gd` preset keys: both kept). **G1e** model textures: a texture slot per face from `MeshBuilder` (UV.x; bark, leaves, stone, wood, plaster, shingles, metal, by palette colour), `ModelTextures` + `model.gdshader`/`model_sway.gdshader` (box-projected, vertex colour as tint, plain under the map's ortho camera), `graphics.cfg [model_textures]`, off on Low; no files (`assets/textures/models/SOURCES.md`, `tools/fetch_model_textures.ps1`, ids unverified); without files the models match before (one pixel off by 2/255). **Tree sway** (Known issue) on the grass's wind, `[tree_sway]`, off on Low, colliders unchanged. **G1g** SDFGI trial: `graphics.cfg [sdfgi]`, only on High (`sdfgi_allowed`) and Forward+, default off; O → General checkbox (`PlayerSettings` `[graphics] sdfgi`), `--sdfgi=on|off`; `--perf-log`'s SUMMARY perf adds frames/avg_ms/avg_fps/over_16_7ms (`PerfStats`, `--perf-warmup`); software Vulkan only here (no visible change, ~39% slower: Evan measures on his GPU). **Projectile impacts** (Known issue): `ProjectileImpact` (pure) + `ProjectileImpactVisual` (client), flash and sparks on hits, dust on walls, sparks on bounces, `projectiles.cfg [impact]`, prewarmed; own throws no longer drawn twice on a late spawn. 1536 unit tests pass; smoke and smoke `-Party` pass on Linux (1 correction on one client in each, within the check; baseline before the merge had 0). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; Mixamo enemy animations need his login |
 
 ---
 
