@@ -1328,6 +1328,16 @@ more lines are added here as they come in).
   `design/progression.md` "Pacing check". The first real check comes with quest XP and
   rewards.
 
+- **Minimap: pin Forges only within 150 m** (Evan, 2026-12-15, launch 2: "the forge icons
+  from the tier 2 zones are always visible on the minimap even when I'm nowhere near them.
+  Let's cap those to a certain distance away from where I am. I would say probably 150
+  meters."). Cause: `ui/minimap.gd` draws every station and pins any past the rim to it
+  (`MinimapMath.clamp_to_frame`), whatever the distance. Fix: a new `data/minimap.cfg
+  [minimap]` value (e.g. `station_pin_range = 150.0`, metres, horizontal from the player)
+  past which a station isn't drawn or pinned on the minimap; within the minimap's radius it
+  shows as now, between the radius and 150 m it stays pinned to the rim. The full map (M)
+  keeps showing every station. Unit test the distance rule in `MinimapMath`.
+
 - **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
