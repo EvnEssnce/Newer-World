@@ -1310,6 +1310,16 @@ more lines are added here as they come in).
 - **Passed (launch 2): salvage** (Evan, 2026-12-15: "I'm gonna go uh, salvage gear, which I
   already tested once, has worked"). Tier 2 crafting is next on his list, not tested yet.
 
+- **Map node icons: make tier 2 clearer than tier 1** (Evan, 2026-12-15, launch 2: "the icons
+  on the map for the tier one nodes and the tier two nodes, the only way that they're different
+  is the uh, the colored ring around them. We should try and make that a little bit more
+  clear."). Now: `MapIcons.draw_node` (ui/map_icons.gd) draws the same badge and adds only a
+  thin 1.5 px `TIER_RINGS` ring for tier 2/3. Options to try (not Evan's words, pick by eye on
+  the minimap and the M map): a thicker ring or a filled badge in the tier's colour, a small
+  tier number or pips beside the badge (like the locked level number), a different badge shape
+  per tier, or a slightly larger icon. Keep depleted dimming and the locked-level number
+  readable. Check by eye with `--map-panel` in Coldmarch.
+
 - **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
   things from my inventory, it auto adjusts the width of every single item in the inventory.
   differently. And changes, like, where things are quite easily. We should make it so that, um,
