@@ -338,7 +338,9 @@ ui/                  connect_menu (client start screens: address, login/create a
                      (MapImage: the map rendered once straight down by an orthographic
                      camera, then a texture; none headless) with map_source (MapSource: what
                      this client has: players/enemies in view, nodes, stations, shrines,
-                     camp marks), map_icons (MapIcons: the symbols; wood a bushy crown, `crown_points`) and minimap_math
+                     camp marks), map_icons (MapIcons: the symbols; wood a bushy crown, `crown_points`; a tier 2/3
+                     node bigger (`tier_size`), its badge tinted and ringed in the tier's colour,
+                     one pip per tier over it (`tier_pips`), a "Tier 2" legend entry) and minimap_math
                      (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
                      unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
                      region_banner (RegionBanner: "Entering <region>" with its tier and
@@ -590,7 +592,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (cinderglass, scorched_cedar, ashbloom; level 45, not placed yet: they wait for their
   region). A client greys the F prompt ("Gloomsteel Vein: needs Mining 20",
   `GatheringSystem.prompt_locked`) and the map icon (`MapIcons.draw_node`: grey with the
-  level beside it, a tier-coloured ring for tier 2/3; `MapSource.node_locked_level`) of a
+  level beside it; tier 2/3 bigger, a tinted badge, a thick tier-coloured ring and tier pips; `MapSource.node_locked_level`) of a
   node above its `local` level; `GatherNodeVisual` takes the tier's palette and size
   (`TIER_PALETTES`, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
   tier: 3 raw + 1 refined of the tier below (level 20 / 45). Every tier gathers and respawns

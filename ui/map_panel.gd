@@ -291,8 +291,8 @@ func _draw_regions(c: Control, font: Font, view: Rect2, area: Rect2, text_k: flo
 ## One row of icons with what they mean, under the map, spread across `width`
 ## (smaller text if it doesn't fit).
 func _draw_legend(font: Font, at: Vector2, width: float) -> void:
-	var entries := ["You", "Party", "Player", "Enemy", "Camp", "Ore", "Wood", "Fiber", "Station",
-			"Shrine", "View range"]
+	var entries := ["You", "Party", "Player", "Enemy", "Camp", "Ore", "Wood", "Fiber", "Tier 2",
+			"Station", "Shrine", "View range"]
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
 	var font_size := 12
@@ -322,6 +322,7 @@ func _draw_legend(font: Font, at: Vector2, width: float) -> void:
 			"Ore": MapIcons.draw_node(self, icon, NODE_SIZE, "ore", true)
 			"Wood": MapIcons.draw_node(self, icon, NODE_SIZE, "wood", true)
 			"Fiber": MapIcons.draw_node(self, icon, NODE_SIZE, "fiber", true)
+			"Tier 2": MapIcons.draw_node(self, icon + Vector2(0.0, 2.0), NODE_SIZE * 0.72, "ore", true, 2)
 			"Station": MapIcons.draw_station(self, icon, 11.0)
 			"Shrine": MapIcons.draw_shrine(self, icon, 11.0)
 			"View range": draw_arc(icon, 7.0, 0.0, TAU, 20, Color(VIEW_RING, 0.8), 1.5, true)

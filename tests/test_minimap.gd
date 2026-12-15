@@ -249,3 +249,24 @@ func test_stations_show_on_the_minimap_only_within_the_pin_range() -> void:
 	assert_true(MinimapMath.station_on_minimap(here + Vector2(60, 0), here, 20.0, 70.0),
 			"a range under the radius never hides what the minimap shows")
 	assert_false(MinimapMath.station_on_minimap(here + Vector2(80, 0), here, 20.0, 70.0))
+
+
+func test_tier_pips_one_per_tier_in_a_row_over_the_badge() -> void:
+	var at := Vector2(50, 40)
+	assert_eq(MapIcons.tier_pips(at, 14.0, 1).size(), 0, "tier 1: no pips")
+	for tier in [2, 3]:
+		var pips := MapIcons.tier_pips(at, 14.0, tier)
+		assert_eq(pips.size(), tier)
+		var mid := Vector2.ZERO
+		for pip in pips:
+			assert_almost(pip.y, pips[0].y, 0.001, "one row")
+			assert_true(pip.y < at.y - 7.0, "above the badge")
+			mid += pip
+		assert_almost(mid.x / tier, at.x, 0.001, "centred over the icon")
+		assert_true(pips[1].x - pips[0].x > 14.0 * MapIcons.TIER_PIP_RADIUS * 2.0, "pips don't touch")
+
+
+func test_tier_nodes_draw_bigger() -> void:
+	assert_almost(MapIcons.tier_size(14.0, 1), 14.0, 0.001)
+	assert_true(MapIcons.tier_size(14.0, 2) > 14.0)
+	assert_true(MapIcons.tier_size(14.0, 3) > MapIcons.tier_size(14.0, 2))
