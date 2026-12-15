@@ -147,6 +147,10 @@ var _stream_edge: FastNoiseLite
 ## road index * 4096 + segment index): every segment within ROAD_GRID_PAD m
 ## of the square (built by build(); road_distance's quick path).
 var _road_grid := {}
+## Flats by ROAD_GRID square (Vector2i -> PackedInt32Array of flat indices
+## in order): every flat whose square around its circle reaches the square
+## (built by build(); flat_at's quick path).
+var _flat_grid := {}
 ## Per water: its centre x, z and water_reach (build()), for _beyond_water.
 var _water_circles := PackedFloat64Array()
 ## Per stream: the length along its line at each point, its surface every
@@ -201,6 +205,16 @@ func build() -> void:
 					var list: PackedInt32Array = _road_grid.get(key, PackedInt32Array())
 					list.append(r * 4096 + k)
 					_road_grid[key] = list
+	_flat_grid.clear()
+	for f in flats.size():
+		var c: Vector2 = flats[f][0]
+		var r := float(flats[f][1])
+		for gz in range(floori((c.y - r) / ROAD_GRID), floori((c.y + r) / ROAD_GRID) + 1):
+			for gx in range(floori((c.x - r) / ROAD_GRID), floori((c.x + r) / ROAD_GRID) + 1):
+				var key := Vector2i(gx, gz)
+				var list: PackedInt32Array = _flat_grid.get(key, PackedInt32Array())
+				list.append(f)
+				_flat_grid[key] = list
 	_levels.clear()
 	for flat: Array in flats:
 		var level := float(flat[3])
@@ -925,6 +939,12 @@ func _vertex(ix: int, iz: int) -> Vector3:
 
 ## Which flat (index) covers (x, z) at its full height, or -1.
 func flat_at(x: float, z: float) -> int:
+	if not _flat_grid.is_empty():
+		for i: int in _flat_grid.get(Vector2i(floori(x / ROAD_GRID), floori(z / ROAD_GRID)), PackedInt32Array()):
+			var centre: Vector2 = flats[i][0]
+			if (Vector2(x, z) - centre).length() <= float(flats[i][1]):
+				return i
+		return -1
 	for i in flats.size():
 		var centre: Vector2 = flats[i][0]
 		var r := float(flats[i][1])
@@ -964,37 +984,74 @@ static func _segment_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
 	return (p - (a + ab * t)).length()
 
 
+## What the ground is at `p` (a point on it): Vector2(TerrainWeights.KIND_*,
+## damp 0..1). A water's muddy bed and sandy waterline, a stream's bed and
+## gravel (their banks damp), a stone or dirt flat, else open land (grass,
+## rock or road: the slope, height and road distance decide). Pure; the
+## colours (triangle_color) and the texture weights (ground_weights) both
+## come from it.
+func ground_kind(p: Vector3) -> Vector2:
+	var water := water_index(p.x, p.z)
+	var damp := 0.0
+	if water >= 0 and shore_offset(water, p.x, p.z) < float(waters[water][3]):
+		var surface := water_surface(water)
+		if p.y < surface - 0.3:
+			return Vector2(TerrainWeights.KIND_BED, 0.0)
+		if p.y < surface + 0.2:
+			return Vector2(TerrainWeights.KIND_SHORE, 0.0)
+		damp = 0.35
+	elif water < 0 and not streams.is_empty():
+		var stream := stream_index(p.x, p.z)
+		if stream >= 0 and stream_offset(stream, p.x, p.z) < float(streams[stream][3]):
+			var surface := stream_surface(stream, p.x, p.z)
+			if p.y < surface - 0.12:
+				return Vector2(TerrainWeights.KIND_STREAM_BED, 0.0)
+			if p.y < surface + 0.12:
+				return Vector2(TerrainWeights.KIND_GRAVEL, 0.0)
+			damp = 0.35
+	var flat := flat_at(p.x, p.z)
+	if flat >= 0:
+		match String(flats[flat][4]):
+			"stone":
+				return Vector2(TerrainWeights.KIND_STONE_FLAT, 0.0)
+			"dirt":
+				return Vector2(TerrainWeights.KIND_DIRT_FLAT, 0.0)
+	return Vector2(TerrainWeights.KIND_LAND, damp)
+
+
+## The texture layer weights (TerrainWeights, sum 1) at `p` on a face with
+## normal `normal`, in a region frosted by `frost` (0..1). `kind` is
+## ground_kind(p) when the caller already has it.
+func ground_weights(p: Vector3, normal: Vector3, frost := 0.0, kind := Vector2(-1, 0)) -> PackedFloat32Array:
+	if kind.x < 0.0:
+		kind = ground_kind(p)
+	var road := INF
+	if int(kind.x) == TerrainWeights.KIND_LAND:
+		road = road_distance(p.x, p.z, TerrainWeights.ROAD_BLEND)
+	return TerrainWeights.weights(int(kind.x), kind.y, road, normal.y, p.y, frost)
+
+
 ## The colour of a triangle centred on `c` with face normal `normal`: a
 ## water's muddy bed, wet shore and sandy bank, a stream's bed and gravel
 ## (its banks damp), rock on steep slopes and high
 ## up, dirt on roads and dirt flats, paving on stone flats, else grass with a
 ## little variation.
 func triangle_color(c: Vector3, normal: Vector3) -> Color:
-	var water := water_index(c.x, c.z)
-	var damp := 0.0
-	if water >= 0 and shore_offset(water, c.x, c.z) < float(waters[water][3]):
-		var surface := water_surface(water)
-		if c.y < surface - 0.3:
+	var kind := ground_kind(c)
+	match int(kind.x):
+		TerrainWeights.KIND_BED:
 			return BED.lerp(BED_DARK, _variation(c))
-		if c.y < surface + 0.2:
+		TerrainWeights.KIND_SHORE:
 			return SAND.lerp(SAND_DARK, _variation(c))
-		damp = 0.35
-	elif water < 0 and not streams.is_empty():
-		var stream := stream_index(c.x, c.z)
-		if stream >= 0 and stream_offset(stream, c.x, c.z) < float(streams[stream][3]):
-			var surface := stream_surface(stream, c.x, c.z)
-			if c.y < surface - 0.12:
-				return STREAM_BED.lerp(STREAM_BED_DARK, _variation(c))
-			if c.y < surface + 0.12:
-				return GRAVEL.lerp(GRAVEL_DARK, _variation(c))
-			damp = 0.35
-	var flat := flat_at(c.x, c.z)
-	if flat >= 0:
-		match String(flats[flat][4]):
-			"stone":
-				return Color(0.47, 0.45, 0.42).lerp(Color(0.41, 0.39, 0.37), _variation(c))
-			"dirt":
-				return Color(0.5, 0.42, 0.3).lerp(Color(0.45, 0.38, 0.27), _variation(c))
+		TerrainWeights.KIND_STREAM_BED:
+			return STREAM_BED.lerp(STREAM_BED_DARK, _variation(c))
+		TerrainWeights.KIND_GRAVEL:
+			return GRAVEL.lerp(GRAVEL_DARK, _variation(c))
+		TerrainWeights.KIND_STONE_FLAT:
+			return Color(0.47, 0.45, 0.42).lerp(Color(0.41, 0.39, 0.37), _variation(c))
+		TerrainWeights.KIND_DIRT_FLAT:
+			return Color(0.5, 0.42, 0.3).lerp(Color(0.45, 0.38, 0.27), _variation(c))
+	var damp := kind.y
 	if road_distance(c.x, c.z, 0.5) <= 0.0:
 		return Color(0.52, 0.44, 0.32).lerp(Color(0.47, 0.4, 0.29), _variation(c))
 	if normal.y < 0.78 or c.y > 18.0:

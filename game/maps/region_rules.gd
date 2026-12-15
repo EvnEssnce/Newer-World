@@ -30,6 +30,9 @@ class Region:
 	var tree_tint := Color.WHITE
 	var rock_tint := Color.WHITE
 	var pine_share := -1.0
+	## How much of the ground's grass (and half as much of its rock) shows
+	## the frost texture layer, 0..1 (TerrainWeights; drawing only).
+	var frost := 0.0
 
 	## True if it changes any colour or the tree mix.
 	func has_palette() -> bool:
@@ -111,6 +114,7 @@ static func _load(map_id: String) -> RegionRules:
 		var rocks: Variant = value.call("rock_tint", Color.WHITE)
 		region.rock_tint = rocks if rocks is Color else Color.WHITE
 		region.pine_share = float(value.call("pine_share", -1.0))
+		region.frost = clampf(float(value.call("frost", 0.0)), 0.0, 1.0)
 		rules.regions.append(region)
 	rules.palette_blend = float(Tuning.get_optional("regions", "palette", "blend", 40.0))
 	return rules
@@ -199,6 +203,16 @@ func ground_color(xz: Vector2, base: Color, bounds: Rect2) -> Color:
 		if w > 0.0:
 			color = color.lerp(region.ground_tint, region.ground_tint_amount * w)
 	return color
+
+
+## The frost share at `xz` (0..1, TerrainWeights): the strongest region's
+## frost by its palette weight.
+func frost_at(xz: Vector2, bounds: Rect2) -> float:
+	var out := 0.0
+	for region in regions:
+		if region.frost > 0.0:
+			out = maxf(out, region.frost * palette_weight(region, xz, bounds, palette_blend))
+	return out
 
 
 ## The multiplier for a tree (rocks: `rocks` true) at `xz`: white, or the
