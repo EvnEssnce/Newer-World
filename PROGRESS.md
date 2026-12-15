@@ -1254,6 +1254,9 @@ more lines are added here as they come in).
 - **Coldmarch (check 7, sessions 91 and 92: Frostfang Stones, Coldmarch Watch, the frost-blue
   colours, the Gloamwarden): passed** (Evan, 2026-12-15: "all that looks great"). Nothing to
   change.
+- **Graphics presets Low, Medium and High (session 93, G1b): passed** (Evan, 2026-12-15:
+  "session 93 presets, uh, that looks great. We can mark that as good to go."). Nothing to
+  change. Culling (check 8) not reported yet.
 
 ### Playtest feedback to build (2026-12-13, main)
 
