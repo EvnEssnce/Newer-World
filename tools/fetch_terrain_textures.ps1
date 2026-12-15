@@ -3,9 +3,8 @@
 # [terrain_textures] expects), then runs Godot's import once.
 #   powershell -ExecutionPolicy Bypass -File tools\fetch_terrain_textures.ps1 [-Force]
 #   -Force: download again even if the file is already there.
-# NOT VERIFIED: written in a container that couldn't reach ambientcg.com, so
-# the asset ids and the download URL format (https://ambientcg.com/get?file=
-# <AssetId>_1K-JPG.zip) are untested. If one fails, find another on
+# Verified 2026-12-15: the six ids and the URL format work (the planned mud,
+# Ground049, is gone: only 049A/B/C exist; mud is Ground025). If one fails, find another on
 # https://ambientcg.com/list?q=<word> and change its id below. See
 # assets/textures/terrain/SOURCES.md (update it when an id changes).
 param([switch]$Force)
@@ -15,7 +14,7 @@ $Assets = [ordered]@{
     grass = 'Grass004'
     dirt  = 'Ground037'
     sand  = 'Ground033'
-    mud   = 'Ground049'
+    mud   = 'Ground025'
     rock  = 'Rock030'
     frost = 'Snow006'
 }

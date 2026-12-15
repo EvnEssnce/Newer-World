@@ -2,10 +2,8 @@
 
 The ground's tiling colour textures, one per layer that `game/maps/terrain.gdshader`
 blends (`TerrainWeights`: grass, dirt, sand, mud, rock, frost). `data/graphics.cfg
-[terrain_textures]` names the files and their scales. **None are in the repo yet**: the
-cloud container that built G1c couldn't reach the texture sites, and no texture here is
-AI-made. Until a file is here its layer draws the plain vertex colours, so the game looks
-as before.
+[terrain_textures]` names the files and their scales. All six are here (fetched 2026-12-15 with the script below); no texture here is AI-made.
+A missing file leaves its layer on the plain vertex colours.
 
 Placeholders from CC0 sources until Evan paints his own set (G1h). CC0 = public domain:
 free to use, change and ship, no credit needed (credited here anyway).
@@ -15,13 +13,12 @@ free to use, change and ship, no credit needed (credited here anyway).
 | grass | `grass_albedo.jpg` | Grass004 (alternative: Grass001) | CC0 |
 | dirt (roads, dirt flats) | `dirt_albedo.jpg` | Ground037 (alternative: Ground048) | CC0 |
 | sand (waterlines, gravel) | `sand_albedo.jpg` | Ground033 (any sand from the search below) | CC0 |
-| mud (pond and stream beds, damp banks) | `mud_albedo.jpg` | Ground049 (any wet ground / mud) | CC0 |
+| mud (pond and stream beds, damp banks) | `mud_albedo.jpg` | Ground025 (wet clay mud; the planned Ground049 is gone, only 049A/B/C exist) | CC0 |
 | rock (steep slopes, high ground, stone flats) | `rock_albedo.jpg` | Rock030 (alternative: Rock035) | CC0 |
 | frost (Coldmarch, regions.cfg `frost`) | `frost_albedo.jpg` | Snow006 (any light snow / frost) | CC0 |
 
-**The asset ids and URLs above were not verified** (written from memory in a container
-that can't reach ambientcg.com). Check each on its page,
-`https://ambientcg.com/view?id=<AssetId>`, before relying on it; search with
+The ids above were verified on 2026-12-15. Each has a page at
+`https://ambientcg.com/view?id=<AssetId>`; search with
 `https://ambientcg.com/list?q=grass` (or `sand`, `mud`, `snow`, ...) for others.
 Poly Haven (polyhaven.com/textures, also CC0) works the same way: take the 1K
 diffuse/albedo JPG.
