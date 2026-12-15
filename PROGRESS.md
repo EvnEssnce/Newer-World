@@ -1180,6 +1180,34 @@ more lines are added here as they come in).
   in it; hits on enemies unchanged. Keep the smoke test's duel working (it fights near
   the spawn: move it, or let the test map's yard allow PvP). Say where the town edge is
   on the map or HUD if it helps. Unit test the rule.
+- **Broadsword combo, swing 2: the legs turn sideways and glide** (Evan, 2026-12-15). Step 2
+  plays `cross_slash` 0.55-1.5 (`[attack_light_2]`). Likely cause, not yet measured: the clip
+  turns the hips and steps the feet sideways for its backhand, while `_pin_hips` holds the hips
+  in place, so the feet slide under a still body; on the move, `hips_follow` (0.4) also turns
+  the walking legs sideways with the clip's hips. First measure the clip over 0.55-1.5 (hips yaw,
+  feet positions, as session 72 measured markers). Fixes to try, cheapest first: play step 2 as
+  an upper-body overlay even standing (the idle or guard stance on the legs, anchored like a
+  swing on the move), and/or a lower `hips_follow` for this move only (a per-move key); or a
+  window of the clip where the feet stay planted. Not built yet (he's still playtesting this
+  build).
+- **Lunge still looks like a slide** (Evan, 2026-12-15): it needs a push-off before the forward
+  travel, so it reads as the player propelling themself. Today the dash starts 0.05 s into a
+  0.25 s windup (4.5 m in 0.25 s) while the clip is still drawing the spear back; its left-foot
+  step-in is at 0.7-1.0 s of `lunge`. Fix to try first, in data: a short anticipation (crouch
+  or rear-foot push) before `dash_start`, the dash timed to the clip's step so the foot plants
+  as the body goes, e.g. a slightly longer windup with the dash in its second half (a combat
+  timing change: keep the thrust on the same hit window, and say the new windup in the hand
+  check list). If no part of `lunge` reads as a push-off, a Mixamo step-in or lunge-start clip
+  would need Evan's PC session and his OK.
+- **Rising Cut launch on a Shield Charged enemy** (Evan, 2026-12-15): the enemy going up should
+  look knocked back, but vertically: a launch pose (body tipped back, face up, limbs trailing)
+  while it rises and falls, instead of today's stagger lean (`Enemy._show`: `STAGGER_TILT`
+  forward). Code-made pose, drawing only: pick it while a forced move with a launch is under
+  way (clients need to know: e.g. a drawn flag from the server's force start, or read it from
+  the height change), ease back to standing on landing. Same idea for players launched (they
+  show the stagger tilt while moved).
+- **Rising Cut's new animation: keep it** (Evan, 2026-12-15: "Rising cut looks way better ...
+  I'm really glad we changed that animation").
 
 ### Playtest feedback to build (2026-12-13, main)
 
