@@ -216,6 +216,10 @@ var _gear_crits := 0
 ## Hits on players that their armor reduced, and the damage it stopped.
 var _armored_hits := 0
 var _armor_stopped := 0.0
+## Gear perks (PerkDefs) that went off, perk id -> times (SUMMARY perks), and
+## the health/Ember/damage they gave.
+var _perk_triggers: Dictionary[String, int] = {}
+var _perk_amounts: Dictionary[String, float] = {}
 var _hook_staggers := 0
 var _brace_staggers := 0
 var _ramp_stacks := 0
@@ -905,6 +909,7 @@ func _hit_targets(attacker: Player, attack: AttackParams, damage_scale: float) -
 		if result == HIT_DAMAGED:
 			_give_hit_statuses(attacker.peer_id, attack,
 					attacker.on_hit_statuses_for_window(), target)
+			_hamstringer(attacker, target)
 	for enemy: Enemy in _enemies.get_children():
 		if enemy.dead or attacker.attack_results.has(enemy.enemy_id) or attack.allies_only:
 			continue
@@ -918,8 +923,9 @@ func _hit_targets(attacker: Player, attack: AttackParams, damage_scale: float) -
 		connected += 1
 		if enemy.brain.mode == EnemyBrain.Mode.ATTACK:
 			read = true
-		strike_enemy(attacker.peer_id, attacker.global_position, attacker.state.yaw, attack,
-				enemy, damage_scale, attacker.on_hit_statuses_for_window, execute)
+		if not strike_enemy(attacker.peer_id, attacker.global_position, attacker.state.yaw,
+				attack, enemy, damage_scale, attacker.on_hit_statuses_for_window, execute):
+			_hamstringer(attacker, enemy)
 	if read:
 		_feint_read(attacker, attack)
 	return connected
@@ -955,7 +961,7 @@ func strike_enemy(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 			* _backstab_scale(attacker_id, attack, backstab)
 			* _marked_scale(attacker_id, attack, enemy.statuses, enemy.status_defs, null)
 			* _hunted_scale(attacker_id, enemy.statuses, enemy.status_defs)
-			* _execute_scale(execute, attack, enemy.health / enemy.params.max_health)
+			* _execute_scale(execute, attack, enemy.health / enemy.params.max_health, attacker_id)
 			* enemy.statuses.damage_taken_multiplier(enemy.status_defs))
 	_enemy_damaged += 1
 	_ember_from_damage(attacker_id, null, damage)
@@ -1021,6 +1027,8 @@ func _on_enemy_attack_stepped(enemy: Enemy) -> void:
 		return
 	var damage_scale := enemy.statuses.damage_dealt_multiplier(enemy.status_defs)
 	for target: Player in _players.get_children():
+		if enemy.dead:  # Splinters killed it mid-swing
+			return
 		var result := _strike_player(enemy.enemy_id, enemy.global_position, enemy.brain.yaw,
 				enemy.params.attack, enemy.attack_results, target, target.global_position,
 				damage_scale)
@@ -1079,6 +1087,7 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 			return -1
 		results[target.peer_id] = false
 		_send_hit(attacker_id, target.peer_id, 0.0, HIT_EVADED)
+		_ashen_step(target)
 		return HIT_EVADED
 	results[target.peer_id] = true
 	if _try_parry(attacker_id, attacker_pos, target):
@@ -1098,11 +1107,12 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 			* _backstab_scale(attacker_id, attack, backstab)
 			* _marked_scale(attacker_id, attack, target.state.statuses, target.params.statuses, target)
 			* _hunted_scale(attacker_id, target.state.statuses, target.params.statuses)
-			* _execute_scale(execute, attack, target.health / target.max_health()))
+			* _execute_scale(execute, attack, target.health / target.max_health(), attacker_id))
 	var damage := _after_armor(base_damage
 			* target.state.statuses.damage_taken_multiplier(target.params.statuses)
 			* target.damage_taken_multiplier() * _crowd_multiplier(target), attacker_id, target)
 	var result := HIT_DAMAGED
+	var unblocked := damage
 	if guarded:
 		var broke := target.state.take_blocked_hit(attack, target.params,
 				target.block_stamina_multiplier())
@@ -1135,12 +1145,73 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 		shown = HIT_ABSORBED if damage <= 0.0 and absorbed > 0.0 else (
 				HIT_UNSHAKEN if unshaken else HIT_CRITICAL if crit > 1.0 else HIT_DAMAGED)
 	_send_hit(attacker_id, target.peer_id, damage, shown)
+	if result == HIT_BLOCKED:
+		_splinters(target, attacker_id, unblocked)
 	if result != HIT_DEFEATED:
 		_mantle_heal(target, base_damage, result != HIT_DAMAGED)
 	if result == HIT_DAMAGED or result == HIT_DEFEATED:
 		_lifesteal(attacker_id, attack, damage + absorbed)
 	_heal_from_mark(attacker_id, damage + absorbed)
 	return result
+
+
+## Server: the Ashen Step perk: a hit that met target's i-frames (an evade,
+## reported once per hit) heals it a fraction of its max health.
+func _ashen_step(target: Player) -> void:
+	var perk := target.perk("ashen_step")
+	if perk == null or target.state.dead:
+		return
+	var healed := _heal_player(target, PerkDefs.evade_heal(perk.amount, target.max_health()), 0)
+	_count_perk("ashen_step", healed)
+
+
+## Server: the Splinters perk: target blocked a hit from attacker_id that would
+## have done `unblocked` damage; the attacker (a hostile player or a living
+## enemy; allies never get here) takes a fraction of it, like damage over
+## time (no armor, block, crit or i-frames), through the normal death paths.
+func _splinters(target: Player, attacker_id: int, unblocked: float) -> void:
+	var perk := target.perk("splinters")
+	if perk == null:
+		return
+	var damage := PerkDefs.splinter_damage(perk.amount, unblocked)
+	if damage <= 0.0:
+		return
+	if attacker_id < 0:
+		var enemy := _enemies.get_node_or_null(str(attacker_id)) as Enemy
+		if enemy == null or enemy.dead:
+			return
+		_count_perk("splinters", damage)
+		_damage_enemy(enemy, damage, 0, target.peer_id, HIT_DAMAGED)
+		return
+	var attacker := _player_by_id(attacker_id)
+	if attacker == null or attacker == target or attacker.state.dead \
+			or are_allies(attacker_id, target.peer_id):
+		return
+	_count_perk("splinters", damage)
+	attacker.health = maxf(0.0, attacker.health - damage)
+	_ember_from_damage(target.peer_id, attacker, damage)
+	var result := HIT_DAMAGED
+	if attacker.health <= 0.0:
+		result = HIT_DEFEATED
+		_kill_player(attacker)
+	_send_hit(target.peer_id, attacker.peer_id, damage, result)
+
+
+## Server: the Hamstringer perk: a heavy attack from the weapon out that
+## damaged `target` (a Player or a living Enemy) gives it the perk's status
+## for its duration.
+func _hamstringer(attacker: Player, target: Node3D) -> void:
+	if attacker.state.attack_type != PlayerState.ATTACK_HEAVY:
+		return
+	var perk := attacker.perk("hamstringer")
+	if perk == null:
+		return
+	var index := StatusDefs.current().index_of(perk.status)
+	if index < 0:
+		return
+	if _give_status(attacker.peer_id, target, index, 1,
+			roundi(perk.duration * Engine.physics_ticks_per_second)):
+		_count_perk("hamstringer")
 
 
 ## True if a player's own guard is up and faces attacker_pos (within its block arc).
@@ -1183,7 +1254,7 @@ func _covered_hit(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 	_shield_wall_covers += 1
 	var was_staggered := holder.state.is_staggered()
 	var damage := _after_armor(attack.damage * damage_scale
-			* _execute_scale(execute, attack, holder.health / holder.max_health())
+			* _execute_scale(execute, attack, holder.health / holder.max_health(), attacker_id)
 			* holder.state.statuses.damage_taken_multiplier(holder.params.statuses)
 			* holder.damage_taken_multiplier() * _crowd_multiplier(holder)
 			* holder.params.block_damage_taken, attacker_id, holder)
@@ -1306,9 +1377,33 @@ func _no_on_hit_statuses() -> Array[Vector2i]:
 ## Thrust, captured as `execute`) times the attack's own (Executioner's Swing,
 ## AttackParams.execute), each MasteryTree.execute_multiplier on the target's
 ## health fraction.
-func _execute_scale(execute: Vector2, attack: AttackParams, health_fraction: float) -> float:
+func _execute_scale(execute: Vector2, attack: AttackParams, health_fraction: float,
+		attacker_id := 0) -> float:
 	return (MasteryTree.execute_multiplier(execute, health_fraction)
-			* MasteryTree.execute_multiplier(attack.execute, health_fraction))
+			* MasteryTree.execute_multiplier(attack.execute, health_fraction)
+			* _executioner_scale(attacker_id, health_fraction))
+
+
+## The Executioner perk (PerkDefs.execute_multiplier) of the attacking player's
+## weapon out (a projectile's thrower: the weapon out when it lands); 1 for
+## anyone else.
+func _executioner_scale(attacker_id: int, health_fraction: float) -> float:
+	var attacker := _player_by_id(attacker_id)
+	var perk := attacker.perk("executioner") if attacker else null
+	if perk == null:
+		return 1.0
+	var scale := PerkDefs.execute_multiplier(perk.amount, perk.threshold, health_fraction)
+	if scale > 1.0:
+		_count_perk("executioner")
+	return scale
+
+
+## Counts a perk going off (SUMMARY perks), with an amount (healed, Ember, damage).
+func _count_perk(id: String, amount := 0.0) -> void:
+	_perk_triggers[id] = _perk_triggers.get(id, 0) + 1
+	_perk_amounts[id] = _perk_amounts.get(id, 0.0) + amount
+	if _verbose:
+		print("[server] perk %s (%.1f)" % [id, amount])
 
 
 ## Crits: the [crit] multiplier if the attacking player's tree covers this
@@ -1924,6 +2019,19 @@ func _kindle_life(target: Player) -> void:
 	_kindled += 1
 
 
+## Ember a dying player is let off its Rebirth by its own Ember Ward perk
+## (server only: the threshold the client predicts with is unchanged; only the
+## server decides a Rebirth). Counted when it made the difference.
+func _ember_ward(dying: Player) -> float:
+	var perk := dying.perk("ember_ward")
+	if perk == null:
+		return 0.0
+	if not dying.state.can_rebirth(dying.params, _rebirth_discount(dying)) \
+			and dying.state.can_rebirth(dying.params, _rebirth_discount(dying) + perk.amount):
+		_count_perk("ember_ward")  # the perk made the difference
+	return perk.amount
+
+
 ## Ember a dying player is let off its Rebirth (the Paladin Wings' Purifier
 ## passive "rebirth_discount": amount, from a living ally within threshold m
 ## who has it). The largest counts.
@@ -2396,7 +2504,7 @@ func _print_juggernaut_summary() -> void:
 func _kill_player(target: Player) -> void:
 	target.state.kill()
 	_deaths += 1
-	if target.state.start_rebirth(target.params, _rebirth_discount(target)):
+	if target.state.start_rebirth(target.params, _rebirth_discount(target) + _ember_ward(target)):
 		target.respawn_at_tick = -1
 		_rebirths_started += 1
 		print("[server] peer %d rebirth started" % target.peer_id)
@@ -2415,8 +2523,22 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 		_kills_by_kind[enemy.kind] = _kills_by_kind.get(enemy.kind, 0) + 1
 		loot.on_enemy_killed(enemy)
 		progression.on_enemy_killed(enemy)
+		_kindling(enemy)
 	_send_hit(attacker_id, enemy.enemy_id, damage, HIT_DEFEATED if killed else alive_result)
 	return killed
+
+
+## Server: the Kindling perk: every player with kill credit on `enemy` (its
+## damaged_by, as loot and XP use) gains the perk's Ember (a server event).
+func _kindling(enemy: Enemy) -> void:
+	for peer: int in enemy.damaged_by:
+		var player := _player_by_id(peer)
+		var perk := player.perk("kindling") if player else null
+		if perk == null or player.state.dead:
+			continue
+		var before := player.state.ember
+		_give_ember(player, perk.amount, false)
+		_count_perk("kindling", player.state.ember - before)
 
 
 ## The weapon a player's damage counts for (weapon mastery XP): the one out,
@@ -2774,11 +2896,17 @@ static func _in_burst(center: Vector3, pos: Vector3, radius: float) -> bool:
 
 
 ## Server (GatheringSystem's hooks): the tradeskill level's gather time and
-## bonus units, with the class's gathering passive (ClassDef.gather_*).
+## bonus units, with the class's gathering passive (ClassDef.gather_*) and the
+## Forager's Eye perk (time only).
 func _gather_time_multiplier(peer: int, skill: String) -> float:
 	var class_def := _class_of(peer)
+	var player := _player_by_id(peer)
+	var perk := player.perk("foragers_eye") if player else null
+	if perk:
+		_count_perk("foragers_eye")
 	return (tradeskills.gather_time_multiplier(peer, skill)
-			* (class_def.gather_time_multiplier(skill) if class_def else 1.0))
+			* (class_def.gather_time_multiplier(skill) if class_def else 1.0)
+			* (PerkDefs.gather_multiplier(perk.amount) if perk else 1.0))
 
 
 func _gather_bonus_yield(peer: int, skill: String) -> int:
@@ -4065,6 +4193,8 @@ func _update_wing_hud() -> void:
 		var charges := state.wing_charges(index)
 		_hud.set_wing(slot, wing.display_name, left / float(maxi(1, wing.cooldown_ticks)), left / tps,
 				state.ember_cost_of(wing), state.can_afford(wing), charges.x, charges.y)
+	var ward := _local_ember_ward()
+	var needed := maxf(0.0, state.rebirth_ember_needed(params) - ward)
 	var rebirth := ""
 	if state.is_rebirthing():
 		rebirth = "Rebirthing..."
@@ -4072,14 +4202,26 @@ func _update_wing_hud() -> void:
 		var seconds := ceili(state.rebirth_cooldown / tps)
 		@warning_ignore("integer_division")
 		rebirth = "Rebirth in %d:%02d" % [seconds / 60, seconds % 60]
-	elif state.ember >= state.rebirth_ember_needed(params):
+	elif state.ember >= needed:
 		rebirth = "Rebirth ready"
 	else:
-		rebirth = "Rebirth needs %d Ember" % roundi(state.rebirth_ember_needed(params))
+		rebirth = "Rebirth needs %d Ember" % roundi(needed)
 	if state.rebirth_charges > 0:
 		rebirth += "  (+%d extra)" % state.rebirth_charges
-	_hud.set_ember(state.ember, state.ember_cap(params), state.rebirth_ember_needed(params),
-			rebirth, state.can_rebirth(params))
+	_hud.set_ember(state.ember, state.ember_cap(params), needed,
+			rebirth, state.can_rebirth(params, ward))
+
+
+## Client: the Ember Ward perk's discount on the local player's worn gear (the
+## server applies it; the HUD shows the lower threshold).
+func _local_ember_ward() -> float:
+	if loot == null:
+		return 0.0
+	for item: Item in loot.equipment.items.values():
+		if item.perk == "ember_ward":
+			var perk := PerkDefs.current().get_perk("ember_ward")
+			return perk.amount if perk else 0.0
+	return 0.0
 
 
 ## The status row, from the local player's predicted state.
@@ -4171,6 +4313,13 @@ func print_summary() -> void:
 		saves.print_summary()
 		print("SUMMARY gear_combat gear_crits=%d armored_hits=%d armor_stopped=%d" % [
 				_gear_crits, _armored_hits, roundi(_armor_stopped)])
+		var perk_parts := PackedStringArray()
+		for id in PerkDefs.IMPLEMENTED:
+			perk_parts.append("%s=%d" % [id, _perk_triggers.get(id, 0)])
+		print("SUMMARY perks %s splinter_damage=%d ashen_healed=%d kindling_ember=%d" % [
+				" ".join(perk_parts), roundi(_perk_amounts.get("splinters", 0.0)),
+				roundi(_perk_amounts.get("ashen_step", 0.0)),
+				roundi(_perk_amounts.get("kindling", 0.0))])
 		print("SUMMARY net snapshots_sent=%d bytes_avg=%d bytes_max=%d own_entry_max=%d other_entry_max=%d enemy_entry_max=%d hidden_players=%d hidden_enemies=%d rotated=%d skipped=%d longest_wait=%d events_sent=%d events_culled=%d" % [
 				_snapshots_sent, _snapshot_bytes / maxi(1, _snapshots_sent), _snapshot_bytes_max,
 				_entry_bytes_max[0], _entry_bytes_max[1], _entry_bytes_max[2],

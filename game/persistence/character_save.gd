@@ -9,7 +9,8 @@ extends RefCounted
 ## Rebuilding goes through the same rules as play: CharacterBuild.apply_saved
 ## (refused parts keep the class default), Inventory.from_dict (capacity from
 ## data/), Tradeskills.from_dict (levels clamped to the cap), and
-## drop_unknown_items for items whose definition left data/items.cfg.
+## drop_unknown_items for items whose definition left data/items.cfg
+## (drop_unknown_perks for perks that left data/perks.cfg: the item stays).
 
 ## Database row id (0 = not stored yet) and the owning account's.
 var id := 0
@@ -113,4 +114,22 @@ func drop_unknown_items(db: ItemDatabase) -> PackedStringArray:
 		if not db.items.has(item_id):
 			dropped.append(item_id)
 			equipment.erase(equip_slot)
+	return dropped
+
+
+## Clears perks (Item.perk) that data/perks.cfg doesn't know any more from bag
+## and equipped items; the items stay. Returns the perk ids, for the log.
+func drop_unknown_perks(db: ItemDatabase) -> PackedStringArray:
+	var dropped := PackedStringArray()
+	var entries: Array = []
+	entries.append_array(inventory.get("items", []))
+	entries.append_array(equipment.values())
+	for entry: Variant in entries:
+		if not entry is Dictionary or not entry.has("perk"):
+			continue
+		var perk := str(entry["perk"])
+		if perk.is_empty() or not db.perks.has_perk(perk):
+			if not perk.is_empty():
+				dropped.append(perk)
+			entry.erase("perk")
 	return dropped

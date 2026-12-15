@@ -702,6 +702,16 @@ func execute_bonus() -> Vector2:
 	return build.execute_bonus(state.weapon_id())
 
 
+## Server: the perk `id` (PerkDefs) if this player's gear has it working now:
+## a head, chest, legs or Wing Enhancement perk while worn; a weapon perk only
+## while its weapon is out and not during a Wing ability. Else null.
+func perk(id: String) -> PerkDefs.PerkDef:
+	if gear.has_perk(id) or (not state.is_using_wing()
+			and gear.weapon_perk(state.weapon_id()) == id):
+		return PerkDefs.current().get_perk(id)
+	return null
+
+
 ## Server: the mastery modifier on the stamina this player's blocked hits cost.
 func block_stamina_multiplier() -> float:
 	var gear_cut := maxf(0.0, 1.0 - gear.bonus("block_stamina_reduction"))
