@@ -6,7 +6,9 @@ extends Control
 ## RegionRules.region_with_margin, so a border has a few metres of give
 ## (data/regions.cfg [banner] border_margin). Also shows once where you are
 ## when your character first appears ([banner] show_on_join). Leaving every
-## region shows nothing.
+## region shows nothing. Under the name: "Recommended level N+" (regions.cfg
+## recommended_level_min; no line without one); the tier and gear score band
+## stay on the full map (M).
 
 const NAME_COLOR := Color(0.98, 0.93, 0.8)
 const SUB_COLOR := Color(0.82, 0.82, 0.86)
@@ -70,7 +72,7 @@ func _process(delta: float) -> void:
 func _show(region: RegionRules.Region) -> void:
 	_shown = region
 	_age = 0.0
-	print("[client] region: %s (%s)" % [region.name, region.band_text()])
+	print("[client] region: %s (%s, %s)" % [region.name, region.band_text(), region.level_text()])
 
 
 ## The banner's opacity `age` seconds after it started (fade in, hold, fade out).
@@ -101,8 +103,9 @@ func _draw() -> void:
 	draw_rect(band, Color(0.0, 0.0, 0.0, 0.32 * a))
 	_text(font, Vector2(0.0, mid.y - 22.0), "ENTERING", KICKER_SIZE, Color(SUB_COLOR, a), width)
 	_text(font, Vector2(0.0, mid.y + 16.0), _shown.name, NAME_SIZE, Color(NAME_COLOR, a), width)
-	_text(font, Vector2(0.0, mid.y + 38.0), "Tier %d    %s" % [_shown.tier, _shown.band_text()],
-			SUB_SIZE, Color(accent, a), width)
+	var levels := _shown.level_text()
+	if not levels.is_empty():
+		_text(font, Vector2(0.0, mid.y + 38.0), levels, SUB_SIZE, Color(accent, a), width)
 	# A rule either side of the name, with a small diamond at each inner end.
 	var gap := name_width / 2.0 + 18.0
 	for side in [-1.0, 1.0]:

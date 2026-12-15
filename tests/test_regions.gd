@@ -70,6 +70,32 @@ func test_band_text() -> void:
 	assert_eq(rules.by_id("south").band_text(), "GS 100-185")
 
 
+func test_recommended_level_text() -> void:
+	var south := rules.by_id("south")
+	assert_eq(south.level_text(), "", "no recommended level: no banner line")
+	south.level_min = 15
+	south.level_max = 30
+	assert_eq(south.level_text(), "Recommended level 15+")
+	south.level_min = 1
+	assert_eq(south.level_text(), "Recommended level 1+")
+	assert_eq(rules.validate().size(), 0, ", ".join(rules.validate()))
+
+
+func test_validate_catches_bad_recommended_levels() -> void:
+	var one_only := rules.by_id("south")
+	one_only.level_min = 5
+	var upside_down := rules.by_id("north_west")
+	upside_down.level_min = 30
+	upside_down.level_max = 15
+	var negative := rules.by_id("north_east")
+	negative.level_min = -1
+	negative.level_max = 10
+	var text := "\n".join(rules.validate())
+	assert_true(text.contains("'south': give both"), text)
+	assert_true(text.contains("'north_west': recommended_level_max must be at least"), text)
+	assert_true(text.contains("'north_east': recommended levels can't be negative"), text)
+
+
 func test_validate_accepts_touching_regions() -> void:
 	assert_eq(rules.validate().size(), 0, ", ".join(rules.validate()))
 

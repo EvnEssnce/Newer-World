@@ -343,8 +343,8 @@ ui/                  connect_menu (client start screens: address, login/create a
                      one pip per tier over it (`tier_pips`), a "Tier 2" legend entry) and minimap_math
                      (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
                      unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
-                     region_banner (RegionBanner: "Entering <region>" with its tier and
-                     GS band, from the local player's drawn position; added by
+                     region_banner (RegionBanner: "Entering <region>" with "Recommended
+                     level N+" (regions.cfg), from the local player's drawn position; added by
                      `Hud.setup_minimap`),
                      equipment_summary (top-right gear box: average gear score, a drawn symbol
                      per equip slot tinted by rarity, gear stat totals from
@@ -1682,7 +1682,9 @@ charges are cross-class).
   shrines aren't towns) and `Props` (houses, palisade, MapProps).
 - **Regions** (F7, `data/regions.cfg`, `RegionRules`; "region", never "zone", in code:
   a zone is an area ability): rectangles per map id (`[region_<id>] map=`), each with a
-  name, tier, GS band (`gs_min`/`gs_max`), `default_gear_score` and a map colour; min
+  name, tier, GS band (`gs_min`/`gs_max`), `default_gear_score`, recommended levels
+  (`recommended_level_min`/`_max`, required in the real file: Ashvale 1-15, Coldmarch and
+  Sunfall Vale 15-30; `Region.level_text`) and a map colour; min
   edges in, max edges out, so a shared border belongs to one; first match wins,
   `validate()` refuses overlaps (a test runs `validate_file()` on the real file).
   Ashvale's: Ashvale (tier 1, GS 100-199, x -400..400, z -200..200), Coldmarch (tier 2,
@@ -1693,7 +1695,7 @@ charges are cross-class).
   takes its region's `default_gear_score` (`World.placed_gear_score`; a stationary kind,
   the training dummy, keeps its own; Ashvale's 120 = the Husks' own, so nothing moved);
   the full map's camp labels follow the same rule (`MapSource._marker_gear_score`).
-  Client: `RegionBanner` ("ENTERING / <name> / Tier N  GS a-b", `[banner]` hold/fade,
+  Client: `RegionBanner` ("ENTERING / <name> / Recommended level N+", no line without one; `[banner]` hold/fade,
   once on joining with `show_on_join`, and on each crossing, staying in a region until
   `border_margin` m past its edge, `region_with_margin`; nothing on leaving every
   region; logs `[client] region: <name>`); the full map draws each region's tint,

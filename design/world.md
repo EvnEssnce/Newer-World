@@ -199,8 +199,10 @@ a corner.
    about 12 levels per tier).
    **Region recommended levels** (Evan, 2026-12-15): Ashvale 1-15, Coldmarch 15-30,
    Sunfall Vale 15-30 (within today's cap of 30). The region banner shows "Recommended
-   level N+" in place of the tier and gear score line. Later tiers get theirs when the
-   cap is raised.
+   level N+" in place of the tier and gear score line (built: `recommended_level_min`/
+   `recommended_level_max` per region in data/regions.cfg; the tier and band stay on the
+   full map). Open for Evan: keep "Recommended level 1+" for Ashvale or hide the line
+   there. Later tiers get theirs when the cap is raised.
 5. **Emberwaste's place.** Default: it stays tier 3 and moves north-east (this layout);
    today's strip beside Coldmarch becomes part of Sunfall Vale, a new tier 2 zone. Built
    (F9).
