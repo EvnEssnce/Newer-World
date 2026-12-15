@@ -66,6 +66,7 @@ func setup(loot: LootSystem) -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group(LootHud.KEEP_CLEAR_GROUP)  # the loot feed stays clear of it
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var style := StyleBoxFlat.new()

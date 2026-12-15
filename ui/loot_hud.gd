@@ -4,11 +4,14 @@ extends CanvasLayer
 ## prompt just below the middle of the screen, and a feed on the right of what you picked up
 ## (in rarity colours) and loot notices (inventory full, ...), and the bar
 ## while gear goes on or comes off. All hidden while the full map (M) is open.
+## The feed keeps clear of the boxes on the right (the minimap, the town hint over
+## it, the gear box, the pinned recipes: Controls in KEEP_CLEAR_GROUP) at any
+## window size and UI scale: LootFeedLayout picks its place and how many of its newest lines fit; the rest
+## wait hidden until they expire (data/loot.cfg [loot_feed]).
 
 const NOTICE_COLOR := Color(1.0, 0.95, 0.8)
-## How long each feed line stays, and how many show at once.
-const FEED_MS := 5000
-const MAX_FEED_LINES := 6
+## Visible Controls in this group are boxes the feed never covers.
+const KEEP_CLEAR_GROUP := &"loot_feed_keep_clear"
 ## Pixels below the middle of the screen (clear of the HUD's bars and lines).
 const PROMPT_BELOW_CENTER := 90.0
 
@@ -18,11 +21,17 @@ var _equip_box: VBoxContainer
 var _equip_label: Label
 var _equip_bar: ProgressBar
 var _feed: VBoxContainer
-var _feed_lines: Array[Array] = []  # [Label, expires_msec]
+var _feed_lines: Array[Array] = []  # [Control, expires_msec], oldest first
+var _feed_ms := 5000
+var _max_feed_lines := 6
+var _feed_margin := 8.0
 
 
 func _ready() -> void:
 	layer = 2  # above the HUD, so the inventory panel covers the ability bar
+	_feed_ms = roundi(float(Tuning.get_value("loot", "loot_feed", "line_seconds")) * 1000.0)
+	_max_feed_lines = int(Tuning.get_value("loot", "loot_feed", "max_lines"))
+	_feed_margin = float(Tuning.get_value("loot", "loot_feed", "margin"))
 	_prompt_panel = PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.05, 0.06, 0.08, 0.8)
@@ -72,9 +81,14 @@ func _ready() -> void:
 	_equip_box.add_child(_equip_bar)
 
 	_feed = VBoxContainer.new()
-	_feed.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
+	# Placed every frame (_place_feed): right edge 16 px in, top and height from LootFeedLayout.
+	_feed.anchor_left = 1.0
+	_feed.anchor_right = 1.0
+	_feed.anchor_top = 0.0
+	_feed.anchor_bottom = 0.0
 	_feed.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_feed.offset_right = -16.0
+	_feed.offset_left = -16.0
 	_feed.alignment = BoxContainer.ALIGNMENT_END
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_feed)
@@ -84,7 +98,39 @@ func _process(_delta: float) -> void:
 	visible = not MapPanel.open_in(get_tree())  # the full map (M) covers the middle and the right
 	var now := Time.get_ticks_msec()
 	while not _feed_lines.is_empty() and _feed_lines[0][1] <= now:
-		(_feed_lines.pop_front()[0] as Node).queue_free()
+		_drop_oldest_line()
+	if visible:
+		_place_feed()
+
+
+func _drop_oldest_line() -> void:
+	var line: Control = _feed_lines.pop_front()[0]
+	line.visible = false  # out of the feed's layout now, not at the end of the frame
+	line.queue_free()
+
+
+## Puts the feed in the free gap beside the right-side boxes (its middle at the
+## screen's middle when that gap allows) and shows the newest lines that fit.
+func _place_feed() -> void:
+	var screen := _feed.get_parent_area_size()
+	var heights := PackedFloat32Array()
+	for entry in _feed_lines:
+		heights.append((entry[0] as Control).get_combined_minimum_size().y)
+	var obstacles: Array[Vector2] = []
+	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
+		var box := node as Control
+		if box and box.is_visible_in_tree():
+			var rect := box.get_global_rect()
+			obstacles.append(Vector2(rect.position.y, rect.end.y))
+	var separation := float(_feed.get_theme_constant(&"separation"))
+	var spot := LootFeedLayout.place(heights, separation, _max_feed_lines, obstacles,
+			screen.y, _feed_margin, screen.y * 0.5)
+	var count: int = spot["count"]
+	for i in _feed_lines.size():
+		(_feed_lines[i][0] as Control).visible = i >= _feed_lines.size() - count
+	var top: float = spot["top"]
+	_feed.offset_top = top
+	_feed.offset_bottom = top + LootFeedLayout.lines_height(heights, separation, count)
 
 
 ## Empty text hides it.
@@ -123,6 +169,7 @@ func add_feed_line(text: String, color: Color, icon: Control = null) -> void:
 		row.add_child(label)
 		line = row
 	_feed.add_child(line)
-	_feed_lines.append([line, Time.get_ticks_msec() + FEED_MS])
-	while _feed_lines.size() > MAX_FEED_LINES:
-		(_feed_lines.pop_front()[0] as Node).queue_free()
+	_feed_lines.append([line, Time.get_ticks_msec() + _feed_ms])
+	while _feed_lines.size() > _max_feed_lines:
+		_drop_oldest_line()
+	_place_feed()
