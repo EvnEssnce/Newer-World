@@ -1208,6 +1208,8 @@ more lines are added here as they come in).
   show the stagger tilt while moved).
 - **Rising Cut's new animation: keep it** (Evan, 2026-12-15: "Rising cut looks way better ...
   I'm really glad we changed that animation").
+- **Streams (check 3, session 87): passed** (Evan, 2026-12-15: "the streams look good. I think
+  they're designed quite well."). Nothing to change.
 
 ### Playtest feedback to build (2026-12-13, main)
 
