@@ -306,7 +306,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      row, Rebirth banner, debug info, the XP bar along the bottom edge and
                      "N unspent points (K): ..." under its label, `CharacterBuild.unspent_points`),
                      crafting_panel (the Forge: tabs Pinned + one per recipe skill
-                     (`CraftingPanel.tabs_for`), Pin buttons), craft_result_dialog (after a
+                     (`CraftingPanel.tabs_for`), Pin buttons; beside it forge_resources
+                     (ForgeResources: every bag resource and its count, raw then refined
+                     by tier, `rows` pure, tested; refreshed with the panel)),
+                     craft_result_dialog (after a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
                      side under the gear box: pinned recipes' have/need),
                      keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind),
