@@ -1166,6 +1166,21 @@ Still open:
   look again if analog input arrives.
 - Optional: the props outside town (Seer circle stones, north-east ruins, shrine braziers).
 
+### Playtest feedback to build (2026-12-15, branch `claude/scheduled-2026-12-15-1210`)
+
+Evan's hand playtest of sessions 87-96 (2026-12-15, given item by item on a voice call;
+more lines are added here as they come in).
+
+- **No PvP in towns by default** (Evan's design decision, 2026-12-15): players can't hurt
+  each other inside a town (Ashvale Hold, Coldmarch Watch, Lanternford, and any later
+  `Towns` outpost) unless a later option turns it on. Today any two players outside a
+  party can damage each other anywhere (`World.are_allies`). Build: a town area (e.g. the
+  palisade or a radius per `Towns` marker, in data/), and a server rule that refuses
+  player-vs-player damage, statuses, forced movement and taunts when either player stands
+  in it; hits on enemies unchanged. Keep the smoke test's duel working (it fights near
+  the spawn: move it, or let the test map's yard allow PvP). Say where the town edge is
+  on the map or HUD if it helps. Unit test the rule.
+
 ### Playtest feedback to build (2026-12-13, main)
 
 From the developer's hand check of main (`0f04a1c`). Build these first, before new items.
