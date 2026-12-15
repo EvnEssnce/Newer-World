@@ -4,15 +4,24 @@ extends Node3D
 ## with glinting copper veins, "wood" a pine, "fiber" a thistle bush. Depleted:
 ## rubble, a stump, a dry tuft. Visual only: ore and wood nodes collide as
 ## GatheringSystem's hex prisms (data/gathering.cfg collider_radius), fiber not.
-## The pine has to stand out among the map's decor pines (MapDecor, plain
-## green cones you can't chop): a gold-tipped yellow-green canopy, glowing amber
+## The pine has to stand out among the map's decor pines (MapDecor, dark
+## green, can't be chopped): a gold-tipped yellow-green canopy, glowing amber
 ## resin on the trunk and motes of light drifting up around it.
-## Higher tiers (data/gathering.cfg `tier`) keep the shapes in their region's
-## colours (TIER_PALETTES: tier 2 Coldmarch's frost blues, also in Sunfall
-## Vale, tier 3 Emberwaste's char and embers) and stand a little bigger (TIER_SCALES).
+## The ore rock, the pine and their depleted looks are MeshBuilder models
+## (GatherNodeMeshes: stone, bark and leaves texture slots) drawn with
+## ModelTextures' material on a client with a screen (the pine's sways), so
+## they take the same textures as the rocks and trees around them; else a
+## plain vertex-colour material. The glints, motes and fiber bush are
+## primitives with their own materials.
+## Higher tiers (data/gathering.cfg `tier`) keep the shapes in their own
+## colours (TIER_PALETTES: tier 2 blue-leaning, for Coldmarch and Sunfall Vale
+## alike, tier 3 Emberwaste's char and embers) and stand a little bigger (TIER_SCALES).
 
-## Colours per tier and part (albedo; the glints' emission is its own entry).
-## Tier 1 is the original look.
+## Colours per tier and part (sRGB, as a StandardMaterial3D's albedo;
+## GatherNodeMeshes turns them linear for its vertex colours; the glints'
+## emission is its own entry). Tier 1 is the original look. Tier 2 is a blue
+## tint, not winter (Evan, 2026-12-15): blue-green needles and a steel-blue
+## crown, blue resin and motes, pale blue blooms; no snow white.
 const TIER_PALETTES := {
 	1: {
 		"stone": Color(0.44, 0.42, 0.40), "glint": Color(0.85, 0.45, 0.2), "glint_glow": Color(1.0, 0.55, 0.25),
@@ -26,11 +35,11 @@ const TIER_PALETTES := {
 	2: {
 		"stone": Color(0.30, 0.32, 0.38), "glint": Color(0.55, 0.7, 0.95), "glint_glow": Color(0.6, 0.8, 1.0),
 		"rubble": Color(0.26, 0.28, 0.32),
-		"bark": Color(0.32, 0.26, 0.22), "needles": Color(0.2, 0.36, 0.34), "crown": Color(0.82, 0.9, 0.95),
-		"resin": Color(0.6, 0.85, 1.0), "resin_glow": Color(0.55, 0.85, 1.0),
-		"mote": Color(0.85, 0.94, 1.0), "mote_glow": Color(0.7, 0.88, 1.0), "cut": Color(0.8, 0.74, 0.62),
-		"leaves": Color(0.42, 0.55, 0.5), "bloom": Color(0.92, 0.94, 0.98), "stem": Color(0.68, 0.74, 0.64),
-		"dry": Color(0.5, 0.5, 0.45),
+		"bark": Color(0.33, 0.27, 0.25), "needles": Color(0.14, 0.33, 0.45), "crown": Color(0.28, 0.48, 0.8),
+		"resin": Color(0.5, 0.78, 1.0), "resin_glow": Color(0.45, 0.78, 1.0),
+		"mote": Color(0.55, 0.8, 1.0), "mote_glow": Color(0.45, 0.75, 1.0), "cut": Color(0.74, 0.66, 0.54),
+		"leaves": Color(0.3, 0.5, 0.52), "bloom": Color(0.5, 0.7, 0.98), "stem": Color(0.42, 0.56, 0.56),
+		"dry": Color(0.46, 0.46, 0.42),
 	},
 	3: {
 		"stone": Color(0.16, 0.14, 0.14), "glint": Color(0.9, 0.25, 0.1), "glint_glow": Color(1.0, 0.35, 0.1),
@@ -58,6 +67,11 @@ var _glint: StandardMaterial3D
 var _phase := 0.0
 var _motes: Array[MeshInstance3D] = []
 var _palette: Dictionary = TIER_PALETTES[1]
+static var _plain: StandardMaterial3D
+## The models built so far, by "<part>:<tier>" (palettes are constants, so
+## every node of a tier shares them).
+static var _models := {}
+var _tier := 1
 
 
 ## The palette for a tier (tier 1's for an unknown one).
@@ -71,6 +85,7 @@ static func scale_for(tier: int) -> float:
 
 func setup(visual: String, tier := 1) -> void:
 	_palette = palette_for(tier)
+	_tier = tier if TIER_PALETTES.has(tier) else 1
 	scale = Vector3.ONE * scale_for(tier)
 	_full = Node3D.new()
 	_empty = Node3D.new()
@@ -114,57 +129,26 @@ func _move_motes() -> void:
 
 
 func _build_ore() -> void:
-	var stone := _material(_palette["stone"])
-	var rock := _mesh(_sphere(0.75, 1.0, 6, 3), stone, Vector3(0.0, 0.32, 0.0))
-	rock.scale = Vector3(1.25, 0.85, 1.0)
-	rock.rotation.y = 0.4
-	_full.add_child(rock)
-	var side := _mesh(_sphere(0.45, 0.7, 5, 3), stone, Vector3(0.75, 0.18, 0.35))
-	side.rotation = Vector3(0.3, 1.1, 0.2)
-	_full.add_child(side)
+	_full.add_child(_mesh(_model("ore"), _model_material(false), Vector3.ZERO))
 	_glint = _material(_palette["glint"])
 	_glint.emission_enabled = true
 	_glint.emission = _palette["glint_glow"]
 	_glint.metallic = 0.8
 	_glint.roughness = 0.3
-	for i in 5:
-		var angle := i * TAU / 5.0 + 0.3
-		var vein_box := BoxMesh.new()
-		vein_box.size = Vector3(0.09, 0.42, 0.07)
-		var vein := _mesh(vein_box, _glint, Vector3(cos(angle) * 0.78, 0.38 + 0.12 * (i % 2), sin(angle) * 0.66))
-		vein.rotation = Vector3(0.0, -angle, 0.5 + 0.35 * (i % 3))
-		_full.add_child(vein)
-	var rubble := _material(_palette["rubble"])
-	for i in 4:
-		var angle := i * TAU / 4.0
-		var chunk := _mesh(_sphere(0.28, 0.32, 5, 2), rubble,
-				Vector3(cos(angle) * 0.45, 0.1, sin(angle) * 0.4))
-		chunk.rotation.y = angle
-		_empty.add_child(chunk)
+	_full.add_child(_mesh(_model("veins"), _glint, Vector3.ZERO))
+	_empty.add_child(_mesh(_model("rubble"), _model_material(false), Vector3.ZERO))
 
 
 func _build_wood() -> void:
-	var bark := _material(_palette["bark"])
-	# Warmer and lighter than the decor pines' dark greens, with a gold crown.
-	var needles := _material(_palette["needles"])
-	var crown := _material(_palette["crown"])
-	_full.add_child(_mesh(_cylinder(0.17, 0.26, 2.4, 6), bark, Vector3(0.0, 1.2, 0.0)))
-	_full.add_child(_mesh(_cylinder(0.0, 1.15, 1.7, 7), needles, Vector3(0.0, 2.3, 0.0)))
-	var top := _mesh(_cylinder(0.0, 0.8, 1.4, 7), crown, Vector3(0.0, 3.15, 0.0))
-	top.rotation.y = 0.45
-	_full.add_child(top)
+	# Warmer and lighter than the decor pines' dark greens, with a gold crown
+	# (tier 1); the same bark and leaves textures as the forest.
+	_full.add_child(_mesh(_model("pine"), _model_material(true), Vector3.ZERO))
 	# Resin running down the trunk: it shimmers like the ore's veins.
 	_glint = _material(_palette["resin"])
 	_glint.emission_enabled = true
 	_glint.emission = _palette["resin_glow"]
 	_glint.roughness = 0.25
-	for i in 3:
-		var angle := i * TAU / 3.0 + 0.5
-		var streak_box := BoxMesh.new()
-		streak_box.size = Vector3(0.09, 0.55 + 0.15 * i, 0.06)
-		var streak := _mesh(streak_box, _glint, Vector3(cos(angle) * 0.24, 0.75 + 0.3 * i, sin(angle) * 0.24))
-		streak.rotation.y = -angle
-		_full.add_child(streak)
+	_full.add_child(_mesh(_model("resin"), _glint, Vector3.ZERO))
 	var mote_material := StandardMaterial3D.new()
 	mote_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mote_material.albedo_color = _palette["mote"]
@@ -178,9 +162,33 @@ func _build_wood() -> void:
 		_full.add_child(mote)
 		_motes.append(mote)
 	_move_motes()
-	_empty.add_child(_mesh(_cylinder(0.24, 0.29, 0.45, 6), bark, Vector3(0.0, 0.22, 0.0)))
-	_empty.add_child(_mesh(_cylinder(0.22, 0.22, 0.02, 6), _material(_palette["cut"]),
-			Vector3(0.0, 0.455, 0.0)))
+	_empty.add_child(_mesh(_model("stump"), _model_material(false), Vector3.ZERO))
+
+
+## A GatherNodeMeshes model for this node's tier, built once per tier.
+func _model(part: String) -> ArrayMesh:
+	var key := "%s:%d" % [part, _tier]
+	if not _models.has(key):
+		match part:
+			"ore": _models[key] = GatherNodeMeshes.ore(_palette)
+			"veins": _models[key] = GatherNodeMeshes.veins()
+			"rubble": _models[key] = GatherNodeMeshes.rubble(_palette)
+			"pine": _models[key] = GatherNodeMeshes.pine(_palette)
+			"resin": _models[key] = GatherNodeMeshes.resin()
+			_: _models[key] = GatherNodeMeshes.stump(_palette)
+	return _models[key]
+
+
+## The models' material: ModelTextures' on a client with a screen (`sways`:
+## the trees'), else one plain vertex-colour material.
+static func _model_material(sways: bool) -> Material:
+	if ModelTextures.wanted():
+		return ModelTextures.material(sways)
+	if _plain == null:
+		_plain = StandardMaterial3D.new()
+		_plain.vertex_color_use_as_albedo = true
+		_plain.roughness = 1.0
+	return _plain
 
 
 func _build_fiber() -> void:

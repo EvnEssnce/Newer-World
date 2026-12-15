@@ -102,9 +102,9 @@ static func rock(variant: int) -> ArrayMesh:
 	var pieces: Array = []  # [points, faces]
 	match variant:
 		0:  # a rounded boulder
-			pieces.append(_blob(b.rng, Vector3.ZERO, Vector3(1.0, 0.8, 0.9), 0.16, true))
+			pieces.append(blob(b.rng, Vector3.ZERO, Vector3(1.0, 0.8, 0.9), 0.16, true))
 		1:  # a flat slab, its top cut level
-			var slab: Array = _blob(b.rng, Vector3.ZERO, Vector3(1.25, 0.6, 0.95), 0.12, true)
+			var slab: Array = blob(b.rng, Vector3.ZERO, Vector3(1.25, 0.6, 0.95), 0.12, true)
 			var points: PackedVector3Array = slab[0]
 			for i in points.size():
 				var p := points[i]
@@ -113,11 +113,11 @@ static func rock(variant: int) -> ArrayMesh:
 			slab[0] = points  # packed arrays are copies
 			pieces.append(slab)
 		2:  # a tall, angular stone
-			pieces.append(_blob(b.rng, Vector3.ZERO, Vector3(0.8, 1.0, 0.75), 0.26, false))
+			pieces.append(blob(b.rng, Vector3.ZERO, Vector3(0.8, 1.0, 0.75), 0.26, false))
 		_:  # a boulder with two small stones beside it
-			pieces.append(_blob(b.rng, Vector3(-0.15, 0, 0), Vector3(0.85, 0.75, 0.8), 0.16, true))
-			pieces.append(_blob(b.rng, Vector3(0.85, -0.25, 0.4), Vector3(0.35, 0.3, 0.32), 0.2, false))
-			pieces.append(_blob(b.rng, Vector3(0.45, -0.3, -0.8), Vector3(0.28, 0.24, 0.3), 0.2, false))
+			pieces.append(blob(b.rng, Vector3(-0.15, 0, 0), Vector3(0.85, 0.75, 0.8), 0.16, true))
+			pieces.append(blob(b.rng, Vector3(0.85, -0.25, 0.4), Vector3(0.35, 0.3, 0.32), 0.2, false))
+			pieces.append(blob(b.rng, Vector3(0.45, -0.3, -0.8), Vector3(0.28, 0.24, 0.3), 0.2, false))
 	_fit_rock(pieces)
 	var mossy := variant != 2
 	for piece: Array in pieces:
@@ -167,7 +167,7 @@ static func _fit_rock(pieces: Array) -> void:
 
 ## A jittered icosahedron (subdivided once when `smooth`): [points, faces].
 ## Points move along their direction by up to ±`jitter`, then scale by `size`.
-static func _blob(rng: RandomNumberGenerator, center: Vector3, size: Vector3, jitter: float,
+static func blob(rng: RandomNumberGenerator, center: Vector3, size: Vector3, jitter: float,
 		smooth: bool) -> Array:
 	var points := PackedVector3Array()
 	for p: Vector3 in _ICO_POINTS:
@@ -214,12 +214,12 @@ static func _pine(variant: int) -> ArrayMesh:
 		var radius: float = lerpf(2.1, 0.75, t) * width
 		var height := lerpf(2.3, 1.6, t)
 		var color: Color = PINE_LIGHT if i == tiers - 1 else greens[i % 4]
-		_pine_tier(b, first + step * i, radius, height, 8, color, b.rng.randf() * TAU)
+		pine_tier(b, first + step * i, radius, height, 8, color, b.rng.randf() * TAU)
 	return b.to_mesh()
 
 
 ## One skirt of needles: a jagged cone with a shallow underside.
-static func _pine_tier(b: MeshBuilder, y: float, radius: float, height: float, sides: int,
+static func pine_tier(b: MeshBuilder, y: float, radius: float, height: float, sides: int,
 		color: Color, turn: float) -> void:
 	var rim := PackedVector3Array()
 	for i in sides:
@@ -266,22 +266,22 @@ static func _broadleaf(variant: int, autumn: bool) -> ArrayMesh:
 		blobs.append([crown + offset, Vector3(size, size * 0.85, size)])
 	if variant == 1:  # a taller crown: one more on top
 		blobs.append([crown + Vector3(0.2, 1.4, -0.1), Vector3(1.1, 1.0, 1.1)])
-	for blob: Array in blobs:
-		var piece: Array = _blob(b.rng, blob[0], blob[1], 0.14, false)
+	for spot: Array in blobs:
+		var piece: Array = blob(b.rng, spot[0], spot[1], 0.14, false)
 		var points: PackedVector3Array = piece[0]
 		for face: Array in piece[1]:
 			var a := points[face[0]]
 			var c1 := points[face[1]]
 			var c2 := points[face[2]]
 			var n := (c1 - a).cross(c2 - a).normalized()
-			if n.dot((a + c1 + c2) / 3.0 - blob[0]) < 0.0:
+			if n.dot((a + c1 + c2) / 3.0 - spot[0]) < 0.0:
 				n = -n
 			var color := mid
 			if n.y > 0.45:
 				color = light
 			elif n.y < -0.2:
 				color = dark
-			b.tri(a, c1, c2, color, blob[0])
+			b.tri(a, c1, c2, color, spot[0])
 	return b.to_mesh()
 
 

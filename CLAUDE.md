@@ -231,7 +231,10 @@ game/
                              charges/respawn, reach, the F choice and crosshair pick (pure, unit tested;
                              tiers: tests/test_node_tiers.gd).
   gathering/gathering_system.gd  World/Gathering: node state, gather requests, the busy lock,
-                             yields into the bag; client node looks (gather_node_visual.gd), prompt.
+                             yields into the bag; client node looks (gather_node_visual.gd; the ore
+                             rock, pine, stump and rubble are MeshBuilder models with stone/bark/
+                             leaves slots, gather_node_meshes.gd: GatherNodeMeshes, unit tested,
+                             on ModelTextures' material, the pine's swaying), prompt.
   tradeskills/tradeskill_defs.gd, tradeskills.gd  Skill defs (data/tradeskills.cfg) and one
                              player's levels/XP, gather speed and bonus yield; `node_xp` per node
                              kind = the tier's XP multiplier. Pure, unit tested.
@@ -591,7 +594,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `GatheringSystem.prompt_locked`) and the map icon (`MapIcons.draw_node`: grey with the
   level beside it, a tier-coloured ring for tier 2/3; `MapSource.node_locked_level`) of a
   node above its `local` level; `GatherNodeVisual` takes the tier's palette and size
-  (`TIER_PALETTES`, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
+  (`TIER_PALETTES`, sRGB, made linear by `GatherNodeMeshes.lin`; tier 2 a blue tint,
+  not winter: blue-green needles, a steel-blue crown, blue resin, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
   tier: 3 raw + 1 refined of the tier below (level 20 / 45). Every tier gathers and respawns
   like tier 1 (Evan: locked by level only). Tradeskill cap 200 (`tradeskills.cfg
   level_cap`; tier starts 1 / 20 / 45 / 80 / 130). Server → owner
@@ -1769,7 +1773,9 @@ charges are cross-class).
   one family per session, in this style (palette constants at the top of the file),
   built with `MeshBuilder`. **Vertex colours are linear** (Godot's default): a
   palette constant is a linear value; a colour from the editor or a scene export is
-  sRGB, so convert it (`srgb_to_linear()`) or it renders washed out.
+  sRGB, so convert it (`srgb_to_linear()`) or it renders washed out. (Compatibility,
+  the xvfb `opengl3` checks, draws vertex colours darker than Forward+ relative to a
+  `StandardMaterial3D` albedo: judge colours under Forward+, lavapipe below.)
 - **Lighting and quality presets** (G1b, `GraphicsQuality`, `game/maps/graphics_quality.gd`,
   client only, drawing only): `data/graphics.cfg [look]` (tonemap AgX, exposure,
   saturation, sky colours, sun, depth fog, SSAO/glow strengths) + `[preset_low|medium|high]`
