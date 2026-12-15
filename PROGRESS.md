@@ -1301,6 +1301,17 @@ more lines are added here as they come in).
   trough. Code-made art only (no new art assets); Coldmarch Watch's and Lanternford's Forges
   use the same visual, so they change too.
 
+- **Pass --tune settings through the local run scripts** (Claude's suggestion from Evan's
+  2026-12-15 playtest call, not his request). He runs the hand checks with
+  `tools\run_local_test.ps1` ("Yeah, I'm using run local test."), which has no way to pass
+  extra settings to the server or the clients (`param([switch]$NoBot, [switch]$Party,
+  [string]$Class)`), so the launch 2 checklist's `--tune` lines needed a hand-edited server
+  line. Suggested: add a `-Tune` parameter (a string array) to `run_local_test.ps1` and
+  `host_playtest.ps1` that adds one `--tune=<value>` per entry to the server and every client
+  it starts (the same values everywhere, as CLAUDE.md requires), so a checklist's tune lines
+  can be pasted straight onto the command. Mind `Start-Process` argument quoting (no bare
+  quote or space inside one `--tune`). Not built.
+
 ### Playtest feedback to build (2026-12-13, main)
 
 From the developer's hand check of main (`0f04a1c`). Build these first, before new items.
