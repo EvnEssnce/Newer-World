@@ -3,9 +3,9 @@
 The tiling colour textures `game/maps/model.gdshader` puts on the code-built models: trees,
 rocks, houses, props and the palisade. Each face of a model picks one of seven slots in the
 model's code (`MeshBuilder.slot` / `palette_slots`, `ModelTextures.Slot`); `data/graphics.cfg
-[model_textures]` names the files and their scales. **None are in the repo yet**: the cloud
-container that built G1e couldn't reach the texture sites, and no texture here is AI-made.
-Until a file is here its slot draws the plain vertex colours, so the game looks as before.
+[model_textures]` names the files and their scales. All seven are here (fetched 2026-12-15
+with the script below, the ids in the table); no texture here is AI-made. A missing file
+leaves its slot on the plain vertex colours.
 
 Placeholders from CC0 sources until Evan paints his own set (G1h). CC0 = public domain:
 free to use, change and ship, no credit needed (credited here anyway).
@@ -20,9 +20,8 @@ free to use, change and ship, no credit needed (credited here anyway).
 | shingles (house roofs) | `shingles_albedo.jpg` | RoofingTiles006 (any wooden shingles or slate) | CC0 |
 | metal (iron bands, brackets, hinges, the sundial's gilding) | `metal_albedo.jpg` | Metal032 (any worn, darkish iron) | CC0 |
 
-**The asset ids above were not verified** (written from memory in a container that can't
-reach ambientcg.com). Check each on its page, `https://ambientcg.com/view?id=<AssetId>`,
-before relying on it; search with `https://ambientcg.com/list?q=bark` (or `planks`,
+The ids above were verified on 2026-12-15 (the first one listed for each slot was
+fetched). Each has a page at `https://ambientcg.com/view?id=<AssetId>`; search with `https://ambientcg.com/list?q=bark` (or `planks`,
 `plaster`, `roofing`, ...) for others. Poly Haven (polyhaven.com/textures, also CC0) works
 the same way: take the 1K diffuse/albedo JPG.
 

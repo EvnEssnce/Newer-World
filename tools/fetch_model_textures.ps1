@@ -3,9 +3,7 @@
 # [model_textures] expects), then runs Godot's import once.
 #   powershell -ExecutionPolicy Bypass -File tools\fetch_model_textures.ps1 [-Force]
 #   -Force: download again even if the file is already there.
-# NOT VERIFIED: written in a container that couldn't reach ambientcg.com, so
-# the asset ids and the download URL format (https://ambientcg.com/get?file=
-# <AssetId>_1K-JPG.zip) are untested. If one fails, find another on
+# Verified 2026-12-15: the seven ids and the URL format work. If one fails, find another on
 # https://ambientcg.com/list?q=<word> and change its id below. See
 # assets/textures/models/SOURCES.md (update it when an id changes).
 param([switch]$Force)
