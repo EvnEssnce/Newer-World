@@ -1264,6 +1264,7 @@ more lines are added here as they come in).
   from a, a color perspective and a lighting perspective.").
 - **Sunfall Vale (check 10, session 93 F9): colours and lighting good** (same words). Nothing
   to change there.
+  The sundial: keep it as it is (Evan: "The sundial looks really nice in uh, Sunfall Vale.").
 - **Tier 2 choppable trees: a general blue tint, not winter** (Evan, 2026-12-15, low
   priority: "since Cold March and Sunfall Vale are both level two zones, and the trees and wood
   ... are sort of like cold winter related, they seem a little off in Sunfall Vale ... maybe we
