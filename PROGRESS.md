@@ -1259,9 +1259,11 @@ more lines are added here as they come in).
   change.
 - **Culling (check 8, session 92 G1a): passed** (Evan, 2026-12-15: "I'm not seeing anything
   getting drawn or like added when it shouldn't be there or vice versa."). Nothing to change.
-- **Region light shifts (check 11, session 94 G1f): Coldmarch passed, Sunfall Vale still to
-  check** (Evan, 2026-12-15: "confirming it works for Cold March. I will check uh, Sunfall when
-  I get there.").
+- **Region light shifts (check 11, session 94 G1f): passed for Coldmarch and Sunfall Vale**
+  (Evan, 2026-12-15: "confirming it works for Cold March", then "Sunfall Veil also looks good
+  from a, a color perspective and a lighting perspective.").
+- **Sunfall Vale (check 10, session 93 F9): colours and lighting good** (same words). Nothing
+  to change there.
 - **Grass (check 11, session 94 region moods): passed** and **tree sway (check 12, session 95):
   passed** (Evan, 2026-12-15: "the trees sway with the grass um, quite well. Uh, they both look
   really nice. So I don't have any feedback there."). Projectile impacts (the rest of check 12)
