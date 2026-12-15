@@ -349,6 +349,12 @@ var _poke_at := -1
 ## When the drawn body left the floor (ms; client): a fall shows the jump clip
 ## after [jump] air_delay.
 var _air_since := 0
+## The drawn model's height when it last left the floor (m; client): a
+## launch's height above the ground is measured from it (LaunchPose).
+var _takeoff_y := 0.0
+## Tipped back while launched upward, eased back on landing (client).
+var _launch := LaunchPose.new()
+var _launch_at_ms := -1
 var _drawn_on_floor := true
 
 @onready var _model: Node3D = $Model
@@ -1135,6 +1141,7 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	var now := Time.get_ticks_msec()
 	if not view.on_floor and _drawn_on_floor:
 		_air_since = now
+		_takeoff_y = _model.global_position.y
 	_drawn_on_floor = view.on_floor
 	if view.dead and not _drawn_dead:
 		_dead_since = now
@@ -1165,7 +1172,7 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	_drawn_gathering = pick.gathering
 	# A dive pitches the whole body forward about its middle (Diving Strike),
 	# the weapons pointing ahead of the head.
-	_roll_pivot.rotation.x = -deg_to_rad(pick.pitch)
+	_roll_pivot.rotation.x = -deg_to_rad(pick.pitch) + _launch_tilt(view, staggered, now)
 	_dive_lead = clampf(pick.pitch / timing.dive_pitch, 0.0, 1.0) if timing.dive_pitch > 0.0 else 0.0
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
@@ -1181,6 +1188,22 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		if tool != _tool_kind:
 			_tool.mesh = ToolMeshes.mesh(tool)
 			_tool_kind = tool
+
+
+## A launch (a forced move with height: Rising Cut) tips the body back, face
+## up, over the stagger clip while it rises and falls, eased away on landing
+## (LaunchPose; radians, positive = back). Height above where it left the
+## floor; dead = no tilt (the death clip wins).
+func _launch_tilt(view: PlayerState, moved: bool, now: int) -> float:
+	var delta := 0.0 if _launch_at_ms < 0 else (now - _launch_at_ms) / 1000.0
+	_launch_at_ms = now
+	if view.dead:
+		_launch.reset()
+		return 0.0
+	if not moved and not _launch.launched:
+		return 0.0
+	var height := 0.0 if view.on_floor else _model.global_position.y - _takeoff_y
+	return _launch.step(delta, view.is_forced(), height, 0.0, LaunchPose.tuned())
 
 
 ## Puts every carried weapon back at its grip in its hand (after the _show_*

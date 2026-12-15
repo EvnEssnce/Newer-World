@@ -101,6 +101,11 @@ var _marker: StatusMarker
 const MARKER_HEIGHT_FRACTION := 0.5
 const MARKER_RADIUS_FRACTION := 0.3
 const MARKER_MIN_RADIUS := 0.65
+## Tipped back while launched upward, eased back on landing (LaunchPose).
+var _launch := LaunchPose.new()
+var _launch_at_ms := -1
+## How far down (m) the ground is looked for under a launched body.
+const LAUNCH_GROUND_PROBE := 30.0
 
 @onready var _model: Node3D = $Model
 @onready var _body_pivot: Node3D = $Model/BodyPivot
@@ -438,14 +443,36 @@ func _update_label() -> void:
 		_name_label.text += "\n" + _meter_text
 
 
+## The body's lean back (radians): the stagger lean, or the launch pose
+## while staggered high above the ground (a forced move with height: Rising
+## Cut) and while easing back after it lands. Height from a ray down to the
+## world under the drawn position, cast only while staggered or easing.
+func _tilt(staggered: bool) -> float:
+	var rest := STAGGER_TILT if staggered else 0.0
+	var now := Time.get_ticks_msec()
+	var delta := 0.0 if _launch_at_ms < 0 else (now - _launch_at_ms) / 1000.0
+	_launch_at_ms = now
+	if not staggered and not _launch.launched:
+		return rest
+	var height := 0.0
+	if is_inside_tree():
+		var from := global_position + Vector3.UP * 0.1
+		var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * LAUNCH_GROUND_PROBE, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			height = global_position.y - (hit.position as Vector3).y
+	return _launch.step(delta, staggered, height, rest, LaunchPose.tuned())
+
+
 ## attack_tick is fractional for smooth swings; -1 when not swinging.
 func _show(yaw: float, staggered: bool, attack_tick: float) -> void:
 	_model.rotation.y = yaw
 	if dead:
+		_launch.reset()  # dying mid-air: the dead pose wins
 		_look.dead_pose()
 	else:
 		_body_pivot.position.y = BODY_HEIGHT / 2.0
-		_body_pivot.rotation = Vector3(STAGGER_TILT if staggered else 0.0, 0.0, 0.0)
+		_body_pivot.rotation = Vector3(_tilt(staggered), 0.0, 0.0)
 
 	var attack := params.attack
 	var windup := float(attack.windup_ticks)
