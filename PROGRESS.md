@@ -1262,6 +1262,10 @@ more lines are added here as they come in).
 - **Region light shifts (check 11, session 94 G1f): Coldmarch passed, Sunfall Vale still to
   check** (Evan, 2026-12-15: "confirming it works for Cold March. I will check uh, Sunfall when
   I get there.").
+- **Grass (check 11, session 94 region moods): passed** and **tree sway (check 12, session 95):
+  passed** (Evan, 2026-12-15: "the trees sway with the grass um, quite well. Uh, they both look
+  really nice. So I don't have any feedback there."). Projectile impacts (the rest of check 12)
+  still to check.
 
 ### Playtest feedback to build (2026-12-13, main)
 
