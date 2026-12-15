@@ -17,6 +17,7 @@ const STATION_PREFIX := "station_"
 const OUTPUT_ITEM := "item"
 const OUTPUT_GEAR := "gear"
 const OUTPUT_KINDS: PackedStringArray = [OUTPUT_ITEM, OUTPUT_GEAR]
+const SALVAGE_FALLBACK_PREFIX := "fallback_tier_"
 
 
 ## One recipe ([recipe_<id>]).
@@ -77,6 +78,13 @@ var range_tolerance := 0.75
 ## Recipe id -> Recipe, in file order.
 var recipes: Dictionary[String, Recipe] = {}
 var stations: Dictionary[String, StationDef] = {}
+## Salvage ([salvage], SalvageRules): fraction of each recipe input returned,
+## rarity id -> multiplier on it, the fewest of the main input, and per gear
+## tier the inputs to salvage gear with no recipe by (item id -> count).
+var salvage_fraction := 0.0
+var salvage_rarity_multipliers: Dictionary[String, float] = {}
+var salvage_min_main := 0
+var salvage_fallbacks: Dictionary[int, Dictionary] = {}
 
 
 ## The game's recipes and stations, loaded once (again when Tuning.version moves).
@@ -111,6 +119,19 @@ static func from_tuning() -> RecipeDefs:
 		recipe.output_kind = Tuning.get_optional("recipes", section, "output_kind", OUTPUT_ITEM)
 		recipe.output = Tuning.get_value("recipes", section, "output")
 		recipe.output_count = Tuning.get_optional("recipes", section, "output_count", 1)
+	if Tuning.get_sections("recipes").has("salvage"):
+		defs.salvage_fraction = Tuning.get_value("recipes", "salvage", "return_fraction")
+		defs.salvage_min_main = Tuning.get_value("recipes", "salvage", "min_main")
+		var multipliers: Dictionary = Tuning.get_value("recipes", "salvage", "rarity_multipliers")
+		for rarity: Variant in multipliers:
+			defs.salvage_rarity_multipliers[str(rarity)] = float(multipliers[rarity])
+		for key in Tuning.get_keys("recipes", "salvage"):
+			if key.begins_with(SALVAGE_FALLBACK_PREFIX):
+				var fallback: Dictionary = Tuning.get_value("recipes", "salvage", key)
+				var inputs := {}
+				for item_id: Variant in fallback:
+					inputs[str(item_id)] = int(fallback[item_id])
+				defs.salvage_fallbacks[key.trim_prefix(SALVAGE_FALLBACK_PREFIX).to_int()] = inputs
 	if Tuning.has_file("stations"):
 		for section in Tuning.get_sections("stations"):
 			if not section.begins_with(STATION_PREFIX):
@@ -214,6 +235,31 @@ func validate(db: ItemDatabase, skills: TradeskillDefs) -> PackedStringArray:
 				problems.append("%s: level %d is below tier %d's start level %d" % [where, recipe.level, out.tier, skills.gear_tier_start(out.tier)])
 	if recipes.values().any(func(r: Recipe) -> bool: return r.output_kind == OUTPUT_GEAR):
 		problems.append_array(_validate_gear_odds(db, skills))
+	problems.append_array(_validate_salvage(db))
+	return problems
+
+
+## The [salvage] section against the item data.
+func _validate_salvage(db: ItemDatabase) -> PackedStringArray:
+	var problems := PackedStringArray()
+	if salvage_fraction < 0.0 or salvage_fraction > 1.0:
+		problems.append("[salvage] return_fraction must be 0..1")
+	if salvage_min_main < 0:
+		problems.append("[salvage] min_main must be >= 0")
+	for rarity in salvage_rarity_multipliers:
+		if not db.rarities.has(rarity):
+			problems.append("[salvage] rarity_multipliers: unknown rarity '%s'" % rarity)
+		elif salvage_rarity_multipliers[rarity] < 0.0:
+			problems.append("[salvage] rarity_multipliers: '%s' must be >= 0" % rarity)
+	for tier in salvage_fallbacks:
+		if tier < 1:
+			problems.append("[salvage] %s%d: tiers start at 1" % [SALVAGE_FALLBACK_PREFIX, tier])
+		for item_id: String in salvage_fallbacks[tier]:
+			var def: ItemDatabase.ItemDef = db.items.get(item_id)
+			if def == null or not def.is_resource():
+				problems.append("[salvage] %s%d: '%s' isn't a resource" % [SALVAGE_FALLBACK_PREFIX, tier, item_id])
+			elif int(salvage_fallbacks[tier][item_id]) < 1:
+				problems.append("[salvage] %s%d: '%s' needs a count of at least 1" % [SALVAGE_FALLBACK_PREFIX, tier, item_id])
 	return problems
 
 

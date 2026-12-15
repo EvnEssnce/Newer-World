@@ -248,6 +248,8 @@ game/
                              the busy lock, panel, prompt, bot); station_visual.gd: the Forge.
                              recipe_pins.gd: RecipePins (client, up to 6 pinned recipe ids in
                              user://pinned_recipes.cfg; pure apart from load/save, tested).
+                             salvage_rules.gd: SalvageRules (gear back into part of its recipe's
+                             inputs, see "Loot and gear"; pure, unit tested).
   persistence/persistence.gd The one database module (server): SQLite via godot-sqlite (made through
                              ClassDB, so it parses where the extension is missing), migrations in
                              `PRAGMA user_version`, accounts, characters (save parts as JSON text
@@ -350,7 +352,8 @@ ui/                  connect_menu (client start screens: address, login/create a
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
                      loot_hud (pickup prompt, loot feed, equip bar) and inventory_panel (I:
                      equipped cards + a bag grid sized to the viewport (max 1560x840; 40 slots
-                     fit at 1080p), type/class filters and sort (client view only,
+                     fit at 1080p; gear cards: a Salvage... menu, Salvage naming its yield or
+                     Discard), type/class filters and sort (client view only,
                      `InventoryPanel.bag_view`), comparisons with affixes
                      (`Item.stat_changes`), hover tooltips).
 data/                Tuning files: network, movement, combat, camera, enemy_husk, enemy_dummy,
@@ -366,7 +369,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      loot (rarities + loot tables), items, affixes, gear (gear score curve,
                      armor, equip time), party, status_effects, projectiles, zones, navigation, gathering
                      (node kinds), tradeskills (skills, XP curve, gathering effects),
-                     recipes (refining/crafting recipes), stations (station kinds),
+                     recipes (refining/crafting recipes, [salvage]), stations (station kinds),
                      testing (test-only switches: the in-game class change, tradeskill join_xp,
                      full tree points),
                      accounts (name/password rules, max characters, hash iterations, login
@@ -553,7 +556,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   localhost: 0.1 s delay + snapshot spacing).
 - **Loot** (`World/Loot`, `LootSystem`; see "Loot"): reliable RPCs. Client → server
   `_request_pickup()` (no arguments: the server picks up the sender's own drops in
-  reach of its server position), `_request_discard(uid)`, `_request_equip(uid,
+  reach of its server position), `_request_discard(uid)`, `_request_salvage(uid)`, `_request_equip(uid,
   equip_slot)` and `_request_unequip(equip_slot)`; server → that client only
   `_receive_drop(id, position, items)` (new or what's left of one),
   `_receive_drop_removed(id)`, `_receive_inventory(items, slots, equipment)`,
@@ -2124,6 +2127,19 @@ key (`InputActions.key_label`); server notices that name a key carry a
   gear score, `Item.stat_lines`). A `--bot` picks up its drops when within 80% of reach.
   Counted in `SUMMARY loot` (server) and `SUMMARY client=N loot` lines; the smoke test
   checks drops and a pickup (with `drop_chance` 1).
+- **Salvage** (`SalvageRules`, `data/recipes.cfg [salvage]`, `RecipeDefs.salvage_*`):
+  the I panel's Salvage... menu on a bag gear card (Salvage into <yield> / Discard)
+  sends `_request_salvage(uid)` (LootSystem). The server refuses while defeated, for
+  the item being equipped, and through `SalvageRules.check` (not in the bag:
+  equipped gear can't; resources; no yield; no room); else on a bag copy first
+  (the item out, then the stacks in, so its slot counts as room) the item becomes
+  floor(input × `return_fraction` × `rarity_multipliers[rarity]`) of each input of
+  the first gear recipe that outputs it, the largest input at least `min_main`; gear
+  with no recipe (Wing Enhancements) uses `fallback_tier_<tier>` as its inputs.
+  Anywhere (no station), no tradeskill or character XP. Then `_send_inventory`
+  (saved; an offered trade item leaves the offer via `on_bag_changed`) and one notice
+  "Salvaged X: +3 Rustvein Ingot, +1 Pine Plank". The panel computes the same yield
+  for display only. `SUMMARY loot ... salvaged= salvage_refused=` (no smoke check).
 - `ItemDatabase.validate()` checks the three files against each other; a unit test runs
   it on the real data. `tools\roll_loot.ps1 [-Table husk] [-Kills 50000]` prints what a
   table really drops.

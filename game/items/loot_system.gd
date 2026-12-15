@@ -89,6 +89,9 @@ var _items_picked := 0
 var _expired := 0
 var _full_refusals := 0
 var _discards := 0
+## Gear items salvaged (SalvageRules), and requests refused.
+var _salvaged := 0
+var _salvage_refused := 0
 ## Rarity id -> items dropped of it.
 var _dropped_by_rarity: Dictionary[String, int] = {}
 # Client
@@ -322,6 +325,42 @@ func _request_discard(uid: int) -> void:
 	_discards += 1
 	_send_inventory(peer)
 	_receive_notice.rpc_id(peer, "Discarded %s." % item.display_name(_db))
+
+
+## Salvage (I panel): the bag's gear item `uid` back into part of its recipe's
+## materials (SalvageRules, data/recipes.cfg [salvage]). Anywhere, no station,
+## no tradeskill XP; not while defeated or while that item is being equipped.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_salvage(uid: int) -> void:
+	var peer := _sender()
+	if peer == 0:
+		return
+	var player := players.get_node(str(peer)) as Player
+	var error := ""
+	if player.state.dead:
+		error = "You can't salvage while defeated."
+	elif _pending.has(peer) and _pending[peer][0] == "equip" and _pending[peer][1] == uid:
+		error = "That item is being equipped."
+	var bag := _inventories[peer]
+	var item := bag.get_item(uid)
+	var gained: Array[Item] = []
+	if error.is_empty():
+		error = SalvageRules.apply(uid, bag, _db, RecipeDefs.current(), gained)
+	if not error.is_empty():
+		_salvage_refused += 1
+		_receive_notice.rpc_id(peer, error)
+		return
+	_salvaged += 1
+	_send_inventory(peer)
+	_receive_notice.rpc_id(peer, "Salvaged %s: %s" % [item.display_name(_db),
+			SalvageRules.yield_text(_yield_dict(gained), _db)])
+
+
+static func _yield_dict(stacks: Array[Item]) -> Dictionary:
+	var result := {}
+	for stack in stacks:
+		result[stack.item_id] = stack.count
+	return result
 
 
 # --- Server: equipping ---
@@ -637,9 +676,10 @@ func print_summary() -> void:
 	var rarities := PackedStringArray()
 	for id in _db.rarity_order:
 		rarities.append("%s:%d" % [id, _dropped_by_rarity.get(id, 0)])
-	print("SUMMARY loot kills_rolled=%d drops=%d items_dropped=%d pickups=%d items_picked=%d expired=%d full=%d discards=%d rarities=%s drop_spots_moved=%d drop_spots_fallback=%d" % [
+	print("SUMMARY loot kills_rolled=%d drops=%d items_dropped=%d pickups=%d items_picked=%d expired=%d full=%d discards=%d rarities=%s drop_spots_moved=%d drop_spots_fallback=%d salvaged=%d salvage_refused=%d" % [
 			_kills_rolled, _drops, _items_dropped, _pickups, _items_picked, _expired,
-			_full_refusals, _discards, ",".join(rarities), _spots_moved, _spots_fallback])
+			_full_refusals, _discards, ",".join(rarities), _spots_moved, _spots_fallback,
+			_salvaged, _salvage_refused])
 	print("SUMMARY gear equips=%d unequips=%d" % [_equips, _unequips])
 
 
@@ -701,6 +741,11 @@ func _receive_notice(text: String) -> void:
 ## Client: asks the server to throw away an inventory item.
 func request_discard(uid: int) -> void:
 	_request_discard.rpc_id(1, uid)
+
+
+## Client: asks the server to salvage a gear item in the bag (SalvageRules).
+func request_salvage(uid: int) -> void:
+	_request_salvage.rpc_id(1, uid)
 
 
 ## Client: asks to equip an inventory item in an equip slot (Equipment.SLOTS).

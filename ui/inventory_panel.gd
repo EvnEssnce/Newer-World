@@ -6,7 +6,8 @@ extends Control
 ## its damage reduction, bonuses). Below: the bag as a grid of compact cards
 ## (an ItemIcon symbol, with an anvil badge and "Crafted" for crafted gear;
 ## rarity colour, kind, gear score, how it compares with what you wear,
-## affixes included, Equip and Discard buttons, or which class it's for);
+## affixes included, Equip and Discard buttons (gear: a Salvage... menu with
+## what salvaging gives back, and Discard), or which class it's for);
 ## hover a card for every stat. Filters (item type, class) and a sort only
 ## change what this panel shows, never the server's bag. Shows what the server
 ## last sent (LootSystem.inventory / equipment), so it always shows the real
@@ -32,6 +33,9 @@ const STAT_COLOR := Color(0.88, 0.88, 0.9)
 const BETTER_COLOR := Color(0.5, 0.95, 0.55)
 const WORSE_COLOR := Color(1.0, 0.5, 0.45)
 const SECTION_COLOR := Color(0.55, 0.75, 0.9)
+## The gear Salvage... menu's entries.
+const MENU_SALVAGE := 0
+const MENU_DISCARD := 1
 
 enum Sort { NEWEST, TYPE, GEAR_SCORE, RARITY }
 const SORT_NAMES := ["Newest", "Type", "Gear score", "Rarity"]
@@ -421,17 +425,46 @@ func _item_card(item: Item) -> Control:
 		tooltip.append("")
 		tooltip.append(refusal)
 
-	var discard := _button("Discard")
-	discard.tooltip_text = "Throw it away (click twice)."
-	# Two clicks: the first arms it, so one stray click can't throw away a Legendary.
-	discard.pressed.connect(func() -> void:
-		if discard.text == "Discard":
-			discard.text = "Sure?"
-		else:
-			_loot.request_discard(item.uid))
-	buttons.add_child(discard)
+	if resource or def == null:
+		var discard := _button("Discard")
+		discard.tooltip_text = "Throw it away (click twice)."
+		# Two clicks: the first arms it, so one stray click can't throw anything away.
+		discard.pressed.connect(func() -> void:
+			if discard.text == "Discard":
+				discard.text = "Sure?"
+			else:
+				_loot.request_discard(item.uid))
+		buttons.add_child(discard)
+	else:
+		buttons.add_child(_salvage_menu(item))
 	card.tooltip_text = "\n".join(tooltip)
 	return card
+
+
+## Gear's way out of the bag: a menu (two clicks, so one stray click can't
+## lose a Legendary) with Salvage, naming what it gives back
+## (SalvageRules.yield_of, for display: the server decides), and Discard.
+func _salvage_menu(item: Item) -> MenuButton:
+	var gives := SalvageRules.yield_of(item, _db, RecipeDefs.current())
+	var menu := MenuButton.new()
+	menu.text = "Salvage..."
+	menu.flat = false
+	menu.focus_mode = Control.FOCUS_NONE
+	menu.add_theme_font_size_override(&"font_size", 12)
+	menu.tooltip_text = "Salvage it into materials, or discard it."
+	var popup := menu.get_popup()
+	if gives.is_empty():
+		popup.add_item("Can't be salvaged", MENU_SALVAGE)
+		popup.set_item_disabled(0, true)
+	else:
+		popup.add_item("Salvage into %s" % SalvageRules.yield_text(gives, _db), MENU_SALVAGE)
+	popup.add_item("Discard (nothing back)", MENU_DISCARD)
+	popup.id_pressed.connect(func(id: int) -> void:
+		if id == MENU_SALVAGE:
+			_loot.request_salvage(item.uid)
+		else:
+			_loot.request_discard(item.uid))
+	return menu
 
 
 ## Name, kind and gear score, then each stat line (primary, then affixes).
