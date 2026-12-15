@@ -1301,6 +1301,21 @@ more lines are added here as they come in).
   trough. Code-made art only (no new art assets); Coldmarch Watch's and Lanternford's Forges
   use the same visual, so they change too.
 
+- **Bag grid: four fixed, equal columns** (Evan, 2026-12-15, launch 2: "when I'm removing
+  things from my inventory, it auto adjusts the width of every single item in the inventory.
+  differently. And changes, like, where things are quite easily. We should make it so that, um,
+  the 4 columns in the bag have a fixed width at all times and that they're even across, uh, the
+  4 columns."). Likely cause (from the code, not measured): the bag is a `GridContainer`
+  (`ui/inventory_panel.gd`, `_bag`), which sizes each column to its widest card's minimum
+  width, and cards only set `CARD_MIN_WIDTH`, so a long item name or stat line widens its
+  column and removing that card shifts every column. Fix: give every bag card the same exact
+  width, (inner width − gaps) ÷ columns, computed where `_bag.columns` is set, and make the
+  card's text clip or wrap inside it, so cards never resize or move when items are removed or
+  added. Keep the column count as it is (4 at his size). Check by eye with
+  `--inventory-panel` at 1080p and a smaller window.
+- **Note:** `tools/run_local_test.ps1` on Evan's PC has a temporary, uncommitted `--tune` edit
+  for this launch 2 playtest; his PC session will revert it. Don't commit or rely on it.
+
 - **Pass --tune settings through the local run scripts** (Claude's suggestion from Evan's
   2026-12-15 playtest call, not his request). He runs the hand checks with
   `tools\run_local_test.ps1` ("Yeah, I'm using run local test."), which has no way to pass
