@@ -142,6 +142,19 @@ func test_palette_colours_and_pines() -> void:
 	assert_eq(rules.decor_tint(inside, BOUNDS), Color(0.5, 1.0, 1.0))
 	assert_eq(rules.decor_tint(inside, BOUNDS, true), Color.WHITE, "rocks keep their colour")
 	assert_eq(rules.decor_tint(Vector2(-100, -200), BOUNDS), Color(0.75, 1.0, 1.0))
+	assert_eq(rules.trunk_tint(inside, BOUNDS), Color.WHITE, "G1b2: tree_tint is on the leaves only")
+	north_west.trunk_tint = Color(1.0, 0.5, 1.0)
+	assert_eq(rules.trunk_tint(inside, BOUNDS), Color(1.0, 0.5, 1.0), "its own trunk_tint")
+	assert_eq(rules.decor_tint(inside, BOUNDS), Color(0.5, 1.0, 1.0), "the leaves don't take the trunk's")
+	assert_eq(rules.trunk_tint(Vector2(-100, -200), BOUNDS), Color(1.0, 0.75, 1.0), "half on the border")
+	# The leaves' extra tint over the trunk's instance colour: leaves / trunk.
+	var extra := MapDecor.leaf_extra(Color(0.5, 1.0, 1.0), Color(1.0, 0.5, 1.0))
+	assert_almost(extra.r, 0.5)
+	assert_almost(extra.g, 2.0)
+	assert_almost(extra.b, 1.0)
+	assert_eq(MapDecor.leaf_extra(Color(1.6, 1.0, 0.55), Color.WHITE), Color(1.6, 1.0, 0.55, 1.0),
+			"bark-coloured trunks: the leaves take the whole tint")
+	north_west.trunk_tint = Color.WHITE
 	assert_almost(rules.pine_chance(inside, BOUNDS, 0.5), 1.0)
 	assert_almost(rules.pine_chance(Vector2(0, 100), BOUNDS, 0.5), 0.5)
 	assert_almost(rules.pine_chance(Vector2(-100, -200), BOUNDS, 0.5), 0.75)

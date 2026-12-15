@@ -1697,9 +1697,13 @@ charges are cross-class).
   dashed border and name with tier and band near the top of its shown part, a "Region
   border" legend entry, and the title adds the region you're in when it isn't the
   map's name. **Palettes** (F8, visual only): a region's optional `ground_tint` (sRGB)
-  / `ground_tint_amount`, `tree_tint`, `rock_tint` and `pine_share` recolour the
+  / `ground_tint_amount`, `tree_tint` (leaves), `trunk_tint` (trunks and branches,
+  G1b2: Sunfall's gold is on the leaves only), `rock_tint` and `pine_share` recolour the
   ground (`Terrain._mesh` → `RegionRules.ground_color`), tint the decor's instance
-  colours and set its pine mix (`MapDecor`, `decor_tint`/`pine_chance`,
+  colours (trunk tint; the leaves' extra in the MultiMesh custom data,
+  `MapDecor.leaf_extra`, multiplied on leaf faces in `model.gdshaderinc`; the plain
+  material tints the whole tree by the leaves') and set its pine mix (`MapDecor`,
+  `decor_tint`/`trunk_tint`/`pine_chance`,
   `DecorMeshes.tree_variant(x, z, pine_share)`), fading in over `[palette] blend` m
   across the border (`palette_weight`; edges on the map's bounds don't fade). Heights,
   collision and decor positions never change; skipped in the editor (no tuning).
@@ -1779,7 +1783,7 @@ charges are cross-class).
   (client branch), `Main._on_server_tuning` and the O panel (`apply_in(tree)`, live).
   So the maps' own Environment/sun/sky values are editor-only now. The preset =
   `PlayerSettings.graphics_preset` (`[graphics] preset`, null = `[quality] default`,
-  high). Nothing cached. `MapImage` has its own camera Environment (no SSAO, fog, glow);
+  medium since G1b2, `GraphicsQuality.preset_for`; `DEFAULT_PRESET` medium if the data has none). Nothing cached. `MapImage` has its own camera Environment (no SSAO, fog, glow);
   only the sun's shadow settings reach its picture. The project is Forward+; xvfb
   checks with `--rendering-driver opengl3` run Compatibility (no SSAO); Vulkan through
   lavapipe (`VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`) runs Forward+ (~3 fps).

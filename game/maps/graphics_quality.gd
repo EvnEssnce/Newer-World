@@ -19,6 +19,9 @@ extends RefCounted
 ## the post effects here reach it (only the sun's shadow settings do).
 
 const PRESETS: Array[String] = ["low", "medium", "high"]
+## The preset when data/graphics.cfg names none (G1b2, Evan 2026-12-15:
+## Medium, safer on friends' unknown PCs; his own PC picks High in O).
+const DEFAULT_PRESET := "medium"
 const NAMES := {"low": "Low", "medium": "Medium", "high": "High"}
 const RENDERER_FORWARD := "forward_plus"
 const RENDERER_MOBILE := "mobile"
@@ -101,7 +104,7 @@ static var _run_sdfgi_read := false
 static func valid_preset(id: Variant, fallback: String) -> String:
 	if id is String and PRESETS.has(id):
 		return id
-	return fallback if PRESETS.has(fallback) else "medium"
+	return fallback if PRESETS.has(fallback) else DEFAULT_PRESET
 
 
 ## Every value to draw with: FALLBACK, then `look`, then `sdfgi` (the [sdfgi]
@@ -219,8 +222,13 @@ static func section(name: String) -> Dictionary:
 
 ## The preset this machine uses: the player's choice, else the data default.
 static func current_preset() -> String:
-	var fallback := valid_preset(Tuning.get_optional("graphics", "quality", "default", "medium"), "medium")
-	return PlayerSettings.current().graphics_preset_or(fallback)
+	return preset_for(PlayerSettings.current(), Tuning.get_optional("graphics", "quality", "default", null))
+
+
+## The preset for these settings: the player's choice, else `data_default`
+## (data/graphics.cfg [quality] default), else DEFAULT_PRESET. Pure.
+static func preset_for(settings: PlayerSettings, data_default: Variant) -> String:
+	return settings.graphics_preset_or(valid_preset(data_default, DEFAULT_PRESET))
 
 
 ## The values for the current preset on this machine's renderer.

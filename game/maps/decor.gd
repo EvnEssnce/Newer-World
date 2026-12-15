@@ -9,7 +9,7 @@ extends StaticBody3D
 ## Built on every machine when the map loads; kept off roads, flats (town,
 ## camps, spawn points), waters, streams and their banks, the map's markers and its
 ## props (metadata/clearance, meters, default 5). A region's palette
-## (data/regions.cfg: tree_tint, rock_tint, pine_share) tints the models and
+## (data/regions.cfg: tree_tint on leaves, trunk_tint, rock_tint, pine_share) tints the models and
 ## changes the pine/broadleaf mix there: visual only, the colliders are the same.
 
 @export var terrain_path := NodePath("../Terrain")
@@ -96,6 +96,10 @@ func _palette() -> RegionRules:
 
 func _build_trees() -> void:
 	var palette := _palette()
+	# Leaves and trunks tinted apart (G1b2): the shader multiplies the leaves
+	# by the instance's custom data; the plain material tints the whole tree
+	# by the leaves' tint, as before.
+	var split := _shaded()
 	var bounds := (get_node(terrain_path) as Terrain).shape().bounds()
 	var by_variant: Array[Array] = []
 	by_variant.resize(DecorMeshes.TREE_VARIANTS)
@@ -115,9 +119,16 @@ func _build_trees() -> void:
 			var turn := Basis(Vector3.UP, fposmod(t.x * 1.7 + t.z * 0.9, TAU)).scaled(Vector3(s, s * stretch, s))
 			var tint := 0.9 + 0.2 * fposmod(t.x * 0.37 + t.z * 0.61, 1.0)
 			var color := Color(tint, tint, tint)
+			var leaves := Color.WHITE
+			var trunk := Color.WHITE
 			if palette:
-				color *= palette.decor_tint(Vector2(t.x, t.z), bounds)
-			items.append([Transform3D(turn, Vector3(t.x, t.y, t.z)), color])
+				leaves = palette.decor_tint(Vector2(t.x, t.z), bounds)
+				trunk = palette.trunk_tint(Vector2(t.x, t.z), bounds)
+			if split:
+				items.append([Transform3D(turn, Vector3(t.x, t.y, t.z)), color * trunk,
+						leaf_extra(leaves, trunk)])
+			else:
+				items.append([Transform3D(turn, Vector3(t.x, t.y, t.z)), color * leaves])
 		_place("Trees%d" % variant, DecorMeshes.tree(variant), items, "tree_view_distance", true)
 	for t in trees:
 		var s := t.w
@@ -154,6 +165,20 @@ func _build_rocks() -> void:
 		_add(collision)
 
 
+## What a tree's leaves are multiplied by on top of its instance colour
+## (which carries the trunk's tint): `leaves` / `trunk` per channel, in the
+## MultiMesh's custom data (model.gdshaderinc reads it on leaf faces).
+## (Region tints are never 0.)
+static func leaf_extra(leaves: Color, trunk: Color) -> Color:
+	return Color(leaves.r / maxf(trunk.r, 0.001), leaves.g / maxf(trunk.g, 0.001),
+			leaves.b / maxf(trunk.b, 0.001), 1.0)
+
+
+## True if the models get ModelTextures' shader material (a client with a screen).
+func _shaded() -> bool:
+	return not Engine.is_editor_hint() and ModelTextures.wanted()
+
+
 ## A six-sided upright prism (a cheap stand-in for a cylinder: the enemies'
 ## navmesh parses a CylinderShape3D into hundreds of triangles). No trig, so
 ## every platform builds the same one.
@@ -170,7 +195,8 @@ static func hex_prism(radius: float, height: float) -> ConvexPolygonShape3D:
 	return shape
 
 
-## Draws one model's instances (each [Transform3D in map space, Color]): one
+## Draws one model's instances (each [Transform3D in map space, Color] and,
+## for a tree on the shader material, its leaves' extra tint): one
 ## MultiMesh per cell of data/graphics.cfg [decor] cell_size (`DecorCells`),
 ## each node at its cell's centre and hidden past `view_key`'s distance from
 ## the camera, with a fade. In the editor (no tuning) or with cell_size 0:
@@ -197,12 +223,16 @@ func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, 
 				sways)
 		var offset := Vector3.ZERO if size <= 0.0 else DecorCells.center(cell, size)
 		node.position = offset
+		var custom: bool = (in_cell[0] as Array).size() > 2
+		node.multimesh.use_custom_data = custom
 		node.multimesh.instance_count = in_cell.size()
 		for i in in_cell.size():
 			var xform: Transform3D = in_cell[i][0]
 			xform.origin -= offset
 			node.multimesh.set_instance_transform(i, xform)
 			node.multimesh.set_instance_color(i, in_cell[i][1])
+			if custom:
+				node.multimesh.set_instance_custom_data(i, in_cell[i][2])
 		if size > 0.0 and view > 0.0:
 			node.visibility_range_end = view
 			node.visibility_range_end_margin = fade
@@ -211,7 +241,7 @@ func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, 
 
 
 func _multimesh(node_name: String, mesh: ArrayMesh, sways: bool) -> MultiMeshInstance3D:
-	if not Engine.is_editor_hint() and ModelTextures.wanted():
+	if _shaded():
 		mesh.surface_set_material(0, ModelTextures.material(sways))
 	else:
 		if _material == null:

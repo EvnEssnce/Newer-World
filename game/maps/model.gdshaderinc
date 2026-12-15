@@ -62,6 +62,12 @@ void vertex() {
 	slot = int(UV.x + 0.5);
 	model_pos = VERTEX;
 	model_normal = NORMAL;
+	// A tree's leaves' own tint (MapDecor.leaf_extra: a region's tree_tint
+	// over the trunk_tint the instance colour carries) in the MultiMesh's
+	// custom data. Without custom data it reads zero: nothing changes.
+	if (slot == 2 && dot(INSTANCE_CUSTOM.rgb, vec3(1.0)) > 0.001) {
+		COLOR.rgb *= INSTANCE_CUSTOM.rgb;
+	}
 #ifdef SWAY
 	{
 		float span = max(sway_full - sway_start, 0.001);
