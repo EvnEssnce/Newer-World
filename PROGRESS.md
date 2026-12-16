@@ -1208,6 +1208,18 @@ Still open:
   look again if analog input arrives.
 - Optional: the props outside town (Seer circle stones, north-east ruins, shrine braziers).
 
+### Playtest feedback to build (2026-12-16, branch `claude/scheduled-2026-12-16-1209`)
+
+Evan's hand playtest of sessions 97-102 (2026-12-16, on a voice call), from the 34-check list
+posted in the task thread (grouped by area; the decisions are in each session's "Decisions
+needed" list below).
+
+- **Passed: Combat and moves (checks 1-7)** (Evan, 2026-12-16: "All 7 are good. I have no
+  additional feedback. We can mark those as good to go."): Broadsword combo swing 2 (session 99),
+  Lunge push-off (session 99), the Rising Cut launch pose (session 98), back-to-back swings blend
+  (session 100), landing dust (session 100), hits stop at walls (session 100), weapon cooldowns
+  follow the weapon (session 101). Nothing to change.
+
 ### Playtest feedback to build (2026-12-15, branch `claude/scheduled-2026-12-15-1210`)
 
 Evan's hand playtest of sessions 87-96 (2026-12-15, given item by item on a voice call;
