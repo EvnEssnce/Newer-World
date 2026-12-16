@@ -1239,6 +1239,23 @@ needed" list below).
   a flat orange plate. Keep the glint pulse subtle, the depleted rubble look, the collider and
   tier 2 ores' own tint. Code-made mesh and existing CC0 textures only, no new art files. Hand
   check: from 3 m and 10 m the vein looks like part of the rock, not a rectangle.
+- **Passed with a bug: wading (check 26, session 100)** (Evan, 2026-12-16: "the water, like,
+  walk-through effect. Um, looks looks really good."). **Bug to fix:** "there's a part of the
+  map near the lake that is not in the lake ... between the lake and the encampment for the,
+  uh, the cinder seers that even though I'm on dry grass, dry land, it's still giving me the
+  water particle effect, so we should just check that the hitbox for the water is, uh, is
+  scaled properly." So on dry ground between Mirror Lake (-32, -16) and the Cinder Seer stone
+  circle (-75, -48) (heard on a voice call; the place may be another camp near the lake), the
+  ripples and spray play. Where to look: `WadingSplashes._watch` wades when
+  `WaterLevel.is_wading` finds the ground at least `[wading] min_depth` below
+  `TerrainShape.water_height_at`, and `water_height_at` gives a pond's surface anywhere within
+  its radius + bank (`water_index`), and a stream's within its bank. Check whether that reach,
+  or the ground height it compares, disagrees with where water is drawn (`WaterMeshes.surface`,
+  shoreline wobble `shore_offset`), e.g. a dip below the lake's level inside radius + bank that
+  the surface mesh leaves dry, or LakeBrook's line near there. Fix so the splashes only play
+  where the water surface is drawn (ideally one shared test for "is there water here" used by
+  both), add a unit test for a dry point past the shoreline, and walk that strip in a hand
+  check. Keep the effect as it is otherwise.
 - **To build: the fiber node should look like a wheat stalk** (Evan, 2026-12-16: "I would like us
   to adjust the fiber texture as well to make it look more like, uh, a wheat stalk, for
   example."). Today `GatherNodeVisual._build_fiber` (`game/gathering/gather_node_visual.gd`) is
