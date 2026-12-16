@@ -1378,6 +1378,16 @@ needed" list below).
   same one, it loads as saved; the other player sees you leave and come back.
 - **Passed: the optional `-Bots 6` smoke test on Windows (check 32).** Evan: "the item 32
   optional smoke test, uh, passed on the PC."
+- **Passed: character rename (check 30); to build: a weekly rename cooldown.** Evan: "Renaming
+  works as intended. Um, we should give it a weekly cooldown. Yeah, I agree." For the next dev
+  run: one rename per character per week (`accounts.cfg`, e.g. `[rename] cooldown_days = 7`),
+  the last rename time stored with the character (a new `Persistence.MIGRATIONS` entry, never an
+  edit), checked by the server (`AccountRules.rename_error` / `_request_rename_character`), and
+  the character list shows when the next rename is allowed (Rename greyed with the date). A change
+  of case only and a character's first name (made at creation) don't start it unless the run
+  lists otherwise. Old names stay free at once (he didn't ask to reserve them). Hand check:
+  rename a character, then try again: refused with the date; with the cooldown tuned to a minute,
+  it works again after it.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
@@ -1903,6 +1913,7 @@ Say "keep" or what to change.
     that character is playing), same rules as a new name (unique ignoring case, name filter);
     a change of case alone is allowed; the old name is free for anyone at once. Keep, or add a
     cooldown (e.g. once a week) or keep old names reserved for a while?
+    **Answered 2026-12-16 (Evan): a weekly cooldown (see the 2026-12-16 playtest section).**
   - Water look (`graphics.cfg [water]`): pale shore over the first 0.12 m of depth, fully dark
     at 1.1 m, a soft 6 cm waterline, a foam line 0.3 m wide at strength 0.45. Keep, or a
     stronger/weaker foam line?
