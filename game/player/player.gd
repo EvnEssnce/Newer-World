@@ -820,9 +820,9 @@ func _reconcile(delta: float) -> void:
 	global_position = server_pos
 	velocity = server_vel
 	state = server_state
-	# The body's own floor flag also steers move_and_slide's floor snapping.
-	if state.on_floor and not is_on_floor():
-		apply_floor_snap()
+	# The body's own floor flag also steers move_and_slide's floor snapping, so
+	# it must agree with the restored state, both ways.
+	PlayerMovement.match_floor_flag(self, state.on_floor)
 	_predictions[ack_seq] = [server_pos, server_state.copy()]
 	for input in _pending_inputs:
 		PlayerMovement.step(self, state, input[1], input[2], input[3], params, delta, input[4])
