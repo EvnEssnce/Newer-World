@@ -112,11 +112,26 @@ func test_sorts_by_type_gear_score_and_rarity() -> void:
 
 
 func test_bag_cards_share_the_width_equally() -> void:
-	# 1080p: 1532 px inside the window, less the scroll bar's room, 4 columns.
-	var width := InventoryPanel.card_width(1518.0, 4, 6.0)
-	assert_almost(width, 375.0)
-	assert_true(width * 4 + 6 * 3 <= 1518.0, "four cards and three gaps fit")
-	assert_almost(InventoryPanel.card_width(1198.0, 3, 6.0), 395.0)  # 1280 x 720: three
+	# 1080p: 1532 px inside the window; the equipped column takes 383, the gap 10
+	# and the scroll bar's room 14, so the bag has 1125 px for three columns.
+	var width := InventoryPanel.card_width(1125.0, 3, 6.0)
+	assert_almost(width, 371.0)
+	assert_true(width * 3 + 6 * 2 <= 1125.0, "three cards and two gaps fit")
 	assert_almost(InventoryPanel.card_width(361.0, 1, 6.0), 361.0)  # one column: all of it
 	assert_almost(InventoryPanel.card_width(100.0, 0, 6.0), 100.0)  # no columns counts as one
 	assert_almost(InventoryPanel.card_width(10.0, 4, 6.0), 1.0)  # never below a pixel
+
+
+func test_equipped_column_is_a_quarter_never_too_narrow() -> void:
+	assert_almost(InventoryPanel.equipped_width(1532.0), 383.0)  # 1080p: a quarter
+	# 1280 x 720 at UI scale 1.5: 785 px inside; a quarter (196) is too narrow.
+	assert_almost(InventoryPanel.equipped_width(785.0), InventoryPanel.EQUIPPED_MIN_WIDTH)
+	assert_almost(InventoryPanel.equipped_width(2000.0), 500.0)
+
+
+func test_bag_has_three_columns_at_most() -> void:
+	assert_eq(InventoryPanel.bag_columns(1125.0), 3, "1080p: three")
+	assert_eq(InventoryPanel.bag_columns(5000.0), 3, "never more than three")
+	assert_eq(InventoryPanel.bag_columns(800.0), 2)
+	assert_eq(InventoryPanel.bag_columns(521.0), 1, "720p at UI scale 1.5: one")
+	assert_eq(InventoryPanel.bag_columns(100.0), 1, "never fewer than one")
