@@ -1337,6 +1337,16 @@ needed" list below).
   order; its time counts from when it first shows (as session 101 already does). Not marked passed.
   Hand check: shrink the window or raise O → UI scale, pick up several items at once; every line
   shows on the right edge, in order, none at the top centre.
+- **Not passed: Mirror Lake's south-east edge (check 25, smooth water edges, session 102).**
+  Evan: "Okay, yeah, I see its feedback about not having um, saw teeth, uh, but on the southeast
+  edge of the uh, the lake, the textures clash quite a bit, and and the saw teeth kind of effect
+  still is there." For the next dev run: at Mirror Lake (−32, −16) the south-east shore still
+  shows the sawtooth edge and the bank textures clash there. Likely leads: the sand/gravel ring
+  painted on the ground is still per triangle (session 102 only smoothed the water's own tint in
+  `water.gdshader`), so the ground colours and terrain textures along the waterline need the same
+  smooth, per-pixel edge (by height above the water surface rather than per vertex); check that
+  side's slope and bank width too. Hand check: walk the whole lake shore, south-east side first,
+  and look from above and from standing height: no saw-tooth edge, no clashing bands.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
