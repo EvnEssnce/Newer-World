@@ -214,6 +214,37 @@ static func pan_focus(square: Rect2, zoom: float, focus: Vector2, drag: Vector2,
 	return clamp_focus(square, zoom, view.get_center() - drag / fit_scale(view, box))
 
 
+## The minimap's centre (world x, z) after dragging it by `drag` screen pixels
+## (the ground follows the cursor), on a minimap centred on `focus`, turned by
+## `yaw` (the screen drag is turned back into the world), at `scale` pixels
+## per meter, `radius_m` meters from the centre to the rim. Kept inside
+## `square` (the map picture's) like the full map (zoomed_square: the square
+## of side 2 x radius_m around the centre stays inside it), except that an axis
+## already past that limit (you stood near the map's edge when the drag began)
+## isn't pulled in, only kept from going farther out: no jump on the first pixel.
+static func pan_minimap(square: Rect2, radius_m: float, focus: Vector2, drag: Vector2, yaw: float,
+		scale: float) -> Vector2:
+	var moved := focus - drag.rotated(-yaw) / maxf(scale, 0.0001)
+	var half := Vector2(radius_m, radius_m)
+	var low := square.position + half
+	var high := square.end - half
+	var centre := square.get_center()
+	if low.x > high.x:
+		low.x = centre.x
+		high.x = centre.x
+	if low.y > high.y:
+		low.y = centre.y
+		high.y = centre.y
+	return Vector2(clampf(moved.x, minf(low.x, focus.x), maxf(high.x, focus.x)),
+			clampf(moved.y, minf(low.y, focus.y), maxf(high.y, focus.y)))
+
+
+## Where the minimap's re-centre mark sits (canvas pixels): on the rim (the
+## circle or the square of half side `half` around `centre`), bottom left.
+static func recentre_mark(centre: Vector2, half: float, square: bool) -> Vector2:
+	return centre + frame_edge(Vector2(-1.0, 1.0).normalized(), half, square)
+
+
 ## The full map's focus after zooming from `zoom` to `new_zoom` about panel
 ## point `point` (pixels from the box's top left, a box of `box` pixels): the
 ## world point under it stays under it, unless that would show past `square`
@@ -225,6 +256,30 @@ static func zoom_focus(square: Rect2, zoom: float, new_zoom: float, focus: Vecto
 	var world := view.position + fraction * view.size
 	var side := square.size / maxf(new_zoom, 1.0)
 	return clamp_focus(square, new_zoom, world - fraction * side + side / 2.0)
+
+
+## Where the full map (M) goes on a screen (canvas) of `screen` pixels: the
+## map square, framed by `padding` with a title row of `title_height` over
+## it, and its legend, a panel of `legend` pixels (its content's size) `gap`
+## pixels to the right of the frame. The two together are centred and take at
+## most `fraction` of the screen's height and width; when they don't fit, the
+## map square shrinks (never below `min_side`), the legend keeps its size.
+## The legend's top is the frame's top and it is at most as tall as the frame.
+## Returns {"map": Rect2 (the square), "frame": Rect2 (the map's window:
+## square + padding + title), "legend": Rect2}.
+static func full_map_layout(screen: Vector2, fraction: float, title_height: float, padding: float,
+		gap: float, legend: Vector2, min_side := 100.0) -> Dictionary:
+	var by_height := screen.y * fraction - title_height - padding * 2.0
+	var by_width := screen.x * fraction - padding * 2.0 - gap - legend.x
+	var side := maxf(floorf(minf(by_height, by_width)), min_side)
+	var frame_size := Vector2(side + padding * 2.0, side + padding * 2.0 + title_height)
+	var total_width := frame_size.x + gap + legend.x
+	var top_left := (Vector2((screen.x - total_width) / 2.0, (screen.y - frame_size.y) / 2.0)).round()
+	var frame := Rect2(top_left, frame_size)
+	var map := Rect2(top_left + Vector2(padding, padding + title_height), Vector2(side, side))
+	var legend_rect := Rect2(Vector2(frame.end.x + gap, frame.position.y),
+			Vector2(legend.x, minf(legend.y, frame_size.y)))
+	return {"map": map, "frame": frame, "legend": legend_rect}
 
 
 ## World point `xz` in a panel box of `box` pixels showing world square `view`

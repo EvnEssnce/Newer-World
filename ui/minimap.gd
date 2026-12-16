@@ -19,6 +19,15 @@ extends Control
 ## keys, unbound by default); icons keep their pixel size, positions and pins
 ## follow the radius. At a radius of at least view_ring_from a faint ring
 ## shows the view radius (nothing past it is known).
+## Dragging: with the mouse free (Esc), a left-drag on the minimap pans it at
+## its zoom, kept inside the map (MinimapPan, MinimapMath.pan_minimap; your
+## arrow is pinned to the rim once off it, the turn with the camera is kept);
+## a re-centre mark shows on the rim (bottom left) while panned. It centres on
+## you again when the mouse is captured, on a click on that mark, or after
+## [minimap] pan_return s without a drag. While the mouse is free the minimap
+## takes every mouse button press on it (the circle or square, `_has_point`),
+## so a click there never reaches the game (Player would recapture the mouse);
+## while captured it takes none.
 
 const RIM := Color(0.62, 0.5, 0.32)
 const RIM_DARK := Color(0.1, 0.09, 0.08, 0.92)
@@ -39,6 +48,9 @@ const SHRINE_SIZE := 10.0
 const CAMP_SIZE := 13.0
 ## Pixels inside the rim that pinned icons sit at.
 const PIN_INSET := 7.0
+## The re-centre mark's radius and the click's reach round it (pixels).
+const MARK_RADIUS := 10.0
+const MARK_REACH := 13.0
 
 var _source: MapSource
 var _image: MapImage
@@ -51,6 +63,11 @@ var _station_pin_range := 150.0
 var _rotate := true
 var _square := false
 var _enemy_style := MapIcons.EnemyStyle.new()
+## The drag off you (MinimapPan), its data/minimap.cfg time-out (s) and the
+## cursor's last spot during a drag (local pixels).
+var _pan := MinimapPan.new()
+var _pan_return := 5.0
+var _drag_from := Vector2.ZERO
 
 
 func setup(source: MapSource, image: MapImage) -> void:
@@ -69,6 +86,7 @@ func _ready() -> void:
 	_rotate = bool(Tuning.get_value("minimap", "minimap", "rotate"))
 	_square = bool(Tuning.get_value("minimap", "minimap", "square"))
 	_enemy_style = MapIcons.enemy_style_from_tuning()
+	_pan_return = float(Tuning.get_value("minimap", "minimap", "pan_return"))
 	var right := float(Tuning.get_value("minimap", "minimap", "margin_right"))
 	var bottom := float(Tuning.get_value("minimap", "minimap", "margin_bottom"))
 	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -78,9 +96,72 @@ func _ready() -> void:
 	offset_top = -bottom - _diameter
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	_pan.step(delta, captured, _pan_return)
+	# Clicks on it only while the mouse is free (never steal a captured click).
+	mouse_filter = Control.MOUSE_FILTER_STOP if visible and not captured else Control.MOUSE_FILTER_IGNORE
 	if visible:
 		queue_redraw()
+
+
+## True while the minimap is dragged off you.
+func is_panned() -> bool:
+	return _pan.panned
+
+
+## The picture's centre and radius in this control's pixels, and its shape.
+func _centre() -> Vector2:
+	return Vector2(_diameter, _diameter) / 2.0
+
+
+func _radius() -> float:
+	return _diameter / 2.0 - 3.0
+
+
+func _is_square() -> bool:
+	return PlayerSettings.current().minimap_square_or(_square)
+
+
+## Only the minimap's own shape (and the re-centre mark) takes clicks, not the
+## corners of its box.
+func _has_point(point: Vector2) -> bool:
+	var square := _is_square()
+	if MinimapMath.inside_frame(point - _centre(), _radius() + 4.0, square):
+		return true
+	return _pan.panned and _on_mark(point)
+
+
+func _on_mark(point: Vector2) -> bool:
+	return point.distance_to(MinimapMath.recentre_mark(_centre(), _radius() + 1.0, _is_square())) <= MARK_REACH
+
+
+## A left press starts a drag (or, on the re-centre mark, centres on you);
+## every mouse button press is taken (accept_event) so none reaches Player.
+func _gui_input(event: InputEvent) -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_LEFT:
+			if button.pressed and _pan.panned and _on_mark(button.position):
+				_pan.reset()
+			elif button.pressed:
+				_pan.press()
+				_drag_from = button.position
+			else:
+				_pan.release()
+		accept_event()
+	elif event is InputEventMouseMotion and _pan.dragging:
+		var at := (event as InputEventMouseMotion).position
+		var local := _source.local_player() if _source else null
+		if local and _image:
+			var yaw := local.get_camera_yaw() if PlayerSettings.current().minimap_rotate_or(_rotate) else 0.0
+			var reach_m := radius_m()
+			_pan.drag_by(at - _drag_from, MapSource.xz(local.global_position), _image.square, reach_m, yaw,
+					_radius() / reach_m)
+		_drag_from = at
+		accept_event()
 
 
 ## The radius in use (meters from you to the rim): the player's zoom step, else
@@ -104,12 +185,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	var centre := Vector2(_diameter, _diameter) / 2.0
-	var radius := _diameter / 2.0 - 3.0
+	var centre := _centre()
+	var radius := _radius()
 	var reach_m := radius_m()
 	var scale := radius / reach_m
 	var local := _source.local_player() if _source else null
-	var here := MapSource.xz(local.global_position) if local else Vector2.ZERO
+	# `me`: where you are; `here`: the minimap's centre (you, unless dragged off).
+	var me := MapSource.xz(local.global_position) if local else Vector2.ZERO
+	var here := _pan.centre(me)
+	var panned := _pan.panned
 	var settings := PlayerSettings.current()
 	var rotate := settings.minimap_rotate_or(_rotate)
 	var square := settings.minimap_square_or(_square)
@@ -135,7 +219,7 @@ func _draw() -> void:
 	var inner := radius - 2.0
 	var at := func(xz: Vector2) -> Vector2:
 		return centre + MinimapMath.to_map(xz, here, yaw, scale)
-	if MinimapMath.show_view_ring(reach_m, _source.view_radius, _view_ring_from):
+	if not panned and MinimapMath.show_view_ring(reach_m, _source.view_radius, _view_ring_from):
 		draw_arc(centre, _source.view_radius * scale, 0.0, TAU, SIDES, VIEW_RING, 1.5, true)
 	for camp in _source.camps:
 		var p: Vector2 = at.call(camp["pos"])
@@ -175,8 +259,26 @@ func _draw() -> void:
 		elif not MinimapMath.inside_frame(p - centre, inner - PLAYER_SIZE / 2.0, square):
 			continue
 		MapIcons.draw_player(self, p, PLAYER_SIZE, party, player.state.dead)
-	MapIcons.draw_you(self, centre, MinimapMath.heading(local.state.yaw, yaw), YOU_SIZE)
+	# Off the centre while dragged: pinned to the rim once past it, like party members.
+	var you_at := centre
+	if panned:
+		you_at = centre + MinimapMath.clamp_to_frame(at.call(me) - centre, inner - PIN_INSET, square)
+	MapIcons.draw_you(self, you_at, MinimapMath.heading(local.state.yaw, yaw), YOU_SIZE)
 	_draw_rim(centre, radius, yaw, square)
+	if panned:
+		_draw_recentre_mark(MinimapMath.recentre_mark(centre, radius + 1.0, square))
+
+
+## The re-centre mark (while dragged off you): a small dark disc on the rim
+## with a ringed dot, like a "you are here" target.
+func _draw_recentre_mark(at: Vector2) -> void:
+	draw_circle(at, MARK_RADIUS, RIM_DARK)
+	draw_arc(at, MARK_RADIUS, 0.0, TAU, 24, RIM, 1.5, true)
+	draw_arc(at, MARK_RADIUS * 0.5, 0.0, TAU, 16, NORTH_COLOR, 1.5, true)
+	draw_circle(at, 1.8, NORTH_COLOR)
+	for direction: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		draw_line(at + direction * MARK_RADIUS * 0.5, at + direction * MARK_RADIUS * 0.8, NORTH_COLOR, 1.5,
+				true)
 
 
 ## The rim (round or square), its north marker and the map's name under it.
