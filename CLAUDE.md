@@ -864,6 +864,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   rotated or lost snapshot) a remote player or enemy carries on at the last two samples'
   velocity for up to `[client] extrapolate_max` (0.1) s, unless faster than
   `extrapolate_max_speed` (`SnapshotGap`), so it neither freezes nor flips to idle.
+- **Hit display sync** (`HitDisplayQueue`, pure, tested): `_receive_hit` carries the
+  server tick of the hit; a hit someone else landed (remote player, enemy, their
+  bleed/zone; the local player as target too) shows its number/flash/label when
+  `render_tick()` reaches that tick (`World._show_due_hits` in `_process`), at most
+  `[client] hit_display_max_delay` s (`hit_display_sync` off = on arrival). Own hits,
+  counters, bot reads and the respawn banner stay immediate; a target gone by then
+  is skipped. Remote projectiles fly on the render clock, so their hit lands with the
+  drawn projectile. `SUMMARY client=N hit_display hits_received= hits_shown= held=
+  dropped_held= hit_delay_avg_ms=` (~105 ms on localhost; no check).
 - **ENet's packet throttle is off** (`Net._disable_packet_throttle`, both directions).
   Left on, it drops unreliable packets (inputs, snapshots) in bursts whenever ping
   spikes, e.g. while several clients start at once; enough to defeat input
