@@ -630,6 +630,61 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
+**Session 103 (branch `claude/project-thread-atdlkw`, from main; the 2026-12-16 feedback list):**
+1. **Ore veins:** Rustvein and Gloomsteel nodes show seams of ore along the stone, with a few
+   glinting flecks; they read as ore from 10 m.
+2. **Fiber wheat:** Thistlebrush and Silkreed nodes are a wheat-like clump of stalks that sway
+   in the wind (High and Medium; still on Low).
+3. **Forge tabs:** every tab of the Forge panel has the same width; long rows wrap.
+4. **Forge is solid:** walk into the Forge from each side in Ashvale Hold, Coldmarch Watch and
+   Lanternford: you stop at it, and F still opens it from any side.
+5. **Inventory layout** at 1080p and at 720p × 1.5 UI scale: equipped cards in a left column
+   with the gear totals under them, the bag on the right in up to 3 columns, no type line on
+   bag cards, nothing cut off (the "Gear score" title by the filters at 720p × 1.5 was cut
+   before this session too).
+6. **Full map (M):** left-drag pans, right-drag does nothing, Home re-centres; the legend is
+   its own window right of the map ("Party member", "Other player", "Enemy fighting",
+   "Tier 2 node").
+7. **Minimap drag:** Esc, zoom the minimap, left-drag it: it pans, a re-centre mark shows;
+   it comes back to you after 5 s, on a click on the mark, or when you click back into the game.
+8. **UI crisp at 125% and 150%** (O panel): text and checkboxes not blurry.
+9. **Frenzy:** each of its 4 strikes swings (light, light 2, light, light 3), not one long pose.
+10. **Juggernaut two-handed:** Halberd, Greataxe and War Hammer held in both hands in idle,
+    walk and swings; hands on the handle, not through it.
+11. **Pounce:** a small dust puff on landing; Backstep none.
+12. **Loot feed:** kill several enemies fast: lines stay on the right, older first, the rest
+    wait and show as older ones fade; nothing at the top centre.
+13. **Region banner:** no "Recommended level" line in Ashvale; "15+" in Coldmarch and Sunfall
+    Vale. **Recall line:** hidden while Recall is ready, "[B] Recall 3:12" during the cooldown.
+14. **Mirror Lake:** the south-east shore follows the water's edge smoothly (no 4 m steps of
+    sand/mud), and the foam line is softer.
+15. **Wading:** the dry strip west of Mirror Lake gives no splashes or ripples.
+16. **View fade:** with an empty user dir, walk toward a camp: no FPS drop as enemies fade in.
+17. **Character select** (O panel footer): out of combat it goes to the character list; play
+    the same character, then another; in combat it says no. With `-NoBot`, the other window
+    sees you leave and come back.
+18. **Rename cooldown:** rename a character, then try again: greyed with the time left
+    (`--tune=accounts/rename/cooldown_days=0.001` for about 90 s); a change of case alone is
+    allowed any time.
+
+- **Decisions needed from Evan (session 103)** (values in `data/`; say "keep" or what to change):
+  - Loot feed: up to 12 lines wait for room (`loot.cfg [loot_feed] max_waiting`); older ones
+    show first.
+  - Inventory: the equipped column is 25% of the panel, at least 240 px; the bag at most 3
+    columns.
+  - Forge: panel 480-960 px wide depending on the window; it collides as 4 boxes (hearth,
+    anvil, trough, rack); you can still use it from 2.2 m of any side (range 3 m).
+  - Minimap: back to you 5 s after the last drag (`minimap.cfg [minimap] pan_return`);
+    dragging needs the mouse freed (Esc).
+  - Character select: out of combat only, instant (no cast like Recall).
+  - Rename: once every 7 days per character (`accounts.cfg [rename] cooldown_days`); a change
+    of case alone doesn't start the wait; naming a new character doesn't either.
+  - Water: foam line 0.55 (`graphics.cfg [water] foam_line_strength`); the shore's sand and
+    damp bands from `[terrain_textures] shore_*`.
+  - Frenzy keeps 4 strikes, swinging light, light 2, light, light 3 until a flurry clip.
+  - Juggernaut grips: hand spacing per weapon in `animations.cfg [two_hand_<weapon>]`.
+  - Pounce dust at 0.45 of a slam's size (`animations.cfg [landing_dust] sizes`).
+
 **Session 97 (branch `claude/scheduled-2026-12-15-1809`, from main; Evan's 2026-12-15 feedback list):**
 1. **No PvP in towns:** two players not in a party (`-NoBot`), both inside Ashvale Hold: light,
    heavy, a projectile, a debuff or knockback ability and a zone (Arrow Rain) on each other do
@@ -1223,6 +1278,11 @@ below marked "To build", "To change", "Bug" or "Not passed", in the order listed
 Evan's PC (Mixamo login, Blender): the real Frenzy flurry clip, two-handed Juggernaut swing
 clips, the shield bash pose, the kneel replacements and the always-visible wing mesh (G1w);
 their cloud stopgaps (Frenzy per-window swings, two-hand IK) are in scope.
+
+**Built in session 103** (branch `claude/project-thread-atdlkw`, from the new main): every
+"To build", "To change", "Bug" and "Not passed" item below, including the Frenzy and
+two-hand stopgaps. Hand checks are in §4 under "Session 103". Still waiting for Evan's PC:
+the Mixamo flurry and two-handed clips, the shield bash pose, the kneel replacements and G1w.
 
 **Evan's decisions of 2026-12-16, in one place** (details under each item and in §4):
 - Full map (M): pans with **left-drag only** (right-drag no longer pans); **Home** (and middle
@@ -2888,6 +2948,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 | 102 (playtest) | 2026-12-16 | Evan's hand playtest of sessions 97-102 (all 34 checks) and his answers to the session 97-102 decisions recorded in §4 ("Playtest feedback to build (2026-12-16 ...)", with a summary of the decisions); `claude/scheduled-2026-12-16-1209` merged to main. No code changed |
+| 103 | 2026-12-16 | Thread session on `claude/project-thread-atdlkw` from the new main (Evan's "start work on the next session"): every item of the 2026-12-16 feedback list built by ten agents in separate worktrees and merged without conflicts: ore veins, fiber wheat with sway, Forge tab width and Forge colliders, inventory layout, full map left-drag and legend window, minimap drag pan, crisp UI at 125%/150%, Frenzy per-window swings, Juggernaut two-handed holds, Pounce dust, loot feed queue (no top-centre fallback), banner and Recall line, bag cards without a type line, Mirror Lake per-pixel shore and softer foam, the wading strip bug, view fade prewarm (no hitch), Character select, rename cooldown (migration 3). Unit tests 1818 passed; smoke default and -Party pass (character select checked in the restart phase). Hand checks and decisions in §4. |
 
 ---
 

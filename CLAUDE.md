@@ -173,7 +173,8 @@ game/
                              (band + ridge; also Upheaval's dust puff).
   combat/landing_dust.gd     LandingDust: a leaping slam's landing kick-up (animations.cfg
                              `[landing_dust]` lists the abilities: Diving Strike, Meteor Drop,
-                             Crashing Leap, Pole Vault, Guardian's Leap): fires at the dash end
+                             Crashing Leap, Pole Vault, Guardian's Leap, Pounce (`sizes`: its own
+                             scale, 0.45)): fires at the dash end
                              from the drawn state, once per attack serial (`Player._landing_dust`;
                              replays and slow frames included), seeded puffs and pebbles, size by
                              hit radius, tinted by the ground. Pure, unit tested.
@@ -278,6 +279,14 @@ game/
                              + hood + chimney, bellows, anvil on a stump, quench trough, tool rack;
                              stone/metal/wood slots on ModelTextures' material; coals their own
                              flickering emissive mesh; inside FORGE_BOUNDS; unit tested).
+                             **Stations are solid** (session 103): stations.cfg `colliders` (AABBs
+                             in the station's frame, the Forge 4 boxes) → `CraftingSystem._build_colliders`
+                             (World/Crafting/Colliders, layer 1, every machine, before the navmesh
+                             bakes; turned to the marker's facing with sqrt only, corners snapped to
+                             1/4096); `CraftingStation.farthest_touch` (~2.18 m) must stay under
+                             `[crafting] range` (`RecipeDefs.validate`), the bot walks to a
+                             `stand_spot`, grass keeps out of the footprint
+                             (tests/test_station_colliders.gd).
                              recipe_pins.gd: RecipePins (client, up to 6 pinned recipe ids in
                              user://pinned_recipes.cfg; pure apart from load/save, tested).
                              salvage_rules.gd: SalvageRules (gear back into part of its recipe's
@@ -342,7 +351,9 @@ ui/                  connect_menu (client start screens: address, login/create a
                      to keep it `margin` clear of the `LootHud.KEEP_CLEAR_GROUP` boxes (the
                      minimap) at any window/UI scale; 1080p × 1.0 unchanged),
                      crafting_panel (the Forge: tabs Pinned + one per recipe skill
-                     (`CraftingPanel.tabs_for`), Pin buttons; beside it forge_resources
+                     (`CraftingPanel.tabs_for`), Pin buttons; one width for every tab,
+                     `CraftingPanel.panel_width` (480-960 px from the viewport, rows wrap;
+                     `--crafting-panel-tabs` cycles the tabs for screenshots); beside it forge_resources
                      (ForgeResources: every bag resource and its count, raw then refined
                      by tier, `rows` pure, tested; refreshed with the panel)),
                      craft_result_dialog (after a
@@ -357,7 +368,8 @@ ui/                  connect_menu (client start screens: address, login/create a
                      settings_panel (O: a General tab (UI scale slider, minimap turning,
                      square minimap, graphics quality Low/Medium/High, "Global
                      illumination (SDFGI)" (greyed unless the preset allows it: High);
-                     Defaults resets these) and a Keys tab (every action's two
+                     Defaults resets these; a "Character select" button in the footer,
+                     see "Accounts") and a Keys tab (every action's two
                      keys: click, press a key (it never reaches the game), Esc cancels the
                      wait and keeps the panel open, right click clears a second; Reset keys);
                      a modal_ui panel on its own layer 2, made by `Hud`) over player_settings
@@ -366,7 +378,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      applied by `Main` on a client before anything reads the InputMap; `current()` is the one copy; the UI scale is
                      `Window.content_scale_factor`, which scales every 2D element and
                      leaves the 3D view at full resolution, applied by `Main` at client
-                     start and again with the server's tuning; pure parts unit tested),
+                     start and again with the server's tuning; off 100% it also sets
+                     `snap_2d_vertices_to_pixel` (`PlayerSettings.snaps_2d_vertices`: no
+                     blur at 125%/150%); the settings checkboxes' icons are SVG
+                     `DPITexture`s; pure parts unit tested),
                      minimap (bottom right, round or square (`[minimap] square`, or the O
                      panel; the square stays square to the screen as the map turns inside
                      it), turns with the camera unless the O panel says not to; party
@@ -376,13 +391,20 @@ ui/                  connect_menu (client start screens: address, login/create a
                      zoom_steps` (40/70/110/160 m to the rim; `radius` 70 until chosen), the O panel's
                      "Minimap zoom" slider or the Minimap zoom in/out keys (no default key),
                      `PlayerSettings.minimap_radius`, `MinimapMath.step_minimap_radius`; a faint
-                     view-radius ring from `view_ring_from` (100 m)) and map_panel (M: the whole map north up,
-                     camp/station names, view cone and view-radius ring, a legend; an
+                     view-radius ring from `view_ring_from` (100 m); with the mouse free (Esc)
+                     a left-drag pans it at its zoom (minimap_pan.gd: MinimapPan,
+                     `MinimapMath.pan_minimap`, kept inside the map; clicks never reach the
+                     game), a re-centre mark shows while panned (`recentre_mark`), and it
+                     comes back to you on a click on the mark, when the mouse is recaptured
+                     or after `[minimap] pan_return` s (5) without dragging) and map_panel (M: the whole map north up,
+                     camp/station names, view cone and view-radius ring, a legend in its own
+                     window right of the map (`MinimapMath.full_map_layout`; "Party member",
+                     "Other player", "Enemy fighting", "Tier 2 node", the controls); an
                      overlay, not `modal_ui`: it frees the mouse while open (no attack/block
                      reaches the game, WASD still moves) and puts it back on closing; opening
                      it closes the mouse panels, one opening closes it; the wheel (toward the
                      cursor, `MinimapMath.zoom_focus`) or = / - zoom it up to `[full_map]
-                     zoom_max`, right-drag pans (`pan_focus`), kept inside the map
+                     zoom_max`, left-drag pans (`pan_focus`; right-drag does nothing), kept inside the map
                      (`MinimapMath.zoomed_square`); opens centred on you, Home (`map_center`)
                      or a middle click re-centres; icons growing by `icon_scale`; it hides
                      LootHud while open, `MapPanel.open_in`), both over map_image
@@ -395,7 +417,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
                      unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
                      region_banner (RegionBanner: "Entering <region>" with "Recommended
-                     level N+" (regions.cfg), from the local player's drawn position; added by
+                     level N+" (regions.cfg; no line where the minimum is 1: Ashvale), from the local player's drawn position; added by
                      `Hud.setup_minimap`),
                      equipment_summary (top-right gear box: average gear score, a drawn symbol
                      per equip slot tinted by rarity, gear stat totals from
@@ -408,18 +430,20 @@ ui/                  connect_menu (client start screens: address, login/create a
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
                      loot_hud (pickup prompt, loot feed, equip bar; the feed sits in the
                      free gap between the Controls in `LootHud.KEEP_CLEAR_GROUP` (minimap,
-                     town hint, gear box, pinned recipes) showing the newest lines that fit;
-                     with no room there the newest line shows at the top centre
-                     (`LootFeedLayout.place_with_fallback`, `fallback_lines`/`fallback_top`);
-                     a line's time starts when it first shows; loot_feed_layout.gd: LootFeedLayout, pure, tested; data/loot.cfg
+                     town hint, gear box, pinned recipes), always on the right: the oldest
+                     lines show first, a line with no room waits underneath until an older one
+                     fades (session 103, Evan: the top-centre fallback is gone), at most
+                     `[loot_feed] max_waiting` (12) waiting; a line's time starts when it first shows; loot_feed_layout.gd: LootFeedLayout, pure, tested; data/loot.cfg
                      `[loot_feed]`; the "[F] ..." prompt and the busy bar over it rise,
                      then shrink, to keep clear of the bottom bar (`Hud.bar_rects`, Hud in
                      `Hud.GROUP`) and each other, never above the crosshair:
                      `HudLayout.fit_stack`, data/hud.cfg `[prompt]`; 1080p unchanged) and inventory_panel (I:
-                     equipped cards + a bag grid sized to the viewport (max 1560x840; 40 slots
-                     fit at 1080p; every bag card the same fixed width,
-                     `InventoryPanel.card_width`, its text clipped inside, so columns never
-                     shift; gear cards: a Salvage... menu, Salvage naming its yield or
+                     sized to the viewport (max 1560x840); a left column of detailed equipped
+                     cards, one per equip slot (`InventoryPanel.equipped_width`: 25%, at least
+                     240 px), the gear totals under them, and the bag on the right in up to 3
+                     columns (`bag_columns`), scrolling down; every bag card the same fixed width,
+                     `InventoryPanel.card_width`, its text clipped inside, no type line, so columns never
+                     shift (tests/test_inventory_view.gd); gear cards: a Salvage... menu, Salvage naming its yield or
                      Discard), type/class filters and sort (client view only,
                      `InventoryPanel.bag_view`), comparisons with affixes
                      (`Item.stat_changes`), hover tooltips).
@@ -722,7 +746,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `_receive_recall_ended(result, town)` (done/cancelled/refused, the town id on done; the
   bot and the client summary) and `_receive_cooldown(seconds)` (as the cooldown starts, on joining with
   one running, on a refusal during it: `send_cooldown`) → the HUD's "[B] Recall 3:12"
-  / dim "[B] Recall ready" line over the Wing slots (`Hud.setup_recall`,
+  line over the Wing slots, hidden while Recall is ready (`Hud.setup_recall`,
   `RecallRules.hud_text`/`seconds_left`; drawing only). **Long-recall veil** (drawing only, the
   recaller's screen): a cast from ≥ `[recall] transition_distance` m (150) from its town
   shows `RecallVeil` (World/Recall/Veil, layer 5, `ui/recall_veil.gdshader`: ember glow,
@@ -769,13 +793,23 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   server `_request_login(account, password, create)`, `_request_create_character(name,
   class_id)`, `_request_play(character_id)`, `_request_delete_character(character_id)` (one
   of the account's, not while playing; answered with `_receive_characters`),
-  `_request_rename_character(character_id, new_name)` (same; free, any number of times,
-  `AccountRules.rename_error` (the account's, a new name, the name rules and filter),
-  then `Persistence.rename_character` (unique ignoring case; only the name column
-  changes); the list's Rename opens a name field, OK/Cancel, "<old> is now <new>.",
-  `--menu-preview=rename`); server → that client `_receive_login(error,
+  `_request_rename_character(character_id, new_name)` (same; free, once per
+  `[rename] cooldown_days` (7) per character: `AccountRules.rename_error(..., now)` (the
+  account's, a new name, the name rules and filter, the cooldown; a change of case alone
+  doesn't start it, `starts_rename_cooldown`), then `Persistence.rename_character` (unique
+  ignoring case; the name and schema 3's `renamed_at`, unix seconds); the list's Rename opens
+  a name field, OK/Cancel, "<old> is now <new>.", greyed with `AccountRules.available_text`
+  while waiting, `--menu-preview=rename`), `_request_leave_world()` (**Character select**,
+  session 103: the O panel's footer button; refused while dead or, with `[character_select]
+  out_of_combat`, in combat, `AccountRules.leave_world_error`; else the character is saved
+  and leaves the World like a disconnect (`Net.leave_world(peer)`: `player_leaving` then
+  `player_left`) while the peer stays connected and logged in, answered with
+  `_receive_left_world(error, characters)`; the client frees its World (`Main._free_world`)
+  and shows the character list; `--bot-reselect[=S]` does it S s after joining and plays
+  the same character again; `SUMMARY accounts ... world_leaves=`, the smoke test's restart
+  phase checks it); server → that client `_receive_login(error,
   account, characters)`, `_receive_characters(error, characters)` (entries `{id, name,
-  class_id}`), `_receive_play(error)`. **Names** (`AccountService.names`, a
+  class_id, rename_in}`), `_receive_play(error)`. **Names** (`AccountService.names`, a
   `PlayerNames`, peer id → character name, both sides; never in snapshots, so it
   doesn't depend on who is in view): when a peer chooses a character (just before its
   `_receive_play`) the server sends it `_receive_names({peer: name})` for everyone
@@ -800,7 +834,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   took too long to log in.", shown on the address screen like a version refusal) and
   is disconnected. `World._client_ready()` (no arguments) spawns
   `AccountService.character_of(peer)`'s class; a peer that hasn't chosen one is
-  ignored. Logging out = disconnecting (the session dies with the peer). A new
+  ignored. Logging out = disconnecting (the session dies with the peer). **Net signals:**
+  world systems (party, trade, crafting, loot, names...) listen to `Net.player_leaving` /
+  `player_left` (a character leaving the World: a disconnect or Character select);
+  `peer_left` is the connection only (AccountService sessions, VersionCheck). A new
   character is stored with its class's default build (then see "Saving"); an in-game
   class change doesn't touch the stored class, so the other class's saved build is
   refused on the next join (logged) and its gear goes back to the bag. `--bot`
@@ -861,8 +898,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (data/saving.cfg), a character `after_change` s after its first unsaved change (the
   `save_changed(peer)` signals: `BuildService.send_build` without an error, every
   `LootSystem._send_inventory`, every tradeskill or progression XP gain; `SaveSchedule` holds the
-  rules), on disconnect (`Net.peer_leaving`, emitted just before `peer_left` so every
-  system still has the peer's data) and at shutdown (`Main._save_before_quitting`:
+  rules), on leaving the World (`Net.player_leaving`, emitted just before `player_left` so every
+  system still has the peer's data; a disconnect or Character select) and at shutdown (`Main._save_before_quitting`:
   `--quit-after` or closing the window; a killed process loses at most `interval`).
   **An action under way isn't saved:** a save is the state before it (an equip still
   has the item in the bag, a gather has yielded nothing, a craft's inputs are taken at
@@ -915,6 +952,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   multiplies alpha only: the veil's (`Player._show`), the enemy tint's
   (`EnemyLook.apply_tint(..., alpha)`), the nameplate's (`Player.fade_label`); a
   player's weapons, wings and tool (shared materials) hide below `CARRIED_FROM` 0.5.
+  **No hitch** (session 103): `FadePrewarm` (game/world/fade_prewarm.gd, World/FadePrewarm,
+  client) keeps a copy of every material in each transparency mode the fade uses
+  (`keep(key, materials)`), draws them as specks for 3 frames and builds a hidden enemy of
+  each kind once, so a fade never compiles a shader mid-play (tests/test_fade_prewarm.gd;
+  measured spikes 15-16 of 20 → 0).
 - **Hit display sync** (`HitDisplayQueue`, pure, tested): `_receive_hit` carries the
   server tick of the hit; a hit someone else landed (remote player, enemy, their
   bleed/zone; the local player as target too) shows its number/flash/label when
@@ -2214,13 +2256,13 @@ charges are cross-class).
   (CHASE/ATTACK/STAGGERED: `MapIcons.enemy_fighting` on `Enemy.drawn_mode`, the
   interpolated snapshot's mode, client only) are drawn bigger, bright and rimmed on top of
   idle/returning ones (muted red); `[enemies]`, `MapIcons.EnemyStyle`; the full map's
-  legend has "Fighting". Tuning: `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
+  legend has "Enemy fighting". Tuning: `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
   (`map_zoom_in`/`map_zoom_out`, handled in `MapPanel._input` while it's open) step
   by `zoom_step` from 1× to `zoom_max`; the map frees the mouse while open (a cursor;
   World sends no attack or block while the mouse isn't captured, and the map takes
   every mouse button press so Player doesn't recapture it; WASD, jump, dodge and the
   ability keys still work), so the wheel zooms toward the point under the cursor
-  (`MinimapMath.zoom_focus`) and right-drag pans (`pan_focus`); it opens centred on
+  (`MinimapMath.zoom_focus`) and left-drag pans (`pan_focus`); it opens centred on
   you and follows you until moved, Home (`map_center`) or a middle click centres it
   again; the shown square always stays inside the map's (`MinimapMath.zoomed_square`,
   `clamp_focus`, `to_panel`); icons × `icon_scale` (zoom ^
@@ -2243,7 +2285,7 @@ or Esc closes it), T/Y/N/L/Delete party (see below), F interact (pick up your lo
 reach, else gather a node, else use a station: nearest the crosshair within each), P
 tradeskills, G trade with the player at the crosshair (Y/N answer a request while no
 party invite waits; the trade panel's Cancel or Esc ends it), I
-inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; it frees the mouse: right-drag pans, the wheel or = / - zoom it, Home re-centres; the minimap is always
+inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; it frees the mouse: left-drag pans, the wheel or = / - zoom it, Home re-centres; the minimap is always
 on, bottom right), B recall to the nearest town (stand still for the cast), F3 hitboxes, F1 shows/hides the keybinds list (bottom
 left, `KeybindsPanel`: keys read from `InputActions`), Esc frees the mouse. Aimed area abilities
 (their zone lands at the crosshair) cast when their key is **released**; holding shows
@@ -2490,7 +2532,7 @@ powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # serve
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
 powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit tests
 powershell -ExecutionPolicy Bypass -File tools\roll_loot.ps1             # what a loot table drops over 50,000 kills
-powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 32 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction
+powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 32 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction and goes to Character select and back in (`--bot-reselect=2`)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Class assassin   # same, as Assassins (or -Class juggernaut / ranger / mage / paladin)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Party     # same bots in a party: 0 hits, debuffs, forced moves or projectile hits on each other, Husk fights (and Ember, Wings, a Rebirth, projectile hits) still happen
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Bots 6    # more bots (not with -Party): same checks for each, and snapshots must still fit one packet
@@ -2589,7 +2631,9 @@ miss the same fight, nor the first Husk fights; after its first craft **it pushe
 (a pushing heavy, else a knockback ability, else it swaps; `World._bot_dummy_input`)),
 `--bot-recall` (with `--bot`: right after joining, before anything else, it stands
 still and recalls to town once; `RecallSystem.bot_step`; the smoke test's restart
-phase), `--bot-party` (with `--bot`: the lower peer id invites the nearest player, and the bot
+phase), `--bot-reselect[=S]` (with `--bot`: S s (default 2) after joining it goes to
+Character select and plays the same character again; the smoke test's restart phase),
+`--bot-party` (with `--bot`: the lower peer id invites the nearest player, and the bot
 accepts any invite; it doesn't attack or use abilities (Wings included) until it's in a party, then
 still swings at its ally when no Husk is near, which the server ignores; see
 `PartySystem._bot_step`), `--verbose` (log positions every 2 s, server logs hits and
