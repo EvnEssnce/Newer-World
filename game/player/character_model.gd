@@ -57,6 +57,8 @@ var _upper_root_parents: PackedInt32Array
 var _parent_tracks: Dictionary[String, PackedInt32Array] = {}
 ## The seeked upper clip's move span (s), for the hips' share of its turn.
 var _upper_span := Vector2.ZERO
+## The hips' share of that move's turn (PlayerAnimation.upper_follow).
+var _upper_follow := 0.0
 ## Every bone below the upper body (hips, legs, the lowest spine bone) and
 ## [bone, rotation track] per clip: a diagonal's second legs clip.
 var _lower_bones: PackedInt32Array
@@ -332,10 +334,11 @@ func _show_upper(pick: PlayerAnimation, delta: float, blend: float) -> void:
 			_upper_time = pick.upper_time
 		if pick.upper_seek:
 			_upper_span = pick.upper_span
+			_upper_follow = pick.upper_follow
 	if _upper_weight <= 0.0 or _upper_clip == "":
 		return
 	if _upper_seek:
-		_follow_swing(PlayerAnimation.tuned().hips_follow)
+		_follow_swing(_upper_follow)
 	var poses := _upper_pose(_upper_clip, _upper_time, _upper_seek)
 	if _switch < 1.0:
 		var from := _upper_pose(_from_clip, _from_time, _from_seek)

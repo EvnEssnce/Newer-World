@@ -134,6 +134,9 @@ var attack_on_move := false
 ## The seeked upper-body move's span in its clip (s: start, end), for the hips'
 ## share of its turn ([attack_moving] hips_follow).
 var upper_span := Vector2.ZERO
+## The hips' share of that swing's turn (the move's own hips_follow, else
+## [attack_moving] hips_follow).
+var upper_follow := 0.4
 ## A second legs clip blended over `clip` ("" = none) by `legs_weight` (0..0.5):
 ## a guard or attack moving diagonally (forward and sideways, back and
 ## sideways) plays both clips, kept in step by their [foot_phases].
@@ -185,6 +188,14 @@ class Move:
 	## after winding back `spin_windback` radians over the windup.
 	var spin_turns := 0.0
 	var spin_windback := 0.0
+	## Standing still too, the move plays as the anchored upper-body overlay
+	## over the idle legs (the guard's when blocking), never the whole body:
+	## a clip whose feet step and slide under its pinned hips (the Broadsword
+	## combo's step 2, cross_slash).
+	var upper_only := false
+	## The hips' share of the move's turn on the upper body (0..1; < 0 = the
+	## [attack_moving] hips_follow).
+	var hips_follow := -1.0
 
 	static func create(clip_name: String, from: float, hit_span: Vector2, to: float) -> Move:
 		var m := Move.new()
@@ -466,7 +477,8 @@ static func _value(section: String, key: String) -> Variant:
 ## A move from its animations.cfg section: `clip` (else `default_clip`),
 ## `start` (else 0), `hit_start`, `hit_end`, `end` (else -1: the clip's end)
 ## and the optional per_window, air_top, dive, recovery_clip (with
-## recovery_start, recovery_end), spin_turns, spin_windback. Null (logged) for
+## recovery_start, recovery_end), spin_turns, spin_windback, upper_only,
+## hips_follow. Null (logged) for
 ## a clip that isn't in CLIPS.
 static func _load_move(section: String, default_clip: String) -> Move:
 	var clip_name: String = Tuning.get_optional("animations", section, "clip", default_clip)
@@ -490,6 +502,8 @@ static func _load_move(section: String, default_clip: String) -> Move:
 	move.spin_turns = Tuning.get_optional("animations", section, "spin_turns", 0.0)
 	move.spin_windback = deg_to_rad(
 			Tuning.get_optional("animations", section, "spin_windback", 0.0))
+	move.upper_only = Tuning.get_optional("animations", section, "upper_only", false)
+	move.hips_follow = Tuning.get_optional("animations", section, "hips_follow", -1.0)
 	return move
 
 
@@ -548,19 +562,29 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		if move.dive and ability:
 			a.pitch = dive_pitch(attack_tick, ability, t)
 		# A flight (Vault's dive) is the whole body's, like a dash.
-		if move.air_top < 0.0 and not move.dive and swings_on_the_move(attack, ground_speed,
-				attack_on_move, airborne, t, move.clip):
-			# The legs walk or run (the way the body moves: it faces the aim
-			# while attacking), or jump, and the move plays on the upper body.
-			if airborne:
+		var on_move := move.air_top < 0.0 and not move.dive and swings_on_the_move(attack,
+				ground_speed, attack_on_move, airborne, t, move.clip)
+		if on_move or upper_only(attack, move, t):
+			if on_move and airborne:
+				# The move plays on the upper body over the jump clip...
 				a._jump_legs(ground_speed, vertical_speed, t)
-			else:
+			elif on_move:
+				# ...or over walking or running legs (the way the body moves:
+				# it faces the aim while attacking)...
 				a._move_legs(ground_velocity, true, t)
+			elif guarding:
+				# ...or, standing (upper_only), over the guard's legs...
+				a.clip = guard
+				_hold(a, guard, t)
+			else:
+				# ...or the idle's: the feet stay planted.
+				a.clip = IDLE
 			a.upper = move_clip_now
 			a.upper_seek = true
 			a.upper_time = time
 			a.upper_span = Vector2(move.start, move.end if move.end >= 0.0 else t.length(move.clip))
-			a.attack_on_move = true
+			a.upper_follow = move.hips_follow if move.hips_follow >= 0.0 else t.hips_follow
+			a.attack_on_move = on_move
 		else:
 			a.clip = move_clip_now
 			a.seek = true
@@ -654,6 +678,15 @@ static func swings_on_the_move(attack: AttackParams, ground_speed: float, before
 	if clip_name in t.whole_body:
 		return false
 	return airborne or ground_speed >= (t.attack_move_below if before else t.attack_move_from)
+
+
+## Whether a move plays on the upper body standing still too (Move.upper_only):
+## never an ability that moves its user, a flight, a dive or a whole_body clip.
+static func upper_only(attack: AttackParams, move: Move, t: Timing) -> bool:
+	if not move.upper_only or move.air_top >= 0.0 or move.dive or move.clip in t.whole_body:
+		return false
+	var ability := attack as AbilityParams
+	return not (ability and ability.moves_user())
 
 
 ## The jump clip for the drawn vertical speed (running or standing by ground

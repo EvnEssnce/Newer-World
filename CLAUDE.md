@@ -966,7 +966,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `gather_chop`'s flat cross-body swing, no pirouette; a light combo's step N
   plays `[attack_light_N]` (move `light_N`) if there is one, else the light:
   the Broadsword's step 2 the cross slash's rising backhand, step 3
-  `gather_mine`'s overhead strike; `PlayerAnimation.move_of`); an ability or Wing ability plays the move
+  `gather_mine`'s overhead strike; `PlayerAnimation.move_of`; a move's
+  `upper_only=true` plays it as the anchored overlay standing still too, over
+  the idle (the guard when blocking), `PlayerAnimation.upper_only`, and its
+  `hips_follow` replaces `[attack_moving]`'s (`pick.upper_follow`): step 2 has
+  both (0), since `cross_slash` from 0.55 starts with the hips turned ~105° and
+  the right foot stepped 0.73 m in, then steps back while the left foot slides
+  0.34 m under the pinned hips); an ability or Wing ability plays the move
   `[ability_moves]` names (`[move_<id>]` sections; two moves can share a clip),
   else the heavy; `"guard"` = no move, the guard as if blocking (Twin Guard, Shield
   Charge's dash: running legs + the guard overlay); `"none"` (`NO_MOVE`) = no swing at

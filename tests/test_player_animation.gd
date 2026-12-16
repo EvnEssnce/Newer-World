@@ -157,6 +157,70 @@ func test_a_light_combo_step_plays_its_own_move() -> void:
 	assert_eq(_pick(swing, 10.0).clip, PlayerAnimation.LIGHT)
 
 
+## Step 2 of a light combo with upper_only (and its own hips_follow).
+func _upper_only_step_2() -> void:
+	var step := PlayerAnimation.Move.create(PlayerAnimation.CROSS_SLASH, 0.5, Vector2(0.7, 0.9), 1.5)
+	step.upper_only = true
+	step.hips_follow = 0.0
+	timing.moves["light_2"] = step
+	timing.hips_follow = 0.4
+	view.attack_type = PlayerState.ATTACK_LIGHT
+	view.light_step = 1
+
+
+func test_an_upper_only_step_swings_over_idle_legs_standing_still() -> void:
+	_upper_only_step_2()
+	var a := _attacking(Vector2.ZERO, 10.0)
+	assert_eq(a.clip, PlayerAnimation.IDLE, "the legs stand in the idle")
+	assert_false(a.seek, "the idle runs on")
+	assert_eq(a.upper, PlayerAnimation.CROSS_SLASH, "the arms swing the step")
+	assert_true(a.upper_seek, "anchored, seeked like a swing")
+	assert_almost(a.upper_time, 0.7, 0.001, "its hit window opens as it connects")
+	assert_eq(a.upper_span, Vector2(0.5, 1.5))
+	assert_almost(a.upper_follow, 0.0, 0.0001, "the move's own hips_follow")
+	assert_false(a.attack_on_move, "standing: no on-the-move hysteresis")
+
+
+func test_an_upper_only_step_while_blocking_stands_in_the_guard() -> void:
+	_upper_only_step_2()
+	view.blocking = true
+	var a := _attacking(Vector2.ZERO, 10.0)
+	assert_eq(a.clip, PlayerAnimation.BLOCK)
+	assert_eq(a.upper, PlayerAnimation.CROSS_SLASH)
+
+
+func test_an_upper_only_step_on_the_move_walks_with_its_own_hips_follow() -> void:
+	_upper_only_step_2()
+	var a := _attacking(Vector2(0.0, 1.2), 10.0)
+	assert_eq(a.clip, PlayerAnimation.WALK)
+	assert_eq(a.upper, PlayerAnimation.CROSS_SLASH)
+	assert_true(a.attack_on_move)
+	assert_almost(a.upper_follow, 0.0, 0.0001)
+
+
+func test_moves_without_upper_only_are_unchanged() -> void:
+	_upper_only_step_2()
+	view.light_step = 0
+	var a := _attacking(Vector2.ZERO, 12.0)
+	assert_eq(a.clip, PlayerAnimation.LIGHT, "step 1 standing: the whole body")
+	assert_true(a.seek)
+	assert_eq(a.upper, "")
+	var moving := _attacking(Vector2(0.0, 1.2), 12.0)
+	assert_eq(moving.upper, PlayerAnimation.LIGHT)
+	assert_almost(moving.upper_follow, 0.4, 0.0001, "the global hips_follow")
+
+
+func test_upper_only_never_applies_to_a_dash_or_a_whole_body_clip() -> void:
+	var move := PlayerAnimation.Move.create(PlayerAnimation.HEAVY, 0.0, Vector2(1.0, 1.2), -1.0)
+	move.upper_only = true
+	assert_true(PlayerAnimation.upper_only(swing, move, timing))
+	var dash := _ability("dash")
+	dash.dash_speed = 8.0
+	assert_false(PlayerAnimation.upper_only(dash, move, timing), "a dash moves its user")
+	timing.whole_body.append(PlayerAnimation.HEAVY)
+	assert_false(PlayerAnimation.upper_only(swing, move, timing), "a whole_body clip")
+
+
 func test_a_retuned_windup_keeps_the_swing_on_the_hit_window() -> void:
 	view.attack_type = PlayerState.ATTACK_LIGHT
 	swing.windup_ticks = 20
