@@ -32,6 +32,10 @@ var _bar_min_scale := 0.6
 ## bar doesn't twitch as numbers change.
 var _text_widths := {}
 var _bar_screen := Vector2.ZERO
+## Its parts' rects on screen as last placed (UI pixels): LootHud's prompt and
+## busy bar keep clear of them (Hud is in GROUP).
+var bar_rects: Array[Rect2] = []
+const GROUP := &"hud"
 ## Charge pips on a Wing slot (bottom right): size, and the colour of a used one.
 const CHARGE_PIP_SIZE := Vector2(9, 9)
 const CHARGE_EMPTY := Color(0.3, 0.3, 0.33, 0.9)
@@ -110,6 +114,7 @@ const AMMO_EMPTY := Color(0.3, 0.3, 0.33, 0.8)
 func _ready() -> void:
 	_bar_margin = float(Tuning.get_value("hud", "bottom_bar", "margin"))
 	_bar_min_scale = float(Tuning.get_value("hud", "bottom_bar", "min_scale"))
+	add_to_group(GROUP)
 	_bottom = Control.new()
 	_bottom.name = "BottomBar"
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -351,6 +356,7 @@ func _fit_bottom() -> void:
 		rect.position.x += fit["offset"]
 		shown.append(rect)
 	_keybinds.bar_rects = shown
+	bar_rects = shown
 
 
 ## The slots' keys and the weapon line as bound (after a rebinding in O).

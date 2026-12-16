@@ -12,8 +12,13 @@ extends CanvasLayer
 const NOTICE_COLOR := Color(1.0, 0.95, 0.8)
 ## Visible Controls in this group are boxes the feed never covers.
 const KEEP_CLEAR_GROUP := &"loot_feed_keep_clear"
-## Pixels below the middle of the screen (clear of the HUD's bars and lines).
+## Pixels below the middle of the screen (clear of the HUD's bars and lines at
+## 1080p); where the bottom bar comes higher (a small window, a large UI scale)
+## the prompt and the busy bar over it rise or shrink (_place_middle,
+## HudLayout.fit_stack, data/hud.cfg [prompt]).
 const PROMPT_BELOW_CENTER := 90.0
+## The busy bar's top, below the middle of the screen (above the prompt).
+const EQUIP_BELOW_CENTER := PROMPT_BELOW_CENTER - 50.0
 
 var _prompt_panel: PanelContainer
 var _prompt: Label
@@ -25,6 +30,10 @@ var _feed_lines: Array[Array] = []  # [Control, expires_msec], oldest first
 var _feed_ms := 5000
 var _max_feed_lines := 6
 var _feed_margin := 8.0
+var _middle_margin := 8.0
+var _middle_gap := 6.0
+var _crosshair_clearance := 20.0
+var _middle_min_scale := 0.7
 
 
 func _ready() -> void:
@@ -32,6 +41,10 @@ func _ready() -> void:
 	_feed_ms = roundi(float(Tuning.get_value("loot", "loot_feed", "line_seconds")) * 1000.0)
 	_max_feed_lines = int(Tuning.get_value("loot", "loot_feed", "max_lines"))
 	_feed_margin = float(Tuning.get_value("loot", "loot_feed", "margin"))
+	_middle_margin = float(Tuning.get_value("hud", "prompt", "margin"))
+	_middle_gap = float(Tuning.get_value("hud", "prompt", "gap"))
+	_crosshair_clearance = float(Tuning.get_value("hud", "prompt", "crosshair_clearance"))
+	_middle_min_scale = float(Tuning.get_value("hud", "prompt", "min_scale"))
 	_prompt_panel = PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.05, 0.06, 0.08, 0.8)
@@ -55,7 +68,7 @@ func _ready() -> void:
 	_equip_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	_equip_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_equip_box.grow_vertical = Control.GROW_DIRECTION_END
-	_equip_box.offset_top = PROMPT_BELOW_CENTER - 50.0  # above the prompt, clear of the status row
+	_equip_box.offset_top = EQUIP_BELOW_CENTER  # above the prompt, clear of the status row
 	_equip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_equip_box.visible = false
 	add_child(_equip_box)
@@ -101,6 +114,7 @@ func _process(_delta: float) -> void:
 		_drop_oldest_line()
 	if visible:
 		_place_feed()
+		_place_middle()
 
 
 func _drop_oldest_line() -> void:
@@ -131,6 +145,42 @@ func _place_feed() -> void:
 	var top: float = spot["top"]
 	_feed.offset_top = top
 	_feed.offset_bottom = top + LootFeedLayout.lines_height(heights, separation, count)
+
+
+## Keeps the prompt and the busy bar clear of the HUD's bottom bar and of each
+## other: each rises only as far as it must, and both shrink when there's no
+## room between the bar and the crosshair (HudLayout.fit_stack). At 1080p they
+## stay as laid out.
+func _place_middle() -> void:
+	var parts: Array[Control] = []
+	var defaults := PackedFloat32Array()
+	for entry: Array in [[_equip_box, EQUIP_BELOW_CENTER], [_prompt_panel, PROMPT_BELOW_CENTER]]:
+		if (entry[0] as Control).visible:
+			parts.append(entry[0])
+			defaults.append(entry[1])
+	if parts.is_empty():
+		return
+	var screen := _prompt_panel.get_parent_area_size()
+	var middle := screen * 0.5
+	var boxes: Array[Rect2] = []
+	for i in parts.size():
+		var size := parts[i].get_combined_minimum_size()
+		boxes.append(Rect2(middle.x - size.x * 0.5, middle.y + defaults[i], size.x, size.y))
+	var obstacles: Array[Rect2] = []
+	var hud := get_tree().get_first_node_in_group(Hud.GROUP) as Hud
+	if hud:
+		obstacles = hud.bar_rects
+	var pivot := Vector2(middle.x, middle.y + _crosshair_clearance)
+	var fit := HudLayout.fit_stack(boxes, obstacles, pivot, _middle_margin, _middle_gap,
+			_middle_min_scale)
+	var scale: float = fit["scale"]
+	for i in parts.size():
+		var part := parts[i]
+		var top: float = fit["tops"][i]
+		part.offset_top = top - middle.y
+		part.offset_bottom = part.offset_top  # grows down to its minimum height
+		part.pivot_offset = Vector2(boxes[i].size.x * 0.5, 0.0)  # its top centre stays put
+		part.scale = Vector2(scale, scale)
 
 
 ## Empty text hides it.

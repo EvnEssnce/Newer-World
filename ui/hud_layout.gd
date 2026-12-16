@@ -1,8 +1,9 @@
 class_name HudLayout
 extends RefCounted
-## Where the HUD's bottom bar (bars, ability and Wing slots, their lines) and the
-## keybinds list (KeybindsPanel) go, so neither covers the minimap, the debug text
-## or the party box at a small window or a large UI scale. Pure apart from
+## Where the HUD's bottom bar (bars, ability and Wing slots, their lines), the
+## keybinds list (KeybindsPanel) and the middle stack (LootHud's "[F] ..." prompt
+## and busy bar) go, so none covers the minimap, the debug text, the party box or
+## the bottom bar at a small window or a large UI scale. Pure apart from
 ## `shown_rect` (pixels in the UI's own coordinates, so any window size and UI
 ## scale), unit tested (tests/test_hud_layout.gd). data/hud.cfg holds the margins.
 
@@ -55,6 +56,71 @@ static func offset_bounds(items: Array[Rect2], keep_clear: Array[Rect2], screen:
 static func scaled(rect: Rect2, screen: Vector2, scale: float) -> Rect2:
 	var pivot := Vector2(screen.x * 0.5, screen.y)
 	return Rect2(pivot + (rect.position - pivot) * scale, rect.size * scale)
+
+
+## The middle stack's place (the interaction prompt "[F] ..." and the busy bar
+## over it: gathering, crafting, gear, Recall): {"tops": each box's top edge,
+## same order as `boxes`, "scale": their size factor}. `boxes` are their rects
+## as laid out (centred under the crosshair, unscaled); `obstacles` the rects
+## they keep `margin` clear of where they share columns (the bottom bar's
+## parts); boxes keep `gap` clear of each other. From the lowest box up, each
+## rises only as far as it must. A box scaled by `scale` keeps its centre's x
+## and its top moves to pivot.y + (top - pivot.y) × scale (pivot = the screen's
+## middle x, the highest a top may go, below the crosshair). The largest scale
+## (1 down to `min_scale` in `scale_step`s) whose boxes all stay at or under
+## pivot.y; none: `min_scale`, clear of the obstacles (even over pivot.y). With
+## room (1080p): scale 1 and the tops as laid out.
+static func fit_stack(boxes: Array[Rect2], obstacles: Array[Rect2], pivot: Vector2,
+		margin: float, gap: float, min_scale: float, scale_step: float = 0.02) -> Dictionary:
+	var scale := 1.0
+	var tops := PackedFloat32Array()
+	while true:
+		tops = stack_tops(boxes, obstacles, pivot, margin, gap, scale)
+		var fits := true
+		for top in tops:
+			if top < pivot.y - 0.001:
+				fits = false
+		if fits or scale <= min_scale + 0.0001:
+			break
+		scale = maxf(scale - scale_step, min_scale)
+	return {"tops": tops, "scale": scale}
+
+
+## Each box's top at `scale` (see fit_stack), lifted from the lowest up.
+static func stack_tops(boxes: Array[Rect2], obstacles: Array[Rect2], pivot: Vector2,
+		margin: float, gap: float, scale: float) -> PackedFloat32Array:
+	var order := range(boxes.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return boxes[a].end.y > boxes[b].end.y)
+	var tops := PackedFloat32Array()
+	tops.resize(boxes.size())
+	var placed: Array[Rect2] = []
+	for i: int in order:
+		var rect := stack_rect(boxes[i], pivot, scale, NAN)
+		var moved := true
+		while moved:  # rising past one thing may meet another above it
+			moved = false
+			for list: Array in [[obstacles, margin], [placed, gap]]:
+				var space: float = list[1]
+				for other: Rect2 in list[0]:
+					if rect.position.x >= other.end.x + space or rect.end.x <= other.position.x - space:
+						continue  # not in the same columns
+					if rect.end.y <= other.position.y - space + 0.001 \
+							or rect.position.y >= other.end.y + space - 0.001:
+						continue  # clear above or below
+					rect.position.y = other.position.y - space - rect.size.y
+					moved = true
+		tops[i] = rect.position.y
+		placed.append(rect)
+	return tops
+
+
+## `rect` scaled by `scale` about `pivot` (see fit_stack) and its top at `top`
+## (NAN: where scaling puts it).
+static func stack_rect(rect: Rect2, pivot: Vector2, scale: float, top: float) -> Rect2:
+	var size := rect.size * scale
+	var x := pivot.x + (rect.get_center().x - pivot.x) * scale - size.x * 0.5
+	var y := pivot.y + (rect.position.y - pivot.y) * scale if is_nan(top) else top
+	return Rect2(Vector2(x, y), size)
 
 
 ## The keybinds list's place: {"bottom": its bottom edge, "count": how many rows

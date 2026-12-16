@@ -131,3 +131,118 @@ func test_content_rect_by_alignment() -> void:
 	assert_eq(HudLayout.content_rect(rect, Vector2(40, 10), 2, 2), Rect2(60, 10, 40, 10))
 	# Wider than its rect, right aligned: it overflows to the left.
 	assert_eq(HudLayout.content_rect(rect, Vector2(140, 20), 2, 0), Rect2(-40, 0, 140, 20))
+
+
+# --- The middle stack (LootHud's prompt and busy bar) ---
+
+## The prompt (y = middle + 90) and the busy bar over it (middle + 40), as LootHud
+## lays them out on a `screen`.
+func _stack(screen: Vector2) -> Array[Rect2]:
+	var mid := screen * 0.5
+	return [Rect2(mid.x - 110.0, mid.y + 40.0, 220.0, 36.0),
+			Rect2(mid.x - 90.0, mid.y + 90.0, 180.0, 41.0)]
+
+
+## The bottom bar's parts as shown at `scale` (offset 0): status chips, weapon
+## line, ability slots, the bars.
+func _bar_parts(screen: Vector2, scale: float) -> Array[Rect2]:
+	var cx := screen.x * 0.5
+	var parts: Array[Rect2] = [Rect2(cx - 60.0, screen.y - 212.0, 120.0, 26.0),
+			Rect2(cx - 120.0, screen.y - 182.0, 240.0, 24.0),
+			Rect2(cx - 182.0, screen.y - 154.0, 364.0, 58.0),
+			Rect2(cx - 150.0, screen.y - 86.0, 300.0, 34.0)]
+	var shown: Array[Rect2] = []
+	for part in parts:
+		shown.append(HudLayout.scaled(part, screen, scale))
+	return shown
+
+
+func _pivot(screen: Vector2) -> Vector2:
+	return Vector2(screen.x * 0.5, screen.y * 0.5 + 20.0)
+
+
+func _assert_clear(rects: Array[Rect2], obstacles: Array[Rect2], space: float, what: String) -> void:
+	for rect in rects:
+		for other in obstacles:
+			assert_false(rect.grow(space - 0.01).intersects(other), "%s: %s vs %s" % [what, rect, other])
+
+
+func _placed(boxes: Array[Rect2], fit: Dictionary, pivot: Vector2) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for i in boxes.size():
+		out.append(HudLayout.stack_rect(boxes[i], pivot, fit["scale"], fit["tops"][i]))
+	return out
+
+
+func test_stack_unchanged_at_1080p() -> void:
+	var screen := Vector2(1920, 1080)
+	var boxes := _stack(screen)
+	var fit := HudLayout.fit_stack(boxes, _bar_parts(screen, 1.0), _pivot(screen), MARGIN, 6.0, 0.7)
+	assert_almost(fit["scale"], 1.0)
+	assert_almost(fit["tops"][0], boxes[0].position.y)
+	assert_almost(fit["tops"][1], boxes[1].position.y)
+
+
+func test_stack_rises_clear_of_the_bar() -> void:
+	# 1280x720 at UI scale 1.5 (853 x 480), the bar shrunk to 0.7, no status chips:
+	# the weapon line's top is 480 - 182 × 0.7 = 352.6; the prompt (330-371) rises
+	# to end 8 px above it, and the busy bar over it rises to stay 6 px above that.
+	var screen := Vector2(853, 480)
+	var boxes := _stack(screen)
+	var bar := _bar_parts(screen, 0.7)
+	bar.remove_at(0)
+	var fit := HudLayout.fit_stack(boxes, bar, _pivot(screen), MARGIN, 6.0, 0.7)
+	assert_almost(fit["scale"], 1.0)
+	assert_almost(fit["tops"][1], 480.0 - 182.0 * 0.7 - MARGIN - 41.0)
+	assert_almost(fit["tops"][0], fit["tops"][1] - 6.0 - 36.0)
+	var placed := _placed(boxes, fit, _pivot(screen))
+	_assert_clear(placed, bar, MARGIN, "bar")
+	_assert_clear([placed[0]], [placed[1]], 6.0, "each other")
+
+
+func test_stack_pushes_the_busy_bar_up_and_shrinks_when_needed() -> void:
+	# Same with status chips (top 331.6): both can't fit between the crosshair
+	# (260) and the chips at full size, so they shrink, clear of both.
+	var screen := Vector2(853, 480)
+	var boxes := _stack(screen)
+	var bar := _bar_parts(screen, 0.7)
+	var pivot := _pivot(screen)
+	var fit := HudLayout.fit_stack(boxes, bar, pivot, MARGIN, 6.0, 0.6)
+	var scale: float = fit["scale"]
+	assert_true(scale < 1.0 and scale >= 0.6, "shrunk: %s" % scale)
+	var placed := _placed(boxes, fit, pivot)
+	_assert_clear(placed, bar, MARGIN, "bar")
+	_assert_clear([placed[0]], [placed[1]], 6.0, "each other")
+	for rect in placed:
+		assert_true(rect.position.y >= pivot.y - 0.01, "below the crosshair")
+		assert_almost(rect.get_center().x, screen.x * 0.5, 0.01, "still centred")
+	# One step bigger would reach the crosshair.
+	var tops := HudLayout.stack_tops(boxes, bar, pivot, MARGIN, 6.0, scale + 0.02)
+	assert_true(minf(tops[0], tops[1]) < pivot.y)
+
+
+func test_stack_at_min_scale_stays_clear_of_the_bar() -> void:
+	var screen := Vector2(640, 300)
+	var boxes := _stack(screen)
+	var bar := _bar_parts(screen, 0.7)
+	var fit := HudLayout.fit_stack(boxes, bar, _pivot(screen), MARGIN, 6.0, 0.7)
+	assert_almost(fit["scale"], 0.7)
+	_assert_clear(_placed(boxes, fit, _pivot(screen)), bar, MARGIN, "bar")
+
+
+func test_stack_ignores_parts_in_other_columns() -> void:
+	# The Wing slots far to the right don't lift a prompt in the middle.
+	var screen := Vector2(853, 480)
+	var prompt: Array[Rect2] = [Rect2(340, 330, 170, 41)]
+	var wings: Array[Rect2] = [Rect2(600, 300, 200, 60)]
+	var fit := HudLayout.fit_stack(prompt, wings, _pivot(screen), MARGIN, 6.0, 0.7)
+	assert_almost(fit["tops"][0], 330.0)
+	assert_almost(fit["scale"], 1.0)
+
+
+func test_stack_busy_bar_alone_keeps_its_place() -> void:
+	var screen := Vector2(853, 480)
+	var busy: Array[Rect2] = [_stack(screen)[0]]
+	var fit := HudLayout.fit_stack(busy, _bar_parts(screen, 0.7), _pivot(screen), MARGIN, 6.0, 0.7)
+	assert_almost(fit["tops"][0], busy[0].position.y)
+	assert_almost(fit["scale"], 1.0)
