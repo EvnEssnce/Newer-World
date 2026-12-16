@@ -66,6 +66,10 @@ class StationDef:
 	## Meters (horizontal) from its center it can be used from.
 	var reach := 3.0
 	var visual := ""
+	## The boxes it collides as ([station_<kind>] colliders): the station's own
+	## space (m, origin on the ground at its marker, +Z its front), turned with
+	## the marker (CraftingStation.hulls). None = walk-through.
+	var colliders: Array[AABB] = []
 
 
 static var _current: RecipeDefs
@@ -141,6 +145,11 @@ static func from_tuning() -> RecipeDefs:
 			station.action = Tuning.get_optional("stations", section, "action", "Use")
 			station.reach = Tuning.get_value("stations", section, "range")
 			station.visual = Tuning.get_optional("stations", section, "visual", station.id)
+			for box: Variant in Tuning.get_optional("stations", section, "colliders", []):
+				if box is AABB:
+					station.colliders.append(box)
+				else:
+					push_error("stations.cfg [%s] colliders: %s isn't an AABB" % [section, box])
 	return defs
 
 
@@ -191,6 +200,14 @@ func validate(db: ItemDatabase, skills: TradeskillDefs) -> PackedStringArray:
 	for station: StationDef in stations.values():
 		if station.name.is_empty() or station.reach <= 0.0:
 			problems.append("station '%s' needs a name and a range above 0" % station.id)
+		for box in station.colliders:
+			if box.size.x <= 0.0 or box.size.y <= 0.0 or box.size.z <= 0.0:
+				problems.append("station '%s': collider %s needs a size above 0" % [station.id, box])
+		# F must work from wherever a player can stand against it.
+		var touch := CraftingStation.farthest_touch(station.colliders, Player.BODY_RADIUS)
+		if touch > station.reach:
+			problems.append("station '%s': a player against its colliders can stand %.2f m away, past its range %.2f"
+					% [station.id, touch, station.reach])
 	for recipe: Recipe in recipes.values():
 		var where := "recipe '%s'" % recipe.id
 		if not skills.has_skill(recipe.tradeskill):

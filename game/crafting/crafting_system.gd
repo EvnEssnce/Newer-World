@@ -53,8 +53,11 @@ const BOT_TRIP_EVERY := 4
 const BOT_TRIP_RETRY := 1
 ## ...and gives up on a trip after this long (s; stuck on a crate, say).
 const BOT_TRIP_TIMEOUT := 16.0
-## Bot: asks from within this fraction of the station's range...
+## Bot: asks from within this fraction of the station's range, or within
+## BOT_AT_SPOT m of the stand spot beside its collider on its side
+## (CraftingStation.stand_spot)...
 const BOT_REACH := 0.7
+const BOT_AT_SPOT := 0.35
 ## ...after standing still this long (ms), so the server's queued inputs from
 ## the walk there are done and don't count as moving away.
 const BOT_SETTLE_MS := 300
@@ -116,6 +119,9 @@ var _panel_armed := false
 ## --crafting-panel (screenshot checks): open at the nearest station once the
 ## local player exists, and keep it open wherever the bot walks.
 var _panel_flag := false
+## --crafting-panel-tabs (with --crafting-panel): the next tab every this many s.
+const PANEL_TAB_SECONDS := 1.5
+var _panel_tab_timer := PANEL_TAB_SECONDS
 var _requests := 0
 var _panel_opens := 0
 var _cancels_sent := 0
@@ -197,8 +203,33 @@ func _build_stations() -> void:
 		if defs.get_station(kind) == null:
 			push_error("Crafting: marker %s has unknown station kind '%s'" % [marker.name, kind])
 			continue
-		stations.append(CraftingStation.new(stations.size(), kind, (marker as Marker3D).global_position))
+		var at := (marker as Marker3D).global_transform
+		stations.append(CraftingStation.new(stations.size(), kind, at.origin,
+				CraftingStation.facing_of(at.basis)))
 		_yaws.append((marker as Marker3D).global_rotation.y)
+	_build_colliders()
+
+
+## Every station kind with colliders ([station_<kind>] colliders in
+## data/stations.cfg) is solid on layer 1 (players, enemies, projectiles,
+## aiming, and the enemies' navmesh, baked after this), on the server and every
+## client, headless too: convex hulls with every corner on a 1/4096 m grid
+## (CraftingStation.hulls), so prediction sees the same shapes everywhere.
+func _build_colliders() -> void:
+	var body: StaticBody3D = null
+	for station in stations:
+		var boxes := defs.get_station(station.kind).colliders
+		for points in station.hulls(boxes):
+			if body == null:
+				body = StaticBody3D.new()
+				body.name = "Colliders"
+				add_child(body)
+			var hull := ConvexPolygonShape3D.new()
+			hull.points = points
+			var shape := CollisionShape3D.new()
+			shape.shape = hull
+			shape.position = station.origin()
+			body.add_child(shape)
 
 
 func _physics_process(_delta: float) -> void:
@@ -395,6 +426,12 @@ func _process(delta: float) -> void:
 	var local := loot.local_player() if loot else null
 	if _panel_flag and _panel_station < 0 and local and not stations.is_empty():
 		open_panel(_nearest_station(local.global_position))
+	if _panel_flag and _panel.visible and LaunchArgs.has_flag("crafting-panel-tabs"):
+		# Screenshot checks: every tab in turn, PANEL_TAB_SECONDS each.
+		_panel_tab_timer -= delta
+		if _panel_tab_timer <= 0.0:
+			_panel_tab_timer = PANEL_TAB_SECONDS
+			_panel.show_next_tab()
 	if _panel.visible and not _panel_flag:
 		var moving := local != null and CraftProgress.is_moving(local.last_move, local.last_buttons)
 		if _should_close(local) or CraftProgress.move_closes(_panel_armed, moving):
@@ -639,9 +676,14 @@ func bot_trip(local: Player, phase: float, cycle: int) -> Variant:
 	var station := stations[_bot_station]
 	var to := station.position - local.global_position
 	var flat := Vector2(to.x, to.z)
-	if flat.length() > _reach_of[station.kind] * BOT_REACH:
+	# Stations are solid: it walks to the stand spot on its side (beside the
+	# collider, within range) and stops there, or anywhere well within range.
+	var spot := station.stand_spot(defs.get_station(station.kind).colliders, Player.BODY_RADIUS,
+			local.global_position)
+	var to_spot := spot - Vector2(local.global_position.x, local.global_position.z)
+	if flat.length() > _reach_of[station.kind] * BOT_REACH and to_spot.length() > BOT_AT_SPOT:
 		_bot_still_msec = -1
-		return flat.normalized()
+		return to_spot.normalized()
 	if _bot_still_msec < 0:
 		_bot_still_msec = now
 	if (now - _bot_still_msec < BOT_SETTLE_MS or not local.state.can_change_loadout()

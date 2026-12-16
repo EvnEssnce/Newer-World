@@ -119,6 +119,7 @@ func test_real_recipe_data_is_consistent() -> void:
 	var real := RecipeDefs.from_tuning()
 	assert_eq(real.validate(ItemDatabase.from_tuning(), TradeskillDefs.from_tuning()), PackedStringArray())
 	assert_true(real.stations.has("forge"), "a Forge")
+	assert_false(real.get_station("forge").colliders.is_empty(), "the Forge is solid")
 	for id in ["rustvein_ingot", "pine_plank", "thistle_linen"]:
 		var recipe := real.get_recipe(id)
 		assert_true(recipe != null, id)
