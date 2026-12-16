@@ -1294,6 +1294,9 @@ needed" list below).
   `[minimap] pan_return` s (new, e.g. 5) without dragging. Clicks on the minimap never reach the
   game (no attack). Unit test the pan maths; hand check: zoom the minimap in, free the mouse,
   drag it around, then see it come back to you.
+- **Passed: the bottom bar and the [F] prompt at 720p (checks 21 and 22)** (Evan, 2026-12-16:
+  "for number, uh, 21 and 22, um, I'm gonna check that the mining prompt looks the way it should.
+  Yeah, these, uh, these are both passing."). Nothing to change.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
