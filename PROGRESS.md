@@ -1297,6 +1297,16 @@ needed" list below).
 - **Passed: the bottom bar and the [F] prompt at 720p (checks 21 and 22)** (Evan, 2026-12-16:
   "for number, uh, 21 and 22, um, I'm gonna check that the mining prompt looks the way it should.
   Yeah, these, uh, these are both passing."). Nothing to change.
+- **Bug to fix: the UI is blurry at any UI scale but 100%** (Evan, 2026-12-16, at the 720p
+  checks: "whenever the UI scale is set to a value other than 100, the UI looks blurry."). The
+  scale is `Window.content_scale_factor` (`PlayerSettings`, `ui/player_settings.gd`, O panel);
+  `project.godot` sets no `display/window/stretch` mode or font oversampling. Find what gets
+  scaled as a bitmap instead of redrawn at the new size: fonts rasterized at 100% (font
+  oversampling, or an MSDF default font), anything drawn into a texture or SubViewport and then
+  scaled (item icons, the map picture), and texture filtering on UI textures. Fix so text and
+  icons stay crisp at every scale the slider allows (e.g. 75%, 125%, 150%), with the 3D view
+  still at full resolution. Hand check: set 150% and 125% at 1080p and 720p, and text and icons
+  are as sharp as at 100%.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
