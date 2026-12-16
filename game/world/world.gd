@@ -106,6 +106,11 @@ var _lag_rewind_ticks := 0
 var _lag_rewind_ticks_max := 0
 ## Hits that landed only because of the rewind (the target's current position missed).
 var _lag_saved_hits := 0
+# MeleeWalls (data/combat.cfg [melee_walls]): touches tested for a clear line,
+# rays cast, touches refused because a wall was in the way.
+var _wall_tests := 0
+var _wall_rays := 0
+var _walls_blocked := 0
 ## Snapshot sizes (encoded bytes, per recipient), for "SUMMARY net".
 var _snapshots_sent := 0
 var _snapshot_bytes := 0
@@ -638,6 +643,36 @@ func _note_lag_hit(attacker: Player, attack: AttackParams, beam: PackedVector3Ar
 		_lag_saved_hits += 1
 
 
+## Server, physics step only: a hitbox (or a Hold the Line poke, a Rebirth
+## burst) touched a target; it only counts when a line through the world
+## (layer 1) runs clear from the attacker's chest (a beam: from its start,
+## `beam`[0], after the chest sees it) to one of the target's sample points
+## (MeleeWalls, data/combat.cfg [melee_walls]). Positions are the ones the hit
+## test used (a player's attack: the lag-compensated target). Rays are cast only
+## here, so only for targets already touched. `target_rid` is left out of the
+## query (bodies aren't on layer 1 anyway).
+func _clear_of_walls(attacker_feet: Vector3, attacker_height: float, beam: PackedVector3Array,
+		target_feet: Vector3, target_height: float, target_rid: RID) -> bool:
+	var params := MeleeWalls.tuned()
+	if not params.enabled:
+		return true
+	var chest := MeleeWalls.origin(attacker_feet, attacker_height, params)
+	var exclude: Array[RID] = [target_rid]
+	var check := MeleeWalls.check(chest, beam[0] if beam.size() == 2 else chest,
+			MeleeWalls.target_points(target_feet, target_height, params),
+			MeleeWalls.world_ray(get_world_3d().direct_space_state, exclude))
+	_wall_tests += 1
+	_wall_rays += check.rays
+	if not check.clear:
+		_walls_blocked += 1
+	return check.clear
+
+
+## Body height of a player (id > 0) or an enemy (id < 0), for MeleeWalls.
+static func _body_height_of(id: int) -> float:
+	return Player.BODY_HEIGHT if id > 0 else Enemy.BODY_HEIGHT
+
+
 ## Each recipient gets its own player's full entry (Player.get_snapshot: what
 ## reconciliation needs) and everyone else's slim one (get_view_snapshot), in
 ## NetCodec bytes (with NetStrings.current(): weapon ids, Wing sets and enemy
@@ -944,6 +979,9 @@ func _hit_targets(attacker: Player, attack: AttackParams, damage_scale: float) -
 		if not MeleeHitbox.touches(attacker.global_position, attacker.state.yaw, attack, beam,
 				enemy_pos, Enemy.BODY_RADIUS, Enemy.BODY_HEIGHT):
 			continue
+		if not _clear_of_walls(attacker.global_position, Player.BODY_HEIGHT, beam, enemy_pos,
+				Enemy.BODY_HEIGHT, enemy.get_rid()):
+			continue
 		_note_lag_hit(attacker, attack, beam, enemy_pos, enemy.global_position,
 				Enemy.BODY_RADIUS, Enemy.BODY_HEIGHT)
 		attacker.attack_results[enemy.enemy_id] = true
@@ -1087,6 +1125,10 @@ func _strike_player(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 	# player's attack; its current position for an enemy's).
 	if not MeleeHitbox.touches(attacker_pos, attacker_yaw, attack, beam, target_pos,
 			Player.BODY_RADIUS, Player.BODY_HEIGHT):
+		return -1
+	# A wall between them (MeleeWalls); allies are ignored by resolve_strike anyway.
+	if (not are_allies(attacker_id, target.peer_id) and not _clear_of_walls(attacker_pos,
+			_body_height_of(attacker_id), beam, target_pos, Player.BODY_HEIGHT, target.get_rid())):
 		return -1
 	var result := resolve_strike(attacker_id, attacker_pos, attacker_yaw, attack, results, target,
 			damage_scale, execute)
@@ -1339,16 +1381,24 @@ func _hold_the_line(player: Player) -> void:
 	var pos := player.global_position
 	var yaw := player.state.yaw
 	var inside: Dictionary[int, bool] = {}
+	# Behind a wall (MeleeWalls) isn't inside, so coming round it is entering;
+	# rays only while the guard is up, when a poke can follow.
 	for target: Player in _players.get_children():
 		if (target != player and not target.state.dead
 				and not are_allies(player.peer_id, target.peer_id)
 				and not town_blocks_pvp(player.peer_id, target.peer_id)
 				and MeleeHitbox.hits(pos, yaw, poke, target.global_position,
-					Player.BODY_RADIUS, Player.BODY_HEIGHT)):
+					Player.BODY_RADIUS, Player.BODY_HEIGHT)
+				and (not player.state.blocking or _clear_of_walls(pos, Player.BODY_HEIGHT,
+					PackedVector3Array(), target.global_position, Player.BODY_HEIGHT,
+					target.get_rid()))):
 			inside[target.peer_id] = true
 	for enemy: Enemy in _enemies.get_children():
-		if not enemy.dead and MeleeHitbox.hits(pos, yaw, poke, enemy.global_position,
-				Enemy.BODY_RADIUS, Enemy.BODY_HEIGHT):
+		if (not enemy.dead and MeleeHitbox.hits(pos, yaw, poke, enemy.global_position,
+				Enemy.BODY_RADIUS, Enemy.BODY_HEIGHT)
+				and (not player.state.blocking or _clear_of_walls(pos, Player.BODY_HEIGHT,
+					PackedVector3Array(), enemy.global_position, Enemy.BODY_HEIGHT,
+					enemy.get_rid()))):
 			inside[enemy.enemy_id] = true
 	if player.state.blocking:
 		var poked := false
@@ -1823,7 +1873,9 @@ func _ally_support(attacker: Player, attack: AttackParams, target: Player,
 		return false
 	if (attacker.attack_results.has(target.peer_id)
 			or not MeleeHitbox.touches(attacker.global_position, attacker.state.yaw, attack, beam,
-				target_pos, Player.BODY_RADIUS, Player.BODY_HEIGHT)):
+				target_pos, Player.BODY_RADIUS, Player.BODY_HEIGHT)
+			or not _clear_of_walls(attacker.global_position, Player.BODY_HEIGHT, beam,
+				target_pos, Player.BODY_HEIGHT, target.get_rid())):
 		return true
 	if target.state.dead:
 		# Kindle Life: its last hit window raises a fallen ally it touches.
@@ -2918,7 +2970,9 @@ func _rebirth_burst(player: Player) -> void:
 	for target: Player in _players.get_children():
 		if (target.state.dead or are_allies(player.peer_id, target.peer_id)
 				or town_blocks_pvp(player.peer_id, target.peer_id)
-				or not _in_burst(center, target.global_position, radius)):
+				or not _in_burst(center, target.global_position, radius)
+				or not _clear_of_walls(center, Player.BODY_HEIGHT, PackedVector3Array(),
+					target.global_position, Player.BODY_HEIGHT, target.get_rid())):
 			continue
 		var damage := (target.max_health() * fraction
 				* target.state.statuses.damage_taken_multiplier(target.params.statuses))
@@ -2931,7 +2985,9 @@ func _rebirth_burst(player: Player) -> void:
 			_kill_player(target)
 		_send_hit(player.peer_id, target.peer_id, damage, result)
 	for enemy: Enemy in _enemies.get_children():
-		if enemy.dead or not _in_burst(center, enemy.global_position, radius):
+		if (enemy.dead or not _in_burst(center, enemy.global_position, radius)
+				or not _clear_of_walls(center, Player.BODY_HEIGHT, PackedVector3Array(),
+					enemy.global_position, Enemy.BODY_HEIGHT, enemy.get_rid())):
 			continue
 		var damage := (enemy.params.max_health * fraction
 				* enemy.statuses.damage_taken_multiplier(enemy.status_defs))
@@ -4443,6 +4499,8 @@ func print_summary() -> void:
 		print("SUMMARY lag_comp enabled=%s rewound_tests=%d rewind_ticks_avg=%.1f rewind_ticks_max=%d saved_hits=%d" % [
 				_lag_comp, _lag_rewound_tests, _lag_rewind_ticks / maxf(1.0, _lag_rewound_tests),
 				_lag_rewind_ticks_max, _lag_saved_hits])
+		print("SUMMARY melee_walls enabled=%s tests=%d rays=%d blocked=%d" % [
+				MeleeWalls.tuned().enabled, _wall_tests, _wall_rays, _walls_blocked])
 		return
 	_projectiles.print_client_summary()
 	loot.print_client_summary()

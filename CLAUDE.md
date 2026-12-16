@@ -149,6 +149,8 @@ game/
                              `light(step)`), ability pool (data/weapon_<id>.cfg).
   combat/wing_params.gd      A class's Wing ability pool (data/wings_<class>.cfg).
   combat/melee_hitbox.gd     Box/radial/cone hitbox vs capsule test, frontal arc. Pure math, unit tested.
+  combat/melee_walls.gd      MeleeWalls: a touched target only counts with a clear layer-1 line
+                             (see "Combat model"). Pure + `world_ray`, unit tested.
   combat/force_params.gd     An attack's forced movement (force_* keys): knockback/pull/push, launch.
   combat/forced_motion.gd    A push/launch in progress (players: in PlayerState; enemies);
                              pushed_into_wall (Tempest Wings). Unit tested.
@@ -1255,6 +1257,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   window (`Player.attack_results`, keyed by `attack_serial` + window). A target in
   i-frames "evades" (reported once) but can still be hit later in the same window.
   Damage is scaled by the attacker's mastery modifiers (`Player.damage_multiplier`).
+  **No hits through walls** (`MeleeWalls`, combat.cfg `[melee_walls]`): a touch (player
+  and enemy swings, radial/cone, beams and ally support beams, Hold the Line pokes, the
+  Rebirth burst) counts only if a ray on layer 1 runs clear from the attacker's chest
+  (a beam: its start, which the chest must see) to one of `target_heights` up the
+  target (the lag-compensated position); `World._clear_of_walls`, rays only for
+  touched targets, not for allies. Projectiles, zones, shock rings: their own rules.
+  `SUMMARY melee_walls enabled= tests= rays= blocked=` (no check).
   `_strike_player` ignores allies (`World.are_allies`): no damage, stagger, block cost
   or label.
 - **Weapons and swap.** A class (`data/class_<id>.cfg`) lists the only weapons it can
