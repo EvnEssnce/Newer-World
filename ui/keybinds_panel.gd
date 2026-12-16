@@ -3,15 +3,30 @@ extends PanelContainer
 ## The key list on the left side of the HUD (client, built in code; F1 shows or
 ## hides it). Keys are read from the bindings in use (InputActions.key_label),
 ## and the list rebuilds when they change (the settings panel's Keys tab).
+## Placed every frame (HudLayout.place_list) in the lowest gap on the left clear
+## of the debug text, the party box (visible Controls in KEEP_CLEAR_GROUP) and the
+## bottom bar (`bar_rects`, set by Hud); rows that don't fit are left out, the last
+## ("hide") line saying how many (data/hud.cfg [keybinds]).
 
 const TITLE_COLOR := Color(0.85, 0.75, 0.5)
 const KEY_COLOR := Color(1.0, 0.92, 0.7)
 const TEXT_COLOR := Color(0.85, 0.85, 0.88)
-## Pixels from the screen's left and bottom edges (clear of the XP bar).
-const MARGIN := Vector2(12, 16)
+## Pixels from the screen's left edge.
+const MARGIN_LEFT := 12.0
+## Visible Controls in this group are boxes the list never covers.
+const KEEP_CLEAR_GROUP := &"keybinds_keep_clear"
 
+## The bottom bar's parts on screen (UI pixels), set by Hud each frame.
+var bar_rects: Array[Rect2] = []
 var _grid: GridContainer
 var _version := -1
+var _margin := 6.0
+## The full list's height less its rows, one row's height and its width
+## (measured after each _fill).
+var _fixed_height := 0.0
+var _row_height := 0.0
+var _full_width := 0.0
+var _shown_count := -1
 
 ## [what it does, keys]: a key entry is an action name (its first key),
 ## anything else is shown as written.
@@ -47,10 +62,11 @@ func _ready() -> void:
 	style.set_corner_radius_all(4)
 	style.set_content_margin_all(8)
 	add_theme_stylebox_override(&"panel", style)
+	_margin = float(Tuning.get_value("hud", "keybinds", "margin"))
 	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE)
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	offset_left = MARGIN.x
-	offset_bottom = -MARGIN.y
+	offset_left = MARGIN_LEFT
+	offset_bottom = -16.0
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -70,17 +86,62 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _version != InputActions.version:
 		_fill()
+	if visible:
+		_place()
 
 
 func _fill() -> void:
 	_version = InputActions.version
 	for child in _grid.get_children():
+		_grid.remove_child(child)
 		child.queue_free()
 	for entry in ENTRIES:
 		var key := _label(keys_text(entry[1]), KEY_COLOR, 13)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_grid.add_child(key)
 		_grid.add_child(_label(entry[0], TEXT_COLOR, 13))
+	custom_minimum_size = Vector2.ZERO
+	var full := get_combined_minimum_size()
+	_row_height = _grid.get_child(0).get_combined_minimum_size().y
+	_fixed_height = full.y - _row_height * ENTRIES.size()
+	_full_width = full.x
+	custom_minimum_size.x = _full_width  # as wide when rows are left out
+	_shown_count = -1
+
+
+## Shows the rows that fit in the lowest free gap on the left, at its bottom.
+func _place() -> void:
+	var screen := get_parent_area_size()
+	var obstacles: Array[Rect2] = bar_rects.duplicate()
+	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
+		var box := node as Control
+		if box and box.is_visible_in_tree():
+			obstacles.append(HudLayout.shown_rect(box))
+	var spot := HudLayout.place_list(_fixed_height, _row_height, ENTRIES.size(),
+			Vector2(MARGIN_LEFT, MARGIN_LEFT + _full_width), obstacles, screen.y, _margin)
+	var count: int = spot["count"]
+	modulate.a = 1.0 if count > 0 else 0.0  # nothing fits: hidden, F1 still toggles it
+	if count != _shown_count:
+		_show_rows(count)
+	offset_bottom = spot["bottom"] - screen.y
+	offset_top = offset_bottom - get_combined_minimum_size().y
+
+
+func _show_rows(count: int) -> void:
+	_shown_count = count
+	var shown := HudLayout.shown_rows(ENTRIES.size(), count)
+	var last := ENTRIES.size() - 1
+	for i in ENTRIES.size():
+		_grid.get_child(i * 2).visible = i in shown
+		_grid.get_child(i * 2 + 1).visible = i in shown
+	var hidden := ENTRIES.size() - shown.size()
+	(_grid.get_child(last * 2 + 1) as Label).text = ENTRIES[last][0] if hidden == 0 \
+			else hidden_text(hidden)
+
+
+## The hide line when `hidden` rows are left out.
+static func hidden_text(hidden: int) -> String:
+	return "Hide (+%d more: Settings)" % hidden
 
 
 ## "Q / E / R", "WASD" (four single-letter keys run together), "LMB".

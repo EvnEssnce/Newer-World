@@ -33,6 +33,7 @@ func _ready() -> void:
 	_panel.add_theme_stylebox_override(&"panel", _panel_style(ACCENT_COLOR))
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false  # until the first set_party
+	_panel.add_to_group(KeybindsPanel.KEEP_CLEAR_GROUP)  # the keybinds list stays clear of it
 	add_child(_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 6)

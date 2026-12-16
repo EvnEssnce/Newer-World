@@ -19,6 +19,19 @@ const SLOT_COLOR := Color(0.08, 0.09, 0.12, 0.8)
 const SLOT_BORDER := Color(0.85, 0.7, 0.35, 0.9)
 const EMPTY_BORDER := Color(0.4, 0.4, 0.45, 0.6)
 const COOLDOWN_COLOR := Color(0.0, 0.0, 0.0, 0.6)
+## The bottom bar (health/stamina/Ember bars, ability and Wing slots, the
+## weapon, Recall, XP, points and status lines): one full-screen Control moved
+## left and shrunk by HudLayout.fit_bar so it stays clear of the minimap
+## (LootHud.KEEP_CLEAR_GROUP boxes) at any window size and UI scale
+## (data/hud.cfg [bottom_bar]). The keybinds list keeps clear of its parts
+## (KeybindsPanel.bar_rects).
+var _bottom: Control
+var _bar_margin := 8.0
+var _bar_min_scale := 0.6
+## Widest text seen per label (Label -> px) at the current screen size, so the
+## bar doesn't twitch as numbers change.
+var _text_widths := {}
+var _bar_screen := Vector2.ZERO
 ## Charge pips on a Wing slot (bottom right): size, and the colour of a used one.
 const CHARGE_PIP_SIZE := Vector2(9, 9)
 const CHARGE_EMPTY := Color(0.3, 0.3, 0.33, 0.9)
@@ -95,6 +108,15 @@ const AMMO_EMPTY := Color(0.3, 0.3, 0.33, 0.8)
 
 
 func _ready() -> void:
+	_bar_margin = float(Tuning.get_value("hud", "bottom_bar", "margin"))
+	_bar_min_scale = float(Tuning.get_value("hud", "bottom_bar", "min_scale"))
+	_bottom = Control.new()
+	_bottom.name = "BottomBar"
+	_bottom.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bottom)
+	_health.reparent(_bottom, false)
+	_stamina.reparent(_bottom, false)
 	_build_ability_bar()
 	_keybinds = KeybindsPanel.new()
 	add_child(_keybinds)
@@ -110,6 +132,7 @@ func _ready() -> void:
 	move_child(_blind_overlay, 0)
 	add_child(Crosshair.new())
 	move_child(get_child(-1), 1)  # above the blind haze, under the bars and panels
+	_info.add_to_group(KeybindsPanel.KEEP_CLEAR_GROUP)
 	_build_settings_panel()
 
 
@@ -180,6 +203,7 @@ func setup_progression(progression: ProgressionSystem) -> void:
 	fill.bg_color = XP_FILL
 	_xp_bar.add_theme_stylebox_override("fill", fill)
 	add_child(_xp_bar)
+	_xp_bar.add_to_group(KeybindsPanel.KEEP_CLEAR_GROUP)
 	_xp_label = Label.new()
 	_xp_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_xp_label.offset_left = -520.0
@@ -192,7 +216,7 @@ func setup_progression(progression: ProgressionSystem) -> void:
 	_xp_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_xp_label.add_theme_constant_override("outline_size", 4)
 	_xp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(_xp_label)
+	_bottom.add_child(_xp_label)
 
 
 ## The unspent tree points line under the level label (client).
@@ -212,7 +236,7 @@ func setup_points(builds: BuildService) -> void:
 	_points_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_points_label.add_theme_constant_override("outline_size", 4)
 	_points_label.visible = false
-	add_child(_points_label)
+	_bottom.add_child(_points_label)
 	builds.build_changed.connect(_update_points)
 
 
@@ -268,6 +292,7 @@ func _build_settings_panel() -> void:
 
 
 func _process(_delta: float) -> void:
+	_fit_bottom()
 	if _keys_version != InputActions.version:
 		_relabel_keys()
 	if _recall_label:
@@ -280,6 +305,52 @@ func _process(_delta: float) -> void:
 	var text := xp_text(levels.level(), levels.xp(), needed)
 	if _xp_label.text != text:
 		_xp_label.text = text
+
+
+## Moves and shrinks the bottom bar to keep it clear of the minimap (HudLayout.fit_bar).
+func _fit_bottom() -> void:
+	var screen := _bottom.get_parent_area_size()
+	if screen != _bar_screen:
+		_bar_screen = screen
+		_text_widths.clear()
+	var items: Array[Rect2] = []
+	for child in _bottom.get_children():
+		var part := child as Control
+		if part == null or not part.visible:
+			continue
+		if part == _status_row:
+			for chip in _status_row.get_children():
+				if (chip as Control).visible:
+					items.append(Rect2(part.position + chip.position, chip.size))
+			continue
+		var rect := Rect2(part.position, part.size)
+		var label := part as Label
+		if label:
+			if label.text.is_empty():
+				continue
+			var text := label.get_minimum_size()
+			text.x = maxf(text.x, _text_widths.get(label, 0.0))
+			_text_widths[label] = text.x
+			rect = HudLayout.content_rect(rect, text, label.horizontal_alignment,
+					label.vertical_alignment)
+		items.append(rect)
+	var keep_clear: Array[Rect2] = []
+	for node in get_tree().get_nodes_in_group(LootHud.KEEP_CLEAR_GROUP):
+		var box := node as Control
+		if box and box.is_visible_in_tree():
+			keep_clear.append(box.get_global_rect())
+	var fit := HudLayout.fit_bar(items, keep_clear, screen, _bar_margin, _bar_min_scale)
+	var scale: float = fit["scale"]
+	_bottom.pivot_offset = Vector2(screen.x * 0.5, screen.y)
+	_bottom.scale = Vector2(scale, scale)
+	_bottom.offset_left = fit["offset"]
+	_bottom.offset_right = fit["offset"]
+	var shown: Array[Rect2] = []
+	for item in items:
+		var rect := HudLayout.scaled(item, screen, scale)
+		rect.position.x += fit["offset"]
+		shown.append(rect)
+	_keybinds.bar_rects = shown
 
 
 ## The slots' keys and the weapon line as bound (after a rebinding in O).
@@ -442,7 +513,7 @@ func _build_status_row() -> void:
 	_status_row.offset_bottom = _weapon_label.offset_top - 4.0
 	_status_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_status_row)
+	_bottom.add_child(_status_row)
 
 
 func _build_status_chip() -> PanelContainer:
@@ -475,7 +546,7 @@ func _build_ability_bar() -> void:
 	bar.offset_top = -96.0 - SLOT_SIZE.y
 	bar.offset_bottom = -96.0
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	add_child(bar)
+	_bottom.add_child(bar)
 	for slot in SLOT_ACTIONS.size():
 		bar.add_child(_build_slot(slot))
 
@@ -489,7 +560,7 @@ func _build_ability_bar() -> void:
 	_weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_weapon_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_weapon_label.add_theme_constant_override("outline_size", 4)
-	add_child(_weapon_label)
+	_bottom.add_child(_weapon_label)
 	_build_ammo(bar)
 
 
@@ -511,7 +582,7 @@ func setup_recall(recall: RecallSystem) -> void:
 	_recall_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_recall_label.add_theme_constant_override("outline_size", 3)
 	_recall_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_recall_label)
+	_bottom.add_child(_recall_label)
 	_update_recall()
 
 
@@ -535,7 +606,7 @@ func _build_ammo(bar: Control) -> void:
 	_ammo_box.add_theme_constant_override("separation", 4)
 	_ammo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ammo_box.visible = false
-	add_child(_ammo_box)
+	_bottom.add_child(_ammo_box)
 	_ammo_label = Label.new()
 	_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ammo_label.add_theme_font_size_override("font_size", 13)
@@ -601,7 +672,7 @@ func _build_wing_bar() -> void:
 	bar.offset_right = left + SLOT_SIZE.x * 2 + 8
 	bar.offset_top = -96.0 - SLOT_SIZE.y
 	bar.offset_bottom = -96.0
-	add_child(bar)
+	_bottom.add_child(bar)
 	for slot in WING_ACTIONS.size():
 		var parts := _make_slot(WING_BORDER)
 		var panel: Panel = parts[0]
@@ -654,7 +725,7 @@ func _build_ember_bar() -> void:
 	fill.bg_color = EMBER_FILL
 	fill.set_corner_radius_all(3)
 	_ember_bar.add_theme_stylebox_override("fill", fill)
-	add_child(_ember_bar)
+	_bottom.add_child(_ember_bar)
 	_ember_marker = ColorRect.new()
 	_ember_marker.color = EMBER_MARKER
 	_ember_marker.anchor_top = 0.0
@@ -676,7 +747,7 @@ func _build_ember_bar() -> void:
 	_ember_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_ember_label.add_theme_constant_override("outline_size", 4)
 	_ember_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(_ember_label)
+	_bottom.add_child(_ember_label)
 
 
 ## One slot panel: [panel, name label, cooldown overlay, timer label].

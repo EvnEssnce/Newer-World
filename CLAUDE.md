@@ -316,7 +316,11 @@ ui/                  connect_menu (client start screens: address, login/create a
                      hidden under modal panels), hud (health/stamina/Ember bars with a
                      current/max health number, ability bar, Wing slots, weapon line, status
                      row, Rebirth banner, debug info, the XP bar along the bottom edge and
-                     "N unspent points (K): ..." under its label, `CharacterBuild.unspent_points`),
+                     "N unspent points (K): ..." under its label, `CharacterBuild.unspent_points`;
+                     the bottom bar's parts sit in one full-screen `BottomBar` Control that
+                     `HudLayout.fit_bar` moves left, then shrinks about the bottom centre,
+                     to keep it `margin` clear of the `LootHud.KEEP_CLEAR_GROUP` boxes (the
+                     minimap) at any window/UI scale; 1080p × 1.0 unchanged),
                      crafting_panel (the Forge: tabs Pinned + one per recipe skill
                      (`CraftingPanel.tabs_for`), Pin buttons; beside it forge_resources
                      (ForgeResources: every bag resource and its count, raw then refined
@@ -324,7 +328,12 @@ ui/                  connect_menu (client start screens: address, login/create a
                      craft_result_dialog (after a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
                      side under the gear box: pinned recipes' have/need),
-                     keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind),
+                     keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind;
+                     placed each frame by `HudLayout.place_list` in the lowest free gap on the
+                     left clear of `KeybindsPanel.KEEP_CLEAR_GROUP` (debug text, party box, XP
+                     bar) and the bottom bar (`bar_rects`); rows that don't fit are left out,
+                     the last line "Hide (+N more: Settings)"; hud_layout.gd: HudLayout,
+                     pure, tests/test_hud_layout.gd; data/hud.cfg),
                      settings_panel (O: a General tab (UI scale slider, minimap turning,
                      square minimap, graphics quality Low/Medium/High, "Global
                      illumination (SDFGI)" (greyed unless the preset allows it: High);
@@ -416,6 +425,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      guards, jumps, attacking on the move, gathering loops),
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
+                     hud (the bottom bar's and keybinds list's margins, the bar's min scale),
                      graphics (drawing only: decor cells and view distances; the ground's
                      textures; grass; the lighting look and quality presets; SDFGI) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
