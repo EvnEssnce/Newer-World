@@ -2,12 +2,15 @@ class_name SettingsPanel
 extends Control
 ## The Settings panel (O, client only, built in code). General tab: the UI
 ## scale, whether the minimap turns with the camera and whether it's square,
+## the minimap's zoom (a slider over data/minimap.cfg zoom_steps, far to
+## close, showing the meters from you to its rim),
 ## the graphics quality (Low / Medium / High, GraphicsQuality, applied to the
 ## map at once) and SDFGI global illumination (a checkbox, usable only on a
 ## preset that allows it: High). Keys tab: every
 ## InputActions.KEY_BINDINGS action with its two keys; click one, press a key
 ## or a side mouse button (Mouse 4 / 5) (Esc cancels; right click clears a
-## second key). A key another action has is
+## second key, or either key of an action with no default key: the minimap
+## zoom keys). A key another action has is
 ## swapped (InputActions.assign); 1-9 and Esc are refused. Changes apply at
 ## once (InputActions.apply) and are saved on this machine (PlayerSettings,
 ## user://settings.cfg; keys as overrides only); nothing is sent. Defaults
@@ -33,6 +36,11 @@ var _scale_slider: HSlider
 var _scale_label: Label
 var _rotate_box: CheckBox
 var _square_box: CheckBox
+## Slider values index the zoom steps from the farthest (0, left) to the
+## closest (right); _zoom_steps is closest first (MinimapMath.zoom_steps).
+var _zoom_slider: HSlider
+var _zoom_label: Label
+var _zoom_steps: Array[float] = []
 var _quality: OptionButton
 var _quality_note: Label
 var _sdfgi_box: CheckBox
@@ -124,6 +132,30 @@ func _ready() -> void:
 	_square_box.toggled.connect(_on_square_toggled)
 	general.add_child(_square_box)
 
+	_zoom_steps = PlayerSettings.tuned_zoom_steps()
+	var zoom_row := HBoxContainer.new()
+	zoom_row.add_theme_constant_override(&"separation", 10)
+	general.add_child(zoom_row)
+	var zoom_name := _label("Minimap zoom", 15, Color.WHITE)
+	zoom_name.custom_minimum_size.x = NAME_WIDTH
+	zoom_row.add_child(zoom_name)
+	_zoom_slider = HSlider.new()
+	_zoom_slider.min_value = 0
+	_zoom_slider.max_value = maxi(_zoom_steps.size() - 1, 0)
+	_zoom_slider.step = 1
+	_zoom_slider.tick_count = _zoom_steps.size()
+	_zoom_slider.ticks_on_borders = true
+	_zoom_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_zoom_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_zoom_slider.focus_mode = Control.FOCUS_NONE
+	_zoom_slider.tooltip_text = "Meters from you to the minimap's edge. Right: closer in."
+	_zoom_slider.value_changed.connect(_on_zoom_changed)
+	zoom_row.add_child(_zoom_slider)
+	_zoom_label = _label("", 15, VALUE_COLOR)
+	_zoom_label.custom_minimum_size.x = 52
+	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	zoom_row.add_child(_zoom_label)
+
 	var quality_row := HBoxContainer.new()
 	quality_row.add_theme_constant_override(&"separation", 10)
 	general.add_child(quality_row)
@@ -195,9 +227,9 @@ func _build_keys_tab() -> Control:
 			button.add_theme_font_size_override(&"font_size", 14)
 			_style_key_button(button)
 			button.pressed.connect(_start_capture.bind(action, slot))
-			if slot > 0:
+			if slot > 0 or InputActions.is_optional(action):
 				button.tooltip_text = "Right click clears it."
-				button.gui_input.connect(_on_second_key_input.bind(action))
+				button.gui_input.connect(_on_key_right_click.bind(action, slot))
 			grid.add_child(button)
 			pair.append(button)
 		_key_buttons[action] = pair
@@ -350,12 +382,12 @@ func _bind(action: StringName, slot: int, key: int) -> void:
 	_refresh_keys()
 
 
-## Right click on a second key clears it.
-func _on_second_key_input(event: InputEvent, action: StringName) -> void:
+## Right click on a second key (or either key of an optional action) clears it.
+func _on_key_right_click(event: InputEvent, action: StringName, slot: int) -> void:
 	if event is InputEventMouseButton and event.pressed \
 			and event.button_index == MOUSE_BUTTON_RIGHT:
 		_cancel_capture()
-		_use_bindings(InputActions.clear_second(InputActions.current(), action))
+		_use_bindings(InputActions.clear_key(InputActions.current(), action, slot))
 		_show_message("", VALUE_COLOR)
 		_refresh_keys()
 		accept_event()
@@ -398,10 +430,34 @@ func _refresh() -> void:
 	_scale_label.text = _percent(_scale_slider.value)
 	_rotate_box.set_pressed_no_signal(_settings.minimap_rotate_or(_data_rotate()))
 	_square_box.set_pressed_no_signal(_settings.minimap_square_or(_data_square()))
+	_refresh_zoom()
 	_quality.select(GraphicsQuality.PRESETS.find(GraphicsQuality.current_preset()))
 	_quality_note.text = GraphicsQuality.renderer_note()
 	_refresh_sdfgi()
 	_refresh_keys()
+
+
+## The zoom slider at the radius in use (the Minimap zoom keys may change it
+## while the panel is open: _process).
+func _refresh_zoom() -> void:
+	var radius := _settings.tuned_minimap_radius()
+	var index := MinimapMath.nearest_zoom_step(radius, _zoom_steps)
+	_zoom_slider.set_value_no_signal(_zoom_steps.size() - 1 - index)
+	_zoom_label.text = "%d m" % roundi(radius)
+
+
+func _process(_delta: float) -> void:
+	if visible and _zoom_label.text != "%d m" % roundi(_settings.tuned_minimap_radius()):
+		_refresh_zoom()
+
+
+func _on_zoom_changed(value: float) -> void:
+	var index := _zoom_steps.size() - 1 - roundi(value)
+	if index < 0 or index >= _zoom_steps.size():
+		return
+	_settings.minimap_radius = _zoom_steps[index]
+	_settings.save()
+	_zoom_label.text = "%d m" % roundi(_zoom_steps[index])
 
 
 ## The SDFGI checkbox: greyed with a hint unless the preset allows it.
@@ -457,6 +513,7 @@ func _reset() -> void:
 	_settings.ui_scale = null
 	_settings.minimap_rotate = null
 	_settings.minimap_square = null
+	_settings.minimap_radius = null
 	_settings.graphics_preset = null
 	_settings.sdfgi = null
 	_settings.save()

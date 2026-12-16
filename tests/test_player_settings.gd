@@ -68,3 +68,49 @@ func test_wrong_types_ignored() -> void:
 	assert_eq(back.minimap_rotate, null)
 	assert_eq(back.minimap_square, null)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func test_minimap_radius_defaults_to_the_data_until_set() -> void:
+	var steps: Array[float] = [40.0, 70.0, 110.0, 160.0]
+	var s := PlayerSettings.new()
+	assert_eq(s.minimap_radius_or(70.0, steps), 70.0, "the data radius")
+	assert_eq(s.minimap_radius_or(65.0, steps), 65.0, "a data radius off the steps stays as it is")
+	s.minimap_radius = 110.0
+	assert_eq(s.minimap_radius_or(70.0, steps), 110.0, "the player's choice wins")
+	s.minimap_radius = 100.0
+	assert_eq(s.minimap_radius_or(70.0, steps), 110.0, "snapped to the nearest step")
+	s.minimap_radius = null
+	assert_eq(s.minimap_radius_or(70.0, steps), 70.0, "Defaults: back to the data value")
+
+
+func test_minimap_zoom_steps() -> void:
+	var steps: Array[float] = [40.0, 70.0, 110.0, 160.0]
+	var s := PlayerSettings.new()
+	assert_true(s.step_minimap_zoom(true, 70.0, steps))
+	assert_eq(s.minimap_radius, 40.0, "in: closer")
+	assert_false(s.step_minimap_zoom(true, 70.0, steps), "already the closest")
+	assert_eq(s.minimap_radius, 40.0)
+	s.minimap_radius = null
+	assert_true(s.step_minimap_zoom(false, 70.0, steps))
+	assert_eq(s.minimap_radius, 110.0, "out: farther")
+	s.step_minimap_zoom(false, 70.0, steps)
+	assert_false(s.step_minimap_zoom(false, 70.0, steps), "already the farthest")
+	assert_eq(s.minimap_radius, 160.0)
+
+
+func test_minimap_radius_save_load() -> void:
+	var s := PlayerSettings.new()
+	s.minimap_radius = 110.0
+	s.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).minimap_radius, 110.0)
+	s.minimap_radius = null
+	s.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).minimap_radius, null, "unset stays unset")
+	var cfg := ConfigFile.new()
+	cfg.set_value("minimap", "radius", "far")
+	cfg.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).minimap_radius, null, "a wrong type is ignored")
+	cfg.set_value("minimap", "radius", -5.0)
+	cfg.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).minimap_radius, null, "not positive: ignored")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

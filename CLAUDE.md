@@ -70,7 +70,9 @@ core/
                      `release_key`: the key pressed to rebind is released from `Input` for the
                      actions it had, so polled actions never see it. `key_token(action)` /
                      `fill_keys(text)`: the server writes `{key:<action>}` in a notice and the
-                     client shows its own key (LootHud feed lines, PartyHud notices).
+                     client shows its own key (LootHud feed lines, PartyHud notices). An action
+                     with `[]` in KEY_BINDINGS has no default key (`is_optional`: the minimap
+                     zoom keys; `clear_key`: right click clears either of its keys).
   aim_hold.gd        AimHold: aimed-zone abilities cast on key release (hold = marker). Pure.
 game/
   main.gd/.tscn      Entry point: server or client. Adds World at /root/Main/World.
@@ -361,7 +363,11 @@ ui/                  connect_menu (client start screens: address, login/create a
                      it), turns with the camera unless the O panel says not to; party
                      members and stations pinned to its rim or square edge,
                      `MinimapMath.clamp_to_frame`; stations only within `[minimap]
-                     station_pin_range` (150 m), `MinimapMath.station_on_minimap`) and map_panel (M: the whole map north up,
+                     station_pin_range` (150 m), `MinimapMath.station_on_minimap`; zoom: `[minimap]
+                     zoom_steps` (40/70/110/160 m to the rim; `radius` 70 until chosen), the O panel's
+                     "Minimap zoom" slider or the Minimap zoom in/out keys (no default key),
+                     `PlayerSettings.minimap_radius`, `MinimapMath.step_minimap_radius`; a faint
+                     view-radius ring from `view_ring_from` (100 m)) and map_panel (M: the whole map north up,
                      camp/station names, view cone and view-radius ring, a legend; an
                      overlay, not `modal_ui`: it frees the mouse while open (no attack/block
                      reaches the game, WASD still moves) and puts it back on closing; opening
