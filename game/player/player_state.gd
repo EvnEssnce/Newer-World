@@ -720,8 +720,12 @@ func reset_for_class_change(params: PlayerParams) -> void:
 
 ## Equips new_weapons (ids, one per weapon slot) with new_slots (see
 ## ability_slots). A weapon that stays equipped keeps its cooldowns and ammo,
-## even if it moves to the other slot; a newly equipped one starts full.
-func set_loadout(new_weapons: PackedStringArray, new_slots: PackedInt32Array) -> void:
+## even if it moves to the other slot; a newly equipped one takes its entry in
+## `restored` (weapon id → {"cooldowns": by pool index, "ammo_spent",
+## "ammo_timer"}: the server's StowedWeapons.carry, a weapon put back), else
+## starts full.
+func set_loadout(new_weapons: PackedStringArray, new_slots: PackedInt32Array,
+		restored: Dictionary = {}) -> void:
 	var new_cooldowns := PackedInt32Array()
 	new_cooldowns.resize(WEAPON_SLOTS * WeaponParams.MAX_ABILITIES)
 	new_cooldowns.fill(0)
@@ -730,6 +734,14 @@ func set_loadout(new_weapons: PackedStringArray, new_slots: PackedInt32Array) ->
 	for slot in mini(new_weapons.size(), WEAPON_SLOTS):
 		var old_slot := weapons.find(new_weapons[slot])
 		if old_slot < 0 or old_slot >= WEAPON_SLOTS:
+			var back: Dictionary = restored.get(new_weapons[slot], {})
+			if back.is_empty():
+				continue
+			var saved := PackedInt32Array(back.get("cooldowns", PackedInt32Array()))
+			for i in mini(saved.size(), WeaponParams.MAX_ABILITIES):
+				new_cooldowns[slot * WeaponParams.MAX_ABILITIES + i] = saved[i]
+			new_spent[slot] = int(back.get("ammo_spent", 0))
+			new_timer[slot] = int(back.get("ammo_timer", 0))
 			continue
 		for i in WeaponParams.MAX_ABILITIES:
 			new_cooldowns[slot * WeaponParams.MAX_ABILITIES + i] = (

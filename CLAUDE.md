@@ -201,6 +201,8 @@ game/
                              Pure logic, unit tested.
   build/character_build.gd   Class + equipped weapons + per-weapon tree allocation and slots
                              + Wing tree allocation and Z/C slots.
+  build/stowed_weapons.gd    StowedWeapons: cooldowns/ammo of weapons taken out of the loadout,
+                             restored less the time away (server, `Player.stowed`). Pure, tested.
   enemy/enemy.gd/.tscn       One enemy: server runs its brain, health, death; clients interpolate.
   enemy/enemy_look.gd        EnemyLook: a kind's placeholder model built in code, its swing pose
                              and every part's tint (telegraph, hit flash, dead) (client); one per kind in enemy/looks/<kind>_look.gd (husk, dummy,
@@ -1301,6 +1303,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the first swap tick. The Fighter has three (Broadsword, Spear, Dual Axes); the K
   panel's "Equipped weapons" pickers choose the two (`BuildService._request_weapons`;
   picking the other slot's weapon swaps them, `CharacterBuild.loadout_with`).
+  **Cooldowns follow the weapon:** `set_loadout` keeps a staying weapon's cooldowns and
+  ammo (even in the other slot); a weapon taken out is remembered server-side
+  (`Player.stowed`, `StowedWeapons`, by weapon id, with the server tick it left) and,
+  put back (K pickers, a weapon item), comes back with its cooldowns and ammo timer
+  less the ticks since, floored at 0 (`BuildService.apply_build` → `apply_to_state`'s
+  `restored` → `set_loadout`, inside its server event); never equipped = ready. A class
+  change forgets it (`Player.reset_class_state`).
 - **Abilities** (`[ability_<id>]` in the weapon file, pool order = `[weapon]
   abilities`): Q/E/R use the equipped weapon's slots (`ability_slots`, pool indices).
   `attack_type == ATTACK_ABILITY` and `ability` = pool index, so abilities share the

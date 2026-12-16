@@ -57,7 +57,7 @@ func setup_player(player: Player, class_id: String, save: CharacterSave = null) 
 	player.build = CharacterBuild.create_default(class_def)
 	var refused := save.restore_build(player.build) if save else PackedStringArray()
 	set_points(player)
-	player.build.apply_to_state(player.state, player.params)
+	apply_build(player)
 	return refused
 
 
@@ -92,7 +92,7 @@ func on_points_changed(peer: int) -> void:
 	if player == null or player.build == null:
 		return
 	if set_points(player) > 0:  # only if the points went down (never on a level-up)
-		player.build.apply_to_state(player.state, player.params)
+		apply_build(player)
 	send_build(player)
 
 
@@ -144,7 +144,7 @@ func apply_weapons(player: Player, weapons: PackedStringArray) -> String:
 	if error.is_empty():
 		error = player.build.set_weapons(weapons)
 	if error.is_empty():
-		player.build.apply_to_state(player.state, player.params)
+		apply_build(player)
 		accepted += 1
 		send_build(player)
 	return error
@@ -197,7 +197,7 @@ func _request_class(class_id: String) -> void:
 	player.reset_class_state()
 	player.build = CharacterBuild.create_default(class_def)
 	set_points(player)
-	player.build.apply_to_state(player.state, player.params)
+	apply_build(player)
 	if loot:
 		loot.class_changed(player)
 	player.health = player.max_health()
@@ -213,6 +213,16 @@ static func class_change_enabled() -> bool:
 	return Tuning.get_optional("testing", "class_change", "enabled", false)
 
 
+## Server: puts the player's build into its state; a weapon put back into the
+## loadout gets the cooldowns and ammo it left with, less the ticks since
+## (Player.stowed, StowedWeapons), inside set_loadout's server event.
+func apply_build(player: Player) -> void:
+	var world := get_parent()
+	var now: int = world.server_tick() if world and world.has_method("server_tick") else 0
+	var restored := player.stowed.carry(player.state, player.build.weapons, now)
+	player.build.apply_to_state(player.state, player.params, restored)
+
+
 func _check_can_change(player: Player) -> String:
 	if player.build == null:
 		return "No build yet."
@@ -223,7 +233,7 @@ func _check_can_change(player: Player) -> String:
 
 func _finish(player: Player, error: String) -> void:
 	if error.is_empty():
-		player.build.apply_to_state(player.state, player.params)
+		apply_build(player)
 		accepted += 1
 	else:
 		rejected += 1
