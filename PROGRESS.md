@@ -1405,6 +1405,9 @@ needed" list below).
   cloud run). Hand check: as a Juggernaut with each of the three weapons, stand, walk, run, block,
   jump, light, heavy and each ability: both hands stay on the handle, nothing bends through the
   body; check from behind and the side.
+- **Passed: region banner, full map pan and zoom, minimap fighting enemies, minimap zoom
+  (checks 15 to 18).** Evan: "We can mark 15 to 18 as completed." No other feedback (the full
+  map legend and minimap drag requests above came from the same area).
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
