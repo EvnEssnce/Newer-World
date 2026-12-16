@@ -2631,7 +2631,7 @@ miss the same fight, nor the first Husk fights; after its first craft **it pushe
 (a pushing heavy, else a knockback ability, else it swaps; `World._bot_dummy_input`)),
 `--bot-recall` (with `--bot`: right after joining, before anything else, it stands
 still and recalls to town once; `RecallSystem.bot_step`; the smoke test's restart
-phase), `--bot-reselect[=S]` (with `--bot`: S s (default 2) after joining it goes to
+phase), `--bot-reselect[=S]` (with `--bot`: S s (default 4) after joining it goes to
 Character select and plays the same character again; the smoke test's restart phase),
 `--bot-party` (with `--bot`: the lower peer id invites the nearest player, and the bot
 accepts any invite; it doesn't attack or use abilities (Wings included) until it's in a party, then
