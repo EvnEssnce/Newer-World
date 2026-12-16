@@ -1241,8 +1241,16 @@ needed" list below).
   check: from 3 m and 10 m the vein looks like part of the rock, not a rectangle.
 - **Passed: the Forge (check 10)** (Evan, 2026-12-16: "the forge looks a lot better.").
 - **Passed: the bag grid (check 12)** (Evan, 2026-12-16: "the inventory looks way better with
-  the 4 standardized columns."). Nothing to change. The Forge materials window (check 11) is
-  still to check.
+  the 4 standardized columns.").
+- **Passed: the Forge materials window (check 11)** (Evan, 2026-12-16: "the materials panel looks
+  good.").
+- **To build: every Forge tab the same width** (Evan, 2026-12-16: "I'm noticing that the refining
+  and the armor craft window are not as wide as the weapon forging window. Can we make all 3 the
+  same width?"). In `CraftingPanel` (`ui/crafting_panel.gd`) the panel's width follows the tab's
+  content, so the Refining and Armor tabs come out narrower than Weapons. Fix: one fixed width
+  for every tab (the widest tab's, or a set width from the viewport, kept within the screen at
+  720p with UI scale 1.5), so switching tabs never changes the panel's size; the Pinned tab
+  too. Hand check: switch between all tabs at the Forge and the panel stays the same width.
 - **To build: inventory (I) layout, equipped on the left, bag on the right** (Evan, 2026-12-16:
   "instead of having the equipped at the top of the menu and then the bag below that, we should
   have the equipped be a like column on the left side of the menu that shows each one in much
@@ -1252,8 +1260,8 @@ needed" list below).
   left column (~25% of the panel's width), one card per equip slot (Weapon 1, Weapon 2, Head,
   Chest, Legs, Wing Enhancement) with much more detail than today (e.g. gear score, rarity,
   primary stat, every affix, tier, crafted mark); the bag fills the right ~75%, scrolling down.
-  **Open: three columns or two wider columns** for the bag (Evan hasn't picked yet; today's grid
-  is the 4 columns he just passed in check 12). Keep the filters, sort, comparisons, tooltips,
+  **The bag: three columns** (Evan, 2026-12-16: "Let's do 3 columns, I think that might look
+  better"; today's grid is the 4 columns he passed in check 12). Keep the filters, sort, comparisons, tooltips,
   discard and equip as they are, and the panel's size rules (sized to the viewport, max
   1560x840; check at 1080p and 720p with UI scale 1.5). Hand check: equipped gear reads at a
   glance on the left and the bag scrolls on the right.
