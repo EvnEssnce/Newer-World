@@ -934,7 +934,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   they end. Counted in `BuildService.class_changes`.
 - **On-floor is synced state**: `PlayerMovement` reads `PlayerState.on_floor` (set after
   each `move_and_slide`), never `body.is_on_floor()` directly, so a restored state
-  carries it. Server-side teleports (respawn) should still land exactly on the ground.
+  carries it. The body's own flag (`is_on_floor()`, which the next `move_and_slide` snaps
+  by) is set to the restored state's after a reconcile, both ways
+  (`PlayerMovement.match_floor_flag`; a landed prediction's stale flag made a replay
+  from the air snap early: the join-time corrections at seq 7–10, fixed 2026-12-16).
+  Server-side teleports (respawn) should still land exactly on the ground.
 - **Remote players**: drawn `interpolation_delay` seconds in the past, interpolated
   between snapshots on a render clock synced to server ticks. Roll and i-frame visuals
   come from the interpolated `PlayerState`. A teleport between two snapshots snaps

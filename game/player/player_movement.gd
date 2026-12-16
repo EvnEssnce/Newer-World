@@ -96,6 +96,33 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 	state.on_floor = body.is_on_floor()
 
 
+## Sets the body's own floor flag (is_on_floor(), which the next
+## move_and_slide reads as "was on the floor" and so snaps down) to `on_floor`,
+## keeping its position and velocity unless a snap finds the floor. A client
+## calls it after a reconcile restores the server's position and state: the
+## server's body always has the flag its state says (step() copies it), but
+## the client's still had the one from a later predicted step, so a replay
+## from in the air after the prediction had landed snapped to the floor ticks
+## before the server did (a counted correction a few ticks later; the spawn is
+## 0.1 m up, so it happened right after joining).
+static func match_floor_flag(body: CharacterBody3D, on_floor: bool) -> void:
+	if body.is_on_floor() == on_floor:
+		return
+	if on_floor:
+		body.apply_floor_snap()
+		return
+	# Nothing clears the flag directly: a slide in floating mode resets it and
+	# never sets it; with no velocity it goes nowhere (and is undone anyway).
+	var at := body.global_transform
+	var velocity := body.velocity
+	body.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	body.velocity = Vector3.ZERO
+	body.move_and_slide()
+	body.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	body.global_transform = at
+	body.velocity = velocity
+
+
 ## The horizontal velocity left when an air dodge ends: at most
 ## [dodge] air_exit_speed m/s, while hovering (an Updraft-like max_fall_speed
 ## status) or, with air_exit_hover_only false, any time in the air. Pure.
