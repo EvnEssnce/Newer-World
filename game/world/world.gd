@@ -341,6 +341,23 @@ var _attack_blocked := true
 var _aim_hold := AimHold.new()
 var _hits_landed := 0
 var _hits_taken := 0
+## Client, drawing only: hits by others held until the render clock reaches the
+## tick they happened on (HitDisplayQueue; network.cfg [client]
+## hit_display_sync, hit_display_max_delay s).
+var _hit_display := HitDisplayQueue.new()
+var _hit_display_sync := true
+var _hit_display_max_delay := 0.3
+## Client summary: hit events received, shown (at once or later), held, shown
+## by the cap, dropped (no target: on arrival, or gone while held), and the
+## held ones' delays.
+var _hits_received := 0
+var _hits_shown := 0
+var _hits_held := 0
+var _hits_capped := 0
+var _hits_dropped := 0
+var _hits_dropped_held := 0
+var _hit_delay_total_ms := 0
+var _hit_delay_max_ms := 0
 ## Local time (msec) when the local player respawns, or -1 when alive.
 var _respawn_at_msec := -1
 var _bot := false
@@ -466,6 +483,8 @@ func _ready() -> void:
 		_extrapolate_max = Tuning.get_value("network", "client", "extrapolate_max")
 		_extrapolate_max_speed = Tuning.get_value("network", "client", "extrapolate_max_speed")
 		_input_redundancy = Tuning.get_value("network", "client", "input_redundancy")
+		_hit_display_sync = Tuning.get_value("network", "client", "hit_display_sync")
+		_hit_display_max_delay = Tuning.get_value("network", "client", "hit_display_max_delay")
 		_bot = LaunchArgs.has_flag("bot")
 		Player.show_hitboxes = LaunchArgs.has_flag("hitboxes")
 		# The lighting and quality preset (data/graphics.cfg, PlayerSettings) on the
@@ -515,6 +534,7 @@ func _process(delta: float) -> void:
 				player.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
 		for enemy: Enemy in _enemies.get_children():
 			enemy.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
+	_show_due_hits(delta)
 	_update_hud()
 	_maybe_save_screenshot()
 	if _verbose:
@@ -2754,7 +2774,9 @@ func _respawn(player: Player) -> void:
 
 ## Ids are peer ids for players and negative ids for enemies. Sent to the
 ## clients that see the attacker or target (both always get theirs) or are
-## near the target (event_recipients); others would skip it anyway.
+## near the target (event_recipients); others would skip it anyway. With the
+## server tick it happened on: clients show others' hits when their render
+## clock gets there (HitDisplayQueue).
 func _send_hit(attacker_id: int, target_id: int, damage: float, result: int) -> void:
 	if _verbose:
 		print("[server] %d -> %d: %s %d" % [attacker_id, target_id, HIT_NAMES[result], damage])
@@ -2762,7 +2784,7 @@ func _send_hit(attacker_id: int, target_id: int, damage: float, result: int) -> 
 			else _enemies.get_node_or_null(str(target_id)) as Node3D
 	var at := target.global_position if target else Vector3.ZERO
 	for peer_id in event_recipients([attacker_id, target_id], at, 0.0, target != null):
-		_receive_hit.rpc_id(peer_id, attacker_id, target_id, damage, result)
+		_receive_hit.rpc_id(peer_id, attacker_id, target_id, damage, result, _tick)
 
 
 # --- Statuses ---
@@ -4125,9 +4147,14 @@ func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dic
 			enemy.queue_free()
 
 
+## Counters, the bot's reads and the respawn banner take the hit on arrival;
+## only its drawing (number, flash, label) may wait for the render clock to
+## reach `hit_tick` when someone else landed it (HitDisplayQueue).
 @rpc("authority", "call_remote", "reliable")
-func _receive_hit(attacker_id: int, target_id: int, damage: float, result: int) -> void:
+func _receive_hit(attacker_id: int, target_id: int, damage: float, result: int,
+		hit_tick: int) -> void:
 	var my_id := multiplayer.get_unique_id()
+	_hits_received += 1
 	if _bot and result == HIT_DEFEATED and attacker_id == my_id and target_id > 0:
 		_bot_player_kills += 1
 	if _bot and result == HIT_STATUS_DAMAGE and target_id == my_id:
@@ -4140,12 +4167,45 @@ func _receive_hit(attacker_id: int, target_id: int, damage: float, result: int) 
 			if result == HIT_DEFEATED and _local_player:
 				var respawn_seconds := _local_player.params.respawn_ticks / float(Engine.physics_ticks_per_second)
 				_respawn_at_msec = Time.get_ticks_msec() + roundi(respawn_seconds * 1000.0)
+	if HitDisplayQueue.show_on_arrival(attacker_id, my_id, _hit_display_sync, hit_tick,
+			render_tick(), _hit_display_max_delay):
+		_show_hit(attacker_id, target_id, damage, result, false)
+	else:
+		_hit_display.add(attacker_id, target_id, damage, result, hit_tick)
+		_hits_held += 1
+
+
+## Client: draws a hit on its target (the DPS readout counts the local
+## player's own); a target gone by now (left, out of view) is skipped.
+func _show_hit(attacker_id: int, target_id: int, damage: float, result: int, held: bool) -> void:
 	var container := _enemies if target_id < 0 else _players
 	var target := container.get_node_or_null(str(target_id))
-	if target:
-		target.show_hit(damage, result)
-		if target_id < 0 and attacker_id == my_id:
-			(target as Enemy).record_my_damage(damage, result)
+	if target == null or target.is_queued_for_deletion():
+		if held:
+			_hits_dropped_held += 1
+			if _verbose:
+				print("[client] held hit %d -> %d dropped: target gone" % [attacker_id, target_id])
+		else:
+			_hits_dropped += 1
+		return
+	_hits_shown += 1
+	target.show_hit(damage, result)
+	if target_id < 0 and attacker_id == multiplayer.get_unique_id():
+		(target as Enemy).record_my_damage(damage, result)
+
+
+## Client, each frame after the render clock moved: shows the held hits whose
+## tick it reached (or that waited hit_display_max_delay).
+func _show_due_hits(delta: float) -> void:
+	if _hit_display.size() == 0:
+		return
+	for entry in _hit_display.take_due(render_tick(), delta, _hit_display_max_delay):
+		if render_tick() < entry.tick:
+			_hits_capped += 1
+		var ms := roundi(entry.waited * 1000.0)
+		_hit_delay_total_ms += ms
+		_hit_delay_max_ms = maxi(_hit_delay_max_ms, ms)
+		_show_hit(entry.attacker_id, entry.target_id, entry.damage, entry.result, true)
 
 
 func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
@@ -4410,6 +4470,12 @@ func print_summary() -> void:
 			seen[player.peer_id] = seen.get(player.peer_id, 0.0) + player.distance_seen
 	print("SUMMARY client=%d out_of_view=%d skipped_kept=%d" % [multiplayer.get_unique_id(),
 			_out_of_view, _skipped_kept])
+	print("SUMMARY client=%d hit_display sync=%s hits_received=%d hits_shown=%d held=%d capped=%d dropped=%d dropped_held=%d pending=%d hit_delay_avg_ms=%d hit_delay_max_ms=%d" % [
+			multiplayer.get_unique_id(), "on" if _hit_display_sync else "off", _hits_received,
+			_hits_shown, _hits_held, _hits_capped, _hits_dropped, _hits_dropped_held,
+			_hit_display.size(),
+			roundi(_hit_delay_total_ms / maxf(1.0, _hits_held - _hit_display.size())),
+			_hit_delay_max_ms])
 	for peer_id: int in seen:
 		print("SUMMARY client=%d remote=%d moved=%.1f" % [
 				multiplayer.get_unique_id(), peer_id, seen[peer_id]])
