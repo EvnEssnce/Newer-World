@@ -115,9 +115,22 @@ func tuned_ui_scale() -> float:
 ## `factor`; the 3D view keeps the window's full resolution. Controls anchored
 ## to the screen see a viewport `factor` times smaller, so panels sized to it
 ## (I, K) still fit.
+## Off 100%, 2D vertices snap to whole screen pixels: Godot rasterizes glyphs at
+## the scaled size (oversampling) but only rounds their positions at scale 1, so
+## at 125%/150% every glyph landed between pixels and its texture was smeared
+## over two (blurry text). Snapped, each texel maps onto one pixel again. At
+## 100% it stays off, so nothing there changes.
 static func apply_ui_scale(window: Window, factor: float) -> void:
-	if window and not is_equal_approx(window.content_scale_factor, factor):
+	if not window:
+		return
+	if not is_equal_approx(window.content_scale_factor, factor):
 		window.content_scale_factor = factor
+	window.snap_2d_vertices_to_pixel = snaps_2d_vertices(factor)
+
+
+## Whether the UI at `factor` snaps its 2D vertices to pixels (see apply_ui_scale).
+static func snaps_2d_vertices(factor: float) -> bool:
+	return not is_equal_approx(factor, 1.0)
 
 
 func save(path := PATH) -> void:
