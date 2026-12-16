@@ -41,6 +41,20 @@ const BED_DARK := Color(0.16, 0.17, 0.1)
 const SAND := Color(0.42, 0.37, 0.25)
 const SAND_DARK := Color(0.37, 0.33, 0.22)
 const DAMP_GRASS := Color(0.3, 0.36, 0.2)
+## Open grass between these two (by a noise of the point), before GRASS_SHADE.
+const GRASS := Color(0.36, 0.52, 0.3)
+const GRASS_LIGHT := Color(0.42, 0.56, 0.31)
+## How much a pond's bank is pulled toward DAMP_GRASS (0..1).
+const POND_DAMP := 0.35
+## Per-pixel shores (pond_shore_height, terrain.gdshader): meters past a
+## pond's bank a vertex still carries its height over the surface (so every
+## triangle with its middle on the bank has it at all three corners), the
+## height given past the bank where the ground dips under the surface (a dry
+## hollow: no water drawn, so no bed or sand either), and the height for
+## "no pond near" (over every band).
+const SHORE_REACH := 8.0
+const SHORE_DRY := 1.0
+const SHORE_NONE := 8.0
 ## A stream's bed and gravel along its waterline (linear).
 const STREAM_BED := Color(0.22, 0.21, 0.15)
 const STREAM_BED_DARK := Color(0.17, 0.17, 0.12)
@@ -412,6 +426,35 @@ func water_index(x: float, z: float) -> int:
 	return best
 
 
+## Whether water i's surface is drawn over (x, z): within its shoreline +
+## bank. The one "is there pond water here" test: WaterMeshes draws a
+## pond's surface over the ground triangles whose middle passes it (and that
+## dip below the surface), and water_height_at (wading, the camera clamp,
+## things drawn at the surface) gives the surface only where it passes. Past
+## the bank the ground blends back to the land around (water_index's reach),
+## which may dip below the pond's level: a dry hollow, no water drawn.
+func pond_drawn_at(i: int, x: float, z: float) -> bool:
+	var bank := float(waters[i][3])
+	if _beyond_water(i, x, z, bank + 0.01):
+		return false
+	return shore_offset(i, x, z) <= bank
+
+
+## The pond whose surface is drawn over (x, z) (pond_drawn_at), the nearest
+## shoreline first, or -1.
+func drawn_pond_at(x: float, z: float) -> int:
+	var best := -1
+	var best_offset := INF
+	for i in waters.size():
+		if not pond_drawn_at(i, x, z):
+			continue
+		var e := shore_offset(i, x, z)
+		if e < best_offset:
+			best = i
+			best_offset = e
+	return best
+
+
 ## Meters from (x, z) to the nearest shoreline (negative = in the water).
 ## INF without waters.
 func shore_distance(x: float, z: float) -> float:
@@ -630,14 +673,27 @@ func stream_index(x: float, z: float) -> int:
 	return best
 
 
-## The water surface over (x, z) (m), or NAN: a pond's whose ground (bank
-## and blend) reaches there, else a stream's within its bank.
+## The stream whose surface is drawn over (x, z), or -1: within its bank,
+## outside every pond's drawn water (a pond's shoreline + bank is the
+## pond's). The one "is there stream water here" test, shared by
+## WaterMeshes.stream_triangles (on a triangle's middle) and water_height_at.
+func drawn_stream_at(x: float, z: float) -> int:
+	var stream := stream_index(x, z)
+	if stream < 0 or stream_offset(stream, x, z) > float(streams[stream][3]):
+		return -1
+	return stream if drawn_pond_at(x, z) < 0 else -1
+
+
+## The water surface over (x, z) (m), or NAN: a pond's or stream's where its
+## surface is drawn (drawn_pond_at, drawn_stream_at). Wading, the camera clamp
+## and things drawn at the surface all read it, so none of them finds water
+## over dry ground (a hollow past a pond's bank, below its level).
 func water_height_at(x: float, z: float) -> float:
-	var pond := water_index(x, z)
+	var pond := drawn_pond_at(x, z)
 	if pond >= 0:
 		return water_surface(pond)
-	var stream := stream_index(x, z)
-	if stream >= 0 and stream_offset(stream, x, z) < float(streams[stream][3]):
+	var stream := drawn_stream_at(x, z)
+	if stream >= 0:
 		return stream_surface(stream, x, z)
 	return NAN
 
@@ -990,16 +1046,23 @@ static func _segment_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
 ## rock or road: the slope, height and road distance decide). Pure; the
 ## colours (triangle_color) and the texture weights (ground_weights) both
 ## come from it.
-func ground_kind(p: Vector3) -> Vector2:
+##
+## `pond_shore_per_pixel`: a pond's bed, sand and damp bank are left out
+## (plain land there, never a stream's), because terrain.gdshader paints them
+## per pixel from the height over the pond's surface (pond_shore_height):
+## the textured ground on a client. Per triangle (the plain material, grass
+## scatter) they follow the triangles' 4 m steps.
+func ground_kind(p: Vector3, pond_shore_per_pixel := false) -> Vector2:
 	var water := water_index(p.x, p.z)
 	var damp := 0.0
-	if water >= 0 and shore_offset(water, p.x, p.z) < float(waters[water][3]):
+	if water >= 0 and shore_offset(water, p.x, p.z) < float(waters[water][3]) \
+			and not pond_shore_per_pixel:
 		var surface := water_surface(water)
 		if p.y < surface - 0.3:
 			return Vector2(TerrainWeights.KIND_BED, 0.0)
 		if p.y < surface + 0.2:
 			return Vector2(TerrainWeights.KIND_SHORE, 0.0)
-		damp = 0.35
+		damp = POND_DAMP
 	elif water < 0 and not streams.is_empty():
 		var stream := stream_index(p.x, p.z)
 		if stream >= 0 and stream_offset(stream, p.x, p.z) < float(streams[stream][3]):
@@ -1019,6 +1082,37 @@ func ground_kind(p: Vector3) -> Vector2:
 	return Vector2(TerrainWeights.KIND_LAND, damp)
 
 
+## For the per-pixel shore (terrain.gdshader): the ground at `p` (a mesh
+## vertex) in meters over the surface of the pond whose shoreline is nearest,
+## for vertices within its bank + SHORE_REACH; SHORE_DRY at least past the
+## bank (pond_drawn_at: no water drawn there, so never bed or sand); else
+## SHORE_NONE. Linear over a flat triangle, so the shader's bands (bed under
+## the surface, sand along the waterline, a damp bank) follow the real
+## waterline, not the triangles. Clamped to +-SHORE_NONE.
+func pond_shore_height(p: Vector3) -> float:
+	var best := SHORE_NONE
+	var best_offset := INF
+	for i in waters.size():
+		var bank := float(waters[i][3])
+		if _beyond_water(i, p.x, p.z, bank + SHORE_REACH):
+			continue
+		var e := shore_offset(i, p.x, p.z)
+		if e >= bank + SHORE_REACH or e >= best_offset:
+			continue
+		var h := p.y - water_surface(i)
+		if e > bank:
+			h = maxf(h, SHORE_DRY)
+		best = clampf(h, -SHORE_NONE, SHORE_NONE)
+		best_offset = e
+	return best
+
+
+## The sand colour of a pond's waterline at `p` (linear, before any region
+## palette): SAND to SAND_DARK by a noise of the point.
+func shore_sand_color(p: Vector3) -> Color:
+	return SAND.lerp(SAND_DARK, _variation(p))
+
+
 ## The texture layer weights (TerrainWeights, sum 1) at `p` on a face with
 ## normal `normal`, in a region frosted by `frost` (0..1). `kind` is
 ## ground_kind(p) when the caller already has it.
@@ -1036,8 +1130,9 @@ func ground_weights(p: Vector3, normal: Vector3, frost := 0.0, kind := Vector2(-
 ## (its banks damp), rock on steep slopes and high
 ## up, dirt on roads and dirt flats, paving on stone flats, else grass with a
 ## little variation.
-func triangle_color(c: Vector3, normal: Vector3) -> Color:
-	var kind := ground_kind(c)
+## `pond_shore_per_pixel`: see ground_kind.
+func triangle_color(c: Vector3, normal: Vector3, pond_shore_per_pixel := false) -> Color:
+	var kind := ground_kind(c, pond_shore_per_pixel)
 	match int(kind.x):
 		TerrainWeights.KIND_BED:
 			return BED.lerp(BED_DARK, _variation(c))
@@ -1056,7 +1151,7 @@ func triangle_color(c: Vector3, normal: Vector3) -> Color:
 		return Color(0.52, 0.44, 0.32).lerp(Color(0.47, 0.4, 0.29), _variation(c))
 	if normal.y < 0.78 or c.y > 18.0:
 		return Color(0.4, 0.39, 0.37).lerp(Color(0.33, 0.32, 0.31), _variation(c))
-	var grass := Color(0.36, 0.52, 0.3).lerp(Color(0.42, 0.56, 0.31), _variation(c))
+	var grass := GRASS.lerp(GRASS_LIGHT, _variation(c))
 	if normal.y < 0.9:
 		grass = grass.lerp(Color(0.45, 0.44, 0.38), 0.4)
 	grass = grass.lerp(DAMP_GRASS, damp)

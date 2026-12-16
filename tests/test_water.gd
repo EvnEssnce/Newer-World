@@ -242,3 +242,50 @@ func test_shader_params_ignore_wrong_types() -> void:
 	assert_eq(p["use_depth"], true)
 	assert_eq(p["foam_depth"], WaterMeshes.FOAM_DEPTH)
 	assert_eq(p["edge_fade"], 2.0)
+
+
+func test_pond_shore_height_for_the_per_pixel_shore() -> void:
+	var s := _shape()
+	var surface := s.water_surface(0)
+	# In the water and on the bank: the height over the surface, exactly.
+	for v in _vertices_near(s, 0, 40.0):
+		var e := s.shore_offset(0, v.x, v.z)
+		var h := s.pond_shore_height(v)
+		if e <= 4.0:
+			assert_almost(h, clampf(v.y - surface, -TerrainShape.SHORE_NONE, TerrainShape.SHORE_NONE),
+					0.00001, "on the pond's ground at %s" % v)
+		elif e < 4.0 + TerrainShape.SHORE_REACH:
+			assert_true(h >= TerrainShape.SHORE_DRY, "past the bank: never bed or sand at %s" % v)
+		else:
+			assert_eq(h, TerrainShape.SHORE_NONE, "far from the pond at %s" % v)
+	assert_eq(s.pond_shore_height(Vector3(50, 0, 50)), TerrainShape.SHORE_NONE)
+	assert_eq(s.shore_sand_color(Vector3(1, 0, 2)),
+			TerrainShape.SAND.lerp(TerrainShape.SAND_DARK, s._variation(Vector3(1, 0, 2))))
+
+
+func test_per_pixel_shore_leaves_the_pond_out_of_the_triangle_colours() -> void:
+	var s := _shape()
+	var surface := s.water_surface(0)
+	var bed := Vector3(-10, surface - 0.9, -5)
+	assert_eq(int(s.ground_kind(bed).x), TerrainWeights.KIND_BED, "per triangle: the bed")
+	assert_eq(s.ground_kind(bed, true), Vector2(TerrainWeights.KIND_LAND, 0.0), "per pixel: plain land")
+	var shore := Vector3(-10, surface + 0.1, -5)
+	assert_eq(int(s.ground_kind(shore).x), TerrainWeights.KIND_SHORE)
+	assert_eq(s.ground_kind(shore, true), Vector2(TerrainWeights.KIND_LAND, 0.0))
+	var grass := s.triangle_color(bed, Vector3.UP, true)
+	assert_true(grass.g > grass.r, "grass-coloured, the shader paints the bed")
+
+
+func test_shore_colors_match_the_triangle_colours() -> void:
+	var c := TerrainTextures.shore_colors()
+	var sand := (TerrainShape.SAND + TerrainShape.SAND_DARK) / 2.0
+	var bed := (TerrainShape.BED + TerrainShape.BED_DARK) / 2.0
+	var ratio: Vector3 = c["shore_bed_ratio"]
+	assert_almost(sand.r * ratio.x, bed.r, 0.0001)
+	assert_almost(sand.g * ratio.y, bed.g, 0.0001)
+	assert_almost(sand.b * ratio.z, bed.b, 0.0001)
+	var grass := (TerrainShape.GRASS + TerrainShape.GRASS_LIGHT) / 2.0
+	var damp: Vector3 = c["shore_damp_ratio"]
+	assert_almost(grass.g * damp.y, TerrainShape.DAMP_GRASS.g, 0.0001)
+	assert_eq(c["shore_damp"], TerrainShape.POND_DAMP)
+	assert_eq(c["shore_damp_mud"], TerrainWeights.DAMP_MUD)

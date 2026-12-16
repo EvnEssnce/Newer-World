@@ -12,6 +12,12 @@ extends RefCounted
 
 const SHADER := preload("res://game/maps/terrain.gdshader")
 
+## The pond shore's bands ([terrain_textures] shore_*, meters over the
+## surface) when the data has none: as the per-triangle colours had them
+## (TerrainShape.ground_kind).
+const SHORE_DEFAULTS := {"shore_bed_below": -0.3, "shore_sand_above": 0.2,
+		"shore_damp_above": 0.5}
+
 static var _material: ShaderMaterial
 static var _version := -1
 ## Paths already logged as missing (each once per run).
@@ -38,6 +44,13 @@ static func material() -> ShaderMaterial:
 	_material.set_shader_parameter("macro_tint", clampf(float(value.call("macro_tint", 0.75)), 0.0, 1.0))
 	_material.set_shader_parameter("triplanar_sharpness", maxf(float(value.call("triplanar_sharpness", 6.0)), 1.0))
 	_material.set_shader_parameter("detile_strength", clampf(float(value.call("detile_strength", 0.5)), 0.0, 1.0))
+	for key: String in SHORE_DEFAULTS:
+		_material.set_shader_parameter(key, float(value.call(key, SHORE_DEFAULTS[key])))
+	_material.set_shader_parameter("shore_soften", maxf(float(value.call("shore_soften", 0.08)), 0.0))
+	_material.set_shader_parameter("shore_jitter", maxf(float(value.call("shore_jitter", 0.04)), 0.0))
+	var colors := shore_colors()
+	for key: String in colors:
+		_material.set_shader_parameter(key, colors[key])
 	var loaded := 0
 	for layer in TerrainWeights.NAMES:
 		var path := String(value.call(layer, ""))
@@ -52,6 +65,23 @@ static func material() -> ShaderMaterial:
 	_material.set_meta("textures_loaded", loaded)
 	set_enabled(GraphicsQuality.current_values().get("terrain_textures", true))
 	return _material
+
+
+## The shore's colour uniforms from TerrainShape's colours (pure): the bed
+## as a multiple of the sand (the shader tints the bed from the sand colour
+## each vertex carries, region palette included), the damp bank as a
+## multiple of the grass, how damp, and the damp land's mud share.
+static func shore_colors() -> Dictionary:
+	var sand := (TerrainShape.SAND + TerrainShape.SAND_DARK) / 2.0
+	var bed := (TerrainShape.BED + TerrainShape.BED_DARK) / 2.0
+	var grass := (TerrainShape.GRASS + TerrainShape.GRASS_LIGHT) / 2.0
+	var damp := TerrainShape.DAMP_GRASS
+	return {
+		"shore_bed_ratio": Vector3(bed.r / sand.r, bed.g / sand.g, bed.b / sand.b),
+		"shore_damp_ratio": Vector3(damp.r / grass.r, damp.g / grass.g, damp.b / grass.b),
+		"shore_damp": TerrainShape.POND_DAMP,
+		"shore_damp_mud": TerrainWeights.DAMP_MUD,
+	}
 
 
 ## Turns the textures on or off (the graphics preset); off or with none

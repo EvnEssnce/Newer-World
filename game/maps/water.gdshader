@@ -40,7 +40,7 @@ uniform float edge_fade = 0.06;
 // A brighter foam line just off the shore: its band (meters of depth) and
 // how strongly it lightens the water there (0 = none).
 uniform float foam_line_width = 0.3;
-uniform float foam_line_strength = 0.45;
+uniform float foam_line_strength = 0.55;
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 

@@ -68,7 +68,7 @@ static func surface_triangles(shape: TerrainShape, index: int) -> PackedVector3A
 				if minf(a.y, minf(b.y, c.y)) >= surface:
 					continue
 				var mid := (a + b + c) / 3.0
-				if shape.shore_offset(index, mid.x, mid.z) > bank:
+				if not shape.pond_drawn_at(index, mid.x, mid.z):
 					continue
 				a.y = surface
 				b.y = surface
@@ -88,7 +88,6 @@ static func stream_triangles(shape: TerrainShape, index: int) -> PackedVector3Ar
 	var out := PackedVector3Array()
 	var stream: Array = shape.streams[index]
 	var points: PackedVector2Array = stream[0]
-	var bank := float(stream[3])
 	var box := Rect2(points[0], Vector2.ZERO)
 	for p in points:
 		box = box.expand(p)
@@ -110,9 +109,7 @@ static func stream_triangles(shape: TerrainShape, index: int) -> PackedVector3Ar
 				var b := cell[k + 1]
 				var c := cell[k + 2]
 				var mid := (a + b + c) / 3.0
-				if shape.stream_index(mid.x, mid.z) != index \
-						or shape.stream_offset(index, mid.x, mid.z) > bank \
-						or shape.pond_at(mid.x, mid.z) >= 0:
+				if shape.drawn_stream_at(mid.x, mid.z) != index:
 					continue
 				var sa := _stream_height(shape, index, a, heights)
 				var sb := _stream_height(shape, index, b, heights)

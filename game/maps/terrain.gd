@@ -242,6 +242,26 @@ func set_textures_enabled(on: bool) -> void:
 		TerrainTextures.set_enabled(on)
 
 
+static func _near_any(boxes: Array[Rect2], p: Vector3) -> bool:
+	for box in boxes:
+		if box.has_point(Vector2(p.x, p.z)):
+			return true
+	return false
+
+
+## A vertex's per-pixel shore data: rgb = its pond shore's sand colour (with
+## the region palette there), a = its height over that pond's surface
+## (TerrainShape.pond_shore_height; SHORE_NONE away from ponds).
+func _shore_vertex(p: Vector3, palette: RegionRules, reach: Rect2, bounds: Rect2) -> Color:
+	var height := _shape.pond_shore_height(p)
+	if height >= TerrainShape.SHORE_NONE:
+		return Color(0.0, 0.0, 0.0, height)
+	var sand := _shape.shore_sand_color(p)
+	if palette and reach.has_point(Vector2(p.x, p.z)):
+		sand = palette.ground_color(Vector2(p.x, p.z), sand, bounds)
+	return Color(sand.r, sand.g, sand.b, height)
+
+
 func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 	var palette := _palette()
 	var bounds := _shape.bounds()
@@ -274,9 +294,19 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 	colors.resize(faces.size())
 	var custom0 := PackedInt32Array()
 	var custom1 := PackedInt32Array()
+	# The per-pixel pond shore (terrain.gdshader): each vertex's height over
+	# the nearest pond's surface and that shore's sand colour (palette
+	# included), four floats a vertex.
+	var custom2 := PackedFloat32Array()
+	var shores := {}
+	var pond_boxes: Array[Rect2] = []
+	for w in _shape.waters.size():
+		var r := _shape.water_reach(w) + float(_shape.waters[w][3]) + TerrainShape.SHORE_REACH + 1.0
+		pond_boxes.append(Rect2(_shape.waters[w][0] - Vector2(r, r), Vector2(r, r) * 2.0))
 	if _textured:
 		custom0.resize(faces.size())
 		custom1.resize(faces.size())
+		custom2.resize(faces.size() * 4)
 	# A vertex shared by up to six triangles: what the ground is there (and
 	# its frost) is worked out once, and its weights once for all its level
 	# faces (only slope rock depends on the face).
@@ -288,7 +318,7 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 		var c := faces[i + 2]
 		var normal := Plane(a, b, c).normal
 		var centre := (a + b + c) / 3.0
-		var color := _shape.triangle_color(centre, normal)
+		var color := _shape.triangle_color(centre, normal, _textured)
 		if palette and reach.has_point(Vector2(centre.x, centre.z)):
 			color = palette.ground_color(Vector2(centre.x, centre.z), color, bounds)
 		var flat := TerrainWeights.is_level(normal.y)
@@ -304,7 +334,7 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 						var frost := 0.0
 						if regions and frost_reach.has_point(Vector2(p.x, p.z)):
 							frost = regions.frost_at(Vector2(p.x, p.z), bounds)
-						var kind := _shape.ground_kind(p)
+						var kind := _shape.ground_kind(p, true)
 						var road := INF
 						if int(kind.x) == TerrainWeights.KIND_LAND:
 							road = _shape.road_distance(p.x, p.z, TerrainWeights.ROAD_BLEND)
@@ -316,6 +346,18 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 						level[p] = packed
 				custom0[i + k] = (packed as Vector2i).x
 				custom1[i + k] = (packed as Vector2i).y
+				var j := (i + k) * 4
+				if not _near_any(pond_boxes, p):
+					custom2[j] = TerrainShape.SHORE_NONE
+					continue
+				var shore: Variant = shores.get(p)
+				if shore == null:
+					shore = _shore_vertex(p, palette, reach, bounds)
+					shores[p] = shore
+				custom2[j] = (shore as Color).a
+				custom2[j + 1] = (shore as Color).r
+				custom2[j + 2] = (shore as Color).g
+				custom2[j + 3] = (shore as Color).b
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = faces
@@ -325,8 +367,10 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 	if _textured:
 		arrays[Mesh.ARRAY_CUSTOM0] = custom0.to_byte_array()
 		arrays[Mesh.ARRAY_CUSTOM1] = custom1.to_byte_array()
+		arrays[Mesh.ARRAY_CUSTOM2] = custom2
 		var format := (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
-				| (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+				| (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
+				| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 		mesh.surface_set_material(0, TerrainTextures.material())
 		return mesh
