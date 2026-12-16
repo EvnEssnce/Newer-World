@@ -1,17 +1,19 @@
 class_name InventoryPanel
 extends Control
-## The inventory (I, client only, built in code). Top: your equipped gear, a
-## compact card per equip slot with a Take off button (hover for its stats and
-## affixes), your average gear score and what your gear adds up to (armor and
-## its damage reduction, bonuses). Below: the bag as a grid of compact cards
-## (an ItemIcon symbol, with an anvil badge and "Crafted" for crafted gear;
-## rarity colour, kind, gear score, how it compares with what you wear,
-## affixes included, Equip and Discard buttons (gear: a Salvage... menu with
-## what salvaging gives back, and Discard), or which class it's for);
-## hover a card for every stat. Filters (item type, class) and a sort only
-## change what this panel shows, never the server's bag. Shows what the server
-## last sent (LootSystem.inventory / equipment), so it always shows the real
-## gear; the server checks every request.
+## The inventory (I, client only, built in code). Left column (~a quarter of
+## the window): your equipped gear, one detailed card per equip slot (the
+## item's name in its rarity colour, rarity, tier, gear score, Crafted, its
+## primary stat, every affix and its perk; a Take off button; "Empty" for an
+## empty slot), then what your gear adds up to (armor and its damage
+## reduction, bonuses). Right: the bag, three columns of compact cards
+## scrolling down (an ItemIcon symbol, with an anvil badge and "Crafted" for
+## crafted gear; name in its rarity colour, tier, gear score, perk, how it
+## compares with what you wear, affixes included, Equip and a Salvage... menu
+## with what salvaging gives back and Discard, or which class it's for); hover
+## a card for every stat. Filters (item type, class) and a sort only change
+## what this panel shows, never the server's bag. Shows what the server last
+## sent (LootSystem.inventory / equipment), so it always shows the real gear;
+## the server checks every request.
 
 ## Largest the window gets. A smaller viewport gets the viewport minus
 ## SCREEN_MARGIN on each side, and the panel scrolls only then.
@@ -20,15 +22,19 @@ const MIN_PANEL_SIZE := Vector2(360, 260)
 const SCREEN_MARGIN := 20.0
 ## Narrowest a bag card gets; the bag uses as many columns as fit, up to MAX_COLUMNS.
 const CARD_MIN_WIDTH := 360.0
-const MAX_COLUMNS := 4
-const EQUIPPED_COLUMNS := 3
+const MAX_COLUMNS := 3
+## The equipped column's share of the window's inner width, and its narrowest (px).
+const EQUIPPED_SHARE := 0.25
+const EQUIPPED_MIN_WIDTH := 240.0
+## Between the equipped column and the bag (px).
+const COLUMN_GAP := 10.0
 const GAP := 6
 ## Width kept free beside the bag for the scroll bar (px), so the cards fit
 ## whether or not it shows.
 const SCROLL_BAR_ROOM := 14.0
-## Item symbols (ItemIcon), px: a bag card's two lines, an equipped card's one.
+## Item symbols (ItemIcon), px: a bag card's two lines, an equipped card's.
 const BAG_ICON_SIZE := 34.0
-const EQUIPPED_ICON_SIZE := 26.0
+const EQUIPPED_ICON_SIZE := 34.0
 ## Panel border + content margin, each side.
 const PANEL_PADDING := 14.0
 const HINT_COLOR := Color(0.75, 0.75, 0.8)
@@ -48,7 +54,9 @@ var _hint: Label
 var _db: ItemDatabase
 var _panel: PanelContainer
 var _title: Label
-var _equipped: GridContainer
+var _equipped: VBoxContainer
+## The equipped column (its width set by _fit).
+var _equipped_column: VBoxContainer
 var _totals: Label
 var _bag_header: Label
 var _bag: GridContainer
@@ -104,24 +112,38 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 6)
 	_panel.add_child(column)
 	column.add_child(_header_row())
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override(&"separation", 5)
-	scroll.add_child(list)
-	list.add_child(_label("Equipped", 15, SECTION_COLOR))
-	_equipped = _grid(EQUIPPED_COLUMNS)
-	list.add_child(_equipped)
+	# Equipped on the left, the bag on the right; each scrolls on its own.
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override(&"separation", roundi(COLUMN_GAP))
+	column.add_child(body)
+	_equipped_column = VBoxContainer.new()
+	_equipped_column.add_theme_constant_override(&"separation", 5)
+	body.add_child(_equipped_column)
+	_equipped_column.add_child(_label("Equipped", 15, SECTION_COLOR))
+	var equipped_scroll := _scroll()
+	_equipped_column.add_child(equipped_scroll)
+	var equipped_list := VBoxContainer.new()
+	equipped_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equipped_list.add_theme_constant_override(&"separation", 5)
+	equipped_scroll.add_child(equipped_list)
+	_equipped = VBoxContainer.new()
+	_equipped.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_equipped.add_theme_constant_override(&"separation", GAP - 2)
+	equipped_list.add_child(_equipped)
 	_totals = _label("", 13, STAT_COLOR)
 	_totals.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	list.add_child(_totals)
+	equipped_list.add_child(_totals)
+	var bag_column := VBoxContainer.new()
+	bag_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bag_column.add_theme_constant_override(&"separation", 5)
+	body.add_child(bag_column)
 	_bag_header = _label("Bag", 15, SECTION_COLOR)
-	list.add_child(_bag_header)
+	bag_column.add_child(_bag_header)
+	var bag_scroll := _scroll()
+	bag_column.add_child(bag_scroll)
 	_bag = _grid(MAX_COLUMNS)
-	list.add_child(_bag)
+	bag_scroll.add_child(_bag)
 	_hint = _label(_hint_text(), 12, HINT_COLOR)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_hint)
@@ -180,13 +202,27 @@ func _fit() -> void:
 	_panel.offset_top = -panel_size.y / 2.0
 	_panel.offset_bottom = panel_size.y / 2.0
 	var inner := panel_size.x - PANEL_PADDING * 2.0
-	var columns := clampi(floori((inner + GAP) / (CARD_MIN_WIDTH + GAP)), 1, MAX_COLUMNS)
+	var left := equipped_width(inner)
+	_equipped_column.custom_minimum_size.x = left
+	var bag_inner := inner - left - COLUMN_GAP - SCROLL_BAR_ROOM
+	var columns := bag_columns(bag_inner)
 	_bag.columns = columns
-	_equipped.columns = mini(EQUIPPED_COLUMNS, columns)
-	_card_width = card_width(inner - SCROLL_BAR_ROOM, columns, GAP)
+	_card_width = card_width(bag_inner, columns, GAP)
 	for card in _bag.get_children():
 		if card is PanelContainer:
 			(card as Control).custom_minimum_size.x = _card_width
+
+
+## The equipped column's width (px) in a window `inner` px wide inside:
+## EQUIPPED_SHARE of it, never under EQUIPPED_MIN_WIDTH (whole pixels).
+static func equipped_width(inner: float) -> float:
+	return maxf(EQUIPPED_MIN_WIDTH, floorf(inner * EQUIPPED_SHARE))
+
+
+## How many bag columns fit `bag_inner` px: as many CARD_MIN_WIDTH cards as
+## fit, 1 to MAX_COLUMNS.
+static func bag_columns(bag_inner: float) -> int:
+	return clampi(floori((bag_inner + GAP) / (CARD_MIN_WIDTH + GAP)), 1, MAX_COLUMNS)
 
 
 ## One bag card's width: `inner` px shared by `columns` equal columns with
@@ -342,54 +378,77 @@ func _totals_text(stats: Equipment.Stats, curve: GearScore) -> String:
 	return ".   ".join(parts)
 
 
-## One line: slot, item name, gear score, Take off. Hover: its stats and affixes.
+## A detailed card for one equip slot: the item's name in its rarity colour
+## and Take off, "Chest · Rare · Tier 2 · GS 215 · Crafted", then its stat
+## lines (primary stat, every affix, the perk in the perk colour), wrapping in
+## the column. An empty slot: its name and "Empty" (hover: an empty weapon slot is the
+## class's plain weapon at the base gear score). Hover: the full tooltip.
 func _equipped_card(equip_slot: String) -> Control:
 	var item := _loot.equipment.get_item(equip_slot)
 	var card := _card(item.rarity_color(_db) if item else Color(0.3, 0.3, 0.35))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 8)
 	card.add_child(line)
-	line.add_child(ItemIcon.for_item(item, _db, EQUIPPED_ICON_SIZE,
-			"sword" if equip_slot.begins_with("weapon") else equip_slot))
-	var slot_name: String = "Wings" if equip_slot == "wings" else Equipment.SLOT_NAMES[equip_slot]
-	var slot_label := _label(slot_name, 12, HINT_COLOR)
-	slot_label.custom_minimum_size.x = 62
-	line.add_child(slot_label)
-	var text := _label("", 14, STAT_COLOR)
+	var icon := ItemIcon.for_item(item, _db, EQUIPPED_ICON_SIZE,
+			"sword" if equip_slot.begins_with("weapon") else equip_slot)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	line.add_child(icon)
+	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.clip_text = true
+	text.add_theme_constant_override(&"separation", 1)
 	line.add_child(text)
 	if item == null:
-		text.text = _empty_slot_text(equip_slot)
-		text.add_theme_color_override(&"font_color", HINT_COLOR)
-		card.tooltip_text = "%s: %s" % [Equipment.SLOT_NAMES[equip_slot], text.text]
+		text.add_child(_label(Equipment.SLOT_NAMES[equip_slot], 12, HINT_COLOR))
+		text.add_child(_label("Empty", 14, HINT_COLOR))
+		card.tooltip_text = ("%s is empty. %s" % [Equipment.SLOT_NAMES[equip_slot],
+				_empty_slot_text(equip_slot)]).strip_edges()
 		return card
-	text.text = item.display_name(_db)
-	text.add_theme_color_override(&"font_color", item.rarity_color(_db))
-	if item.crafted:
-		line.add_child(_label("Crafted", 12, ItemIcon.CRAFTED_COLOR))
-	var perk: PerkDefs.PerkDef = _db.perks.get_perk(item.perk)
-	if perk:
-		line.add_child(_label(perk.name, 12, _db.perks.color))
-	line.add_child(_label("GS %d" % item.gear_score, 12, HINT_COLOR))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override(&"separation", 6)
+	text.add_child(top)
+	var name_label := _label(item.display_name(_db), 14, item.rarity_color(_db))
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top.add_child(name_label)
 	var take_off := _button("Take off")
+	take_off.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	take_off.pressed.connect(_loot.request_unequip.bind(equip_slot))
-	line.add_child(take_off)
+	top.add_child(take_off)
+	var rarity_def: ItemDatabase.RarityDef = _db.rarities.get(item.rarity)
+	var meta: Array[String] = [
+		_bb(Equipment.SLOT_NAMES[equip_slot], HINT_COLOR),
+		_bb(rarity_def.name if rarity_def else item.rarity.capitalize(), item.rarity_color(_db)),
+		_bb(item.tier_text(_db), HINT_COLOR),
+		_bb("GS %d" % item.gear_score, STAT_COLOR),
+	]
+	if item.crafted:
+		meta.append(_bb("Crafted", ItemIcon.CRAFTED_COLOR))
+	var separator := _bb(" · ", HINT_COLOR)
+	text.add_child(_rich(separator.join(meta), true))
+	var perk_text := item.perk_line(_db)
+	for stat_line in item.stat_lines(_db):
+		var is_perk := not perk_text.is_empty() and stat_line == perk_text
+		var stat_label := _label(stat_line, 12, _db.perks.color if is_perk else STAT_COLOR)
+		stat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_child(stat_label)
 	card.tooltip_text = "\n".join(_item_tooltip(item))
 	return card
 
 
-## An empty weapon slot is the class's plain weapon at the base gear score.
+## An empty weapon slot is the class's plain weapon at the base gear score
+## (a tooltip sentence; "" for any other slot).
 func _empty_slot_text(equip_slot: String) -> String:
 	var index := Equipment.weapon_index(equip_slot)
 	var weapons := _loadout()
 	if index >= 0 and index < weapons.size():
-		return "Plain %s (GS %d)" % [_weapon_name(weapons[index]), GearScore.current().base]
-	return "Empty"
+		return "You fight with your plain %s (GS %d)." % [_weapon_name(weapons[index]),
+				GearScore.current().base]
+	return ""
 
 
-## Two lines: name, tier and gear score (or stack count); then its kind and
-## how it compares with what it would replace (or which class it's for). The
+## Two lines: name, tier and gear score (or stack count); then Crafted, its
+## perk and how it compares with what it would replace (or which class it's
+## for); no weapon/armor type (the icon shows it, the tooltip names it). The
 ## card is _card_width wide whatever it says (the name ends in "...", the
 ## second line clips). Hover: every stat, and the comparison stat by stat.
 func _item_card(item: Item) -> Control:
@@ -419,12 +478,10 @@ func _item_card(item: Item) -> Control:
 	var resource := def != null and def.is_resource()
 	top.add_child(_label("T%d · ×%d" % [item.tier(_db), item.count] if resource
 			else "T%d · GS %d" % [item.tier(_db), item.gear_score], 12, HINT_COLOR))
-	# Second line, one clipped rich text (so it never widens the card): its
-	# kind (gear), "Crafted" (crafted gear), its perk in the perk colour (the tooltip says
+	# Second line, one clipped rich text (so it never widens the card):
+	# "Crafted" (crafted gear), its perk in the perk colour (the tooltip says
 	# what it does), then the comparison or why not.
 	var detail: Array[String] = []
-	if not resource:
-		detail.append(_bb(_kind_short(def), HINT_COLOR))  # what it is: Broadsword, Head...
 	if item.crafted:
 		detail.append(_bb("Crafted", ItemIcon.CRAFTED_COLOR))
 	var perk: PerkDefs.PerkDef = _db.perks.get_perk(item.perk)
@@ -620,15 +677,6 @@ func _comparison(item: Item, def: ItemDatabase.ItemDef) -> Array:
 			lines]
 
 
-## "Chest", "Spear", "Wing Enh." (short, for the card's first line).
-func _kind_short(def: ItemDatabase.ItemDef) -> String:
-	if def == null:
-		return "?"
-	if not def.weapon_type.is_empty():
-		return _weapon_name(def.weapon_type)
-	return "Wing Enh." if def.slot == "wings" else def.slot.capitalize()
-
-
 static func _slot_plural(slot: String) -> String:
 	match slot:
 		"weapon":
@@ -649,6 +697,14 @@ func _loadout() -> PackedStringArray:
 	return local.state.weapons if local else PackedStringArray()
 
 
+## A scroll box that scrolls down only and fills the height left.
+func _scroll() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return scroll
+
+
 func _grid(columns: int) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = columns
@@ -663,7 +719,6 @@ func _grid(columns: int) -> GridContainer:
 func _card(color: Color) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size.x = CARD_MIN_WIDTH
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.13, 0.16, 0.95)
 	style.border_color = color
@@ -682,13 +737,15 @@ static func _bb(text: String, color: Color) -> String:
 	return "[color=#%s]%s[/color]" % [color.to_html(false), text.replace("[", "[lb]")]
 
 
-func _rich(bbcode: String) -> RichTextLabel:
+## One line, clipped; `wrap`: as many lines as it needs at the width it's given.
+func _rich(bbcode: String, wrap := false) -> RichTextLabel:
 	var rich := RichTextLabel.new()
 	rich.bbcode_enabled = true
 	rich.text = bbcode
-	# One line, clipped (not fit_content, which would widen the card to the text).
 	rich.scroll_active = false
-	rich.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# fit_content only with wrapping: on one line it would widen the card to the text.
+	rich.fit_content = wrap
+	rich.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
 	rich.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rich.custom_minimum_size = Vector2(1, 18)
 	rich.mouse_filter = Control.MOUSE_FILTER_IGNORE  # the card shows the tooltip
