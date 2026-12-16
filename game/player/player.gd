@@ -168,6 +168,9 @@ var swaps := 0
 var last_processed_seq := 0
 ## The character's class, weapons and mastery (server only; see BuildService).
 var build: CharacterBuild
+## Server: cooldowns and ammo of the weapons taken out of the loadout, restored
+## when one comes back (BuildService.apply_build). A class change forgets them.
+var stowed := StowedWeapons.new()
 ## Targets the current hit window has already been resolved against:
 ## true = hit (can't be hit again), false = evaded so far (can still be hit).
 ## Cleared when a new attack or a new hit window (e.g. each Frenzy chop) starts.
@@ -597,8 +600,10 @@ func get_snapshot() -> Array:
 
 ## Server: forgets the server-only state an old class's abilities and
 ## capstones left (counters, Ward shield, Phoenix Blessing, Hold the Line
-## targets) on a class change (BuildService._request_class).
+## targets, stowed weapons' cooldowns) on a class change
+## (BuildService._request_class).
 func reset_class_state() -> void:
+	stowed.clear()
 	line_inside.clear()
 	line_ready_at.clear()
 	status_damage_pending = 0.0

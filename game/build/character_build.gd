@@ -192,9 +192,10 @@ func state_slots(params: PlayerParams) -> PackedInt32Array:
 
 
 ## Puts the equipped weapons, slotted abilities and Wing slots into the
-## simulated state.
-func apply_to_state(state: PlayerState, params: PlayerParams) -> void:
-	state.set_loadout(weapons, state_slots(params))
+## simulated state. `restored`: a weapon put back's cooldowns and ammo
+## (StowedWeapons.carry; PlayerState.set_loadout).
+func apply_to_state(state: PlayerState, params: PlayerParams, restored: Dictionary = {}) -> void:
+	state.set_loadout(weapons, state_slots(params), restored)
 	state.set_wings(wing_set_id(), wing_state_slots(params))
 	state.set_free_move(free_move_mask())
 	state.set_charge_mask(charge_mask(params))
