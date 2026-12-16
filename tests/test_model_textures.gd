@@ -139,6 +139,9 @@ func test_resolve_fills_clamps_and_reads_the_grass_wind() -> void:
 	for slot_name: String in ModelTextures.NAMES.slice(1):
 		assert_eq(empty["paths"][slot_name], "")
 	assert_eq(ModelTextures.resolve({"bark": 5}, {}, {})["paths"]["bark"], "", "a non-string path is ignored")
+	assert_almost(empty["stalk_height_scale"], 4.5, 0.0001, "stalks' default stretch")
+	assert_almost(ModelTextures.resolve({}, {"stalk_height_scale": 0.2}, {})["stalk_height_scale"], 1.0, 0.0001,
+			"a stalk never sways less than its own height")
 
 
 func test_presets_switch_textures_and_sway() -> void:

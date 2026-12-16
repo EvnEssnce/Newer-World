@@ -76,7 +76,8 @@ static func set_quality(textures: bool, sway: bool) -> void:
 
 ## How far up the tree a vertex sways (0..1, then the leaves' share): the
 ## shader's weight. `height` in model meters; 0 below `start`, 1 at `full`,
-## squared between; leaves x `leaf_factor`.
+## squared between; leaves x `leaf_factor`. A stalk's faces (MeshBuilder.stalk)
+## pass their height times `stalk_height_scale` (the shader does the same).
 static func sway_weight(height: float, leaves: bool, start: float, full: float, leaf_factor: float) -> float:
 	var w := clampf((height - start) / maxf(full - start, 0.001), 0.0, 1.0)
 	w *= w
@@ -86,7 +87,8 @@ static func sway_weight(height: float, leaves: bool, start: float, full: float, 
 ## [model_textures] and [tree_sway] as the shader's uniform values (pure:
 ## `textures` = slot name -> its section values; unit tested): each slot's
 ## path and scale (at least 0.05 m), the tint (0..1), the sway's numbers
-## (strength >= 0, full > start, leaf factor >= 0, flutter >= 0) and the
+## (strength >= 0, full > start, leaf factor >= 0, flutter >= 0, stalk
+## height scale >= 1) and the
 ## grass's wind (`grass`: [grass] wind_speed, wind_scale).
 static func resolve(textures: Dictionary, sway: Dictionary, grass: Dictionary) -> Dictionary:
 	var out := {}
@@ -106,6 +108,7 @@ static func resolve(textures: Dictionary, sway: Dictionary, grass: Dictionary) -
 	out["sway_full"] = maxf(_num(sway.get("full_height"), 8.0), start + 0.1)
 	out["leaf_factor"] = maxf(_num(sway.get("leaf_factor"), 1.0), 0.0)
 	out["flutter"] = maxf(_num(sway.get("flutter"), 0.0), 0.0)
+	out["stalk_height_scale"] = maxf(_num(sway.get("stalk_height_scale"), 4.5), 1.0)
 	out["wind_speed"] = _num(grass.get("wind_speed"), 1.6)
 	out["wind_scale"] = _num(grass.get("wind_scale"), 0.18)
 	return out
@@ -122,7 +125,7 @@ static func _configure() -> void:
 	_params = {"textures_on": false}
 	var textured := bool(_value("model_textures", "enabled", false))
 	for key: String in ["tint_strength", "sway_strength", "sway_start", "sway_full", "leaf_factor",
-			"flutter", "wind_speed", "wind_scale"]:
+			"flutter", "stalk_height_scale", "wind_speed", "wind_scale"]:
 		_params[key] = v[key]
 	for i in range(1, NAMES.size()):
 		var slot_name := NAMES[i]

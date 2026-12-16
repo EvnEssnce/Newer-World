@@ -1,40 +1,42 @@
 class_name GatherNodeVisual
 extends Node3D
 ## Client look of a gathering node, built in code (low poly): "ore" a grey rock
-## with glinting copper veins, "wood" a pine, "fiber" a thistle bush. Depleted:
-## rubble, a stump, a dry tuft. Visual only: ore and wood nodes collide as
+## with seams of rust ore-stone across it (metal flecks glinting in them),
+## "wood" a pine, "fiber" a clump of wheat-like stalks with grain heads.
+## Depleted: rubble, a stump, cut stubble. Visual only: ore and wood nodes collide as
 ## GatheringSystem's hex prisms (data/gathering.cfg collider_radius), fiber not.
 ## The pine has to stand out among the map's decor pines (MapDecor, dark
 ## green, can't be chopped): a gold-tipped yellow-green canopy, glowing amber
 ## resin on the trunk and motes of light drifting up around it.
-## The ore rock, the pine and their depleted looks are MeshBuilder models
-## (GatherNodeMeshes: stone, bark and leaves texture slots) drawn with
-## ModelTextures' material on a client with a screen (the pine's sways), so
-## they take the same textures as the rocks and trees around them; else a
-## plain vertex-colour material. The glints, motes and fiber bush are
-## primitives with their own materials.
+## The ore rock and its seams, the pine, the wheat clump and their depleted
+## looks are MeshBuilder models (GatherNodeMeshes: stone, bark and leaves
+## texture slots) drawn with ModelTextures' material on a client with a
+## screen (the pine's and the wheat's sway), so they take the same textures as
+## the rocks and trees around them; else a plain vertex-colour material. The
+## ore's flecks, the resin and the motes glint with their own materials.
 ## Higher tiers (data/gathering.cfg `tier`) keep the shapes in their own
 ## colours (TIER_PALETTES: tier 2 blue-leaning, for Coldmarch and Sunfall Vale
 ## alike, tier 3 Emberwaste's char and embers) and stand a little bigger (TIER_SCALES).
 
 ## Colours per tier and part (sRGB, as a StandardMaterial3D's albedo;
 ## GatherNodeMeshes turns them linear for its vertex colours; the glints'
-## emission is its own entry). Tier 1 is the original look. Tier 2 is a blue
+## emission is its own entry). Tier 1 is the original look (its fiber straw
+## and gold wheat, 2026-12-16; its ore seams rust). Tier 2 is a blue
 ## tint, not winter (Evan, 2026-12-15): blue-green needles and a steel-blue
 ## crown, blue resin and motes, pale blue blooms; no snow white.
 const TIER_PALETTES := {
 	1: {
 		"stone": Color(0.44, 0.42, 0.40), "glint": Color(0.85, 0.45, 0.2), "glint_glow": Color(1.0, 0.55, 0.25),
-		"rubble": Color(0.36, 0.34, 0.33),
+		"rubble": Color(0.36, 0.34, 0.33), "vein": Color(0.58, 0.36, 0.22),
 		"bark": Color(0.42, 0.28, 0.16), "needles": Color(0.4, 0.52, 0.17), "crown": Color(0.78, 0.6, 0.2),
 		"resin": Color(0.95, 0.6, 0.15), "resin_glow": Color(1.0, 0.62, 0.18),
 		"mote": Color(1.0, 0.85, 0.45), "mote_glow": Color(1.0, 0.8, 0.35), "cut": Color(0.78, 0.66, 0.45),
-		"leaves": Color(0.32, 0.5, 0.22), "bloom": Color(0.66, 0.42, 0.78), "stem": Color(0.5, 0.58, 0.3),
-		"dry": Color(0.46, 0.38, 0.22),
+		"leaves": Color(0.58, 0.6, 0.36), "bloom": Color(0.9, 0.78, 0.46), "stem": Color(0.8, 0.74, 0.5),
+		"dry": Color(0.72, 0.62, 0.4),
 	},
 	2: {
 		"stone": Color(0.30, 0.32, 0.38), "glint": Color(0.55, 0.7, 0.95), "glint_glow": Color(0.6, 0.8, 1.0),
-		"rubble": Color(0.26, 0.28, 0.32),
+		"rubble": Color(0.26, 0.28, 0.32), "vein": Color(0.3, 0.4, 0.56),
 		"bark": Color(0.33, 0.27, 0.25), "needles": Color(0.14, 0.33, 0.45), "crown": Color(0.28, 0.48, 0.8),
 		"resin": Color(0.5, 0.78, 1.0), "resin_glow": Color(0.45, 0.78, 1.0),
 		"mote": Color(0.55, 0.8, 1.0), "mote_glow": Color(0.45, 0.75, 1.0), "cut": Color(0.74, 0.66, 0.54),
@@ -43,7 +45,7 @@ const TIER_PALETTES := {
 	},
 	3: {
 		"stone": Color(0.16, 0.14, 0.14), "glint": Color(0.9, 0.25, 0.1), "glint_glow": Color(1.0, 0.35, 0.1),
-		"rubble": Color(0.2, 0.17, 0.16),
+		"rubble": Color(0.2, 0.17, 0.16), "vein": Color(0.5, 0.12, 0.07),
 		"bark": Color(0.18, 0.13, 0.11), "needles": Color(0.45, 0.25, 0.15), "crown": Color(0.9, 0.4, 0.15),
 		"resin": Color(1.0, 0.4, 0.12), "resin_glow": Color(1.0, 0.42, 0.1),
 		"mote": Color(1.0, 0.55, 0.25), "mote_glow": Color(1.0, 0.45, 0.15), "cut": Color(0.35, 0.22, 0.15),
@@ -72,6 +74,8 @@ static var _plain: StandardMaterial3D
 ## every node of a tier shares them).
 static var _models := {}
 var _tier := 1
+## The fiber clump's seeded variant (by the node's position).
+var _variant := 0
 
 
 ## The palette for a tier (tier 1's for an unknown one).
@@ -92,6 +96,9 @@ func setup(visual: String, tier := 1) -> void:
 	add_child(_full)
 	add_child(_empty)
 	_phase = randf() * TAU
+	if is_inside_tree():
+		var p := global_position
+		_variant = posmod(int(floor(p.x * 3.1 + p.z * 7.7)), GatherNodeMeshes.FIBER_VARIANTS)
 	match visual:
 		"ore":
 			_build_ore()
@@ -130,12 +137,15 @@ func _move_motes() -> void:
 
 func _build_ore() -> void:
 	_full.add_child(_mesh(_model("ore"), _model_material(false), Vector3.ZERO))
+	# The seams are the same textured stone as the rock, tinted; only the
+	# small metal flecks in them glint.
+	_full.add_child(_mesh(_model("veins"), _model_material(false), Vector3.ZERO))
 	_glint = _material(_palette["glint"])
 	_glint.emission_enabled = true
 	_glint.emission = _palette["glint_glow"]
 	_glint.metallic = 0.8
 	_glint.roughness = 0.3
-	_full.add_child(_mesh(_model("veins"), _glint, Vector3.ZERO))
+	_full.add_child(_mesh(_model("flecks"), _glint, Vector3.ZERO))
 	_empty.add_child(_mesh(_model("rubble"), _model_material(false), Vector3.ZERO))
 
 
@@ -168,10 +178,15 @@ func _build_wood() -> void:
 ## A GatherNodeMeshes model for this node's tier, built once per tier.
 func _model(part: String) -> ArrayMesh:
 	var key := "%s:%d" % [part, _tier]
+	if part == "fiber":
+		key += ":%d" % _variant
 	if not _models.has(key):
 		match part:
 			"ore": _models[key] = GatherNodeMeshes.ore(_palette)
-			"veins": _models[key] = GatherNodeMeshes.veins()
+			"veins": _models[key] = GatherNodeMeshes.veins(_palette)
+			"flecks": _models[key] = GatherNodeMeshes.flecks()
+			"fiber": _models[key] = GatherNodeMeshes.fiber(_palette, _variant)
+			"stubble": _models[key] = GatherNodeMeshes.stubble(_palette)
 			"rubble": _models[key] = GatherNodeMeshes.rubble(_palette)
 			"pine": _models[key] = GatherNodeMeshes.pine(_palette)
 			"resin": _models[key] = GatherNodeMeshes.resin()
@@ -192,21 +207,9 @@ static func _model_material(sways: bool) -> Material:
 
 
 func _build_fiber() -> void:
-	var leaves := _material(_palette["leaves"])
-	var bloom := _material(_palette["bloom"])
-	var stem := _material(_palette["stem"])
-	for i in 5:
-		var angle := i * TAU / 5.0
-		var offset := Vector3(cos(angle), 0.0, sin(angle)) * (0.32 if i > 0 else 0.0)
-		var lump := _mesh(_sphere(0.34, 0.5, 6, 3), leaves, offset + Vector3(0.0, 0.25, 0.0))
-		lump.rotation.y = angle
-		_full.add_child(lump)
-		var tuft := _mesh(_cylinder(0.02, 0.03, 0.45, 4), stem, offset * 0.8 + Vector3(0.0, 0.6, 0.0))
-		tuft.rotation = Vector3(0.25 * cos(angle), 0.0, 0.25 * sin(angle))
-		_full.add_child(tuft)
-		_full.add_child(_mesh(_sphere(0.09, 0.14, 5, 2), bloom, offset * 0.85 + Vector3(0.0, 0.85, 0.0)))
-	_empty.add_child(_mesh(_sphere(0.3, 0.22, 5, 2), _material(_palette["dry"]),
-			Vector3(0.0, 0.08, 0.0)))
+	# Swaying like the trees (the stalks' faces bend as if taller: MeshBuilder.stalk).
+	_full.add_child(_mesh(_model("fiber"), _model_material(true), Vector3.ZERO))
+	_empty.add_child(_mesh(_model("stubble"), _model_material(false), Vector3.ZERO))
 
 
 func _mesh(mesh: Mesh, material: Material, at: Vector3) -> MeshInstance3D:
@@ -232,12 +235,3 @@ func _sphere(radius: float, height: float, segments: int, rings: int) -> SphereM
 	mesh.rings = rings
 	return mesh
 
-
-func _cylinder(top: float, bottom: float, height: float, segments: int) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = top
-	mesh.bottom_radius = bottom
-	mesh.height = height
-	mesh.radial_segments = segments
-	mesh.rings = 1
-	return mesh
