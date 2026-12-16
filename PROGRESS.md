@@ -1415,6 +1415,12 @@ needed" list below).
 - **Passed: the `-Tune` launch option (check 31), on Evan's word that it was tested in an
   earlier session.** Evan: "I think we tested in a previous session, so that should be good to
   go." Asked which check: "31."
+- **Passed: hit numbers in time with the swing (check 34).** Evan: "I can confirm 34 is
+  passing." **That completes all 34 hand checks for sessions 97 to 102 (2026-12-16).** For the
+  next dev run, everything in this section marked "To build", "To change", "Bug" or "Not
+  passed" (16 items); the Frenzy flurry and the Juggernaut's two-handed swings also have a
+  Mixamo part that needs Evan's PC. Multiplayer checks (hit timing over real ping, the view edge
+  fade, town PvP) wait for the Dec 23 playtest with friends.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
