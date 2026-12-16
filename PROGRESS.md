@@ -1448,7 +1448,7 @@ needed" list below).
     counts down.
   - Bag cards: drop the weapon/armor type line (the name gets the room); later icons will carry
     the type. Hand check: open I with mixed gear: names, gear score and rarity still read; no
-    type line; the comparison tooltip still names the type.
+    type line on the cards.
   Kept: no safe ring on M, Coldmarch's blue trunks, steel-blue tier 2 crowns. Still open: the
   full map's re-centre key (Home) and whether left-drag pans (Evan asked what left-drag means).
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
