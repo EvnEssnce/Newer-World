@@ -18,6 +18,10 @@ var slot := 0
 ## Palette colours -> texture slot, checked before `slot` (the colour as
 ## passed in, before the jitter).
 var palette_slots := {}
+## True: the faces added from now on sway as a stalk (UV.y = 1: the sway
+## shader stretches their height by [tree_sway] stalk_height_scale, so a
+## knee-high plant bends like a tree's crown; ModelTextures).
+var stalk := false
 var uvs := PackedVector2Array()
 var _slotted := false
 
@@ -128,6 +132,6 @@ func _emit(a: Vector3, b: Vector3, c: Vector3, color: Color, inside: Vector3, fa
 		verts.append(p)
 		normals.append(n)
 		colors.append(color)
-		uvs.append(Vector2(face_slot, 0.0))
-	if face_slot != 0:
+		uvs.append(Vector2(face_slot, 1.0 if stalk else 0.0))
+	if face_slot != 0 or stalk:
 		_slotted = true

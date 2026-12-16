@@ -50,6 +50,9 @@ uniform float sway_start = 1.0;
 uniform float sway_full = 8.0;
 uniform float leaf_factor = 1.3;
 uniform float flutter = 0.03;
+// A stalk's faces (UV.y = 1, MeshBuilder.stalk: the fiber node's wheat) sway
+// as if this many times taller, so a 1.2 m stalk bends like a crown.
+uniform float stalk_height_scale = 4.5;
 uniform float wind_speed = 1.6;
 uniform float wind_scale = 0.18;
 uniform vec2 wind_direction = vec2(0.8, 0.6);
@@ -71,7 +74,8 @@ void vertex() {
 #ifdef SWAY
 	{
 		float span = max(sway_full - sway_start, 0.001);
-		float w = clamp((VERTEX.y - sway_start) / span, 0.0, 1.0);
+		float h = UV.y > 0.5 ? VERTEX.y * stalk_height_scale : VERTEX.y;
+		float w = clamp((h - sway_start) / span, 0.0, 1.0);
 		w *= w;
 		if (slot == 2) {
 			w *= leaf_factor;
