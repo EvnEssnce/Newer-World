@@ -474,6 +474,8 @@ func _ready() -> void:
 		# Region moods (data/regions.cfg): the sun, sky and fog of the region
 		# the camera is in, over that look.
 		RegionMoodDriver.attach(map, GraphicsQuality.current_values())
+		# Ripples and spray where bodies wade through water (data/graphics.cfg [wading]).
+		WadingSplashes.attach(self)
 		_hud = HUD_SCENE.instantiate()
 		add_child(_hud)
 		_hud.setup_equipment(loot)
