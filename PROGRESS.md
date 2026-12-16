@@ -1421,6 +1421,26 @@ needed" list below).
   passed" (16 items); the Frenzy flurry and the Juggernaut's two-handed swings also have a
   Mixamo part that needs Evan's PC. Multiplayer checks (hit timing over real ping, the view edge
   fade, town PvP) wait for the Dec 23 playtest with friends.
+- **Decisions answered 2026-12-16 (Evan, on the call):** "town PvP, those values look good to
+  me ... Launch pose, I agree ... the idle red is not too dim ... loot feed ... I'd actually like
+  the waiting lines to um, come underneath. I don't ever want to stray away from the right side
+  ... the lunge, I like the way the animation looks now ... combo swing two also looks good ...
+  HUD at 720 looks good ... hit stop at walls is fine ... view fade is good. We just need to fix
+  the FPS issue. Hit numbers is fine. Minimap zoom is fine ... recall veil, it's good ... swing
+  blend, that also looks fine. Landing dust is uh, good how it is. Um, I don't think we need to
+  add it for backstep shot, but we should add it for pounce ... [wading] looks good. Nav mesh
+  looks good. Weapon cooldowns look good ... the water look. Um, I think we should make that foam
+  line a, a touch stronger." Each answer is marked under its session's "Decisions needed" list.
+  Still open from session 97: the town safe ring on M, Coldmarch's blue trunks, the tier 2
+  crown colour; and, kept as built since their checks passed but not answered: the region
+  banner's "1+" line, the full map's re-centre key and left-drag, the "[B] Recall ready" text,
+  the bag card's type line.
+- **To build: landing dust on Pounce** (Assassin), not on Backstep Shot (`animations.cfg
+  [landing_dust]`, the same rule as the other leaps; size to fit a small leap). Hand check: as an
+  Assassin, Pounce: dust where you land; Backstep Shot: none.
+- **To change: the water's foam line a touch stronger** (`graphics.cfg [water]`, foam strength
+  0.45 today; try ~0.55-0.6, width unchanged unless it looks thin). Hand check: Mirror Lake's
+  shore at Low/Medium/High: the foam line reads clearly but isn't a white band.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
@@ -1950,6 +1970,7 @@ Say "keep" or what to change.
   - Water look (`graphics.cfg [water]`): pale shore over the first 0.12 m of depth, fully dark
     at 1.1 m, a soft 6 cm waterline, a foam line 0.3 m wide at strength 0.45. Keep, or a
     stronger/weaker foam line?
+    **Answered 2026-12-16 (Evan): a touch stronger (see the 2026-12-16 playtest section).**
 - **Session 101 hand checks** (`claude/scheduled-2026-12-16-0610`, stacked on session 100's `claude/project-thread-k3vt2h`):
   1. **Weapon cooldowns follow the weapon** (Known issue "newly equipped weapons start with
      cooldowns at 0"): as a Fighter, use a long-cooldown Q/E/R ability, then in K swap that
@@ -1978,8 +1999,10 @@ Say "keep" or what to change.
     2026-12-16 playtest section).**
   - Feed lines now wait unseen instead of expiring (time counts from first shown). Keep, or
     drop lines that waited longer than some limit?
+    **Answered 2026-12-16 (Evan): keep: lines wait, on the right only.**
   - Cooldowns of a weapon taken off keep counting down while it's off (not frozen), and a
     weapon never equipped this session starts ready. Keep?
+    **Answered 2026-12-16 (Evan): keep.**
 
 - **Session 100 hand checks** (`claude/project-thread-k3vt2h`, Evan's on-demand run, stacked on
   session 99's `claude/scheduled-2026-12-16-0010`; all from §4 Known issues or the Later list):
@@ -2042,25 +2065,34 @@ Say "keep" or what to change.
     attacker's chest (0.7 of its height) to 0.7, 0.95 or 0.4 of the target's (any clear one
     lets the hit through), so low crates are swung over. The Rebirth burst is stopped by walls
     too. Keep?
+    **Answered 2026-12-16 (Evan): keep.**
   - View fade: 0.6 s in, 0.4 s out; bodies nearer than 30 m and everything after you move 20 m
     in one go (respawn, Recall) pop as before; weapons pop at half fade. Keep?
+    **Answered 2026-12-16 (Evan): keep the values; fix the frame drop (see the 2026-12-16 playtest section).**
   - Hit display waits for the attacker's swing on your screen, at most 0.3 s. Keep?
+    **Answered 2026-12-16 (Evan): keep.**
   - Minimap zoom steps 40 / 70 / 110 / 160 m, default 70, closer to the right on the slider,
     the view ring from 100 m, the zoom keys unbound by default. Keep?
+    **Answered 2026-12-16 (Evan): keep.**
   - Long recall veil from 150 m away (0 = every recall, −1 = never), 0.4 s rise, 0.7 s hold,
     0.9 s fade. Keep?
+    **Answered 2026-12-16 (Evan): keep.**
   - Back-to-back blend 0.12 s (`[attack_restart] blend`), counted as a new swing when the clip
     jumps back 0.15 s or more. Keep?
   - Landing dust on Diving Strike, Meteor Drop, Crashing Leap, Pole Vault and Guardian's Leap
     (not Pounce or Backstep Shot). Keep, or add those two?
+    **Answered 2026-12-16 (Evan): add Pounce, not Backstep Shot (see the 2026-12-16 playtest section).**
   - Wading ripples from 0.15 m of water, spray from 4.5 m/s, no sound or slowdown. Keep?
+    **Answered 2026-12-16 (Evan): keep.**
   - "[F]" prompt and gathering bar rise clear of the bottom bar first, then shrink to 70% at
     most (`hud.cfg [prompt]`). Keep?
+    **Answered 2026-12-16 (Evan): keep.**
   - Navmesh baked without Recast's detail heights (`navigation.cfg [navmesh] detail_heights`
     false): half the polygons, faster path queries, no edge errors; the navmesh can sit up to
     ~4 m above the ground in hollows, so path ends are snapped up or down (`[paths]
     snap_height` 6 m). A few paths changed length (most shorter, the worst one 18% longer).
     Keep?
+    **Answered 2026-12-16 (Evan): keep.**
 - **Session 99 hand checks** (`claude/scheduled-2026-12-16-0010`, stacked on session 98's
   `claude/scheduled-2026-12-15-1809`):
   1. **Broadsword combo swing 2** (your 2026-12-15 feedback): as a Fighter with the Broadsword,
@@ -2085,10 +2117,13 @@ Say "keep" or what to change.
 - **Decisions needed from Evan (session 99)** (every value is in `data/`; say "keep" or what to change):
   - Lunge: 0.4 s windup with a still draw-back before the dash (keep, the middle ground above,
     or back to 0.25 s and get a Mixamo lunge-start clip on your PC)?
+    **Answered 2026-12-16 (Evan): keep the 0.4 s windup.**
   - Combo swing 2: idle legs with no hip turn (`hips_follow` 0), or let the hips follow a little?
+    **Answered 2026-12-16 (Evan): keep (hips still).**
   - HUD at UI scale 1.5 in 720p: the F1 list shows only its first rows plus "+N more"; fine, or
     drop it to a smaller font / two columns? The bottom bar may shrink to 60% (`data/hud.cfg
     [bottom_bar] min_scale`): fine?
+    **Answered 2026-12-16 (Evan): keep both.**
 - **Session 98 hand checks** (`claude/project-thread-fwx7t8`, built on session 97's
   `claude/scheduled-2026-12-15-1809`; the launch pose's check is under the Rising Cut item above):
   1. **Minimap: fighting enemies** (Known issue): walk toward a camp without attacking: its
@@ -2105,26 +2140,38 @@ Say "keep" or what to change.
   - Launch pose: 70° back at 1 m up, 0.3 m before it counts, 0.35 s to stand back up
     (`animations.cfg [launch_pose]`; 90° would lie flat face up). A player pushed while already
     mid-jump gets the pose too: keep?
+    **Answered 2026-12-16 (Evan): keep.**
   - Minimap fighting enemies: bright red 1.35× bigger with a pale rim, idle ones a muted red
     (`minimap.cfg [enemies]`); staggered counts as fighting, walking home doesn't. Is the idle
     red too dim on dark ground?
+    **Answered 2026-12-16 (Evan): not too dim, keep.**
   - Loot feed: 5 s per line, 6 lines at most, 8 px clear of the boxes (`loot.cfg [loot_feed]`).
     When nothing fits it shows nothing: fine, or move it left of the boxes then?
+    **Answered 2026-12-16 (Evan): keep 5 s and 6 lines; lines that don't fit wait underneath on the right, never elsewhere.**
 - **Decisions needed from Evan (session 97)** (every value is in `data/`; say "keep" or what to change):
   - Town safe areas: 40 m around Ashvale Hold and 30 m around the outposts, or one radius for
     every town, or follow the palisade's shape?
+    **Answered 2026-12-16 (Evan): keep.**
   - PvP is refused when either player is in town (outside can't hit in, inside can't hit out).
     Keep, or count only the target's position?
+    **Answered 2026-12-16 (Evan): keep.**
   - Draw the town safe ring on the full map (M)? (Not built.)
+    **Not answered yet (2026-12-16).**
   - Region banner in Ashvale: keep "Recommended level 1+", or hide the line when the minimum is 1?
+    **Not answered yet (2026-12-16); its hand check passed as built.**
   - Full map re-centre key: Home (+ middle click), or another key? With the map open left click
     does nothing and the camera doesn't turn: fine, or should left-drag pan too?
+    **Not answered yet (2026-12-16); its hand check passed as built.**
   - Recall indicator when ready: keep a dim "[B] Recall ready", or hide it until a cooldown runs?
+    **Not answered yet (2026-12-16); its hand check passed as built.**
   - Bag cards: the weapon/armor type moved to the second line so long names fit; keep, or put it
     back on top and cut names shorter?
+    **Not answered yet (2026-12-16); its hand check passed as built.**
   - Coldmarch trunks keep their blue tint (`trunk_tint` in regions.cfg); make them plain bark
     like Sunfall's now?
+    **Not answered yet (2026-12-16).**
   - Tier 2 tree crown: steel-blue; bluer, greener, or keep?
+    **Not answered yet (2026-12-16).**
 - **Decisions needed from Evan (session 96)** (every value is in `data/`; say "keep" or what to change):
   1. **Salvage amount:** 30% of the item's recipe, rounded down (× 1.25 Rare, 1.5 Epic, 2 Legendary; the main material at least 1), so most Common gear returns 1 ingot (`recipes.cfg [salvage]`). Keep, raise to 40-50%, or round to nearest?
   2. **Salvage where:** anywhere from the bag (built), or only at a Forge?
