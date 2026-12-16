@@ -201,8 +201,8 @@ a corner.
    Sunfall Vale 15-30 (within today's cap of 30). The region banner shows "Recommended
    level N+" in place of the tier and gear score line (built: `recommended_level_min`/
    `recommended_level_max` per region in data/regions.cfg; the tier and band stay on the
-   full map). Open for Evan: keep "Recommended level 1+" for Ashvale or hide the line
-   there. Later tiers get theirs when the cap is raised.
+   full map). Ashvale (minimum level 1): hide the line (Evan, 2026-12-16); Coldmarch and
+   Sunfall Vale keep "Recommended level 15+". Later tiers get theirs when the cap is raised.
 5. **Emberwaste's place.** Default: it stays tier 3 and moves north-east (this layout);
    today's strip beside Coldmarch becomes part of Sunfall Vale, a new tier 2 zone. Built
    (F9).

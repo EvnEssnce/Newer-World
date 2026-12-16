@@ -1214,6 +1214,30 @@ Evan's hand playtest of sessions 97-102 (2026-12-16, on a voice call), from the 
 posted in the task thread (grouped by area; the decisions are in each session's "Decisions
 needed" list below).
 
+**Merged to main on 2026-12-16 with Evan's yes** ("Consolidate the current branch into main"),
+after this section and §4's answers were written. All 34 hand checks for sessions 97-102 are
+done; the hand-check lists for those sessions in §4 stay for reference. Still open for a later
+playtest: the multiplayer checks (hit timing over real ping, the view edge fade seen by
+others, town PvP with friends) for the Dec 23 playtest. **For the next dev run:** every item
+below marked "To build", "To change", "Bug" or "Not passed", in the order listed. Wait for
+Evan's PC (Mixamo login, Blender): the real Frenzy flurry clip, two-handed Juggernaut swing
+clips, the shield bash pose, the kneel replacements and the always-visible wing mesh (G1w);
+their cloud stopgaps (Frenzy per-window swings, two-hand IK) are in scope.
+
+**Evan's decisions of 2026-12-16, in one place** (details under each item and in §4):
+- Full map (M): pans with **left-drag only** (right-drag no longer pans); **Home** (and middle
+  click) re-centres on you. No safe ring drawn for towns.
+- Loot feed: never leaves the far right; lines with no room **queue underneath** and show as
+  older ones fade (session 101's top-centre fallback goes).
+- Landing dust: add **Pounce**, not Backstep Shot.
+- Character rename: a **weekly cooldown** per character.
+- Water: the foam line **a touch stronger**.
+- Region banner: **hide "Recommended level"** where the minimum is 1 (Ashvale).
+- HUD: **hide "[B] Recall ready"**; show the line only while the cooldown runs.
+- Bag cards: **drop the item type line** (icons will carry it later).
+- Kept: Coldmarch's **blue tint**, tier 2's **steel-blue crowns**, the 150 m minimap Forge
+  range, every other session 97-102 value marked "keep" in §4.
+
 - **Passed: Combat and moves (checks 1-7)** (Evan, 2026-12-16: "All 7 are good. I have no
   additional feedback. We can mark those as good to go."): Broadsword combo swing 2 (session 99),
   Lunge push-off (session 99), the Rising Cut launch pose (session 98), back-to-back swings blend
@@ -1449,8 +1473,8 @@ needed" list below).
   - Bag cards: drop the weapon/armor type line (the name gets the room); later icons will carry
     the type. Hand check: open I with mixed gear: names, gear score and rarity still read; no
     type line on the cards.
-  Kept: no safe ring on M, Coldmarch's blue trunks, steel-blue tier 2 crowns. Still open: the
-  full map's re-centre key (Home) and whether left-drag pans (Evan asked what left-drag means).
+  Kept: no safe ring on M, Coldmarch's blue trunks, steel-blue tier 2 crowns. Answered below:
+  the full map pans with left-drag only, and Home (and middle click) stays the re-centre key.
 - **To build: the full map pans with left-drag only** (Evan, 2026-12-16, on the session 97
   question: "oh lets do left-drag only, I didn't realize right-drag was a thing"). With the map
   open (M), holding the left mouse button and dragging pans it (`MinimapMath.pan_focus`, the
@@ -2863,6 +2887,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 102 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-1209`, stacked on session 101's `claude/scheduled-2026-12-16-0610` (`ce09473`); three agents in worktrees, two merged clean. Everything in §3 is built or waits on Evan, so this run took §4 Known issues. **Character rename** on the character list (`Persistence.rename_character`, `AccountRules.rename_error`, `_request_rename_character`, `characters_renamed=` on `SUMMARY accounts`, `--menu-preview=rename`). **Smooth water edges:** `water.gdshader` reads the depth texture for per-pixel water depth (shallow/deep tint, opacity, soft waterline, foam line; ortho map picture unchanged; Compatibility and Forward+ checked by screenshot), colours as `Vector4` uniforms so Forward+ matches the vertex colours, `graphics.cfg [water]`, `MapWater.shader_params`. **Navmesh tile borders** (investigated, no code): the ~227 unjoined border edges are the walkable area's outline, 0 path failures in 3000 border-crossing pairs; edge connections cost ~5 s of map sync, so closed as is. 1767 unit tests pass; smoke default passes (first run had the known stray 1-correction recall flake, the rerun 0 corrections) and `-Party` passes, 0 corrections. A baseline smoke before merging, run while agents loaded the CPU, missed the loot pickup once. Skipped (need Evan, an open decision or his PC): G1w/G1h, Mixamo clips (players and enemies), Shield Wall in PvP, the gates, the spin legs, placeholder pose constants. Hand checks and decisions in §4 |
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
+| 102 (playtest) | 2026-12-16 | Evan's hand playtest of sessions 97-102 (all 34 checks) and his answers to the session 97-102 decisions recorded in §4 ("Playtest feedback to build (2026-12-16 ...)", with a summary of the decisions); `claude/scheduled-2026-12-16-1209` merged to main. No code changed |
 
 ---
 
