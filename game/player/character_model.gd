@@ -73,6 +73,23 @@ var _last_main := ""
 ## HIP_TURN_STEP s from the clip's start.
 static var _hip_turns: Dictionary[String, PackedFloat32Array] = {}
 const HIP_TURN_STEP := 1.0 / 60.0
+## The last frame's seeked swing on the whole body and on the upper body:
+## clip ("" = none) and time (PlayerAnimation.restarted).
+var _swing_clip := ""
+var _swing_time := 0.0
+var _upper_swing_clip := ""
+var _upper_swing_time := 0.0
+## A swing that started over on the same clip blends in from the pose shown
+## just before it: those bones, their rotations and positions then, and the
+## seconds since (-1: no blend running).
+var _held_bones := PackedInt32Array()
+var _held_rotations: Array[Quaternion] = []
+var _held_positions := PackedVector3Array()
+var _held_elapsed := -1.0
+## Every bone (a whole-body restart), and the upper body's bones with the
+## hips (a swing on the move: the hips follow its turn).
+var _all_bones := PackedInt32Array()
+var _upper_hold_bones := PackedInt32Array()
 
 
 ## Loads the model and builds the clip library (once; a client does it as its
@@ -151,6 +168,11 @@ func _ready() -> void:
 		else:
 			_lower_bones.append(bone)
 	_hips = skeleton.find_bone(HIPS)
+	for bone in skeleton.get_bone_count():
+		_all_bones.append(bone)
+	_upper_hold_bones = _upper_bones.duplicate()
+	if _hips >= 0:
+		_upper_hold_bones.append(_hips)
 	var parent := skeleton.get_bone_parent(_upper_root)
 	while parent >= 0:
 		_upper_root_parents.insert(0, parent)
@@ -178,6 +200,7 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	var delta := 0.0 if _last_usec == 0 else minf((now - _last_usec) / 1000000.0, 0.1)
 	_last_usec = now
 	var timing := PlayerAnimation.tuned()
+	_hold_on_restart(pick, timing)
 	if pick.clip != clip or not _player.is_playing():
 		var from_time := _player.current_animation_position if _player.is_playing() else 0.0
 		var from_length := _player.current_animation_length if _player.is_playing() else 0.0
@@ -206,6 +229,53 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 		upper_blend = pick.upper_ease
 	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
 	straighten_spear_guard(timing)
+	_blend_from_held(delta, timing.restart_blend)
+
+
+## A swing that starts over on the clip just shown (PlayerAnimation.
+## restarted: the whole body's, else the upper body's) keeps the pose shown
+## last frame (still on the skeleton) to blend from.
+func _hold_on_restart(pick: PlayerAnimation, timing: PlayerAnimation.Timing) -> void:
+	var main := pick.clip if pick.seek and pick.swing else ""
+	var upper := pick.upper if pick.upper_seek else ""
+	var bones := PackedInt32Array()
+	if PlayerAnimation.restarted(_swing_clip, _swing_time, main, pick.time,
+			timing.restart_min_jump):
+		bones = _all_bones
+	elif PlayerAnimation.restarted(_upper_swing_clip, _upper_swing_time, upper,
+			pick.upper_time, timing.restart_min_jump):
+		bones = _upper_hold_bones
+	_swing_clip = main
+	_swing_time = pick.time
+	_upper_swing_clip = upper
+	_upper_swing_time = pick.upper_time
+	if bones.is_empty() or timing.restart_blend <= 0.0:
+		return
+	_held_bones = bones
+	_held_rotations.resize(bones.size())
+	_held_positions.resize(bones.size())
+	for i in bones.size():
+		_held_rotations[i] = skeleton.get_bone_pose_rotation(bones[i])
+		_held_positions[i] = skeleton.get_bone_pose_position(bones[i])
+	_held_elapsed = 0.0
+
+
+## Blends the held bones from their held pose into this frame's over `blend`
+## s (PlayerAnimation.restart_weight), after everything else has posed them.
+func _blend_from_held(delta: float, blend: float) -> void:
+	if _held_elapsed < 0.0:
+		return
+	_held_elapsed += delta
+	var weight := PlayerAnimation.restart_weight(_held_elapsed, blend)
+	if weight >= 1.0:
+		_held_elapsed = -1.0
+		return
+	for i in _held_bones.size():
+		var bone := _held_bones[i]
+		skeleton.set_bone_pose_rotation(bone,
+				_held_rotations[i].slerp(skeleton.get_bone_pose_rotation(bone), weight))
+		skeleton.set_bone_pose_position(bone,
+				_held_positions[i].lerp(skeleton.get_bone_pose_position(bone), weight))
 
 
 ## Blends pick.legs_blend over the legs (hips, legs, lowest spine bone) by
