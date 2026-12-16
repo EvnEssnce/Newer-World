@@ -50,7 +50,7 @@ func test_fires_at_the_landing_only() -> void:
 
 func test_only_listed_abilities_with_a_leap() -> void:
 	var s := _settings()
-	assert_false(LandingDust.fires(_leap("pounce"), 33.0, -1.0, 5, -1, s, TPS), "not listed")
+	assert_false(LandingDust.fires(_leap("lunge"), 33.0, -1.0, 5, -1, s, TPS), "not listed")
 	assert_false(LandingDust.fires(_leap("crashing_leap", 0.0), 33.0, -1.0, 5, -1, s, TPS),
 			"listed, no leap")
 	assert_true(LandingDust.fires(_leap("crashing_leap"), 33.0, -1.0, 5, -1, s, TPS))
@@ -84,6 +84,14 @@ func test_scale_follows_the_hit_radius() -> void:
 	assert_almost(LandingDust.scale_for(0.5, s), 0.6, 0.001, "floored")
 	s.reference_radius = 0.0
 	assert_almost(LandingDust.scale_for(3.0, s), 1.0)
+
+
+func test_a_listed_size_wins_over_the_hit_radius() -> void:
+	var s := _settings()
+	s.sizes = {"pounce": 0.45}
+	assert_almost(LandingDust.scale_for(2.0, s, "pounce"), 0.45, 0.001, "not floored")
+	assert_almost(LandingDust.scale_for(2.0, s, "diving_strike"), 0.8, 0.001, "others by radius")
+	assert_almost(LandingDust.scale_for(2.0, s), 0.8)
 
 
 func test_seeded_directions_repeat() -> void:

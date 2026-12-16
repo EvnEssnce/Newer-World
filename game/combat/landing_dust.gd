@@ -26,6 +26,9 @@ class Settings:
 	var reference_radius := 2.5
 	var min_scale := 0.6
 	var max_scale := 1.6
+	## Ability id -> the burst's size multiplier, in place of its hit
+	## radius's (a small hop with a long hitbox: Pounce).
+	var sizes: Dictionary = {}
 	var puff_count := 16
 	## Meters from the landing point the puffs start and travel out to.
 	var puff_start := 0.4
@@ -52,6 +55,9 @@ class Settings:
 	static func from_tuning() -> Settings:
 		var s := Settings.new()
 		s.abilities = PackedStringArray(Tuning.get_value(FILE, SECTION, "abilities"))
+		var sizes: Dictionary = Tuning.get_value(FILE, SECTION, "sizes")
+		for id in sizes:
+			s.sizes[str(id)] = float(sizes[id])
 		for key in ["duration", "late", "reference_radius", "min_scale", "max_scale",
 				"puff_start", "puff_reach", "puff_rise", "puff_size_start", "puff_size_end",
 				"puff_jitter", "pebble_speed", "pebble_gravity", "pebble_size", "ground_tint"]:
@@ -103,8 +109,11 @@ static func fires(a: AbilityParams, tick: float, prev_tick: float, serial: int,
 	return tick <= landing + s.late * tps or (prev_tick >= 0.0 and prev_tick < landing)
 
 
-## The burst's size multiplier for a hit radius of `hit_radius` m.
-static func scale_for(hit_radius: float, s: Settings) -> float:
+## The burst's size multiplier for a hit radius of `hit_radius` m (or the
+## size [landing_dust] sizes gives `ability_id`).
+static func scale_for(hit_radius: float, s: Settings, ability_id := "") -> float:
+	if s.sizes.has(ability_id):
+		return s.sizes[ability_id]
 	if s.reference_radius <= 0.0:
 		return 1.0
 	return clampf(hit_radius / s.reference_radius, s.min_scale, s.max_scale)
