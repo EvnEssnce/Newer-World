@@ -113,11 +113,6 @@ const LAUNCH_GROUND_PROBE := 30.0
 ## Client: fading in as it came into view, or out as a ghost after it left
 ## (World, ViewFade); null = fully shown. Drawing only.
 var view_fade: ViewFade = null
-## Client: the first frames of each kind's first enemy drawn this run use the
-## faded (alpha) materials, so a fade's shader variants are compiled before
-## it needs them (alpha Player.PREWARM_ALPHA: looks the same).
-var _prewarm_frames := 0
-static var _prewarmed_kinds := {}
 
 @onready var _model: Node3D = $Model
 @onready var _body_pivot: Node3D = $Model/BodyPivot
@@ -159,9 +154,9 @@ func _ready() -> void:
 		part.material_override = own
 		_look.tint_material(own)
 	_look.build()
-	if not _prewarmed_kinds.has(kind):
-		_prewarmed_kinds[kind] = true
-		_prewarm_frames = Player.PREWARM_FRAMES
+	# A view fade turns these to alpha and back: their shaders in both modes
+	# are kept for the run (once per kind), or each fade rebuilt them (a hitch).
+	FadePrewarm.keep("enemy:" + kind, _look.tinted_materials())
 	_name_label.position.y = _look.label_height()
 	# A mark's ring (Sapped) around the body's middle, sized to the look.
 	_marker = StatusMarker.new()
@@ -517,7 +512,4 @@ func _show(yaw: float, staggered: bool, attack_tick: float) -> void:
 
 	var alpha := ViewFade.times(1.0, view_fade)
 	Player.fade_label(_name_label, alpha)
-	if _prewarm_frames > 0:
-		_prewarm_frames -= 1
-		alpha = minf(alpha, Player.PREWARM_ALPHA)
 	_look.apply_tint(telegraph, Time.get_ticks_msec() < _hit_flash_until, dead, alpha)

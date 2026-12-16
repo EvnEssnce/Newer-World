@@ -528,6 +528,9 @@ func _ready() -> void:
 		_ghosts = Node3D.new()
 		_ghosts.name = "Ghosts"
 		add_child(_ghosts)
+		var fade_prewarm := FadePrewarm.new()
+		fade_prewarm.name = "FadePrewarm"
+		add_child(fade_prewarm)
 		_input_redundancy = Tuning.get_value("network", "client", "input_redundancy")
 		_hit_display_sync = Tuning.get_value("network", "client", "hit_display_sync")
 		_hit_display_max_delay = Tuning.get_value("network", "client", "hit_display_max_delay")
