@@ -1222,7 +1222,23 @@ needed" list below).
 - **Passed: chop and mine (check 8)** (Evan, 2026-12-16: "number 8, Chop and Mine, um, looks
   good."): about 4.5 s with three whole swings. Nothing to change.
 - **Passed: wood node textures (check 9, trees)** (Evan, 2026-12-16: "the textures on the tree
-  also look good."). The ore nodes are still to check.
+  also look good."). **Ore: the stone passed, the rust vein needs rework** (below).
+- **To build: the ore node's rust vein should look like natural, textured stone** (Evan,
+  2026-12-16: "the stone part of the texture is fine, but, like, the orange part of the texture
+  for the rust vein is still just like a rectangle block. So I think we should try and change it
+  so that it's like a multi-textured looking stone, so it looks a little bit more natural
+  considering the other textures in the environment."). Today the veins are
+  `GatherNodeMeshes.veins()` (`game/gathering/gather_node_meshes.gd`): thin flat slabs on the
+  big rock's side, drawn by `GatherNodeVisual._build_ore` with one plain glinting
+  `StandardMaterial3D` (orange, metallic, emissive), no texture. Fix to try: make the vein part
+  of the rock rather than a box on it: irregular, branching seams or embedded lumps that follow
+  the rock's faces (several widths, broken edges, some sunk below the surface), and give them a
+  stone texture like the rock's (the same CC0 rock texture tinted rust/copper, or a second rust
+  stone texture with mottling, triplanar like the rock) with only small metallic flecks glinting
+  in it, so it reads as ore-bearing stone that matches the session 97 environment textures, not
+  a flat orange plate. Keep the glint pulse subtle, the depleted rubble look, the collider and
+  tier 2 ores' own tint. Code-made mesh and existing CC0 textures only, no new art files. Hand
+  check: from 3 m and 10 m the vein looks like part of the rock, not a rectangle.
 - **To build: the fiber node should look like a wheat stalk** (Evan, 2026-12-16: "I would like us
   to adjust the fiber texture as well to make it look more like, uh, a wheat stalk, for
   example."). Today `GatherNodeVisual._build_fiber` (`game/gathering/gather_node_visual.gd`) is
