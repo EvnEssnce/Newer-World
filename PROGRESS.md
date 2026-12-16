@@ -1412,6 +1412,9 @@ needed" list below).
   definitely passing."
 - **Passed: no PvP in towns (check 33).** Evan: "33 is working." (Solo check; town PvP with
   friends is still on the Dec 23 list.)
+- **Passed: the `-Tune` launch option (check 31), on Evan's word that it was tested in an
+  earlier session.** Evan: "I think we tested in a previous session, so that should be good to
+  go." Asked which check: "31."
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
