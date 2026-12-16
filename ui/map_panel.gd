@@ -6,8 +6,10 @@ extends Control
 ## view cone and a faint ring at your view radius (players and enemies past it
 ## aren't known to this client), the map's regions (data/regions.cfg: dashed
 ## borders, a faint tint, each name with its tier and gear score band), and a
-## legend. An overlay, not a mouse panel (not `modal_ui`): opening it frees
-## the mouse (a cursor; the camera stops turning) and closing it puts the mouse
+## legend in its own window to the right of the map (one icon and its meaning
+## a line, the controls under them; MinimapMath.full_map_layout shrinks the
+## map, not the legend, to fit). An overlay, not a mouse panel (not `modal_ui`): opening it frees the
+## mouse (a cursor; the camera stops turning) and closing it puts the mouse
 ## back as it was. While it's free, World sends no attack or block, so clicks
 ## never reach the game; WASD, jump, dodge and the ability keys still work, so
 ## you can keep moving. Every mouse button press is taken here (Player would
@@ -18,8 +20,9 @@ extends Control
 ##
 ## Zoom: the mouse wheel (toward the point under the cursor,
 ## MinimapMath.zoom_focus) or = / - (map_zoom_in/out, about the middle), from
-## 1x (the whole map) to [full_map] zoom_max. Right-drag pans
-## (MinimapMath.pan_focus); the shown square always stays inside the map. It
+## 1x (the whole map) to [full_map] zoom_max. Left-drag pans
+## (MinimapMath.pan_focus; right-drag does nothing); the shown square always
+## stays inside the map. It
 ## opens centred on you and follows you until dragged or wheel-zoomed; Home
 ## (map_center) or a middle click centres it on you again. Icons grow by
 ## MinimapMath.icon_scale. --map-zoom=N opens at that zoom (screenshots).
@@ -39,8 +42,21 @@ const REGION_TINT := 0.06
 const REGION_BORDER_WIDTH := 2.0
 const REGION_DASH := 9.0
 const TITLE_HEIGHT := 34.0
-const LEGEND_HEIGHT := 30.0
 const PADDING := 10.0
+## The legend's window: its gap from the map's, its title, the title row's
+## height, a line's height, the text size and the icon column's width (pixels).
+const LEGEND_GAP := 12.0
+const LEGEND_TITLE := "Legend"
+const LEGEND_TITLE_SIZE := 16
+const LEGEND_HEADER := 26.0
+const LEGEND_ROW := 24.0
+const LEGEND_FONT_SIZE := 14
+const LEGEND_ICON := 30.0
+## The controls under the legend: the gap above them, a line's height and
+## the text size (pixels).
+const CONTROL_GAP := 12.0
+const CONTROL_ROW := 17.0
+const CONTROL_FONT_SIZE := 12
 const YOU_SIZE := 18.0
 const PLAYER_SIZE := 8.0
 const ENEMY_SIZE := 7.0
@@ -70,7 +86,7 @@ var _reset_zoom_on_open := false
 ## x, z), where it was dragged or zoomed to.
 var _follow := true
 var _focus := Vector2.ZERO
-## A right-drag in progress and the cursor's last spot on the map square.
+## A left-drag in progress and the cursor's last spot on the map square.
 var _dragging := false
 var _drag_from := Vector2.ZERO
 ## The mouse mode before the map opened (put back when it closes).
@@ -151,7 +167,7 @@ func set_open(open: bool) -> void:
 
 
 ## Esc closes the map (before Player's Esc handling frees the mouse); the
-## wheel and = / - zoom it (held keys repeat), right-drag pans it, Home or a
+## wheel and = / - zoom it (held keys repeat), left-drag pans it, Home or a
 ## middle click centres it on you. Every mouse button press is taken.
 func _input(event: InputEvent) -> void:
 	if not visible:
@@ -183,7 +199,7 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 	var at: Vector2 = (_view.make_input_local(event) as InputEventMouseButton).position
 	var on_map := Rect2(Vector2.ZERO, _view.size).has_point(at)
 	match event.button_index:
-		MOUSE_BUTTON_RIGHT:
+		MOUSE_BUTTON_LEFT:
 			_dragging = event.pressed and on_map
 			_drag_from = at
 		MOUSE_BUTTON_MIDDLE:
@@ -233,19 +249,21 @@ func _process(_delta: float) -> void:
 
 ## The square the map is drawn in (canvas pixels) for a screen of `screen`.
 func map_rect(screen: Vector2) -> Rect2:
-	var room := Vector2(screen.x, screen.y - TITLE_HEIGHT - LEGEND_HEIGHT)
-	var side := floorf(minf(screen.y * _fraction - TITLE_HEIGHT - LEGEND_HEIGHT, room.x * _fraction))
-	side = maxf(side, 100.0)
-	var top_left := Vector2((screen.x - side) / 2.0,
-			(screen.y - side - TITLE_HEIGHT - LEGEND_HEIGHT) / 2.0 + TITLE_HEIGHT)
-	return Rect2(top_left.round(), Vector2(side, side))
+	return layout(screen)["map"]
+
+
+## The map's square, its window ("frame") and the legend's window ("legend")
+## for a screen of `screen` (MinimapMath.full_map_layout).
+func layout(screen: Vector2) -> Dictionary:
+	return MinimapMath.full_map_layout(screen, _fraction, TITLE_HEIGHT, PADDING, LEGEND_GAP,
+			legend_size(ThemeDB.fallback_font))
 
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), DIM)
-	var area := map_rect(size)
-	var outer := Rect2(area.position - Vector2(PADDING, PADDING + TITLE_HEIGHT),
-			area.size + Vector2(PADDING * 2.0, PADDING * 2.0 + TITLE_HEIGHT + LEGEND_HEIGHT))
+	var parts := layout(size)
+	var area: Rect2 = parts["map"]
+	var outer: Rect2 = parts["frame"]
 	draw_rect(outer, BACK)
 	draw_rect(outer, FRAME, false, 2.0)
 	draw_rect(area.grow(1.0), Color(FRAME, 0.8), false, 1.5)
@@ -253,30 +271,22 @@ func _draw() -> void:
 	var title := _source.map_name if _source else "Map"
 	var local: Player = _source.local_player() if _source else null
 	var here := _source.regions.region_at(local.global_position) if local else null
-	var hint := "%sRight drag: move    Wheel or %s / %s: zoom    %s: centre    %s or Esc: close" % [
-			"" if _zoom <= 1.0 else "%.1fx    " % _zoom,
-			InputActions.key_label(&"map_zoom_in"), InputActions.key_label(&"map_zoom_out"),
-			InputActions.key_label(&"map_center"), InputActions.key_label(&"toggle_map")]
-	# The hint shares the title row: smaller text when the frame is narrow, and
-	# the title drops the region you're in when even that doesn't fit.
+	# The title row: the map's name (and the region you're in, when it fits)
+	# and the zoom on the right; the controls are in the legend's window.
+	var zoom_text := "" if _zoom <= 1.0 else "%.1fx" % _zoom
 	var row := outer.size.x - PADDING * 2.0 - 28.0
-	var hint_size := 13
 	var long_title := title
 	if here and here.name != title:
 		long_title += "  -  %s (%s)" % [here.name, here.band_text()]
-	var fits := func(text: String, small: int) -> bool:
-		return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x \
-				+ font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x <= row
-	if fits.call(long_title, 9) or not fits.call(title, 9):
+	if font.get_string_size(long_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x \
+			+ font.get_string_size(zoom_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x <= row:
 		title = long_title
-	while hint_size > 9 and not fits.call(title, hint_size):
-		hint_size -= 1
 	_text(self, font, outer.position + Vector2(PADDING + 4.0, PADDING + 18.0), title, 20, TITLE_COLOR,
-			400.0, HORIZONTAL_ALIGNMENT_LEFT)
-	var hint_width := outer.size.x - PADDING * 2.0 - 8.0
-	_text(self, font, Vector2(outer.end.x - PADDING - hint_width, outer.position.y + PADDING + 16.0),
-			hint, hint_size, HINT_COLOR, hint_width, HORIZONTAL_ALIGNMENT_RIGHT)
-	_draw_legend(font, Vector2(area.position.x, area.end.y + 8.0), area.size.x)
+			row, HORIZONTAL_ALIGNMENT_LEFT)
+	var zoom_width := outer.size.x - PADDING * 2.0 - 8.0
+	_text(self, font, Vector2(outer.end.x - PADDING - zoom_width, outer.position.y + PADDING + 17.0),
+			zoom_text, 14, HINT_COLOR, zoom_width, HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_legend(font, parts["legend"])
 
 
 ## The map itself, on _view (its own coordinates: the square from the origin).
@@ -374,50 +384,82 @@ func _draw_regions(c: Control, font: Font, view: Rect2, area: Rect2, text_k: flo
 				region.band_text()], roundi(12 * text_k), HINT_COLOR, on_panel.size.x)
 
 
-## One row of icons with what they mean, under the map, spread across `width`
-## (smaller text if it doesn't fit).
-func _draw_legend(font: Font, at: Vector2, width: float) -> void:
-	var entries := ["You", "Party", "Player", "Enemy", "Fighting", "Camp", "Ore", "Wood", "Fiber", "Tier 2",
-			"Station", "Shrine", "View range"]
+## The legend's entries, in order (the region border only on a map with
+## regions).
+func legend_entries() -> Array[String]:
+	var entries: Array[String] = ["You", "Party member", "Other player", "Enemy", "Enemy fighting", "Camp",
+			"Ore", "Wood", "Fiber", "Tier 2 node", "Station", "Shrine", "View range"]
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
-	var font_size := 12
-	var icon_width := 22.0
-	var widths: Array[float] = []
-	var total := 0.0
-	while true:
-		widths.clear()
-		total = 0.0
-		for entry: String in entries:
-			var w := icon_width + font.get_string_size(entry, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-			widths.append(w)
-			total += w
-		if total <= width * 0.92 or font_size <= 9:
-			break
-		font_size -= 1
-	var gap := (width - total) / entries.size()
-	var x := at.x + gap / 2.0
-	for i in entries.size():
-		var icon := Vector2(x + 8.0, at.y + 10.0)
-		match entries[i]:
+	return entries
+
+
+## The controls, one a line, under the legend (keys as bound).
+func control_lines() -> Array[String]:
+	return ["Drag: move", "Wheel or %s / %s: zoom" % [InputActions.key_label(&"map_zoom_in"),
+			InputActions.key_label(&"map_zoom_out")],
+			"%s or middle click: centre" % InputActions.key_label(&"map_center"),
+			"%s or Esc: close" % InputActions.key_label(&"toggle_map")]
+
+
+## The legend window's size (pixels) for its entries, one a line, and the
+## controls under them.
+func legend_size(font: Font) -> Vector2:
+	var widest := font.get_string_size(LEGEND_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, LEGEND_TITLE_SIZE).x
+	var entries := legend_entries()
+	for entry in entries:
+		widest = maxf(widest, LEGEND_ICON + font.get_string_size(entry, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				LEGEND_FONT_SIZE).x)
+	var controls := control_lines()
+	for line in controls:
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, CONTROL_FONT_SIZE).x)
+	return Vector2(ceilf(widest + PADDING * 2.0 + 6.0), PADDING * 2.0 + LEGEND_HEADER
+			+ entries.size() * LEGEND_ROW + CONTROL_GAP + controls.size() * CONTROL_ROW)
+
+
+## The legend in its own window right of the map (`rect`): a title, then one
+## icon and what it means a line (lines closer together if the window is
+## shorter than they need), then the map's controls.
+func _draw_legend(font: Font, rect: Rect2) -> void:
+	draw_rect(rect, BACK)
+	draw_rect(rect, FRAME, false, 2.0)
+	var entries := legend_entries()
+	var x := rect.position.x + PADDING
+	_text(self, font, Vector2(x + 2.0, rect.position.y + PADDING + 16.0), LEGEND_TITLE, LEGEND_TITLE_SIZE,
+			TITLE_COLOR, rect.size.x - PADDING * 2.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var controls := control_lines()
+	var controls_height := CONTROL_GAP + controls.size() * CONTROL_ROW
+	var row := minf(LEGEND_ROW, (rect.size.y - PADDING * 2.0 - LEGEND_HEADER - controls_height)
+			/ maxf(entries.size(), 1.0))
+	var y := rect.position.y + PADDING + LEGEND_HEADER + row / 2.0
+	for entry in entries:
+		var icon := Vector2(x + LEGEND_ICON / 2.0 - 2.0, y)
+		match entry:
 			"You": MapIcons.draw_you(self, icon, Vector2(0, -1), 14.0)
-			"Party": MapIcons.draw_player(self, icon, PLAYER_SIZE, true, false)
-			"Player": MapIcons.draw_player(self, icon, PLAYER_SIZE, false, false)
+			"Party member": MapIcons.draw_player(self, icon, PLAYER_SIZE, true, false)
+			"Other player": MapIcons.draw_player(self, icon, PLAYER_SIZE, false, false)
 			"Enemy": MapIcons.draw_enemy(self, icon, ENEMY_SIZE + 1.0, false, false, _enemy_style)
-			"Fighting": MapIcons.draw_enemy(self, icon, ENEMY_SIZE + 1.0, false, true, _enemy_style)
+			"Enemy fighting": MapIcons.draw_enemy(self, icon, ENEMY_SIZE + 1.0, false, true, _enemy_style)
 			"Camp": MapIcons.draw_camp(self, icon, 13.0, 0.95)
 			"Ore": MapIcons.draw_node(self, icon, NODE_SIZE, "ore", true)
 			"Wood": MapIcons.draw_node(self, icon, NODE_SIZE, "wood", true)
 			"Fiber": MapIcons.draw_node(self, icon, NODE_SIZE, "fiber", true)
-			"Tier 2": MapIcons.draw_node(self, icon + Vector2(0.0, 2.0), NODE_SIZE * 0.72, "ore", true, 2)
+			"Tier 2 node": MapIcons.draw_node(self, icon + Vector2(0.0, 2.0), NODE_SIZE * 0.72, "ore", true, 2)
 			"Station": MapIcons.draw_station(self, icon, 11.0)
 			"Shrine": MapIcons.draw_shrine(self, icon, 11.0)
 			"View range": draw_arc(icon, 7.0, 0.0, TAU, 20, Color(VIEW_RING, 0.8), 1.5, true)
 			"Region border": draw_dashed_line(icon + Vector2(-8.0, 0.0), icon + Vector2(8.0, 0.0),
 					Color(0.85, 0.85, 0.85, 0.85), REGION_BORDER_WIDTH, 4.0, true)
-		_text(self, font, Vector2(x + icon_width - 4.0, at.y + 15.0), entries[i], font_size, TEXT_COLOR,
-				widths[i], HORIZONTAL_ALIGNMENT_LEFT)
-		x += widths[i] + gap
+		_text(self, font, Vector2(x + LEGEND_ICON, y + 5.0), entry, LEGEND_FONT_SIZE, TEXT_COLOR,
+				rect.size.x - PADDING * 2.0 - LEGEND_ICON, HORIZONTAL_ALIGNMENT_LEFT)
+		y += row
+	y = rect.end.y - PADDING - controls.size() * CONTROL_ROW
+	draw_line(Vector2(x, y - CONTROL_GAP / 2.0), Vector2(rect.end.x - PADDING, y - CONTROL_GAP / 2.0),
+			Color(FRAME, 0.5), 1.0)
+	for line in controls:
+		_text(self, font, Vector2(x + 2.0, y + CONTROL_ROW - 5.0), line, CONTROL_FONT_SIZE, HINT_COLOR,
+				rect.size.x - PADDING * 2.0, HORIZONTAL_ALIGNMENT_LEFT)
+		y += CONTROL_ROW
 
 
 static func _text(ci: CanvasItem, font: Font, at: Vector2, text: String, font_size: int, color: Color,

@@ -391,3 +391,85 @@ func test_stations_and_pins_follow_the_zoom() -> void:
 		assert_almost(p.x, 30.0 * scale, 0.001)
 		var pinned := MinimapMath.clamp_to_frame(MinimapMath.to_map(forge, here, 0.0, scale), 100.0, false)
 		assert_almost(pinned.length(), minf(130.0 * scale, 100.0), 0.001, "pinned at the rim or inside")
+
+
+func test_full_map_layout_puts_the_legend_right_of_the_map() -> void:
+	var legend := Vector2(170, 380)
+	var parts := MinimapMath.full_map_layout(Vector2(1920, 1080), 0.86, 34.0, 10.0, 12.0, legend)
+	var map: Rect2 = parts["map"]
+	var frame: Rect2 = parts["frame"]
+	var box: Rect2 = parts["legend"]
+	assert_almost(map.size.x, map.size.y, 0.001, "the map is a square")
+	assert_true(frame.encloses(map), "the map's window holds the map")
+	assert_almost(box.position.x, frame.end.x + 12.0, 0.001, "the legend sits the gap to the right")
+	assert_almost(box.position.y, frame.position.y, 0.001, "tops aligned")
+	assert_eq(box.size, legend, "the legend keeps its size")
+	assert_almost(frame.size.y, 1080.0 * 0.86, 1.0, "the height decides the map at 1080p")
+	# Centred together.
+	assert_almost(frame.position.x, 1920.0 - box.end.x, 1.0, "centred across the screen")
+
+
+func test_full_map_layout_fits_small_screens_by_shrinking_the_map() -> void:
+	var legend := Vector2(170, 380)
+	# 1280x720 and 1920x1080 at UI scale 1.5 (the canvas is the window / 1.5).
+	for screen: Vector2 in [Vector2(1280, 720) / 1.5, Vector2(1920, 1080) / 1.5, Vector2(1280, 720)]:
+		var parts := MinimapMath.full_map_layout(screen, 0.86, 34.0, 10.0, 12.0, legend)
+		var everything: Rect2 = (parts["frame"] as Rect2).merge(parts["legend"])
+		assert_true(Rect2(Vector2.ZERO, screen).encloses(everything), "fits %s" % screen)
+		assert_eq((parts["legend"] as Rect2).size.x, legend.x, "legend width kept at %s" % screen)
+	# A narrow screen: the width decides, the map shrinks, the legend doesn't.
+	var narrow := MinimapMath.full_map_layout(Vector2(600, 800), 0.86, 34.0, 10.0, 12.0, legend)
+	var map: Rect2 = narrow["map"]
+	assert_almost(map.size.x, floorf(600.0 * 0.86 - 20.0 - 12.0 - 170.0), 0.001, "map shrinks to fit")
+	assert_true((narrow["legend"] as Rect2).end.x <= 600.0, "legend on screen")
+
+
+func test_full_map_layout_keeps_a_legend_no_taller_than_the_map_window() -> void:
+	var parts := MinimapMath.full_map_layout(Vector2(853, 300), 0.86, 34.0, 10.0, 12.0, Vector2(170, 500))
+	assert_almost((parts["legend"] as Rect2).size.y, (parts["frame"] as Rect2).size.y, 0.001)
+
+
+func test_minimap_pan_follows_the_drag() -> void:
+	# 2 px a metre, north up: dragging right shows what's west (the ground follows the cursor).
+	var focus := Vector2(0, -200)
+	assert_almost_vec(MinimapMath.pan_minimap(MAP, 50.0, focus, Vector2(20, -10), 0.0, 2.0), Vector2(-10, -195))
+
+
+func test_minimap_pan_respects_the_turn() -> void:
+	# Turned to look west (+90 degrees): west is up, so dragging down shows
+	# what's further west... the ground under the cursor stays under it.
+	var focus := Vector2(0, -200)
+	for yaw: float in [0.0, PI / 2.0, -1.1, 2.7]:
+		var cursor := Vector2(30, -15)
+		var under := MinimapMath.to_world(cursor, focus, yaw, 2.0)
+		var drag := Vector2(14, 22)
+		var moved := MinimapMath.pan_minimap(MAP, 50.0, focus, drag, yaw, 2.0)
+		assert_almost_vec(MinimapMath.to_world(cursor + drag, moved, yaw, 2.0), under,
+				"the ground follows the cursor at yaw %.1f" % yaw)
+
+
+func test_minimap_pan_stays_inside_the_map() -> void:
+	var far := MinimapMath.pan_minimap(MAP, 50.0, Vector2(0, -200), Vector2(-5000, 5000), 0.0, 2.0)
+	assert_almost_vec(far, Vector2(350, -550), "stops with the minimap's square at the north-east corner")
+	# Reach wider than the map: only its centre.
+	var small := Rect2(-30, -30, 60, 60)
+	assert_almost_vec(MinimapMath.pan_minimap(small, 70.0, Vector2.ZERO, Vector2(40, 40), 0.0, 1.0), Vector2.ZERO)
+
+
+func test_minimap_pan_from_past_the_edge_doesnt_jump() -> void:
+	# You stand near the map's west edge: the minimap shows past it. A drag
+	# along the edge moves only along it, and a drag outward goes no farther.
+	var focus := Vector2(-390, -200)
+	assert_almost_vec(MinimapMath.pan_minimap(MAP, 50.0, focus, Vector2(0, 10), 0.0, 2.0), Vector2(-390, -205),
+			"no jump inward on the first pixel")
+	assert_almost_vec(MinimapMath.pan_minimap(MAP, 50.0, focus, Vector2(20, 0), 0.0, 2.0), Vector2(-390, -200),
+			"can't go farther out")
+	assert_almost_vec(MinimapMath.pan_minimap(MAP, 50.0, focus, Vector2(-20, 0), 0.0, 2.0), Vector2(-380, -200),
+			"moving inward is free")
+
+
+func test_recentre_mark_sits_on_the_rim_bottom_left() -> void:
+	var round_mark := MinimapMath.recentre_mark(Vector2(100, 100), 50.0, false)
+	assert_almost(round_mark.distance_to(Vector2(100, 100)), 50.0, 0.001, "on the circle")
+	assert_true(round_mark.x < 100.0 and round_mark.y > 100.0, "bottom left")
+	assert_almost_vec(MinimapMath.recentre_mark(Vector2(100, 100), 50.0, true), Vector2(50, 150), "the square's corner")
