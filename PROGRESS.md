@@ -1451,6 +1451,11 @@ needed" list below).
     type line on the cards.
   Kept: no safe ring on M, Coldmarch's blue trunks, steel-blue tier 2 crowns. Still open: the
   full map's re-centre key (Home) and whether left-drag pans (Evan asked what left-drag means).
+- **To build: the full map pans with left-drag only** (Evan, 2026-12-16, on the session 97
+  question: "oh lets do left-drag only, I didn't realize right-drag was a thing"). With the map
+  open (M), holding the left mouse button and dragging pans it (`MinimapMath.pan_focus`, the
+  same clamp); right-drag no longer pans. Home (and middle click) still re-centre on you. Hand
+  check: open M, left-drag moves the map, right-drag does nothing, Home brings it back.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
@@ -2171,7 +2176,8 @@ Say "keep" or what to change.
     **Answered 2026-12-16 (Evan): hide the line when the minimum is 1 (to build).**
   - Full map re-centre key: Home (+ middle click), or another key? With the map open left click
     does nothing and the camera doesn't turn: fine, or should left-drag pan too?
-    **Still open (2026-12-16): Evan asked what left-drag means; answer to come.**
+    **Answered 2026-12-16 (Evan): left-drag pans, right-drag doesn't (to build); Home stays the
+    re-centre key (no objection).**
   - Recall indicator when ready: keep a dim "[B] Recall ready", or hide it until a cooldown runs?
     **Answered 2026-12-16 (Evan): hide it until a cooldown runs (to build).**
   - Bag cards: the weapon/armor type moved to the second line so long names fit; keep, or put it
