@@ -1461,7 +1461,7 @@ and a fresh `NewerWorld.zip` export ready before then.
 - **Note:** `tools/run_local_test.ps1` on Evan's PC has a temporary, uncommitted `--tune` edit
   for this launch 2 playtest; his PC session will revert it. Don't commit or rely on it.
 
-- **Pass --tune settings through the local run scripts** (Claude's suggestion from Evan's
+- **Built (session 101, `claude/scheduled-2026-12-16-0610`, needs its hand check).** **Pass --tune settings through the local run scripts** (Claude's suggestion from Evan's
   2026-12-15 playtest call, not his request). He runs the hand checks with
   `tools\run_local_test.ps1` ("Yeah, I'm using run local test."), which has no way to pass
   extra settings to the server or the clients (`param([switch]$NoBot, [switch]$Party,
@@ -1665,6 +1665,35 @@ Say "keep" or what to change.
   9. **Loot unlock by quest:** tier N+1 loot after any final quest of a tier N zone,
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
+
+- **Session 101 hand checks** (`claude/scheduled-2026-12-16-0610`, stacked on session 100's `claude/project-thread-k3vt2h`):
+  1. **Weapon cooldowns follow the weapon** (Known issue "newly equipped weapons start with
+     cooldowns at 0"): as a Fighter, use a long-cooldown Q/E/R ability, then in K swap that
+     weapon out for the third weapon and back within the cooldown: the ability shows the time
+     left, not ready. Same through I: equip a weapon item of another type, then re-equip the
+     first. Wait the cooldown out while it's off and put it back: ready. As an Assassin, empty
+     the Throwing Knives magazine and swap them out and back quickly: still reloading. A class
+     change (test tool) and back starts clean. The HUD corrections counter stays 0 throughout.
+  2. **Loot feed fallback** (Known issue): shrink the window or raise O → UI scale until the
+     right side has no room, then pick something up or gather: the newest feed line shows at the
+     top centre, and goes back to the right when you enlarge the window. At 720p with UI scale
+     1.5, get several notices at once (a kill with loot plus XP): older lines now wait and show
+     once the newer ones expire instead of silently disappearing (their time starts when first
+     shown, and not while M is open). Does the delay feel right? Does the top-centre line clash
+     with the debug lines or the region banner?
+  3. **`-Tune` on the run scripts** (your 2026-12-15 call, Claude's suggestion): run
+     `tools\run_local_test.ps1 -Tune 'loot/table_husk/drop_chance=1','recall/recall/cooldown=5'`:
+     Husks always drop and Recall is ready again after 5 s. `host_playtest.ps1` takes the same
+     `-Tune`; `sh tools/run_local_mac.sh --tune=...` on the Mac. A value with a space is refused
+     with a message. Revert the uncommitted `--tune` edit in your local `run_local_test.ps1` first.
+- **Decisions needed from Evan (session 101)** (values in `data/`; say "keep" or what to change):
+  - Loot feed fallback: when no gap on the right fits a line, show the newest **1** line at the
+    **top centre**, 8 px down (`loot.cfg [loot_feed] fallback_lines`, `fallback_top`; 0 lines =
+    off). Or put it above the bottom bar instead? Keep?
+  - Feed lines now wait unseen instead of expiring (time counts from first shown). Keep, or
+    drop lines that waited longer than some limit?
+  - Cooldowns of a weapon taken off keep counting down while it's off (not frozen), and a
+    weapon never equipped this session starts ready. Keep?
 
 - **Session 100 hand checks** (`claude/project-thread-k3vt2h`, Evan's on-demand run, stacked on
   session 99's `claude/scheduled-2026-12-16-0010`; all from §4 Known issues or the Later list):
@@ -2186,7 +2215,7 @@ Gameplay:
 - Crashing Leap's height is cosmetic (can't reach ledges). F3 shows other players'
   ranges at their base (clients don't know others' builds). Hold the Line's poke
   (session 82) shows about one round trip late to the holder (it's a server event).
-- Newly equipped weapons start with cooldowns at 0.
+- (Fixed in session 101: a weapon taken out of the loadout and put back keeps its cooldowns and knife reload, less the time it was out: `StowedWeapons`. A weapon never equipped yet still starts ready.)
 - The greataxe model is mostly hidden behind the body from the follow camera.
 - (Fixed in session 85: drops no longer land inside crates or behind walls; `[drops] spot_*`.)
 - (Fixed in session 87: the smoke test's trade check failed about one run in three: a bot
@@ -2271,7 +2300,7 @@ Water and maps (session 76):
   slider, optional unbound keys; the full map since session 81.)
   (Session 98 fixed the loot feed reaching it at 720p and the one-red enemies.)
 - Loot feed (session 98): if no gap on the right fits even one line (a tiny window or a
-  huge UI scale) it shows nothing until room frees up, so a notice can go unseen. At UI
+  huge UI scale) it shows nothing until room frees up, so a notice can go unseen. (Fixed in session 101: the newest line falls back to the top centre, `[loot_feed] fallback_*`, and a line's time starts when first shown.) At UI
   scale 1.5 and 720p the keybinds list overlapped the debug text and the party box, and the
   Wing slots ran under the minimap (fixed in session 99: `HudLayout`, `data/hud.cfg`). (Session 100: the "[F]" prompt and gathering
   bar rise clear of the bottom bar too, `hud.cfg [prompt]`.)
@@ -2480,6 +2509,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 98 | 2026-12-15 | Extra run before the 7 PM scheduled run (Evan asked for more work through subagents), on `claude/project-thread-fwx7t8` = session 97's `claude/scheduled-2026-12-15-1809` + this work (not merged to main; the next run should stack on this branch). Three agents in worktrees, merged clean. **Launch pose** (Evan's Rising Cut feedback): `LaunchPose` (pure), enemies and players launched upward tip back face up, held while falling, eased back on landing; drawing only (`animations.cfg [launch_pose]`). **Minimap fighting enemies** (Known issue): `Enemy.drawn_mode` from the snapshot's mode, `MapIcons.enemy_fighting` (CHASE/ATTACK/STAGGERED) drawn bigger, bright and rimmed over idle ones on the minimap and full map (`minimap.cfg [enemies]`, legend "Fighting"). **Loot feed clear of the minimap** (Known issue): `LootFeedLayout` (pure) places the feed in the free gap between the boxes in `LootHud.KEEP_CLEAR_GROUP` (minimap, town hint, gear box, pinned recipes) and shows only the newest lines that fit, at any window size and UI scale (`loot.cfg [loot_feed]`, replacing `FEED_MS`/`MAX_FEED_LINES`). 1625 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (restart fingerprint, recall and version refusal checked). Still for Evan's eye: Broadsword combo leg glide, Lunge push-off; the `-Tune` script parameter (suggestion). Hand checks and decisions in §4 |
 | 99 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-0010` (stacked on session 98's `claude/scheduled-2026-12-15-1809`), three agents in worktrees (they started from main by mistake; their commits were cherry-picked clean onto the branch). **Broadsword combo swing 2** (Evan's feedback): measured `cross_slash` 0.55-1.5 (hips turn ~105°, a foot glides 0.34 m under pinned hips); new per-move keys `upper_only` (the move as the anchored upper-body overlay over idle/guard legs, even standing) and `hips_follow`, set on `[attack_light_2]` (true, 0). **Lunge push-off** (Evan's feedback, data only): windup 0.25 → 0.4 s, dash 0.2-0.45 s (same 4.5 m, 18 m/s, same hit window after it), `[move_lunge] start` 0.25 so the draw-back plays standing and the front foot lifts as the dash starts. **HUD at 720p / UI scale 1.5** (Known issue): `HudLayout` (pure) moves and if needed shrinks the bottom bar clear of the minimap and places the F1 list in the free gap (fewer rows + "+N more"), `data/hud.cfg`; 1080p unchanged. 1643 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (a baseline run before merging had the known stray 1-correction recall flake). Skipped: the `-Tune` script parameter (a suggestion), map place names/coordinates (Evan to decide), G1w/G1h (Evan's PC). Hand checks and decisions in §4 |
 | 100 | 2026-12-16 | Evan's on-demand run ("build more outstanding items from progress.md using subagents") on `claude/project-thread-k3vt2h`, stacked on session 99's `claude/scheduled-2026-12-16-0010` (`61024fa`); eleven agents in three rounds, each in its own git worktree, merged clean. Round 1: **"[F]" prompt and gathering bar clear of the bottom bar at UI scale 1.5** (`HudLayout.fit_stack`, `hud.cfg [prompt]`); **wading and water surface** (`WaterLevel`, `WadingSplashes` ripples and spray, drops float, zones drawn at the surface, `graphics.cfg [wading]`); **long recall veil** (`RecallTransition`, `RecallVeil`, `recall.cfg [transition]`); **landing dust** for leaping slams (`LandingDust`, `animations.cfg [landing_dust]`); **hit display in time with the drawn swing** (`HitDisplayQueue`, `_receive_hit` carries the server tick, `network.cfg [client] hit_display_*`). Round 2: **view fade** at the interest edge (`ViewFade`, `World/Ghosts`, `[client] view_fade_*`); **back-to-back same-clip swings blend** (`PlayerAnimation.restarted`, `[attack_restart]`); **minimap zoom** (O panel slider, optional unbound keys, view ring, `minimap.cfg zoom_steps`); **melee hits stop at walls** (`MeleeWalls`, `combat.cfg [melee_walls]`, `SUMMARY melee_walls`). Round 3: **`-Bots 4`/`-Bots 6` smoke on Linux** (`BotPairs`, `BotUnstick`, `--quit-grace`, bot names clear of the name filter); **navmesh edge errors** (Recast detail mesh off, `NavHeight` snaps path ends, `navigation.cfg`; 72k → 35k polygons). 1747 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (one `-Party` run had a lone stray correction, the rerun 0); `-Bots 6` passes. Skipped (need Evan, an open decision or his PC): G1w wings, Mixamo clips, the loot-feed fallback, Shield Wall in PvP, the gates. Hand checks and decisions in §4 |
+| 101 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-0610`, stacked on session 100's `claude/project-thread-k3vt2h` (`7b470d7`); two agents in worktrees plus one item by hand, merged clean. **Weapon cooldowns follow the weapon** (Known issue): `StowedWeapons` (server, per player) remembers a weapon's ability cooldowns and knife ammo when it leaves the loadout and restores them less the ticks away (`PlayerState.set_loadout` optional `restored`, inside the existing server event; `BuildService.apply_build`; cleared on class change). **Loot feed fallback** (Known issue): `LootFeedLayout.place_with_fallback` shows the newest line at the top centre when no gap on the right fits one (`loot.cfg [loot_feed] fallback_lines`/`fallback_top`); lines' time starts when first shown. **`-Tune` on `run_local_test.ps1`/`host_playtest.ps1`** (`tools/tune_args.ps1`, checked with pwsh on Linux with stubbed launches) and `--tune=` on `run_local_mac.sh`. 1762 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (an agent's earlier `-Party` run failed the luck-based ally-swing check once, the rerun passed). Skipped (need Evan, an open decision or his PC): G1w/G1h, Mixamo clips, Shield Wall in PvP, the gates, placeholder pose constants (to be replaced by clips). Hand checks and decisions in §4 |
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 
