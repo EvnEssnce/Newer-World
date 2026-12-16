@@ -2458,6 +2458,7 @@ run them with `-ExecutionPolicy Bypass`:
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1          # server + you + a bot window
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -NoBot   # server + 2 player windows
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -Party   # the bot parties with you
+powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -Tune 'loot/table_husk/drop_chance=1','recall/recall/cooldown=5'   # --tune values for the server and both windows (also host_playtest.ps1; tools/tune_args.ps1 checks them: no spaces or quotes inside one)
 powershell -ExecutionPolicy Bypass -File tools\run_server.ps1            # headless server only
 powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # server + your window for friends over Tailscale (HOSTING.md)
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
@@ -2473,7 +2474,7 @@ Run `run_tests.ps1`, `smoke_test.ps1` and `smoke_test.ps1 -Party` before committ
 
 **On a Mac** (Godot 4.7 in /Applications, or `GODOT` set): `sh tools/run_local_mac.sh
 [--no-bot] [--party] [--class=ID]` runs the server, your window and a bot on the Mac
-(logs in `build/local/`); closing your window stops the rest. As a client of another
+(logs in `build/local/`; `--tune=...` repeatable, passed to all three); closing your window stops the rest. As a client of another
 server: `Godot --path . -- --address=HOST:24565`. Unit tests: `Godot --path . --headless
 res://tests/framework/run_tests.tscn`. Never run on a real Mac yet (session 62).
 

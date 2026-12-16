@@ -10,13 +10,18 @@
 # character screen offers first (default fighter; e.g. juggernaut, assassin,
 # ranger, mage, paladin). The bot logs in by itself as account localbot and
 # plays its character Localbot (a Fighter, made on its first run).
-param([switch]$NoBot, [switch]$Party, [string]$Class = 'fighter')
+# -Tune overrides data/ values for this run on the server and both windows, one
+# file/section/key=value per entry (a hand-check list's --tune lines pasted as is):
+#   ... run_local_test.ps1 -Tune 'loot/table_husk/drop_chance=1','recall/recall/cooldown=5'
+param([switch]$NoBot, [switch]$Party, [string]$Class = 'fighter', [string[]]$Tune = @())
 . "$PSScriptRoot\find_godot.ps1"
+. "$PSScriptRoot\tune_args.ps1"
+$tuneArgs = ConvertTo-TuneArgs $Tune
 
-Start-Process $Godot -WorkingDirectory $ProjectRoot -ArgumentList '--headless', '--', '--server'
+Start-Process $Godot -WorkingDirectory $ProjectRoot -ArgumentList (@('--headless', '--', '--server') + $tuneArgs)
 Start-Sleep -Seconds 1
 
 $botArgs = @('--bot', '--account=localbot', '--character=Localbot')
 $secondArgs = if ($NoBot) { @('--connect') } elseif ($Party) { $botArgs + '--bot-party' } else { $botArgs }
-Start-Process $GodotGui -WorkingDirectory $ProjectRoot -ArgumentList '--resolution', '960x540', '--position', '0,40', '--', '--connect', "--class=$Class"
-Start-Process $GodotGui -WorkingDirectory $ProjectRoot -ArgumentList (@('--resolution', '960x540', '--position', '960,40', '--') + $secondArgs)
+Start-Process $GodotGui -WorkingDirectory $ProjectRoot -ArgumentList (@('--resolution', '960x540', '--position', '0,40', '--', '--connect', "--class=$Class") + $tuneArgs)
+Start-Process $GodotGui -WorkingDirectory $ProjectRoot -ArgumentList (@('--resolution', '960x540', '--position', '960,40', '--') + $secondArgs + $tuneArgs)
