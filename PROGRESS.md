@@ -1347,6 +1347,20 @@ needed" list below).
   smooth, per-pixel edge (by height above the water surface rather than per vertex); check that
   side's slope and bank width too. Hand check: walk the whole lake shore, south-east side first,
   and look from above and from standing height: no saw-tooth edge, no clashing bands.
+- **Passed with a bug: view fade (check 27, session 100) hitches.** Evan: "the fade does work,
+  but whenever a, an enemy fades in or out of the uh, the character's view, it does look like it
+  skips a frame in the game. Like there's a there's a little small little hitch ... looking at the
+  FPS counter, it looks like I drop about 30 to 40 FPS. in that one second or that one moment
+  where the the husk appears or like disappears or reappears." For the next dev run: find and
+  remove the hitch. Likely lead: the fade switches each opaque part's material to
+  `TRANSPARENCY_ALPHA` and back (`EnemyLook.apply_tint` → `faded_transparency`,
+  `game/enemy/enemy_look.gd`; players in `Player` around `_material.transparency`), which makes
+  Godot compile a new shader variant (and re-sort) the first time; prewarm those variants like
+  `ZoneSystem._prewarm_step`, or fade without switching modes (e.g. keep faded parts on an
+  always-alpha or alpha-scissor/dither copy made at spawn). Also check the cost of spawning a
+  fresh `Enemy` and its look, and freeing a `World/Ghosts` copy, at the view edge. Measure with
+  `--perf-log` on an empty user dir (shader cache off). Hand check: walk in and out of the Husk
+  camp's view edge with the FPS counter: no drop as they fade in or out.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
