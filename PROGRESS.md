@@ -1666,6 +1666,34 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Session 102 hand checks** (`claude/scheduled-2026-12-16-1209`, stacked on session 101's `claude/scheduled-2026-12-16-0610`; all from §4 Known issues):
+  1. **Rename a character** (Known issue "no character rename"): log in, select a character,
+     click Rename: a "New name" field opens with the current name selected (Rename greyed while
+     open). Type another of your characters' names in other case: "The name ... is taken.", the
+     field stays open; a 2-letter name or a filtered word is refused before anything is sent.
+     A valid name + Enter: "<old> is now <new>.", the list shows it; play it: nameplate and
+     party frames use the new name. Cancel or picking another character closes the field;
+     Delete still needs two clicks. (`--menu-preview=rename` shows the field with a sample error.)
+  2. **Smooth water edges** (Known issue "deep tint follows the grid's triangles"): stand on
+     Mirror Lake's bank (−32, −16): the pale shallow strip follows the shoreline in a smooth
+     band (no saw-tooth triangles), a faint foam line just off the shore, the water darkening
+     gradually toward the middle. Walk LakeBrook and EastBrook: soft edges, the downstream wave
+     still runs. Walk in: a light line where your legs enter the water. M: the lake is still
+     flat map blue. Low/Medium/High in O: the same look, frame rate unchanged at the lake.
+     `data/graphics.cfg [water] enabled=false` brings back the old look. The sand ring painted
+     on the ground itself is still per triangle (not changed).
+  3. **Navmesh tile borders** (Known issue, measured only, nothing changed): optional: on
+     Ashvale pull Husks or Thornlings across a 32 m tile line (one runs at x = 15 just east of
+     Ashvale Hold): they chase straight, no stalls or detours; a Shield Wall on the line still
+     makes them go round.
+- **Decisions needed from Evan (session 102)** (values in `data/`; say "keep" or what to change):
+  - Character rename: free, any number of times, from the character list only (never while
+    that character is playing), same rules as a new name (unique ignoring case, name filter);
+    a change of case alone is allowed; the old name is free for anyone at once. Keep, or add a
+    cooldown (e.g. once a week) or keep old names reserved for a while?
+  - Water look (`graphics.cfg [water]`): pale shore over the first 0.12 m of depth, fully dark
+    at 1.1 m, a soft 6 cm waterline, a foam line 0.3 m wide at strength 0.45. Keep, or a
+    stronger/weaker foam line?
 - **Session 101 hand checks** (`claude/scheduled-2026-12-16-0610`, stacked on session 100's `claude/project-thread-k3vt2h`):
   1. **Weapon cooldowns follow the weapon** (Known issue "newly equipped weapons start with
      cooldowns at 0"): as a Fighter, use a long-cooldown Q/E/R ability, then in K swap that
@@ -2228,8 +2256,7 @@ Gameplay:
   that batch's finished pieces (inputs kept). Health, Ember, cooldowns, position and
   ground drops aren't saved. After the in-game class change (test tool) the other
   class's build is saved but refused on the next join (the stored class didn't change).
-- Accounts (session 50): (a failed-login limit and a login timeout since session 83); the in-game class change (test tool) doesn't change the stored class; no
-  character delete or rename on the start screens.
+- Accounts (session 50): (a failed-login limit and a login timeout since session 83); the in-game class change (test tool) doesn't change the stored class. (Characters can be deleted and, since session 102, renamed on the character list.)
 - Hostile players in PvP walk through Shield Wall (players share one collision mask).
 
 Maps (session 64):
@@ -2238,9 +2265,11 @@ Maps (session 64):
   up instead of ~1 s. Edge connections are off on the navigation map; paths over
   ~290 m can stop short at Godot's 4096-polygon search limit.) (Fixed in session 100:
   Ashvale's bake warned "2 edge error(s)" (Recast's detail mesh on steep banks); now baked
-  without detail heights, path ends snapped onto the navmesh, `navigation.cfg`.) About
-  230-250 edge pieces on tile borders still don't join their neighbour (split at different
-  points, no warning; paths use the joined stretches).
+  without detail heights, path ends snapped onto the navmesh, `navigation.cfg`.) (Closed in
+  session 102, measured: the ~227 unjoined tile-border edges are where the walkable area ends
+  at a tile border, nothing on the other side to join; 0 short paths or detours in 3000
+  border-crossing pairs vs a one-mesh bake, Shield Walls block 19 of 19. Edge connections
+  joined 17 more and slowed map sync to ~5 s, so `navigation.cfg` stays as it is.)
 - Interest management: enemies and players appear at 60 m, which an open map shows
   more than the walled test map did (the fog starts at 90 m). Since session 100 they fade
   in and out there (`network.cfg [client] view_fade_*`) instead of popping.
@@ -2293,8 +2322,8 @@ Testing:
   their summaries (fixed in session 100: `--quit-grace=25`).
 
 Water and maps (session 76):
-- No streams (the 4 m terrain grid is too coarse for a channel); the sand ring and deep
-  tint follow the grid's triangles (zig-zag edges); no slowdown or swimming (wading ripples
+- (Streams since 2026-12-13.) The sand ring on the ground follows the grid's triangles (zig-zag
+  edges; the water's own shallow/deep tint is per pixel since session 102, `graphics.cfg [water]`); no slowdown or swimming (wading ripples
   and spray, drops floating and zones drawn at the surface since session 100).
 - Minimap: the picture is taken once at load. (The minimap zooms since session 100: O panel
   slider, optional unbound keys; the full map since session 81.)
@@ -2510,6 +2539,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 99 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-0010` (stacked on session 98's `claude/scheduled-2026-12-15-1809`), three agents in worktrees (they started from main by mistake; their commits were cherry-picked clean onto the branch). **Broadsword combo swing 2** (Evan's feedback): measured `cross_slash` 0.55-1.5 (hips turn ~105°, a foot glides 0.34 m under pinned hips); new per-move keys `upper_only` (the move as the anchored upper-body overlay over idle/guard legs, even standing) and `hips_follow`, set on `[attack_light_2]` (true, 0). **Lunge push-off** (Evan's feedback, data only): windup 0.25 → 0.4 s, dash 0.2-0.45 s (same 4.5 m, 18 m/s, same hit window after it), `[move_lunge] start` 0.25 so the draw-back plays standing and the front foot lifts as the dash starts. **HUD at 720p / UI scale 1.5** (Known issue): `HudLayout` (pure) moves and if needed shrinks the bottom bar clear of the minimap and places the F1 list in the free gap (fewer rows + "+N more"), `data/hud.cfg`; 1080p unchanged. 1643 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (a baseline run before merging had the known stray 1-correction recall flake). Skipped: the `-Tune` script parameter (a suggestion), map place names/coordinates (Evan to decide), G1w/G1h (Evan's PC). Hand checks and decisions in §4 |
 | 100 | 2026-12-16 | Evan's on-demand run ("build more outstanding items from progress.md using subagents") on `claude/project-thread-k3vt2h`, stacked on session 99's `claude/scheduled-2026-12-16-0010` (`61024fa`); eleven agents in three rounds, each in its own git worktree, merged clean. Round 1: **"[F]" prompt and gathering bar clear of the bottom bar at UI scale 1.5** (`HudLayout.fit_stack`, `hud.cfg [prompt]`); **wading and water surface** (`WaterLevel`, `WadingSplashes` ripples and spray, drops float, zones drawn at the surface, `graphics.cfg [wading]`); **long recall veil** (`RecallTransition`, `RecallVeil`, `recall.cfg [transition]`); **landing dust** for leaping slams (`LandingDust`, `animations.cfg [landing_dust]`); **hit display in time with the drawn swing** (`HitDisplayQueue`, `_receive_hit` carries the server tick, `network.cfg [client] hit_display_*`). Round 2: **view fade** at the interest edge (`ViewFade`, `World/Ghosts`, `[client] view_fade_*`); **back-to-back same-clip swings blend** (`PlayerAnimation.restarted`, `[attack_restart]`); **minimap zoom** (O panel slider, optional unbound keys, view ring, `minimap.cfg zoom_steps`); **melee hits stop at walls** (`MeleeWalls`, `combat.cfg [melee_walls]`, `SUMMARY melee_walls`). Round 3: **`-Bots 4`/`-Bots 6` smoke on Linux** (`BotPairs`, `BotUnstick`, `--quit-grace`, bot names clear of the name filter); **navmesh edge errors** (Recast detail mesh off, `NavHeight` snaps path ends, `navigation.cfg`; 72k → 35k polygons). 1747 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (one `-Party` run had a lone stray correction, the rerun 0); `-Bots 6` passes. Skipped (need Evan, an open decision or his PC): G1w wings, Mixamo clips, the loot-feed fallback, Shield Wall in PvP, the gates. Hand checks and decisions in §4 |
 | 101 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-0610`, stacked on session 100's `claude/project-thread-k3vt2h` (`7b470d7`); two agents in worktrees plus one item by hand, merged clean. **Weapon cooldowns follow the weapon** (Known issue): `StowedWeapons` (server, per player) remembers a weapon's ability cooldowns and knife ammo when it leaves the loadout and restores them less the ticks away (`PlayerState.set_loadout` optional `restored`, inside the existing server event; `BuildService.apply_build`; cleared on class change). **Loot feed fallback** (Known issue): `LootFeedLayout.place_with_fallback` shows the newest line at the top centre when no gap on the right fits one (`loot.cfg [loot_feed] fallback_lines`/`fallback_top`); lines' time starts when first shown. **`-Tune` on `run_local_test.ps1`/`host_playtest.ps1`** (`tools/tune_args.ps1`, checked with pwsh on Linux with stubbed launches) and `--tune=` on `run_local_mac.sh`. 1762 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (an agent's earlier `-Party` run failed the luck-based ally-swing check once, the rerun passed). Skipped (need Evan, an open decision or his PC): G1w/G1h, Mixamo clips, Shield Wall in PvP, the gates, placeholder pose constants (to be replaced by clips). Hand checks and decisions in §4 |
+| 102 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-1209`, stacked on session 101's `claude/scheduled-2026-12-16-0610` (`ce09473`); three agents in worktrees, two merged clean. Everything in §3 is built or waits on Evan, so this run took §4 Known issues. **Character rename** on the character list (`Persistence.rename_character`, `AccountRules.rename_error`, `_request_rename_character`, `characters_renamed=` on `SUMMARY accounts`, `--menu-preview=rename`). **Smooth water edges:** `water.gdshader` reads the depth texture for per-pixel water depth (shallow/deep tint, opacity, soft waterline, foam line; ortho map picture unchanged; Compatibility and Forward+ checked by screenshot), colours as `Vector4` uniforms so Forward+ matches the vertex colours, `graphics.cfg [water]`, `MapWater.shader_params`. **Navmesh tile borders** (investigated, no code): the ~227 unjoined border edges are the walkable area's outline, 0 path failures in 3000 border-crossing pairs; edge connections cost ~5 s of map sync, so closed as is. 1767 unit tests pass; smoke default passes (first run had the known stray 1-correction recall flake, the rerun 0 corrections) and `-Party` passes, 0 corrections. A baseline smoke before merging, run while agents loaded the CPU, missed the loot pickup once. Skipped (need Evan, an open decision or his PC): G1w/G1h, Mixamo clips (players and enemies), Shield Wall in PvP, the gates, the spin legs, placeholder pose constants. Hand checks and decisions in §4 |
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 
