@@ -151,6 +151,20 @@ func test_the_real_name_filter() -> void:
 		assert_eq(blocked, name in ["Fuuuckface", "Sh1tlord"], name)
 
 
+func test_rename_rules() -> void:
+	var mine := [{"id": 4, "name": "Ashwyn", "class_id": "fighter"},
+			{"id": 9, "name": "Corva", "class_id": "mage"}]
+	assert_eq(rules.rename_error(mine, 4, "Embra"), "")
+	assert_eq(rules.rename_error(mine, 4, "ashwyn"), "", "a change of case is a rename")
+	assert_eq(rules.rename_error(mine, 4, "Ashwyn"), "That's already its name.")
+	assert_eq(rules.rename_error(mine, 7, "Embra"), "That character isn't yours.",
+			"another account's character (not in this list)")
+	assert_eq(rules.rename_error([], 4, "Embra"), "That character isn't yours.")
+	assert_true(rules.rename_error(mine, 4, "Em").contains("at least 3"), "the name rules")
+	rules.blocked_contains = PackedStringArray(["dung"])
+	assert_eq(rules.rename_error(mine, 9, "Dungy"), AccountRules.BLOCKED_NAME, "the name filter")
+
+
 func test_passwords() -> void:
 	assert_eq(rules.password_error("abcdef"), "")
 	assert_eq(rules.password_error("any chars ok"), "", "spaces and anything else are allowed")

@@ -768,7 +768,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   in, and only makes its World after choosing a character. Reliable RPCs: client →
   server `_request_login(account, password, create)`, `_request_create_character(name,
   class_id)`, `_request_play(character_id)`, `_request_delete_character(character_id)` (one
-  of the account's, not while playing; answered with `_receive_characters`); server → that client `_receive_login(error,
+  of the account's, not while playing; answered with `_receive_characters`),
+  `_request_rename_character(character_id, new_name)` (same; free, any number of times,
+  `AccountRules.rename_error` (the account's, a new name, the name rules and filter),
+  then `Persistence.rename_character` (unique ignoring case; only the name column
+  changes); the list's Rename opens a name field, OK/Cancel, "<old> is now <new>.",
+  `--menu-preview=rename`); server → that client `_receive_login(error,
   account, characters)`, `_receive_characters(error, characters)` (entries `{id, name,
   class_id}`), `_receive_play(error)`. **Names** (`AccountService.names`, a
   `PlayerNames`, peer id → character name, both sides; never in snapshots, so it
@@ -803,8 +808,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   filter reads its digits as a word, `bot_account_name`; made if
   missing), character `--character=` (default "Bot" + the peer id as letters), made
   with `--class=`. `SUMMARY accounts logins= accounts_created= characters_created=
-  plays= refused= characters_deleted= throttled= lockouts= login_timeouts=` (the smoke
-  test checks every bot made both and played; the new three unchecked).
+  plays= refused= characters_deleted= throttled= lockouts= login_timeouts=
+  characters_renamed=` (the smoke test checks every bot made both and played; the
+  last four unchecked).
   **Name filter** (`data/name_filter.cfg`, `AccountRules.blocked_name`, account and character
   names): lower-cased, look-alike digits/symbols as letters, non-letters dropped, `allowed`
   words cut out; refused if it contains a `contains` word (also with repeats squeezed, for
@@ -2522,7 +2528,7 @@ file, any run; relative = to the launch folder on Linux/Mac; see "Export and hos
 gone at exit), `--class=ID` (client: the class the create-character screen offers first;
 a `--bot`'s class when it makes its character; default `fighter`, unknown = default),
 `--account=NAME` / `--character=NAME` (`--bot`: who it logs in as; see "Accounts"),
-`--menu-preview=login|characters|create` (show that start screen with sample data and
+`--menu-preview=login|characters|create|rename` (show that start screen with sample data and
 never connect; with `--screenshot-dir` the start screens save as `menu_<N>.png`),
 `--bot` (auto-connect; repeats every 8 s: take turns attacking and blocking (the nearest
 Husk within 15 m, else the nearest player in view (its turn order uses its duel

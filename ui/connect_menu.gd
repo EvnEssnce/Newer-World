@@ -13,6 +13,8 @@ signal create_requested(character_name: String, class_id: String)
 signal play_requested(character_id: int)
 ## Delete a character (after the second click on Delete).
 signal delete_requested(character_id: int)
+## Rename a character (the name field under the list, then OK).
+signal rename_requested(character_id: int, new_name: String)
 ## Back from the login or character screen: disconnect.
 signal logout_requested
 
@@ -34,6 +36,14 @@ var _new_button: Button
 var _delete_button: Button
 var _delete_armed_id := 0
 var _character_names: Array[String] = []
+## Rename: the button opens a name field with OK/Cancel under the list.
+var _rename_button: Button
+var _rename_box: VBoxContainer
+var _rename_name: LineEdit
+var _rename_ok: Button
+var _rename_cancel: Button
+## The character the open name field renames (0 = closed).
+var _rename_id := 0
 ## The status line to show when the server accepts the last request.
 var _success_text := ""
 var _character_name: LineEdit
@@ -100,6 +110,7 @@ func show_characters(account_name: String, characters: Array, status: String = "
 	_character_ids.clear()
 	_character_names.clear()
 	_delete_armed_id = 0
+	_close_rename()
 	for entry: Dictionary in characters:
 		var class_def := ClassDef.for_id(str(entry["class_id"]))
 		var class_name_text := class_def.display_name if class_def else str(entry["class_id"])
@@ -124,6 +135,25 @@ func show_create(status: String = "") -> void:
 
 func is_on_create_page() -> bool:
 	return _page == "create"
+
+
+## The character list's name field is open (a refused rename keeps it open).
+func is_renaming() -> bool:
+	return _page == "characters" and _rename_id != 0
+
+
+## Opens the name field for the selected character, `new_name` in it.
+func open_rename(new_name: String = "") -> void:
+	var selected := _characters.get_selected_items()
+	if selected.is_empty():
+		return
+	_delete_armed_id = 0
+	_rename_id = _character_ids[selected[0]]
+	_rename_name.text = new_name if not new_name.is_empty() else _character_names[selected[0]]
+	_rename_box.visible = true
+	_update_character_buttons()
+	_rename_name.grab_focus()
+	_rename_name.select_all()
 
 
 # --- Pages ---
@@ -173,17 +203,33 @@ func _build_characters_page() -> void:
 	_characters.item_activated.connect(func(_index: int) -> void: _request_play())
 	_characters.item_selected.connect(func(_index: int) -> void:
 		_delete_armed_id = 0
+		_close_rename()
 		_update_character_buttons())
 	page.add_child(_characters)
 	_empty_label = _label("No characters yet. Make one to play.")
 	page.add_child(_empty_label)
 	_play_button = _button("Play", _request_play)
 	_new_button = _button("New character", func() -> void: show_create())
+	_rename_button = _button("Rename", func() -> void: open_rename())
 	_delete_button = _button("Delete", _request_delete)
 	var log_out := _button("Log out", func() -> void: logout_requested.emit())
 	page.add_child(_row([_play_button, _new_button]))
-	page.add_child(_row([_delete_button, log_out]))
-	_controls["characters"] = [_characters, _play_button, _new_button, _delete_button, log_out]
+	page.add_child(_row([_rename_button, _delete_button, log_out]))
+	_rename_box = VBoxContainer.new()
+	_rename_box.add_theme_constant_override("separation", 8)
+	_rename_box.add_child(_label("New name"))
+	_rename_name = _line_edit("")
+	_rename_name.text_submitted.connect(func(_text: String) -> void: _request_rename())
+	_rename_box.add_child(_rename_name)
+	_rename_ok = _button("OK", _request_rename)
+	_rename_cancel = _button("Cancel", func() -> void:
+		_close_rename()
+		set_status(""))
+	_rename_box.add_child(_row([_rename_ok, _rename_cancel]))
+	_rename_box.visible = false
+	page.add_child(_rename_box)
+	_controls["characters"] = [_characters, _play_button, _new_button, _rename_button,
+			_delete_button, log_out, _rename_name, _rename_ok, _rename_cancel]
 
 
 func _build_create_page() -> void:
@@ -230,6 +276,7 @@ func _show_page(page_name: String) -> void:
 func _update_character_buttons() -> void:
 	_play_button.disabled = _characters.get_selected_items().is_empty()
 	_delete_button.disabled = _play_button.disabled
+	_rename_button.disabled = _play_button.disabled or _rename_id != 0
 	var selected := _characters.get_selected_items()
 	var armed := _delete_armed_id != 0 and not selected.is_empty()
 	_delete_button.text = "Delete %s for good?" % _character_names[selected[0]] if armed else "Delete"
@@ -290,7 +337,31 @@ func _request_delete() -> void:
 	delete_requested.emit(id)
 
 
-## What to say when the server accepts the last create or delete request.
+func _close_rename() -> void:
+	_rename_id = 0
+	if _rename_box:
+		_rename_box.visible = false
+
+
+## OK on the name field: checks the rules first (the server checks again).
+func _request_rename() -> void:
+	var index := _character_ids.find(_rename_id)
+	if index < 0:
+		return
+	var new_name := _rename_name.text.strip_edges()
+	var characters := []
+	for i in _character_ids.size():
+		characters.append({"id": _character_ids[i], "name": _character_names[i]})
+	var error := AccountRules.from_tuning().rename_error(characters, _rename_id, new_name)
+	if not error.is_empty():
+		set_status(error)
+		return
+	_success_text = "%s is now %s." % [_character_names[index], new_name]
+	set_status("Renaming %s..." % _character_names[index], true)
+	rename_requested.emit(_rename_id, new_name)
+
+
+## What to say when the server accepts the last create, delete or rename request.
 func success_text() -> String:
 	return _success_text
 

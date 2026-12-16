@@ -200,6 +200,20 @@ func save_characters(saves: Array[CharacterSave]) -> bool:
 	return _ok()
 
 
+## Gives a stored character a new name (its save is untouched). False with
+## last_error if there's no such character or another one has the name (any
+## case; a change of case of its own name is fine).
+func rename_character(character_id: int, new_name: String) -> bool:
+	if not _check_open():
+		return false
+	if _select("SELECT id FROM characters WHERE id = ?;", [character_id]).is_empty():
+		return _failed("No character %d." % character_id)
+	if not _select("SELECT id FROM characters WHERE name = ? AND id != ?;",
+			[new_name, character_id]).is_empty():
+		return _failed("The name %s is taken." % new_name)
+	return _run("UPDATE characters SET name = ? WHERE id = ?;", [new_name, character_id]) and _ok()
+
+
 func delete_character(character_id: int) -> bool:
 	if not _check_open():
 		return false

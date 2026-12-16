@@ -78,6 +78,23 @@ func character_count_error(count: int) -> String:
 	return ""
 
 
+## "" if character `character_id` may be renamed to `new_name` (already
+## stripped): it must be one of `characters` (the account's, [{id, name, ...}]),
+## the name must differ (a change of case is a change) and pass the character
+## name rules. Whether another character has the name is the database's check.
+func rename_error(characters: Array, character_id: int, new_name: String) -> String:
+	var old_name := ""
+	for entry: Dictionary in characters:
+		if int(entry["id"]) == character_id:
+			old_name = str(entry["name"])
+			break
+	if old_name.is_empty():
+		return "That character isn't yours."
+	if new_name == old_name:
+		return "That's already its name."
+	return character_name_error(new_name)
+
+
 ## True if the name holds a blocked word (data/name_filter.cfg): lower-cased,
 ## look-alikes read as letters, everything else dropped, allowed words cut out;
 ## then any `contains` word in it (or in it with repeated letters squeezed, for

@@ -130,6 +130,7 @@ func _show_menu(status: String) -> void:
 	_menu.create_requested.connect(_accounts.create_character)
 	_menu.play_requested.connect(_accounts.play)
 	_menu.delete_requested.connect(_accounts.delete_character)
+	_menu.rename_requested.connect(_accounts.rename_character)
 	_menu.logout_requested.connect(_log_out)
 
 
@@ -232,7 +233,7 @@ func _on_characters_changed(error: String, characters: Array) -> void:
 		return
 	if error.is_empty():
 		_menu.show_characters("", characters, _menu.success_text())
-	elif _menu.is_on_create_page():
+	elif _menu.is_on_create_page() or _menu.is_renaming():
 		_menu.set_status(error)
 	else:
 		_menu.show_characters("", characters, error)
@@ -246,7 +247,7 @@ func _on_play_finished(error: String) -> void:
 	_enter_world()
 
 
-## --menu-preview=login|characters|create: shows that start screen with sample
+## --menu-preview=login|characters|create|rename: shows that start screen with sample
 ## data and never connects, to check it from --screenshot-dir frames.
 func _preview_menu(page: String) -> void:
 	var characters := [{"id": 1, "name": "Ashwyn", "class_id": "fighter"},
@@ -259,6 +260,10 @@ func _preview_menu(page: String) -> void:
 		"create":
 			_menu.show_characters("preview", characters)
 			_menu.show_create("Character name can't contain \"7\".")
+		"rename":
+			_menu.show_characters("preview", characters)
+			_menu.open_rename("Corvane")
+			_menu.set_status("The name Corvane is taken.")
 
 
 ## Back to the address screen (the server forgets the login with the connection).

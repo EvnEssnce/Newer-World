@@ -13,7 +13,8 @@ extends Node
 ##
 ## Client → server, reliable: _request_login(account, password, create),
 ## _request_create_character(name, class_id), _request_play(character_id),
-## _request_delete_character(character_id).
+## _request_delete_character(character_id),
+## _request_rename_character(character_id, new_name).
 ## Server → that client: _receive_login(error, account, characters),
 ## _receive_characters(error, characters), _receive_play(error). A character
 ## entry is {id, name, class_id}. Logging out = disconnecting.
@@ -41,7 +42,7 @@ extends Node
 
 ## Client: the login screen's result. characters: [{id, name, class_id}].
 signal login_finished(error: String, account_name: String, characters: Array)
-## Client: the character list after making or deleting one (or why not).
+## Client: the character list after making, deleting or renaming one (or why not).
 signal characters_changed(error: String, characters: Array)
 ## Client: "" = the chosen character is ready, enter the world.
 signal play_finished(error: String)
@@ -79,6 +80,7 @@ var _logins := 0
 var _accounts_created := 0
 var _characters_created := 0
 var _characters_deleted := 0
+var _characters_renamed := 0
 var _plays := 0
 var _refused := 0
 var _throttled := 0
@@ -154,9 +156,9 @@ static func player_name(from: Node, peer: int) -> String:
 
 func print_summary() -> void:
 	print(("SUMMARY accounts logins=%d accounts_created=%d characters_created=%d plays=%d refused=%d"
-			+ " characters_deleted=%d throttled=%d lockouts=%d login_timeouts=%d") % [
+			+ " characters_deleted=%d throttled=%d lockouts=%d login_timeouts=%d characters_renamed=%d") % [
 			_logins, _accounts_created, _characters_created, _plays, _refused, _characters_deleted,
-			_throttled, _lockouts, _login_timeouts])
+			_throttled, _lockouts, _login_timeouts, _characters_renamed])
 
 
 # --- Server: requests ---
@@ -404,6 +406,37 @@ func _request_delete_character(character_id: int) -> void:
 	_receive_characters.rpc_id(peer, error, characters)
 
 
+## Client → server: give one of the account's characters a new name (free, any
+## number of times; AccountRules.rename_error, then unique ignoring case). Only
+## from the character list (not while playing one). Answered with
+## _receive_characters (the list with the new name, or why not).
+@rpc("any_peer", "call_remote", "reliable")
+func _request_rename_character(character_id: int, new_name: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var session: Session = _sessions.get(peer)
+	if session == null or session.account_id == 0 or session.character_id != 0:
+		return
+	new_name = new_name.strip_edges()
+	var characters := _characters(session)
+	var error := AccountRules.from_tuning().rename_error(characters, character_id, new_name)
+	if error.is_empty():
+		if persistence.rename_character(character_id, new_name):
+			var old_name := ""
+			for entry in characters:
+				if entry["id"] == character_id:
+					old_name = entry["name"]
+			_characters_renamed += 1
+			characters = _characters(session)
+			print("[server] account %s renamed %s to %s" % [session.account_name, old_name, new_name])
+		else:
+			error = persistence.last_error
+	if not error.is_empty():
+		_refused += 1
+	_receive_characters.rpc_id(peer, error, characters)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func _request_play(character_id: int) -> void:
 	if not multiplayer.is_server():
@@ -458,6 +491,10 @@ func play(character_id: int) -> void:
 
 func delete_character(character_id: int) -> void:
 	_request_delete_character.rpc_id(1, character_id)
+
+
+func rename_character(character_id: int, new_name: String) -> void:
+	_request_rename_character.rpc_id(1, character_id, new_name)
 
 
 @rpc("authority", "call_remote", "reliable")
