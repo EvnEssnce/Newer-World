@@ -1431,16 +1431,26 @@ needed" list below).
   add it for backstep shot, but we should add it for pounce ... [wading] looks good. Nav mesh
   looks good. Weapon cooldowns look good ... the water look. Um, I think we should make that foam
   line a, a touch stronger." Each answer is marked under its session's "Decisions needed" list.
-  Still open from session 97: the town safe ring on M, Coldmarch's blue trunks, the tier 2
-  crown colour; and, kept as built since their checks passed but not answered: the region
-  banner's "1+" line, the full map's re-centre key and left-drag, the "[B] Recall ready" text,
-  the bag card's type line.
+  The seven session 97 questions it missed were answered by text the same day (below).
 - **To build: landing dust on Pounce** (Assassin), not on Backstep Shot (`animations.cfg
   [landing_dust]`, the same rule as the other leaps; size to fit a small leap). Hand check: as an
   Assassin, Pounce: dust where you land; Backstep Shot: none.
 - **To change: the water's foam line a touch stronger** (`graphics.cfg [water] foam_line_strength`,
   0.45 today; try ~0.55-0.6, width unchanged unless it looks thin). Hand check: Mirror Lake's
   shore at Low/Medium/High: the foam line reads clearly but isn't a white band.
+- **Session 97 decisions answered 2026-12-16 (Evan, typed):** "1. don't need to draw the safe
+  ring on the full map 2. blue tint is good 3. steel-blue is good 4. can hide it for level 1 ...
+  6. hide it 7. no lets hide it. eventually we will have better icons that make this more clear".
+  To build for the next dev run:
+  - Region banner: hide the "Recommended level" line where the region's minimum is 1 (Ashvale);
+    Coldmarch and Sunfall Vale still show "15+".
+  - Recall indicator: hide "[B] Recall" while Recall is ready; show it only while its cooldown
+    counts down.
+  - Bag cards: drop the weapon/armor type line (the name gets the room); later icons will carry
+    the type. Hand check: open I with mixed gear: names, gear score and rarity still read; no
+    type line; the comparison tooltip still names the type.
+  Kept: no safe ring on M, Coldmarch's blue trunks, steel-blue tier 2 crowns. Still open: the
+  full map's re-centre key (Home) and whether left-drag pans (Evan asked what left-drag means).
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
@@ -2156,22 +2166,22 @@ Say "keep" or what to change.
     Keep, or count only the target's position?
     **Answered 2026-12-16 (Evan): keep.**
   - Draw the town safe ring on the full map (M)? (Not built.)
-    **Not answered yet (2026-12-16).**
+    **Answered 2026-12-16 (Evan): no ring on the map.**
   - Region banner in Ashvale: keep "Recommended level 1+", or hide the line when the minimum is 1?
-    **Not answered yet (2026-12-16); its hand check passed as built.**
+    **Answered 2026-12-16 (Evan): hide the line when the minimum is 1 (to build).**
   - Full map re-centre key: Home (+ middle click), or another key? With the map open left click
     does nothing and the camera doesn't turn: fine, or should left-drag pan too?
-    **Not answered yet (2026-12-16); its hand check passed as built.**
+    **Still open (2026-12-16): Evan asked what left-drag means; answer to come.**
   - Recall indicator when ready: keep a dim "[B] Recall ready", or hide it until a cooldown runs?
-    **Not answered yet (2026-12-16); its hand check passed as built.**
+    **Answered 2026-12-16 (Evan): hide it until a cooldown runs (to build).**
   - Bag cards: the weapon/armor type moved to the second line so long names fit; keep, or put it
     back on top and cut names shorter?
-    **Not answered yet (2026-12-16); its hand check passed as built.**
+    **Answered 2026-12-16 (Evan): hide the type line; better icons will show it later (to build).**
   - Coldmarch trunks keep their blue tint (`trunk_tint` in regions.cfg); make them plain bark
     like Sunfall's now?
-    **Not answered yet (2026-12-16).**
+    **Answered 2026-12-16 (Evan): keep the blue tint.**
   - Tier 2 tree crown: steel-blue; bluer, greener, or keep?
-    **Not answered yet (2026-12-16).**
+    **Answered 2026-12-16 (Evan): keep steel-blue.**
 - **Decisions needed from Evan (session 96)** (every value is in `data/`; say "keep" or what to change):
   1. **Salvage amount:** 30% of the item's recipe, rounded down (× 1.25 Rare, 1.5 Epic, 2 Legendary; the main material at least 1), so most Common gear returns 1 ingot (`recipes.cfg [salvage]`). Keep, raise to 40-50%, or round to nearest?
   2. **Salvage where:** anywhere from the bag (built), or only at a Forge?
