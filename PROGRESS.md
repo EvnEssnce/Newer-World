@@ -1241,7 +1241,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   in it; hits on enemies unchanged. Keep the smoke test's duel working (it fights near
   the spawn: move it, or let the test map's yard allow PvP). Say where the town edge is
   on the map or HUD if it helps. Unit test the rule.
-- **Broadsword combo, swing 2: the legs turn sideways and glide** (Evan, 2026-12-15). Step 2
+- **Built (session 99, `claude/scheduled-2026-12-16-0010`, needs its hand check).** **Broadsword combo, swing 2: the legs turn sideways and glide** (Evan, 2026-12-15). Step 2
   plays `cross_slash` 0.55-1.5 (`[attack_light_2]`). Likely cause, not yet measured: the clip
   turns the hips and steps the feet sideways for its backhand, while `_pin_hips` holds the hips
   in place, so the feet slide under a still body; on the move, `hips_follow` (0.4) also turns
@@ -1251,7 +1251,7 @@ and a fresh `NewerWorld.zip` export ready before then.
   swing on the move), and/or a lower `hips_follow` for this move only (a per-move key); or a
   window of the clip where the feet stay planted. Not built yet (he's still playtesting this
   build).
-- **Lunge still looks like a slide** (Evan, 2026-12-15): it needs a push-off before the forward
+- **Built (session 99, `claude/scheduled-2026-12-16-0010`, needs its hand check).** **Lunge still looks like a slide** (Evan, 2026-12-15): it needs a push-off before the forward
   travel, so it reads as the player propelling themself. Today the dash starts 0.05 s into a
   0.25 s windup (4.5 m in 0.25 s) while the clip is still drawing the spear back; its left-foot
   step-in is at 0.7-1.0 s of `lunge`. Fix to try first, in data: a short anticipation (crouch
@@ -1665,6 +1665,34 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Session 99 hand checks** (`claude/scheduled-2026-12-16-0010`, stacked on session 98's
+  `claude/scheduled-2026-12-15-1809`):
+  1. **Broadsword combo swing 2** (your 2026-12-15 feedback): as a Fighter with the Broadsword,
+     stand still and tap light three times. On swing 2 the feet stay planted in the fighting
+     stance (no sideways leg turn or glide); only the torso and arms do the rising backhand.
+     Then walk and strafe while chaining: on swing 2 the legs keep walking the way you go.
+     Watch swing 2 → 3 for a pop. Too stiff from the waist down? Try `[attack_light_2]
+     hips_follow` 0.15-0.25 in `data/animations.cfg` (now 0).
+  2. **Lunge push-off** (your 2026-12-15 feedback): Spear Lunge's windup is 0.4 s (was 0.25): about
+     0.2 s drawing the spear back without moving, then the same 4.5 m dash over 0.25 s; the whole
+     ability 0.95 s (was 0.8). Look for the front foot lifting as the dash starts and planting
+     as the thrust lands: does it read as a push-off or still a slide? Does the extra 0.15 s make
+     it sluggish or easy to dodge? (Middle ground: `windup=0.35`, `dash_start=0.15`,
+     `dash_end=0.4`, `[move_lunge] start=0.3`.) The clip has no crouch; a real one needs a Mixamo
+     lunge-start clip from your PC.
+  3. **HUD at small windows and big UI scale** (Known issue): at 1920x1080, UI scale 1.0, the HUD
+     looks exactly as before (full F1 list bottom left, bar centred). In a 1280x720 window with
+     O → UI scale 1.5: Q/E/R and Z/C sit left of the minimap, a bit smaller, nothing under it; the
+     F1 list sits between the party box and the weapon line, ending "Hide (+N more: Settings)";
+     F1 still toggles it. At 1.25 the bar moves left at full size and the list shows more rows.
+     Join a party or get a status: nothing jumps or overlaps.
+- **Decisions needed from Evan (session 99)** (every value is in `data/`; say "keep" or what to change):
+  - Lunge: 0.4 s windup with a still draw-back before the dash (keep, the middle ground above,
+    or back to 0.25 s and get a Mixamo lunge-start clip on your PC)?
+  - Combo swing 2: idle legs with no hip turn (`hips_follow` 0), or let the hips follow a little?
+  - HUD at UI scale 1.5 in 720p: the F1 list shows only its first rows plus "+N more"; fine, or
+    drop it to a smaller font / two columns? The bottom bar may shrink to 60% (`data/hud.cfg
+    [bottom_bar] min_scale`): fine?
 - **Session 98 hand checks** (`claude/project-thread-fwx7t8`, built on session 97's
   `claude/scheduled-2026-12-15-1809`; the launch pose's check is under the Rising Cut item above):
   1. **Minimap: fighting enemies** (Known issue): walk toward a camp without attacking: its
@@ -2158,8 +2186,10 @@ Water and maps (session 76):
   (Session 98 fixed the loot feed reaching it at 720p and the one-red enemies.)
 - Loot feed (session 98): if no gap on the right fits even one line (a tiny window or a
   huge UI scale) it shows nothing until room frees up, so a notice can go unseen. At UI
-  scale 1.5 and 720p the keybinds list overlaps the debug text and the party box, and the
-  Wing slots run under the minimap (seen by the agent, not fixed).
+  scale 1.5 and 720p the keybinds list overlapped the debug text and the party box, and the
+  Wing slots ran under the minimap (fixed in session 99: `HudLayout`, `data/hud.cfg`). Still at
+  UI scale 1.5: the "[F] Mine ..." prompt and the gathering progress bar (90 px below the screen
+  middle) overlap the weapon line and the ability slots.
 - Spinning abilities walk the legs while they spin (feedback item 5); back-to-back
   swings of the same clip jump from end to start.
 
@@ -2363,6 +2393,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 96 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1210` (from session 95's `claude/scheduled-2026-12-15-0610`), two agents in worktrees, merged clean. **Salvage**: `SalvageRules` (pure: the gear recipe making the item, `recipes.cfg [salvage]` return fraction 0.3 × rarity multiplier, floor, main material ≥ 1, per-tier fallback for Wing Enhancements, atomic apply on a bag copy), `LootSystem._request_salvage(uid)` (server checks, bag sent and saved, feed line, `salvaged=`/`salvage_refused=` on `SUMMARY loot`), the I panel's "Salvage..." menu with the yield. **Gear perks**: `data/perks.cfg` + `PerkDefs` (validated), one perk at most per Rare+ item rolled last in `roll_item` (drops and crafts), `Item.perk` (only written when set: old saves unchanged; unknown ids dropped on load), 7 server-only perks (Kindling, Splinters, Ashen Step, Hamstringer, Executioner, Ember Ward, Forager's Eye; weapon perks only while that weapon is out), shown on cards/tooltips/trade/craft result/HUD, `SUMMARY perks`; Second Breath, Steady Hands, Quickened not built (predicted state). The smoke test now rolls perks on every drop. 1568 unit tests pass; smoke `-Party` passes (0 corrections); smoke default passed on the third run (first: no pickup after 3 kills; second: one bot never dodged; third: all pass, 0 corrections; the agents' own runs passed, one after a rerun: looks like timing flakiness on 4 cores, not investigated). Hand checks and decisions in §4. Next: G1w/G1h need Evan at his PC; the perk/salvage decisions |
 | 97 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1809` (from main after Evan's 2026-12-15 merge), four agents in worktrees, merged clean. Evan's 2026-12-15 feedback: **no PvP in towns** (`data/towns.cfg`, `TownSafety`, `World.town_blocks_pvp` refusing PvP damage, debuffs, force, zones, pokes, Rebirth burst and Splinters when either player is within 40 m of Ashvale Hold / 30 m of the outposts; `town_pvp_refused=`; "no PvP" hint; smoke tunes it off for its duel); **chop/mine 4.5 s, three swings**; **Recall cooldown on the HUD** (owner RPC `_receive_cooldown`); **bag grid fixed equal columns**; **Forge "Your materials" window**; **minimap Forges within 150 m**; **clearer tier 2/3 node icons** (bigger, tinted badge, thick ring, pips); **region banner "Recommended level N+"** (`regions.cfg recommended_level_min/max`); **full map pan and zoom** (cursor, right-drag, wheel about the cursor, Home re-centres); **textured gather nodes** (`GatherNodeMeshes`, tier 2 blue-green instead of snow); **a textured working Forge** (`StationMeshes`); **G1b2** (default preset Medium, Sunfall's gold on leaves only: `trunk_tint`). 1603 unit tests pass; smoke and smoke `-Party` pass on Linux, 0 corrections (agents saw one air-dodge and one loot-luck failure that passed on rerun). Skipped: Broadsword combo leg glide, Lunge push-off and the launch pose (feel/animation work for Evan's eye), the `-Tune` script parameter (a suggestion, not asked for). Hand checks and decisions in §4 |
 | 98 | 2026-12-15 | Extra run before the 7 PM scheduled run (Evan asked for more work through subagents), on `claude/project-thread-fwx7t8` = session 97's `claude/scheduled-2026-12-15-1809` + this work (not merged to main; the next run should stack on this branch). Three agents in worktrees, merged clean. **Launch pose** (Evan's Rising Cut feedback): `LaunchPose` (pure), enemies and players launched upward tip back face up, held while falling, eased back on landing; drawing only (`animations.cfg [launch_pose]`). **Minimap fighting enemies** (Known issue): `Enemy.drawn_mode` from the snapshot's mode, `MapIcons.enemy_fighting` (CHASE/ATTACK/STAGGERED) drawn bigger, bright and rimmed over idle ones on the minimap and full map (`minimap.cfg [enemies]`, legend "Fighting"). **Loot feed clear of the minimap** (Known issue): `LootFeedLayout` (pure) places the feed in the free gap between the boxes in `LootHud.KEEP_CLEAR_GROUP` (minimap, town hint, gear box, pinned recipes) and shows only the newest lines that fit, at any window size and UI scale (`loot.cfg [loot_feed]`, replacing `FEED_MS`/`MAX_FEED_LINES`). 1625 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (restart fingerprint, recall and version refusal checked). Still for Evan's eye: Broadsword combo leg glide, Lunge push-off; the `-Tune` script parameter (suggestion). Hand checks and decisions in §4 |
+| 99 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-0010` (stacked on session 98's `claude/scheduled-2026-12-15-1809`), three agents in worktrees (they started from main by mistake; their commits were cherry-picked clean onto the branch). **Broadsword combo swing 2** (Evan's feedback): measured `cross_slash` 0.55-1.5 (hips turn ~105°, a foot glides 0.34 m under pinned hips); new per-move keys `upper_only` (the move as the anchored upper-body overlay over idle/guard legs, even standing) and `hips_follow`, set on `[attack_light_2]` (true, 0). **Lunge push-off** (Evan's feedback, data only): windup 0.25 → 0.4 s, dash 0.2-0.45 s (same 4.5 m, 18 m/s, same hit window after it), `[move_lunge] start` 0.25 so the draw-back plays standing and the front foot lifts as the dash starts. **HUD at 720p / UI scale 1.5** (Known issue): `HudLayout` (pure) moves and if needed shrinks the bottom bar clear of the minimap and places the F1 list in the free gap (fewer rows + "+N more"), `data/hud.cfg`; 1080p unchanged. 1643 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (a baseline run before merging had the known stray 1-correction recall flake). Skipped: the `-Tune` script parameter (a suggestion), map place names/coordinates (Evan to decide), G1w/G1h (Evan's PC). Hand checks and decisions in §4 |
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 
