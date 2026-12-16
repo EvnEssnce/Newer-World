@@ -42,7 +42,7 @@ func _ready() -> void:
 	_invite_range = Tuning.get_value("party", "party", "invite_range")
 	if multiplayer.is_server():
 		rules = PartyRules.from_tuning()
-		Net.peer_left.connect(_on_peer_left)
+		Net.player_left.connect(_on_peer_left)
 	else:
 		_is_client = true
 		_bot = LaunchArgs.has_flag("bot") and LaunchArgs.has_flag("bot-party")

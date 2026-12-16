@@ -14,7 +14,10 @@ extends Control
 ## swapped (InputActions.assign); 1-9 and Esc are refused. Changes apply at
 ## once (InputActions.apply) and are saved on this machine (PlayerSettings,
 ## user://settings.cfg; keys as overrides only); nothing is sent. Defaults
-## resets the General tab, Reset keys the keys. A modal_ui panel like I and
+## resets the General tab, Reset keys the keys. Under the tabs, Character
+## select leaves the world for the character list, staying logged in
+## (AccountService.leave_world; the server refuses it in combat or while
+## defeated, and the line beside the button says why). A modal_ui panel like I and
 ## K: opening it closes them, and closing it recaptures the mouse only if no
 ## other panel is open.
 
@@ -53,6 +56,8 @@ var _key_buttons: Dictionary = {}
 var _key_message: Label
 ## [action, slot] while waiting for a key, else [].
 var _capturing: Array = []
+var _leave_button: Button
+var _leave_message: Label
 
 
 func _ready() -> void:
@@ -194,9 +199,48 @@ func _ready() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.custom_minimum_size.x = PANEL_WIDTH - 28.0
 	column.add_child(_hint)
+	_build_leave_row(column)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	_refresh()
+
+
+## Character select: a button and a line for the server's refusal. Only with
+## an AccountService (not in a scene run on its own).
+func _build_leave_row(column: VBoxContainer) -> void:
+	var accounts := get_node_or_null("/root/Main/Accounts") as AccountService
+	if accounts == null:
+		return
+	column.add_child(HSeparator.new())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 10)
+	column.add_child(row)
+	_leave_button = Button.new()
+	_leave_button.text = "Character select"
+	_leave_button.focus_mode = Control.FOCUS_NONE
+	_leave_button.tooltip_text = "Save and go back to your characters (not in combat)."
+	_leave_button.pressed.connect(func() -> void:
+		_leave_button.disabled = true
+		_leave_message.add_theme_color_override(&"font_color", HINT_COLOR)
+		_leave_message.text = "Saving..."
+		accounts.leave_world())
+	row.add_child(_leave_button)
+	_leave_message = _label("", 13, HINT_COLOR)
+	_leave_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_leave_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_leave_message.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_leave_message)
+	accounts.left_world.connect(_on_left_world)
+
+
+## The server's answer to Character select: a refusal stays on the panel (a
+## success frees the World, this panel with it).
+func _on_left_world(error: String, _characters: Array) -> void:
+	if error.is_empty() or not is_instance_valid(_leave_button):
+		return
+	_leave_button.disabled = false
+	_leave_message.add_theme_color_override(&"font_color", ERROR_COLOR)
+	_leave_message.text = error
 
 
 ## The Keys tab: a scrolling list of every action's keys, a message line and
@@ -304,6 +348,9 @@ func toggle() -> void:
 		InventoryPanel.hide_other_modals(self)  # one mouse panel at a time
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_key_message.text = ""
+		if _leave_message:
+			_leave_message.text = ""
+			_leave_button.disabled = false
 		_refresh()
 	elif not InventoryPanel.other_modal_open(self):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # back to the game

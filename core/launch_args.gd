@@ -12,7 +12,8 @@ class_name LaunchArgs
 ## --quit-after=, --quit-grace= (server: wait for players to leave first, see Main),
 ## --screenshot-dir=, --tune= (repeatable; see Tuning),
 ## --fake-version= (tests: claim another code version, see CodeVersion),
-## --data-dir= (a folder of data/*.cfg files that win over the packed ones, see Tuning).
+## --data-dir= (a folder of data/*.cfg files that win over the packed ones, see Tuning),
+## --bot-reselect[=S] (a --bot leaves for character select once, see AccountService).
 
 
 static func has_flag(flag_name: String) -> bool:

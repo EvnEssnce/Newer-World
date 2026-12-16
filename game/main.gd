@@ -110,6 +110,7 @@ func _start_client() -> void:
 	_accounts.login_finished.connect(_on_login_finished)
 	_accounts.characters_changed.connect(_on_characters_changed)
 	_accounts.play_finished.connect(_on_play_finished)
+	_accounts.left_world.connect(_on_left_world)
 	_show_menu("")
 	var preview := LaunchArgs.get_value("menu-preview")
 	if not preview.is_empty():
@@ -256,6 +257,8 @@ func _preview_menu(page: String) -> void:
 		"login":
 			_menu.show_login()
 		"characters":
+			# The first renamed 3 days ago: Rename greyed with the date.
+			characters[0]["rename_in"] = 4 * 86400
 			_menu.show_characters("preview", characters)
 		"create":
 			_menu.show_characters("preview", characters)
@@ -283,6 +286,26 @@ func _enter_world() -> void:
 	_spawn_world()
 
 
+## Character select (the Settings panel's button): the server took the player
+## out of the world and kept the login, so the World goes (as on a disconnect)
+## and the character list shows; choosing one makes a fresh World. A refusal
+## ("in combat") is shown by the Settings panel.
+func _on_left_world(error: String, characters: Array) -> void:
+	if not error.is_empty() or _world == null:
+		return
+	_free_world()
+	_show_menu("")
+	_menu.show_characters(_accounts.account_name, characters)
+
+
+## Removes the World now, not at end of frame, so the next one can be named
+## "World" again (RPCs match by path).
+func _free_world() -> void:
+	remove_child(_world)
+	_world.queue_free()
+	_world = null
+
+
 func _on_connection_failed(reason: String) -> void:
 	print("[client] connection failed: %s" % reason)
 	_menu.set_status("Could not connect. %s" % reason)
@@ -296,10 +319,7 @@ func _on_server_disconnected() -> void:
 		_menu.queue_free()
 		_menu = null
 	if _world:
-		# Remove now, not at end of frame, so a reconnect can reuse the name "World".
-		remove_child(_world)
-		_world.queue_free()
-		_world = null
+		_free_world()
 	_show_menu(_refusal if not _refusal.is_empty() else "Disconnected from server.")
 
 

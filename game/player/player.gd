@@ -1035,8 +1035,11 @@ func _update_label() -> void:
 
 
 ## Client: the server sent (or forgot) a player's character name.
+## Not on a body just taken out of World/Players and not yet freed (it left
+## view in the same network poll as a name came: a player back from
+## character select at once).
 func _on_name_changed(peer: int) -> void:
-	if peer == peer_id:
+	if peer == peer_id and is_inside_tree():
 		_update_label()
 
 

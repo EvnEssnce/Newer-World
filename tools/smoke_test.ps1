@@ -206,12 +206,13 @@ $clients | ForEach-Object {
 if (-not $server.WaitForExit(10000)) { taskkill /T /F /PID $server.Id | Out-Null }
 
 # Restart: a new server on the same database file and the first bot logging in
-# again as Keeper, which must come back exactly as it was last saved (~10 s).
+# again as Keeper, which must come back exactly as it was last saved (~14 s).
 # This server quits while Keeper still plays, so the shutdown save runs too.
-$restartServer = Start-Godot 'server_restart' (@('--server', '--verbose', "--port=$Port", $dbArg, '--quit-after=6') + $tune)
+$restartServer = Start-Godot 'server_restart' (@('--server', '--verbose', "--port=$Port", $dbArg, '--quit-after=10') + $tune)
 Start-Sleep -Seconds 1
-# It also recalls to town as soon as it has joined (checked below).
-$restartClient = Start-Godot 'client_restart' (@('--bot', '--bot-recall', '--verbose', "--class=$Class") + $keeperFlags + @("--address=127.0.0.1:$Port", '--quit-after=8') + $tune)
+# It also recalls to town as soon as it has joined, then (2 s in, standing
+# still) goes back to character select and plays Keeper again (both checked below).
+$restartClient = Start-Godot 'client_restart' (@('--bot', '--bot-recall', '--bot-reselect=2', '--verbose', "--class=$Class") + $keeperFlags + @("--address=127.0.0.1:$Port", '--quit-after=12') + $tune)
 # A client on other code (it claims another version): the server must refuse
 # it with a message (VersionCheck) and never let it log in.
 $mismatchClient = Start-Godot 'client_mismatch' (@('--bot', '--verbose', '--fake-version=smoke-old-build', '--account=smoke_mismatch') + @("--address=127.0.0.1:$Port", '--quit-after=4') + $tune)
@@ -564,6 +565,22 @@ if (-not $lastSave -or -not $reloaded) {
     $failed = $true
 } else {
     Write-Host "PASS restart: Keeper came back with $($reloaded.Matches[0].Groups[1].Value) fp=$($reloaded.Matches[0].Groups[2].Value)" -ForegroundColor Green
+}
+# Character select (AccountService._request_leave_world): the restart bot left
+# the world staying logged in (saved as it left), chose Keeper again without a
+# new login, and came back exactly as that save.
+$leaveSave = Select-String -Path (Join-Path $logDir 'server_restart.log') -Pattern '^\[server\] saved Keeper \(leave\): .* fp=(\w+)' | Select-Object -First 1
+$reloadedAfter = Select-String -Path (Join-Path $logDir 'server_restart.log') -Pattern '^\[server\] loaded Keeper: (.*) fp=(\w+)' | Select-Object -Skip 1 -First 1
+$leaveAccounts = Select-String -Path (Join-Path $logDir 'server_restart.log') -Pattern '^SUMMARY accounts logins=(\d+) .*plays=(\d+) .*world_leaves=(\d+)'
+if (-not $leaveAccounts -or [int]$leaveAccounts.Matches[0].Groups[3].Value -lt 1 `
+        -or [int]$leaveAccounts.Matches[0].Groups[1].Value -ne 1 -or [int]$leaveAccounts.Matches[0].Groups[2].Value -lt 2) {
+    Write-Host "FAIL character select: the restart bot didn't leave the world and play again on one login ($($leaveAccounts.Line)); see build\smoke\client_restart.log" -ForegroundColor Red
+    $failed = $true
+} elseif (-not $leaveSave -or -not $reloadedAfter -or $leaveSave.Matches[0].Groups[1].Value -ne $reloadedAfter.Matches[0].Groups[2].Value) {
+    Write-Host "FAIL character select: Keeper didn't come back as saved when it left ($($leaveSave.Line); $($reloadedAfter.Line))" -ForegroundColor Red
+    $failed = $true
+} else {
+    Write-Host "PASS character select: $($leaveAccounts.Line)" -ForegroundColor Green
 }
 # Trade (World/Trade): the bots traded a resource with each other (both
 # offered, both confirmed, the server swapped the bags).
