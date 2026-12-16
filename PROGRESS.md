@@ -1239,6 +1239,8 @@ needed" list below).
   a flat orange plate. Keep the glint pulse subtle, the depleted rubble look, the collider and
   tier 2 ores' own tint. Code-made mesh and existing CC0 textures only, no new art files. Hand
   check: from 3 m and 10 m the vein looks like part of the rock, not a rectangle.
+- **Passed: the Forge (check 10)** (Evan, 2026-12-16: "the forge looks a lot better."). Nothing
+  to change.
 - **Passed with a bug: wading (check 26, session 100)** (Evan, 2026-12-16: "the water, like,
   walk-through effect. Um, looks looks really good."). **Bug to fix:** "there's a part of the
   map near the lake that is not in the lake ... between the lake and the encampment for the,
