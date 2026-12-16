@@ -5,7 +5,9 @@ extends RefCounted
 ## a loot drop or a zone's look placed on a bed is drawn at the surface over it
 ## (LootDropVisual, ZoneVisual via ZoneSystem), and wading bodies ripple the
 ## surface (WadingSplashes). The surface is TerrainShape.water_height_at, the
-## one the camera clamp uses (ponds and streams). Pure, unit tested.
+## one the camera clamp uses (ponds and streams), given only where
+## WaterMeshes draws water (never over a dry hollow past a pond's bank).
+## Pure, unit tested.
 
 
 ## The height a thing resting at `y` is drawn at: the water surface `water`

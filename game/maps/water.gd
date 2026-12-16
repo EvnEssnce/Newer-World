@@ -109,7 +109,7 @@ static func shader_params(section: Dictionary) -> Dictionary:
 		"full_depth": maxf(_num(section.get("full_depth"), WaterMeshes.FULL_DEPTH), foam + 0.01),
 		"edge_fade": maxf(_num(section.get("edge_fade"), 0.06), 0.0),
 		"foam_line_width": maxf(_num(section.get("foam_line_width"), 0.3), 0.0),
-		"foam_line_strength": clampf(_num(section.get("foam_line_strength"), 0.45), 0.0, 1.0),
+		"foam_line_strength": clampf(_num(section.get("foam_line_strength"), 0.55), 0.0, 1.0),
 		"foam_color": _vec4(WaterMeshes.FOAM),
 		"shallow_color": _vec4(WaterMeshes.SHALLOW),
 		"deep_color": _vec4(WaterMeshes.DEEP),

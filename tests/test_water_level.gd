@@ -109,3 +109,64 @@ func test_a_ring_grows_and_fades() -> void:
 	var done := WaterLevel.ring_at(2.0, 1.0, 0.3, 1.5, 0.6)
 	assert_almost(done.x, 1.5, 0.0001)
 	assert_eq(done.y, 0.0)
+
+
+## A pond whose blend back to the land dips into a hollow past its bank: the
+## hollow's ground is below the pond's level but no water is drawn there.
+func _shape_with_hollow() -> TerrainShape:
+	var s := TerrainShape.new()
+	s.size = 120.0
+	s.noise_amplitude = 0.5
+	s.edge_start = 55.0
+	s.waters.append([Vector2(0, 0), 12.0, 1.2, 4.0, 12.0, NAN, 0.0])
+	s.hills.append([Vector2(24, 0), 6.0, -3.0])  # a hollow
+	s.build()
+	return s
+
+
+func test_a_dry_hollow_past_the_bank_has_no_water_and_no_wading() -> void:
+	var s := _shape_with_hollow()
+	var surface := s.water_surface(0)
+	var ground := s.surface_height(24.0, 0.0)
+	assert_true(ground < surface - 1.0, "the hollow is below the pond's level")
+	assert_eq(s.water_index(24.0, 0.0), 0, "inside the ground the pond shapes")
+	assert_true(s.shore_offset(0, 24.0, 0.0) > float(s.waters[0][3]), "past the bank")
+	assert_eq(s.drawn_pond_at(24.0, 0.0), -1)
+	assert_true(is_nan(s.water_height_at(24.0, 0.0)), "no water surface there")
+	assert_false(WaterLevel.is_wading(ground, ground, WaterLevel.surface_on(s, 0.0, 24.0, 0.0),
+			0.15, 0.25), "no splashes on dry ground")
+	# And no surface triangle is drawn over it.
+	var tris := WaterMeshes.surface_triangles(s, 0)
+	assert_true(tris.size() > 0)
+	for k in range(0, tris.size(), 3):
+		assert_false(Geometry2D.point_is_inside_triangle(Vector2(24.1, 0.3),
+				Vector2(tris[k].x, tris[k].z), Vector2(tris[k + 1].x, tris[k + 1].z),
+				Vector2(tris[k + 2].x, tris[k + 2].z)), "no water drawn over the hollow")
+	# In the pond itself, both agree: water drawn, wading.
+	var bed := s.surface_height(2.0, 1.0)
+	assert_eq(s.drawn_pond_at(2.0, 1.0), 0)
+	assert_true(WaterLevel.is_wading(bed, bed, WaterLevel.surface_on(s, 0.0, 2.0, 1.0), 0.15, 0.25))
+
+
+func test_wading_only_where_water_is_drawn() -> void:
+	# Every point the wading test finds water deep enough is under a drawn
+	# surface triangle, and the other way round past the shallow edge.
+	var s := _shape_with_hollow()
+	var tris := WaterMeshes.surface_triangles(s, 0)
+	var wading := 0
+	for ix in range(-40, 41):
+		for iz in range(-40, 41):
+			var x := ix * 0.75 + 0.13
+			var z := iz * 0.75 + 0.29
+			var ground := s.surface_height(x, z)
+			if not WaterLevel.is_wading(ground, ground, WaterLevel.surface_on(s, 0.0, x, z), 0.15, 0.25):
+				continue
+			wading += 1
+			var drawn := false
+			for k in range(0, tris.size(), 3):
+				if Geometry2D.point_is_inside_triangle(Vector2(x, z), Vector2(tris[k].x, tris[k].z),
+						Vector2(tris[k + 1].x, tris[k + 1].z), Vector2(tris[k + 2].x, tris[k + 2].z)):
+					drawn = true
+					break
+			assert_true(drawn, "water drawn where wading at (%.2f, %.2f)" % [x, z])
+	assert_true(wading > 100, "a real pond to wade in")
