@@ -88,6 +88,48 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
+### Current focus (Evan, Dec 16): story, quests, their systems and NPCs
+
+**Evan, 2026-12-16, 5:12 PM:** "Can you also have the next few runs focus on storyline,
+quests, those systems, and some NPCs?" **Dev runs: take this list first**, before the
+Dec 13 list below, while the hand checks in §4 wait (stacking on the newest unmerged
+branch, as below). Mixamo clips, Blender work and G1w/G1h still wait for his PC. Anything
+only Evan can choose (names, rewards, dialogue tone, pacing): build a sensible default in
+`data/` and list it under §4's "Decisions needed from Evan" for that session.
+
+Background: `design/story.md` (firehawks, feathercores, Ashbane, the five acts and their
+characters) and `design/quests.md` (the main story as 6 chains of 5 quests, side,
+tradeskill and zone final quests; each quest ends with the systems it needs). Story pacing
+Evan set on 2026-12-16 (passed on from another conversation, not yet in the design docs):
+**5 acts of about 1, 2, 3, 4 and 5 hours**, act 1 short, filler quests growing in the later
+acts, a twist in the middle of act 5. **Open point:** lining the 30 main quests (6 chains)
+up with the 5 acts; propose it in `design/quests.md` and ask in §4.
+
+Rough order (one item a run or a few in parallel worktrees; names are defaults):
+- **Q1 Story pacing:** write the 5-act pacing into `design/story.md`, map the 30 main
+  quests onto it (which act the finale chain joins, where the act 5 twist falls, how much
+  filler each act needs to reach its hours) in `design/quests.md`; list the choices in §4.
+- **Q2 Quest system core (server-authoritative):** quest definitions in `data/quests.cfg`
+  (steps, objectives, rewards, prerequisites), a pure `QuestRules` (accept, objective
+  progress, complete, rewards; unit tested), per-character quest state saved through
+  `Persistence` (a new migration) and `CharacterSave`; the server alone advances
+  objectives from what it already sees (kills, gathers, crafts, reaching a place,
+  interacting); owner-only RPCs like loot/XP; `SUMMARY quests`.
+- **Q3 NPCs and dialogue:** NPCs placed as `Marker3D`s (a new `Npcs` group: name, role,
+  facing), drawn with `CharacterModel` (firehawk NPCs have wings once G1w exists), F to
+  talk (nearest the crosshair, like gathering), a dialogue panel (`modal_ui`) with quest
+  offers and turn-ins; dialogue lines in data. A quest-giver mark over an NPC with
+  something to give or turn in, and on the minimap/full map.
+- **Q4 Quest log and tracker:** a quest log panel (a free key, rebindable; not 1-9) and
+  a small on-screen tracker of the current objectives; feed lines on progress.
+- **Q5 Act 1's chain playable:** the five Act 1 quests from `design/quests.md` (Maera
+  Dawnplume, Tovin Coalhand, Sergeant Corra Flintwing, Archivist Oren Quillsong) in
+  Ashvale, with the new objective kinds they name (an interact step with a busy lock, an
+  objective reading the Ember level, a carried quest item handed in), ending where "The
+  Ash on the Ridge" would start. Old Cinderhide (the boss) can wait for boss phases.
+- **Q6 After that:** Ashvale's side quests, then Act 2 (Coldmarch Watch, Lanternford) and
+  the zone final quest that replaces the loot tier unlock placeholder (`LootRules`, §3 T3).
+
 ### Next focus (Evan, Dec 13): a larger world and more progression
 
 **Evan, 2026-12-13:** "focus on developing a larger map, new zones, resource node tiers,
