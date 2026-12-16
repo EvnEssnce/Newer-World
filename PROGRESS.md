@@ -1297,6 +1297,8 @@ needed" list below).
 - **Passed: the bottom bar and the [F] prompt at 720p (checks 21 and 22)** (Evan, 2026-12-16:
   "for number, uh, 21 and 22, um, I'm gonna check that the mining prompt looks the way it should.
   Yeah, these, uh, these are both passing."). Nothing to change.
+- **Passed: the loot feed at 720p (check 23)** (Evan, 2026-12-16: "You can mark item 23 also as
+  passing."). Nothing to change.
 - **Bug to fix: the UI is blurry at any UI scale but 100%** (Evan, 2026-12-16, at the 720p
   checks: "whenever the UI scale is set to a value other than 100, the UI looks blurry."). The
   scale is `Window.content_scale_factor` (`PlayerSettings`, `ui/player_settings.gd`, O panel);
