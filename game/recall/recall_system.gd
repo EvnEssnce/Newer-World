@@ -20,11 +20,18 @@ extends Node
 ## ([recall] cooldown) starts: kept per character id (AccountService) while
 ## the server runs, so logging out and in doesn't reset it; not saved.
 ## Server -> owner, reliable: notices (LootSystem.notify) and
-## _receive_recall_ended(result: RESULT_*) after every request, and
+## _receive_recall_ended(result: RESULT_*, town id or -1) after every request, and
 ## _receive_cooldown(seconds) with the cooldown left when it starts, when a
 ## character joins with one still running (send_cooldown, from
 ## World._client_ready) and when a request is refused while it runs: the HUD's
 ## Recall line (Hud.setup_recall, RecallRules.hud_text). Drawing only.
+## Long recalls (client, drawing only): a recall from farther than
+## data/recall.cfg [recall] transition_distance m from its town shows the
+## RecallVeil on the recaller's screen: it rises over the last [transition]
+## fade_in s of the predicted cast (the local PlayerState's equip_left with the
+## recall pose), holds with the town's name once _receive_recall_ended says
+## done, and fades away (at once, nameless, on a cancel or refusal). Other
+## players' recalls never show it; nothing reaches the sim or the server.
 ## --bot-recall (with --bot; the smoke test's restart phase): the bot stands
 ## still once it has joined and recalls before doing anything else.
 
@@ -80,6 +87,14 @@ var _results_seen: Array[int] = [0, 0, 0]
 ## The last cooldown the server sent (seconds left) and when it came (msec).
 var _cooldown_seconds := 0.0
 var _cooldown_received_msec := 0
+## The transition veil (client) and the recall it's watching: where the
+## request was sent from, the town nearest there, and whether that's far
+## enough for the veil; _began once the veil rose for this cast.
+var veil: RecallVeil
+var _cast_from := Vector3.ZERO
+var _cast_town := -1
+var _cast_long := false
+var _began := false
 
 
 func _ready() -> void:
@@ -100,6 +115,9 @@ func _ready() -> void:
 		Net.peer_left.connect(func(peer: int) -> void: _active.erase(peer))
 		return
 	_is_client = true
+	veil = RecallVeil.new()
+	veil.name = "Veil"
+	add_child(veil)
 	_bot = LaunchArgs.has_flag("bot")
 	_bot_recall = _bot and LaunchArgs.has_flag("bot-recall")
 
@@ -130,6 +148,7 @@ func safe_town_at(pos: Vector3) -> int:
 
 func _physics_process(_delta: float) -> void:
 	if _is_client:
+		_watch_cast()
 		return
 	for peer: int in _active.keys():
 		var player := players.get_node_or_null(str(peer)) as Player
@@ -164,7 +183,7 @@ func _request_recall() -> void:
 		loot.notify(peer, error)
 		if left > 0:
 			send_cooldown(peer)
-		_receive_recall_ended.rpc_id(peer, RESULT_REFUSED)
+		_receive_recall_ended.rpc_id(peer, RESULT_REFUSED, -1)
 		if _verbose:
 			print("[server] recall: %d refused (%s)" % [peer, error])
 		return
@@ -182,7 +201,7 @@ func _cancel(player: Player, reason: String) -> void:
 	_cancelled += 1
 	player.state.cancel_equip()
 	loot.notify(peer, reason)
-	_receive_recall_ended.rpc_id(peer, RESULT_CANCELLED)
+	_receive_recall_ended.rpc_id(peer, RESULT_CANCELLED, -1)
 	if _verbose:
 		print("[server] recall: %d interrupted (%s)" % [peer, reason])
 
@@ -207,7 +226,7 @@ func finish_recall(player: Player) -> void:
 	send_cooldown(peer)
 	_done += 1
 	loot.notify(peer, "You recalled to %s." % town_names[town])
-	_receive_recall_ended.rpc_id(peer, RESULT_DONE)
+	_receive_recall_ended.rpc_id(peer, RESULT_DONE, town)
 	print("[server] recall: %d arrived at %s" % [peer, town_names[town]])
 
 
@@ -243,18 +262,86 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Client: asks the server to recall the local player to the nearest town.
 func request_recall() -> void:
 	_sent += 1
+	var local := loot.local_player() if loot else null
+	if local and not _casting(local):
+		# Where the cast starts (it can't move without cancelling) and the town
+		# the server will pick from there: is it a long recall?
+		_cast_from = local.global_position
+		_cast_town = RecallRules.nearest_town(towns, _cast_from)
+		_cast_long = _cast_town >= 0 and RecallTransition.should_show(
+				RecallTransition.horizontal_distance(_cast_from, towns[_cast_town]), _transition_distance())
+		_began = false
 	_request_recall.rpc_id(1)
 
 
+## data/recall.cfg [recall] transition_distance (m; < 0 = never).
+static func _transition_distance() -> float:
+	return float(Tuning.get_optional("recall", "recall", "transition_distance", -1.0))
+
+
+## The recall pose's GATHER_ANIMS index (0 = none: then the veil only rises
+## on arrival, since a cast can't be told from crafting).
+static func _recall_anim() -> int:
+	return maxi(0, PlayerState.gather_anim_index(str(Tuning.get_optional("recall", "recall", "animation", ""))))
+
+
+## Whether `local`'s predicted state is in a recall cast.
+static func _casting(local: Player) -> bool:
+	var anim := _recall_anim()
+	return anim > 0 and local.state.gather_anim == anim and local.state.equip_left > 0
+
+
+## Client, each physics frame: a long recall's veil starts rising over the
+## cast's last [transition] fade_in s (the predicted lock), so it's full by the
+## time the server moves us.
+func _watch_cast() -> void:
+	if not _cast_long or _began or veil == null:
+		return
+	var local := loot.local_player() if loot else null
+	if local == null or not _casting(local):
+		return
+	var fade_in := float(Tuning.get_optional("recall", "transition", "fade_in", 0.4))
+	if local.state.equip_left <= ceili(fade_in * Engine.physics_ticks_per_second):
+		_began = true
+		veil.begin()
+
+
 @rpc("authority", "call_remote", "reliable")
-func _receive_recall_ended(result: int) -> void:
+func _receive_recall_ended(result: int, town: int) -> void:
 	if result >= 0 and result < _results_seen.size():
 		_results_seen[result] += 1
+	_show_end(result, town)
 	if _bot_recall and _bot_asked and not _bot_over:
 		_bot_over = true
 		if LaunchArgs.has_flag("verbose"):
 			print("[client] recall ended: %s (frame %d)" % [
 					["done", "cancelled", "refused"][clampi(result, 0, 2)], Time.get_ticks_msec() / 250])
+
+
+## Client: the veil's part of a recall's end. Done and long: hold with the
+## town's name; anything else fades a rising veil away. A refusal while our own
+## cast still runs (B pressed twice) answers the second press, not the cast.
+func _show_end(result: int, town: int) -> void:
+	if veil == null:
+		return
+	var local := loot.local_player() if loot else null
+	if result == RESULT_REFUSED and local and _casting(local):
+		return
+	if result == RESULT_DONE and town >= 0 and town < towns.size():
+		var from := _cast_from if _cast_town >= 0 else (local.global_position if local else towns[town])
+		if RecallTransition.should_show(RecallTransition.horizontal_distance(from, towns[town]),
+				_transition_distance()):
+			veil.arrived(town_names[town])
+			if LaunchArgs.has_flag("verbose"):
+				print("[client] recall transition to %s (frame %d)" % [
+						town_names[town], Time.get_ticks_msec() / 250])
+		else:
+			veil.abort()
+	else:
+		veil.abort()
+	_cast_town = -1
+	_cast_long = false
+	_began = false
 
 
 ## Server -> owner: the Recall cooldown has `seconds` left (the HUD counts down).
@@ -292,6 +379,7 @@ func bot_step(local: Player) -> Variant:
 
 
 func print_client_summary() -> void:
-	print("SUMMARY client=%d recall requests=%d done=%d cancelled=%d refused=%d" % [
+	print("SUMMARY client=%d recall requests=%d done=%d cancelled=%d refused=%d transitions=%d transition_arrivals=%d" % [
 			multiplayer.get_unique_id(), _sent, _results_seen[RESULT_DONE],
-			_results_seen[RESULT_CANCELLED], _results_seen[RESULT_REFUSED]])
+			_results_seen[RESULT_CANCELLED], _results_seen[RESULT_REFUSED],
+			veil.shown if veil else 0, veil.arrivals if veil else 0])
