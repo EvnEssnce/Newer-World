@@ -171,6 +171,27 @@ func test_bot_character_names_pass_the_rules() -> void:
 	assert_true(AccountService.bot_character_name(11) != AccountService.bot_character_name(12))
 
 
+func test_bot_names_avoid_the_name_filter() -> void:
+	rules.blocked_contains = PackedStringArray(["boob", "jihad"])
+	rules.account_name_max = 20
+	rules.character_name_max = 16
+	# The filter reads 8 as b and 0 as o: this id's account name spells "boob".
+	assert_true(rules.blocked_name("bot_518060828"))
+	var account := AccountService.bot_account_name(518060828, rules)
+	assert_eq(account, "bot_fbiagaici")
+	assert_false(rules.blocked_name(account))
+	assert_eq(rules.account_name_error(account), "")
+	assert_eq(AccountService.bot_account_name(1234, rules), "bot_1234", "kept when allowed")
+	assert_eq(AccountService.bot_account_name(518060828), "bot_518060828", "no rules, no check")
+	# 98703 as a-j letters is "jihad": the next run of letters instead.
+	assert_eq(AccountService.bot_character_name(98703), "Botjihad")
+	var character := AccountService.bot_character_name(98703, rules)
+	assert_eq(character, "Bottsrkn")
+	assert_false(rules.blocked_name(character))
+	assert_eq(rules.character_name_error(character), "")
+	assert_eq(AccountService.bot_character_name(1234567890, rules), "Botbcdefghija")
+
+
 # --- Through Persistence ---
 
 func test_hash_stored_in_an_account_verifies_after_lookup() -> void:

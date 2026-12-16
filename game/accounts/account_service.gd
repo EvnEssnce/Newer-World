@@ -517,8 +517,9 @@ func start_bot() -> void:
 	_bot = true
 	_bot_tried_create = false
 	var peer := multiplayer.get_unique_id()
-	_bot_account = LaunchArgs.get_value("account", "bot_%d" % peer)
-	_bot_character = LaunchArgs.get_value("character", bot_character_name(peer))
+	var rules := AccountRules.from_tuning()
+	_bot_account = LaunchArgs.get_value("account", bot_account_name(peer, rules))
+	_bot_character = LaunchArgs.get_value("character", bot_character_name(peer, rules))
 	login(_bot_account, BOT_PASSWORD, false)
 
 
@@ -546,9 +547,38 @@ func _bot_choose(characters: Array) -> void:
 
 
 ## A letters-only character name for a bot: "Bot" + the peer id's digits as
-## letters (0 = a ... 9 = j), so it passes the character name rules.
-static func bot_character_name(peer: int) -> String:
-	var result := "Bot"
+## letters (0 = a ... 9 = j), so it passes the character name rules. With
+## `rules`, one the name filter refuses (the letters can spell a word) takes
+## the next of BOT_LETTER_STARTS instead.
+static func bot_character_name(peer: int, rules: AccountRules = null) -> String:
+	for start: String in BOT_LETTER_STARTS:
+		var candidate := "Bot" + _digits_as_letters(peer, start)
+		if rules == null or not rules.blocked_name(candidate):
+			return candidate
+	return "Bot" + _digits_as_letters(peer, BOT_LETTER_STARTS[0])
+
+
+## A bot's account name: "bot_" + its peer id, or, when the name filter
+## refuses that (the filter reads digits as letters: 8 = b, 0 = o, so a random
+## id can spell a word), "bot_" + the id as letters, as for its character.
+static func bot_account_name(peer: int, rules: AccountRules = null) -> String:
+	var plain := "bot_%d" % peer
+	if rules == null or not rules.blocked_name(plain):
+		return plain
+	for start: String in BOT_LETTER_STARTS:
+		var candidate := "bot_" + _digits_as_letters(peer, start)
+		if not rules.blocked_name(candidate):
+			return candidate
+	return plain
+
+
+## The first letter of each run of ten letters a bot's peer id's digits are
+## spelled with (0 = that letter, 9 = nine after it), in the order tried.
+const BOT_LETTER_STARTS: Array[String] = ["a", "k", "q"]
+
+
+static func _digits_as_letters(peer: int, start: String) -> String:
+	var result := ""
 	for digit in str(absi(peer)):
-		result += char("a".unicode_at(0) + digit.to_int())
+		result += char(start.unicode_at(0) + digit.to_int())
 	return result

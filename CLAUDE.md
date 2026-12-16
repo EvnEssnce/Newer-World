@@ -790,7 +790,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   character is stored with its class's default build (then see "Saving"); an in-game
   class change doesn't touch the stored class, so the other class's saved build is
   refused on the next join (logged) and its gear goes back to the bag. `--bot`
-  logs in alone (`start_bot`): account `--account=` (default `bot_<peer id>`, made if
+  logs in alone (`start_bot`): account `--account=` (default `bot_<peer id>`, or the id as letters when the name
+  filter reads its digits as a word, `bot_account_name`; made if
   missing), character `--character=` (default "Bot" + the peer id as letters), made
   with `--class=`. `SUMMARY accounts logins= accounts_created= characters_created=
   plays= refused= characters_deleted= throttled= lockouts= login_timeouts=` (the smoke
@@ -2488,6 +2489,10 @@ and `\` for `/` in the `build\smoke`, `build\tests`, `data\class_$Class.cfg` and
 `data\weapon_$_.cfg` paths.
 That also exercises the script's own argument quoting (a bare quote or space inside
 one `--tune` breaks under `Start-Process`; Tuning now logs an error for it).
+`-Bots 4`/`-Bots 6` pass on Linux (4 cores): the server waits up to 25 s past its
+`--quit-after` for late clients to leave (`--quit-grace=S`, `Main._wait_for_players_to_leave`);
+a duel starts when its partner is in view (clocks differ by seconds) and the guard
+stays up until the partner has hit it; errand walks sidestep colliders (`BotUnstick`).
 Both smoke scripts take `-Port N` (default 24599) so parallel runs (e.g. two worktrees)
 don't collide. Within one checkout, run them one after the other: they share the
 `build\smoke` log folder.
@@ -2503,8 +2508,9 @@ a `--bot`'s class when it makes its character; default `fighter`, unknown = defa
 `--menu-preview=login|characters|create` (show that start screen with sample data and
 never connect; with `--screenshot-dir` the start screens save as `menu_<N>.png`),
 `--bot` (auto-connect; repeats every 8 s: take turns attacking and blocking (the nearest
-Husk within 15 m, else the nearest player in view (its turn order uses the last other
-player it saw, `_bot_other_peer`); the heavy starts once within 2.2 m or 0.7 s
+Husk within 15 m, else the nearest player in view (its turn order uses its duel
+partner, `BotPairs`: every playing peer id sorted, 1st with 2nd, 3rd with 4th, from
+`AccountService.names`; else the last other player it saw, `_bot_other_peer`); the heavy starts once within 2.2 m or 0.7 s
 into the turn, `World._bot_attack_turn`; after the duel, against a Husk the guard stays
 down until a Husk's hit has knocked it back and a bleed has ticked on it, `_bot_invites_husk_hit`), then both use abilities (guard up between; a
 knockback ability first), then circle with weapon swap/jump/air dodge/ground dodge, a free
@@ -2573,7 +2579,8 @@ High and Forward+; not saved),
 checking visuals; a relative path avoids trouble with the space in the project path; a
 bot's camera then turns to where it aims, and with `--verbose` it prints
 `[client] throws <kind> (frame N)` to find its throws),
-`--quit-after=SECONDS` (prints `SUMMARY` lines, used by the smoke test),
+`--quit-after=SECONDS` (prints `SUMMARY` lines, used by the smoke test; a server with
+`--quit-grace=S` first waits up to S s for connected players to leave),
 `--tune=file/section/key=value` (repeatable; overrides a `data/` value for that run;
 give the server and every client the same overrides; only keys that exist in the file
 can be overridden, strings need no quotes). The smoke test uses `--tune` for low health

@@ -185,7 +185,11 @@ $keeperFlags = @('--account=smoke_keeper', '--character=Keeper')
 # its account and character by itself; the restart check reopens it.
 $dbArg = '--db=build/smoke/restart.db'
 Remove-Item (Join-Path $logDir 'restart.db*') -ErrorAction SilentlyContinue
-$server = Start-Godot 'server' (@('--server', '--verbose', "--port=$Port", $dbArg, "--quit-after=$($Seconds + 2)") + $tune)
+# --quit-grace: a client that started late (more -Bots than cores: each one
+# takes seconds to boot, and counts its --quit-after from then) still quits on
+# its own time, printing its summary and saved as it leaves, before the server
+# stops (Main._wait_for_players_to_leave).
+$server = Start-Godot 'server' (@('--server', '--verbose', "--port=$Port", $dbArg, "--quit-after=$($Seconds + 2)", '--quit-grace=25') + $tune)
 Start-Sleep -Seconds 1
 $clientNames = @(1..$Bots | ForEach-Object { "client$_" })
 $clients = @($clientNames | ForEach-Object {
@@ -198,7 +202,7 @@ $clients | ForEach-Object {
     # /T: the console exe runs the game as a child process.
     if (-not $_.WaitForExit(($Seconds + 30) * 1000)) { taskkill /T /F /PID $_.Id | Out-Null }
 }
-# The server quits on its own shortly after the clients, printing its summary.
+# The server quits on its own once the clients have gone, printing its summary.
 if (-not $server.WaitForExit(10000)) { taskkill /T /F /PID $server.Id | Out-Null }
 
 # Restart: a new server on the same database file and the first bot logging in

@@ -61,21 +61,29 @@ const BOT_HEAVY_REACH := 2.2
 const BOT_HEAVY_BY := 0.7
 ## Bot (not --bot-party): a duel from BOT_DUEL_START s after launch (the bots
 ## have just joined, at full health, and the Husks are still walking over from
-## their camps): the bots target each other and nothing else. The lower peer
+## their camps): the bots target each other in pairs (BotPairs: sorted peer
+## ids, 1st with 2nd, 3rd with 4th, ...) and nothing else. It begins at
+## BOT_DUEL_START, or as soon as the partner is in view if that's later (bots
+## that joined late: several on a busy machine), but not after
+## BOT_DUEL_LATEST; its times below count from there. The lower peer
 ## id swings for 2 s (heavies, starting once within BOT_HEAVY_REACH or by
 ## BOT_DUEL_HEAVY_BY s, again until BOT_DUEL_HEAVY_LAST s if one was
 ## interrupted, then lights) while the other only holds its guard toward it,
-## until BOT_DUEL_GUARD_END (long enough for a heavy started that late to land
-## on it). Then the other lowers its guard and the first heavies it whenever
+## for BOT_DUEL_GUARD s (long enough for a heavy started that late to land
+## on it), and on until its partner has hit that guard (each bot counts from
+## its own launch and sight of the other, which can be seconds apart when
+## many start at once on a busy machine). Then the other lowers its guard and the first heavies it whenever
 ## it's alive and in reach: it dies, rises (a Rebirth: its first death, with
 ## the starting Ember) and dies again (a respawn). The duel is over for the
-## first after two kills, for the other once it has respawned, and for both at
-## BOT_DUEL_END. So a guard hit, a knocked-back player, a Rebirth, a death and
-## a respawn happen in every run (the smoke test's server, force and ember
-## checks). It replaces the first ability phase and circling.
+## first after two kills, for the other once it has respawned, and for both
+## BOT_DUEL_LENGTH s after it began. So a guard hit, a knocked-back player, a
+## Rebirth, a death and a respawn happen in every run (the smoke test's
+## server, force and ember checks). It replaces the first ability phase and
+## circling.
 const BOT_DUEL_START := 3.0
-const BOT_DUEL_GUARD_END := 5.8
-const BOT_DUEL_END := 10.0
+const BOT_DUEL_LATEST := 8.0
+const BOT_DUEL_GUARD := 2.8
+const BOT_DUEL_LENGTH := 7.0
 const BOT_DUEL_HEAVY_BY := 1.5
 const BOT_DUEL_HEAVY_LAST := 1.5
 ## Bot: after its first Forge trip that crafted, it pushes the training dummy
@@ -352,6 +360,18 @@ var _ghosts: Node3D
 var _fade_anchor := Vector3.INF
 ## Bot: the peer id of the last other player it saw (its turn order).
 var _bot_other_peer := 0
+## Bot: its duel partner (BotPairs) and when their duel began (s since launch,
+## -1 = not yet; see BOT_DUEL_START). A new partner (more bots still joining)
+## before BOT_DUEL_LATEST starts it over.
+var _bot_duel_partner := 0
+var _bot_duel_from := -1.0
+## Bot: its duel partner has hit its guard (blocked or broken) since the duel
+## began, so it may lower it (see BOT_DUEL_GUARD).
+var _bot_duel_guard_hit := false
+## Bot: the previous tick's time since launch (s).
+var _bot_last_t := 0.0
+## Bot: sidesteps an errand walk past what blocks it (_bot_errand_move).
+var _bot_unstick := BotUnstick.new()
 ## The click that captures the mouse mustn't also attack: after capturing, the
 ## attack button has to be released once before it counts.
 var _attack_blocked := true
@@ -3508,12 +3528,12 @@ func held_aimed_attack() -> AttackParams:
 ## Bot input for testing without a second person. Repeats every 8 s:
 ## 0–4 s: fight. The target is the nearest living enemy within BOT_ENEMY_RANGE,
 ## or else the nearest other player. The fight has two 2 s turns; the bot with
-## the lower peer id (compared with the nearest other player) attacks in the
-## first, the other in the second. On its turn a bot holds for a heavy once
+## the lower peer id (compared with its duel partner, BotPairs, else the
+## nearest other player) attacks in the first, the other in the second. On its turn a bot holds for a heavy once
 ## within reach (_bot_attack_turn), then taps two lights; off its turn it holds
 ## block, except against a Husk until a Husk's hit has landed on it
 ## (_bot_invites_husk_hit). From 3 s after launch the bots duel instead
-## (BOT_DUEL_START): they target each other, the first heavies into the
+## (BOT_DUEL_START): each targets its partner, the first heavies into the
 ## other's guard, then kills it twice (a Rebirth, then a respawn).
 ## 4–6 s: abilities, same target. Both bots hold block and each presses two
 ## different ability slots, about 1 s apart: the first bot at 4.0 and 5.0, the
@@ -3540,6 +3560,8 @@ func held_aimed_attack() -> AttackParams:
 ## Returns [move, buttons, aim_yaw].
 func _bot_input() -> Array:
 	var t := Time.get_ticks_msec() / 1000.0
+	var last_t := _bot_last_t
+	_bot_last_t = t
 	var phase := bot_phase()
 	var cycle := floori(t / 8.0)
 	if phase < 3.5 and _bot_dummy_step != 1:  # (the dummy push may swap)
@@ -3561,9 +3583,27 @@ func _bot_input() -> Array:
 	# Remembered: with interest management the other bot can be out of view.
 	if other_player != null:
 		_bot_other_peer = other_player.peer_id
-	var first_turn := _bot_other_peer == 0 or multiplayer.get_unique_id() < _bot_other_peer
+	# Its duel partner (BotPairs: sorted peer ids paired off, so with more than
+	# two bots every duel has both sides); the turn order goes by it too, else
+	# (the odd one out) by the nearest player.
+	var partner := _bot_partner(other_player)
+	var partner_player := _players.get_node_or_null(str(partner)) as Player if partner != 0 \
+			else null
+	var turn_peer := partner if partner != 0 else _bot_other_peer
+	var first_turn := turn_peer == 0 or multiplayer.get_unique_id() < turn_peer
 	var party := LaunchArgs.has_flag("bot-party")
-	var duel := (not party and t >= BOT_DUEL_START and t < BOT_DUEL_END and other_player != null
+	if partner != _bot_duel_partner and t < BOT_DUEL_LATEST:
+		_bot_duel_partner = partner
+		_bot_duel_from = -1.0
+		_bot_duel_guard_hit = false
+		_bot_player_kills = 0
+	if (_bot_duel_from < 0.0 and not party and t >= BOT_DUEL_START and t < BOT_DUEL_LATEST
+			and partner_player != null and partner == _bot_duel_partner):
+		_bot_duel_from = BOT_DUEL_START if last_t < BOT_DUEL_START else t
+		if _verbose:
+			print("[client] duel with %d from %.2f s" % [partner, _bot_duel_from])
+	var duel := (_bot_duel_from >= 0.0 and t < _bot_duel_from + BOT_DUEL_LENGTH
+			and partner_player != null and partner == _bot_duel_partner
 			and (_bot_player_kills < 2 if first_turn else not _bot_seen_respawn))
 	# Forge trips (they start as a circling does) from cycle 1, the second bot's
 	# a cycle after the first's, so both never miss the same fight (nor the
@@ -3572,6 +3612,7 @@ func _bot_input() -> Array:
 	# Pushing the training dummy after the first craft (presses only that).
 	var dummy: Variant = _bot_dummy_input()
 	if dummy != null:
+		dummy[0] = _bot_errand_move(dummy[0])
 		_bot_last_phase = phase
 		return dummy
 	# A trip to the Forge (it has materials; starts as the circling does, may run
@@ -3589,7 +3630,7 @@ func _bot_input() -> Array:
 		var gather_move: Variant = null if trip != null \
 				else gathering.bot_move(_local_player, phase, cycle)
 		if gather_move != null:
-			move = gather_move
+			move = _bot_errand_move(gather_move)
 		# With an air jump (Ranger: Second Wind) a double jump first: jump, let
 		# go, jump again near the top; down well before the swap below.
 		if _local_player.state.air_jumps > 0 and (
@@ -3605,7 +3646,7 @@ func _bot_input() -> Array:
 		if crossed.call(7.4) or crossed.call(7.95):
 			buttons |= PlayerState.BUTTON_DODGE
 	else:
-		var target: Node3D = other_player if duel else _nearest_enemy(BOT_ENEMY_RANGE)
+		var target: Node3D = partner_player if duel else _nearest_enemy(BOT_ENEMY_RANGE)
 		if target == null:
 			target = other_player
 		if target:
@@ -3628,14 +3669,19 @@ func _bot_input() -> Array:
 			if duel:
 				# The lower peer id swings for 2 s, the other only guards; then
 				# the other lowers its guard and the first heavies it.
-				var duel_time := t - BOT_DUEL_START
+				var duel_time := t - _bot_duel_from
+				var crossed_duel := func(at: float) -> bool:
+					return last_t < _bot_duel_from + at and t >= _bot_duel_from + at
 				if first_turn and duel_time < 2.0:
-					buttons |= _bot_attack_turn(t, duel_time, flat.length(), true,
-							crossed.call(BOT_DUEL_START + 1.35) or crossed.call(BOT_DUEL_START + 1.75))
-				elif t < BOT_DUEL_GUARD_END:
+					# Its first heavy waits (up to BOT_DUEL_HEAVY_BY) for the
+					# partner's guard: a partner that saw it later starts later.
+					var reach := flat.length() if partner_player.state.blocking else INF
+					buttons |= _bot_attack_turn(t, duel_time, reach, true,
+							crossed_duel.call(1.35) or crossed_duel.call(1.75))
+				elif duel_time < BOT_DUEL_GUARD or (not first_turn and not _bot_duel_guard_hit):
 					buttons |= PlayerState.BUTTON_BLOCK
 				elif first_turn:
-					buttons |= _bot_execute_input(t, flat.length(), not other_player.state.dead)
+					buttons |= _bot_execute_input(t, flat.length(), not partner_player.state.dead)
 			elif phase >= 4.0:
 				# Abilities: guard up between them (an ability drops it, holding block
 				# brings it back), alternating with the other bot every 0.5 s. The
@@ -3679,7 +3725,7 @@ func _bot_input() -> Array:
 			_builds.bot_request_weapons(next, _local_player.state.equipped)
 		_builds.bot_respec_wings(cycle + 1)
 	if trip != null:
-		move = trip
+		move = _bot_errand_move(trip)
 		buttons = 0  # a jump or dodge at the station would cancel the craft
 		_bot_held_presses = 0
 	# Don't cancel its own swing: presses during a light/heavy's windup wait for
@@ -3700,6 +3746,29 @@ func _bot_input() -> Array:
 	_bot_vault_press = 0
 	_bot_last_phase = phase
 	return [move, buttons, aim_yaw]
+
+
+## Bot: an errand walk's move (to the Forge or a gather node, in a straight
+## line), sidestepping a collider in the way (BotUnstick).
+func _bot_errand_move(wanted: Vector2) -> Vector2:
+	var position := Vector2(_local_player.global_position.x, _local_player.global_position.z)
+	var sidesteps := _bot_unstick.sidesteps
+	var move := _bot_unstick.step(Time.get_ticks_msec(), position, wanted)
+	if _verbose and _bot_unstick.sidesteps != sidesteps:
+		print("[client] errand walk stuck at (%.1f, %.1f): sidesteps (frame %d)" % [
+				position.x, position.y, Time.get_ticks_msec() / 250])
+	return move
+
+
+## Bot: its duel partner's peer id (BotPairs, over everyone playing as
+## AccountService.names has them), or 0 with none (the odd one out). Until
+## the names are in, the nearest player's.
+func _bot_partner(nearest: Player) -> int:
+	var accounts := get_node_or_null("../Accounts") as AccountService
+	var peers: Array[int] = accounts.names.peers() if accounts else ([] as Array[int])
+	if peers.size() < 2:
+		return nearest.peer_id if nearest else 0
+	return BotPairs.partner(multiplayer.get_unique_id(), peers)
 
 
 ## Bot, on its fight turn: holds attack 0.3 s for a heavy once the target is
@@ -4335,6 +4404,9 @@ func _receive_hit(attacker_id: int, target_id: int, damage: float, result: int,
 	_hits_received += 1
 	if _bot and result == HIT_DEFEATED and attacker_id == my_id and target_id > 0:
 		_bot_player_kills += 1
+	if (_bot and target_id == my_id and attacker_id == _bot_duel_partner
+			and _bot_duel_from >= 0.0 and result in [HIT_BLOCKED, HIT_GUARD_BROKEN]):
+		_bot_duel_guard_hit = true
 	if _bot and result == HIT_STATUS_DAMAGE and target_id == my_id:
 		_bot_seen_dot = true
 	if result in [HIT_DAMAGED, HIT_CRITICAL, HIT_UNSHAKEN, HIT_DEFEATED, HIT_GUARD_BROKEN]:

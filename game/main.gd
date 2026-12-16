@@ -342,6 +342,7 @@ func _quit_after(seconds: float) -> void:
 	if _world:
 		_world.sample_summary_party()
 	await get_tree().create_timer(early).timeout
+	await _wait_for_players_to_leave()
 	_save_before_quitting()
 	if _world:
 		_world.print_summary()
@@ -350,6 +351,24 @@ func _quit_after(seconds: float) -> void:
 		_accounts.print_summary()
 	_print_perf_summary()
 	_quit()
+
+
+## Server with --quit-grace=S: at --quit-after, waits up to S more seconds
+## while players are still connected, so a client that started late (several
+## bots on a busy machine) still quits on its own time and prints its summary,
+## and is saved as it leaves. Without the flag (or with nobody left) at once.
+func _wait_for_players_to_leave() -> void:
+	var grace := float(LaunchArgs.get_value("quit-grace", "0"))
+	if not Net.is_server or grace <= 0.0:
+		return
+	var until := Time.get_ticks_msec() + int(grace * 1000.0)
+	var waited := false
+	while not multiplayer.get_peers().is_empty() and Time.get_ticks_msec() < until:
+		waited = true
+		await get_tree().process_frame
+	if waited:
+		print("[server] quit waited for players to leave: %d still connected" % [
+				multiplayer.get_peers().size()])
 
 
 func _notification(what: int) -> void:
