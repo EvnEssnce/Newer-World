@@ -1266,6 +1266,12 @@ needed" list below).
   discard and equip as they are, and the panel's size rules (sized to the viewport, max
   1560x840; check at 1080p and 720p with UI scale 1.5). Hand check: equipped gear reads at a
   glance on the left and the bag scrolls on the right.
+- **Passed: the Recall cooldown indicator (check 19)** (Evan, 2026-12-16: "the recall indicator
+  on the bottom right of the UI looks great. We can mark that as passing.").
+- **Checking: minimap Forge icons within 150 m (check 13)** (Evan, 2026-12-16: "I am glad that
+  the ... icons, uh range has been uh, adjusted, so that looks good too. I'm gonna just get close
+  to it so I can see if the 150 meters ... is a good benchmark or if it needs to be a little
+  different."). The change is liked; the 150 m distance is still to confirm.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
