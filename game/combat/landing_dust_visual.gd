@@ -31,11 +31,11 @@ var _mesh := ImmediateMesh.new()
 
 ## A burst at `at` (the landing point on the ground) for a slam of
 ## `hit_radius` m; `ground` = the ground's colour there (alpha 0 = unknown);
-## `seed` from LandingDust.seed_for.
+## `seed` from LandingDust.seed_for; `ability_id` for [landing_dust] sizes.
 func setup(at: Vector3, hit_radius: float, ground: Color, seed: int,
-		s: LandingDust.Settings) -> void:
+		s: LandingDust.Settings, ability_id := "") -> void:
 	_settings = s
-	_scale = LandingDust.scale_for(hit_radius, s)
+	_scale = LandingDust.scale_for(hit_radius, s, ability_id)
 	_dust = LandingDust.dust_color(ground, s)
 	_puffs = LandingDust.puff_directions(seed, s.puff_count)
 	_factors = LandingDust.puff_factors(seed, s.puff_count, s.puff_jitter)

@@ -90,6 +90,15 @@ var _held_elapsed := -1.0
 ## hips (a swing on the move: the hips follow its turn).
 var _all_bones := PackedInt32Array()
 var _upper_hold_bones := PackedInt32Array()
+## The last show_pick frame's seconds (hold_handle eases by it).
+var _delta := 0.0
+## How much the left hand holds the right hand's weapon's handle (0..1,
+## eased; hold_handle: the Juggernaut's two-handed weapons).
+var _handle_weight := 0.0
+## How much the hands take a carry pose over the clip's arms (0..1, eased),
+## and how much of it is the guard's rather than the ready stance's.
+var _carry_weight := 0.0
+var _guard_weight := 0.0
 
 
 ## Loads the model and builds the clip library (once; a client does it as its
@@ -199,6 +208,7 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	var now := Time.get_ticks_usec()
 	var delta := 0.0 if _last_usec == 0 else minf((now - _last_usec) / 1000000.0, 0.1)
 	_last_usec = now
+	_delta = delta
 	var timing := PlayerAnimation.tuned()
 	_hold_on_restart(pick, timing)
 	if pick.clip != clip or not _player.is_playing():
@@ -505,6 +515,134 @@ func straighten_spear_guard(t: PlayerAnimation.Timing) -> void:
 		wrist = skeleton.get_bone_global_pose(hand).origin
 		_turn_bone(fore, Basis(Quaternion((wrist - elbow).normalized(),
 				(target - elbow).normalized())), weight)
+
+
+## Puts the left hand on the handle of the weapon the right hand holds (the
+## Juggernaut's two-handed weapons), after show_pick posed the body: `on`
+## eases it there over t.two_hand_blend s (off: back to the clip's own arm).
+## The weapon sits in the right hand at `right_grip` (its frame in the hand's,
+## pointing along its -Z, CharacterModel.grip); the left fist goes `apart` m
+## down the handle from the right (toward the butt, handle_point), its thumb
+## toward the head like the right's, the arm bent by two-bone IK with the
+## elbow out and down from the chest. `carry` (PlayerAnimation.two_hand_carry:
+## "ready" or "guard", "" in a swing) first moves the right fist and the
+## handle to that carry pose before the left fist follows (the clips' arms
+## hang or raise a shield there, one-handed). A point out of reach is reached
+## for; Player._hold_weapons then turns the weapon so its handle runs from
+## the left fist through the right.
+func hold_handle(on: bool, carry: String, right_grip: Transform3D, apart: float,
+		t: PlayerAnimation.Timing) -> void:
+	var step := _delta / maxf(t.two_hand_blend, 0.001)
+	_handle_weight = move_toward(_handle_weight, 1.0 if on else 0.0, step)
+	_carry_weight = move_toward(_carry_weight, 1.0 if carry != "" else 0.0, step)
+	_guard_weight = move_toward(_guard_weight, 1.0 if carry == "guard" else 0.0, step)
+	if _handle_weight <= 0.0 or skeleton == null:
+		return
+	var weight := smoothstep(0.0, 1.0, _handle_weight)
+	var from_skeleton := _model.transform * skeleton.transform
+	var right := _frame_of(from_skeleton, _right_hand)
+	var held := handle_point(right, right_grip, apart)
+	var carried := smoothstep(0.0, 1.0, _carry_weight) * weight
+	if carried > 0.0:
+		# From the upper chest, in the body's facing (model space: x right,
+		# y up, z ahead), whichever way the clip turns or leans the chest.
+		var chest := _frame_of(from_skeleton, skeleton.find_bone(UPPER_SPINE))
+		var axes := Basis(Vector3.RIGHT, Vector3.UP, Vector3.FORWARD)
+		var guard := smoothstep(0.0, 1.0, _guard_weight)
+		var at: Vector3 = chest.origin + axes * t.two_hand_ready_hand.lerp(t.two_hand_guard_hand, guard)
+		var head: Vector3 = (axes * t.two_hand_ready_head.lerp(t.two_hand_guard_head, guard)).normalized()
+		var edge: Vector3 = axes * t.two_hand_ready_edge.lerp(t.two_hand_guard_edge, guard)
+		var grip_at: Vector3 = held[0] + (held[1] as Vector3) * apart
+		_fist_on_handle(true, grip_at.lerp(at, carried), (held[1] as Vector3).slerp(head, carried),
+				right_grip, 1.0, from_skeleton, edge, carried)
+		right = _frame_of(from_skeleton, _right_hand)
+		held = handle_point(right, right_grip, apart)
+	_fist_on_handle(false, held[0], held[1], right_grip, weight, from_skeleton)
+
+
+## Moves a hand (two-bone IK on its arm, the elbow out to its side and down
+## from the chest) so its fist's grip point is at `point` (model space) with
+## its thumb toward `head` (the weapon's head), by `weight`.
+func _fist_on_handle(right: bool, point: Vector3, head: Vector3, right_grip: Transform3D,
+		weight: float, from_skeleton: Transform3D, edge := Vector3.ZERO,
+		edge_weight := 0.0) -> void:
+	var to_skeleton := from_skeleton.affine_inverse()
+	var bone := _right_hand if right else _left_hand
+	var hand := _frame_of(from_skeleton, bone)
+	# The thumb: the right hand's +X, the left's -X.
+	var thumb := hand.basis * (Vector3.RIGHT if right else Vector3.LEFT)
+	var fist := Basis(Quaternion(thumb.normalized(), head.normalized())) * hand.basis
+	if right and edge_weight > 0.0:
+		# Turned about the handle so the fingers (the weapon's top: an axe's
+		# blade, a halberd's) face `edge`.
+		fist = fist.slerp(fist_facing(head, edge, fist), edge_weight)
+	var grip_point := right_grip.origin if right else GRIP_FIST
+	var target := to_skeleton * (point - fist * grip_point)
+	# The elbow out to the chest's own side, down and back.
+	var pole := to_skeleton.basis * (_chest_axes(from_skeleton)
+			* Vector3(1.0 if right else -1.0, -1.0, -0.5))
+	var prefix := "mixamorig_Right" if right else "mixamorig_Left"
+	var arm := skeleton.find_bone(prefix + "Arm")
+	var fore := skeleton.find_bone(prefix + "ForeArm")
+	var shoulder := skeleton.get_bone_global_pose(arm).origin
+	var elbow := skeleton.get_bone_global_pose(fore).origin
+	var wrist := skeleton.get_bone_global_pose(bone).origin
+	var bent := two_bone_elbow(shoulder, target, shoulder.distance_to(elbow),
+			elbow.distance_to(wrist), pole)
+	_turn_bone(arm, Basis(Quaternion((elbow - shoulder).normalized(),
+			(bent - shoulder).normalized())), weight)
+	elbow = skeleton.get_bone_global_pose(fore).origin
+	wrist = skeleton.get_bone_global_pose(bone).origin
+	_turn_bone(fore, Basis(Quaternion((wrist - elbow).normalized(),
+			(target - elbow).normalized())), weight)
+	# The fist turned round the handle (in skeleton space).
+	var now := skeleton.get_bone_global_pose(bone).basis.orthonormalized()
+	_turn_bone(bone, to_skeleton.basis.orthonormalized() * fist * now.inverse(), weight)
+
+
+## A right fist's frame (x the thumb, y the fingers, z out of the palm) with
+## its thumb along `head` and its fingers as near `edge` as they can be
+## (`fallback`'s when `edge` runs along the handle). Pure.
+static func fist_facing(head: Vector3, edge: Vector3, fallback: Basis) -> Basis:
+	var x := head.normalized()
+	var y := edge - x * edge.dot(x)
+	if y.length() < 0.001:
+		return fallback
+	y = y.normalized()
+	return Basis(x, y, x.cross(y))
+
+
+## How much the left hand is on the handle (0..1, hold_handle): the weapon
+## turns to run between the hands by as much.
+func handle_weight() -> float:
+	return smoothstep(0.0, 1.0, _handle_weight)
+
+
+## The upper chest's own frame in model space, as it turns with the body: x
+## to its right, y up, z ahead (at rest: the model's right, up and front, -Z).
+func _chest_axes(from_skeleton: Transform3D) -> Basis:
+	var bone := skeleton.find_bone(UPPER_SPINE)
+	var now := _frame_of(from_skeleton, bone).basis
+	var rest := (from_skeleton.basis * skeleton.get_bone_global_rest(bone).basis).orthonormalized()
+	return now * rest.inverse() * Basis(Vector3.RIGHT, Vector3.UP, Vector3.FORWARD)
+
+
+## A bone's frame in model space (m): `from_skeleton` (the model's and the
+## skeleton's transforms) times its global pose, the basis orthonormalized.
+func _frame_of(from_skeleton: Transform3D, bone: int) -> Transform3D:
+	var t := from_skeleton * skeleton.get_bone_global_pose(bone)
+	return Transform3D(t.basis.orthonormalized(), t.origin)
+
+
+## Where the left fist goes on a two-handed weapon's handle: [the point,
+## the unit direction toward the head], in the space of `right_hand` (the
+## right hand's frame there): `apart` m from the weapon's grip in the right
+## hand (`right_grip`, in the hand's frame) toward its butt (the weapon's +Z).
+## Pure.
+static func handle_point(right_hand: Transform3D, right_grip: Transform3D, apart: float) -> Array:
+	var grip_at := right_hand * right_grip.origin
+	var head := (right_hand.basis * -right_grip.basis.z).normalized()
+	return [grip_at - head * apart, head]
 
 
 ## Turns a bone (and everything under it) by `turn`, a rotation in skeleton

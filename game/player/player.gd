@@ -341,6 +341,10 @@ var _hilt_pivots: Array[Node3D] = []
 var _dive_lead := 0.0
 ## The last drawn pick played a gathering loop (PlayerAnimation.gathering).
 var _drawn_gathering := false
+## The two-handed weapon ([two_hand]: the Juggernaut's) whose handle the left
+## hand holds or last held, easing off ("" = none yet): CharacterModel.
+## hold_handle puts the hand there, _hold_weapons runs the handle between them.
+var _two_hand_model := ""
 ## When the drawn death / stagger began (ms; client): their clips play from it.
 var _dead_since := 0
 var _stagger_since := 0
@@ -1214,6 +1218,7 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing, _drawn_gathering),
 			timing.upper_blend)
 	_drawn_gathering = pick.gathering
+	_hold_handle(view, pick, timing)
 	# A dive pitches the whole body forward about its middle (Diving Strike),
 	# the weapons pointing ahead of the head.
 	_roll_pivot.rotation.x = -deg_to_rad(pick.pitch) + _launch_tilt(view, staggered, now)
@@ -1232,6 +1237,37 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		if tool != _tool_kind:
 			_tool.mesh = ToolMeshes.mesh(tool)
 			_tool_kind = tool
+
+
+## A two-handed weapon ([two_hand]: Greataxe, War Hammer, Halberd) out: the
+## left hand goes onto its handle below the right (CharacterModel.hold_handle)
+## in every pick that holds it with both hands
+## (PlayerAnimation.holds_with_both_hands), and off for the rest, the weapon
+## thrown (Hurl) or another weapon out.
+func _hold_handle(view: PlayerState, pick: PlayerAnimation, timing: PlayerAnimation.Timing) -> void:
+	var model := view.weapon(params).model
+	var two_handed := timing.two_hand.has(model) and _two_hand_pivot(model) != null
+	if two_handed:
+		_two_hand_model = model
+	if _two_hand_model == "":
+		return
+	var on := (two_handed and pick.holds_with_both_hands() and not view.dead
+			and not (model == "greataxe" and _axe_thrown))
+	var hold: Vector2 = timing.two_hand.get(_two_hand_model, Vector2.ZERO)
+	_character.hold_handle(on, pick.two_hand_carry(), _grips[_two_hand_pivot(_two_hand_model)],
+			hold.x, timing)
+
+
+## The carried pivot of a two-handed weapon model, or null.
+func _two_hand_pivot(model: String) -> Node3D:
+	match model:
+		"halberd":
+			return _halberd_pivot
+		"greataxe":
+			return _greataxe_pivot
+		"war_hammer":
+			return _hammer_pivot
+	return null
 
 
 ## A launch (a forced move with height: Rising Cut) tips the body back, face
@@ -1276,6 +1312,18 @@ func _hold_weapons(plant := 0.0, lead := 0.0) -> void:
 		var guard := _character.clip_weight([PlayerAnimation.BLOCK_SPEAR])
 		_spear_pivot.transform = CharacterModel.slide_along(_spear_pivot.transform,
 				timing.spear_guard_slide * guard)
+	var on_handle := _character.handle_weight()
+	var two_hander := _two_hand_pivot(_two_hand_model)
+	if on_handle > 0.0 and two_hander and two_hander.visible:
+		# The handle runs from the left fist through the right toward the
+		# head, the right hand that much nearer the head ([two_hand_<model>]).
+		var grip := _grips[two_hander]
+		var left := (_right_hand.transform.affine_inverse()
+				* (_left_hand.transform * CharacterModel.GRIP_FIST))
+		var aimed := CharacterModel.two_hand_aim(grip, grip.origin * 2.0 - left)
+		var slide: float = timing.two_hand.get(_two_hand_model, Vector2.ZERO).y
+		two_hander.transform = CharacterModel.slide_along(Transform3D(
+				grip.basis.slerp(aimed.basis, on_handle), grip.origin), slide * on_handle)
 	var level := _character.clip_weight(PlayerAnimation.LEVEL_THRUSTS)
 	for pivot: Node3D in [_spear_pivot, _sword_pivot]:
 		if level > 0.0 and pivot.visible:
@@ -1938,7 +1986,7 @@ func _landing_dust(view: PlayerState, ability: AbilityParams, tick: float) -> vo
 	dust.top_level = true
 	add_child(dust)
 	dust.setup(at, ability.hitbox_range, LandingDust.ground_color_at(map, at),
-			LandingDust.seed_for(peer_id, view.attack_serial), s)
+			LandingDust.seed_for(peer_id, view.attack_serial), s, ability.id)
 	if LaunchArgs.has_flag("verbose"):
 		print("[client] %d landing dust %s (frame %d)" % [peer_id, ability.id,
 				Time.get_ticks_msec() / 250])

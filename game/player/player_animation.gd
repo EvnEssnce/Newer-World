@@ -95,6 +95,8 @@ const TWO_HANDED: Array[String] = [THRUST, LUNGE, BLOCK_SPEAR]
 ## held it upright while the hand was back), so each stab slides it out
 ## level (Player._hold_weapons).
 const LEVEL_THRUSTS: Array[String] = [STAB]
+## The guards' clips (the shield block and the weapons' own).
+const GUARDS: Array[String] = [BLOCK, BLOCK_SPEAR, BLOCK_DUAL]
 ## The jump clips (in the air, also under a swing on the move).
 const JUMPS: Array[String] = [JUMP, JUMP_RUNNING]
 ## The guard's leg clips: [walk, run] for back, left and right.
@@ -200,6 +202,10 @@ class Move:
 	## The hips' share of the move's turn on the upper body (0..1; < 0 = the
 	## [attack_moving] hips_follow).
 	var hips_follow := -1.0
+	## A flurry (Frenzy, [move_<id>] window_moves): the moves its hit windows
+	## cycle through, one swing each (window_move, cycle_time); empty = none.
+	## The move's own clip and marks are the first one's.
+	var window_cycle: Array[Move] = []
 
 	static func create(clip_name: String, from: float, hit_span: Vector2, to: float) -> Move:
 		var m := Move.new()
@@ -319,6 +325,26 @@ class Timing:
 	## Degrees above level the spear points while it is thrown ([move_throw]
 	## spear_pitch: Javelin Cast, Player._hold_weapons).
 	var throw_spear_pitch := 8.0
+	## Weapons held in both hands whatever the clip ([two_hand], the
+	## Juggernaut's): weapon model -> x the metres between the hands along the
+	## handle (the left below the right), y the metres the weapon slides
+	## through the right hand toward its butt (the right hand then holds it
+	## nearer the head). CharacterModel.hold_handle, Player._hold_weapons.
+	var two_hand: Dictionary[String, Vector2] = {}
+	## Seconds the left hand takes onto or off the handle (and the hands into
+	## or out of a carry pose).
+	var two_hand_blend := 0.15
+	## The carry poses (two_hand_carry) in the chest's frame (x right, y up, z
+	## ahead): where the right fist holds the handle (m from the chest bone)
+	## and the way the head points from it, standing ready (idle, walking,
+	## running, jumping) and on guard.
+	var two_hand_ready_hand := Vector3(0.15, -0.35, 0.35)
+	var two_hand_ready_head := Vector3(0.35, 0.8, 0.45)
+	var two_hand_guard_hand := Vector3(0.15, 0.0, 0.4)
+	var two_hand_guard_head := Vector3(0.8, 0.55, 0.15)
+	## The way the weapon's top (an axe's blade) faces in each carry pose.
+	var two_hand_ready_edge := Vector3(0.0, 0.0, 1.0)
+	var two_hand_guard_edge := Vector3(0.0, 0.0, 1.0)
 	## Clip name -> length in seconds.
 	var lengths: Dictionary[String, float] = {}
 
@@ -409,12 +435,20 @@ static func tuned() -> Timing:
 				var step_move := _load_move(section, LIGHT)
 				if step_move:
 					_tuned.moves[section.trim_prefix("attack_")] = step_move
+		var flurries: Array[String] = []
 		for section in Tuning.get_sections("animations"):
 			if not section.begins_with("move_"):
+				continue
+			if not (Tuning.get_optional("animations", section, "window_moves", []) as Array).is_empty():
+				flurries.append(section)  # after every move it may name
 				continue
 			var move := _load_move(section, "")
 			if move:
 				_tuned.moves[section.trim_prefix("move_")] = move
+		for section in flurries:
+			var flurry := _load_flurry(section, _tuned.moves)
+			if flurry:
+				_tuned.moves[section.trim_prefix("move_")] = flurry
 		for ability_id in Tuning.get_keys("animations", "ability_moves"):
 			var move_id: String = _value("ability_moves", ability_id)
 			if move_id not in [GUARD_MOVE, NO_MOVE] and not _tuned.moves.has(move_id):
@@ -476,6 +510,16 @@ static func tuned() -> Timing:
 				_value(BLOCK_SPEAR, "hands_height"), _value(BLOCK_SPEAR, "hands_ahead"))
 		_tuned.spear_guard_slide = _value(BLOCK_SPEAR, "shaft_slide")
 		_tuned.throw_spear_pitch = _value("move_throw", "spear_pitch")
+		_tuned.two_hand_blend = _value("two_hand", "blend")
+		_tuned.two_hand_ready_hand = _value("two_hand", "ready_hand")
+		_tuned.two_hand_ready_head = _value("two_hand", "ready_head")
+		_tuned.two_hand_guard_hand = _value("two_hand", "guard_hand")
+		_tuned.two_hand_guard_head = _value("two_hand", "guard_head")
+		_tuned.two_hand_ready_edge = _value("two_hand", "ready_edge")
+		_tuned.two_hand_guard_edge = _value("two_hand", "guard_edge")
+		for model: String in _value("two_hand", "weapons"):
+			var section := "two_hand_" + model
+			_tuned.two_hand[model] = Vector2(_value(section, "hands_apart"), _value(section, "slide"))
 		_tuned.stagger_speed = _value("stagger", "speed")
 		_tuned.death_speed = _value("death", "speed")
 	return _tuned
@@ -516,6 +560,25 @@ static func _load_move(section: String, default_clip: String) -> Move:
 	move.upper_only = Tuning.get_optional("animations", section, "upper_only", false)
 	move.hips_follow = Tuning.get_optional("animations", section, "hips_follow", -1.0)
 	return move
+
+
+## A flurry from its animations.cfg section: `window_moves` (move ids, cycled
+## one per hit window; their recovery clips and flights aren't used), and the
+## optional upper_only and hips_follow. Null (logged) when it names a move
+## that isn't in `moves`.
+static func _load_flurry(section: String, moves: Dictionary[String, Move]) -> Move:
+	var cycle: Array[Move] = []
+	for move_id: String in _value(section, "window_moves"):
+		if not moves.has(move_id):
+			push_error("animations.cfg [%s] window_moves: no move %s" % [section, move_id])
+			return null
+		cycle.append(moves[move_id])
+	var first := cycle[0]
+	var flurry := Move.create(first.clip, first.start, first.hit, first.end)
+	flurry.window_cycle = cycle
+	flurry.upper_only = Tuning.get_optional("animations", section, "upper_only", false)
+	flurry.hips_follow = Tuning.get_optional("animations", section, "hips_follow", -1.0)
+	return flurry
 
 
 ## The clip and its time for one drawn frame. `attack`/`attack_tick` and
@@ -567,6 +630,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 		a.seek = true
 		a.time = minf(stagger_time * t.stagger_speed, t.length(STAGGER))
 	elif move != null:
+		var shown := window_move(attack, attack_tick, move)
 		var move_clip_now := move_clip(attack, attack_tick, move)
 		var time := move_time(attack, attack_tick, move, t.length(move_clip_now), vertical_speed, t)
 		var ability := attack as AbilityParams
@@ -593,7 +657,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 			a.upper = move_clip_now
 			a.upper_seek = true
 			a.upper_time = time
-			a.upper_span = Vector2(move.start, move.end if move.end >= 0.0 else t.length(move.clip))
+			a.upper_span = Vector2(shown.start, shown.end if shown.end >= 0.0 else t.length(shown.clip))
 			a.upper_follow = move.hips_follow if move.hips_follow >= 0.0 else t.hips_follow
 			a.attack_on_move = on_move
 		else:
@@ -927,6 +991,29 @@ static func gather_started_ago(view: PlayerState, tick_seconds: float) -> float:
 	return (view.gather_ticks - view.equip_left) * tick_seconds
 
 
+## Whether this pick holds a two-handed weapon ([two_hand]) with both hands:
+## not while it puts the weapons away (gathering, the recall kneel), rolls,
+## staggers (or is pushed) or lies dead, where the clips' left arm tucks,
+## flails or falls (the weapon stays in the right hand). Pure.
+func holds_with_both_hands() -> bool:
+	if gathering or standing_up:
+		return false
+	return clip not in [ROLL, STAGGER, DEATH]
+
+
+## The carry pose a two-handed weapon takes over this pick's arms: "" in a
+## swing (an attack's move, on the whole body or the upper body: the hands
+## follow the clip's swing), "guard" while the guard shows (standing, moving
+## or in the air), else "ready" (idle, walking, running, jumping: the clips'
+## arms hang or swing one-handed there). Pure.
+func two_hand_carry() -> String:
+	if (seek and swing) or upper_seek:
+		return ""
+	if clip in GUARDS or upper in GUARDS:
+		return "guard"
+	return "ready"
+
+
 ## Seconds to crossfade from the clip `from` into this pick's
 ## (`from_gathering`: whether `from` played as a gathering pose, not as a swing).
 func blend_from(from: String, t: Timing, from_gathering := true) -> float:
@@ -959,6 +1046,8 @@ static func strike_ticks(attack: AttackParams) -> Vector2:
 ## strike is over, if it has one (Tripwire stands up in another clip), else
 ## its own.
 static func move_clip(attack: AttackParams, tick: float, move: Move) -> String:
+	if not move.window_cycle.is_empty():
+		return window_move(attack, tick, move).clip
 	if move.recovery_clip != "" and tick >= strike_ticks(attack).y:
 		return move.recovery_clip
 	return move.clip
@@ -997,6 +1086,11 @@ static func attack_time(attack: AttackParams, tick: float, move: Move, length: f
 static func move_time(attack: AttackParams, tick: float, move: Move, length: float,
 		vertical_speed: float, t: Timing) -> float:
 	var strike := strike_ticks(attack)
+	if not move.window_cycle.is_empty():
+		var shown := window_move(attack, tick, move)
+		if tick >= strike.x and tick < strike.y:
+			return clampf(cycle_time(attack, tick, shown), 0.0, length)
+		return attack_time(attack, tick, shown, length)
 	if move.dive and attack is AbilityParams and (attack as AbilityParams).dash_speed > 0.0:
 		return dive_time(attack as AbilityParams, tick, move, length, t)
 	if move.air_top >= 0.0:
@@ -1074,6 +1168,59 @@ static func window_time(attack: AttackParams, tick: float, move: Move) -> float:
 	if within < forward:
 		return lerpf(move.hit.x, move.hit.y, within / forward)
 	return lerpf(move.hit.y, move.hit.x, clampf((within - forward) / (interval - forward), 0.0, 1.0))
+
+
+## Ticks of each hit window that strike: its live ticks, or the first half of
+## the interval when windows follow with no gap (as window_time).
+static func _window_strike(attack: AttackParams) -> float:
+	var interval := float(maxi(attack.window_interval_ticks, 1))
+	var active := float(maxi(attack.active_ticks, 1))
+	return active if active < interval else interval * 0.5
+
+
+## Which hit window (0-based) a flurry shows at `tick` of `attack`: the windup
+## the first's, each window its own and the gap before it (the swing winding
+## up), the recovery the last's. Pure.
+static func window_index(attack: AttackParams, tick: float) -> int:
+	var since := tick - attack.windup_ticks
+	if since < 0.0 or attack.windows <= 1:
+		return 0
+	var interval := float(maxi(attack.window_interval_ticks, 1))
+	var window := floori(since / interval)
+	if window >= attack.windows - 1:
+		return attack.windows - 1
+	if since - window * interval >= _window_strike(attack):
+		window += 1
+	return window
+
+
+## The move a flurry (Move.window_cycle: Frenzy) shows at `tick` of `attack`:
+## its cycle's, by window_index, round again past its end; any other move is
+## itself. Pure.
+static func window_move(attack: AttackParams, tick: float, move: Move) -> Move:
+	if move == null or move.window_cycle.is_empty():
+		return move
+	return move.window_cycle[window_index(attack, tick) % move.window_cycle.size()]
+
+
+## Seconds into the clip of `shown` (window_move) for `tick` inside a flurry's
+## strike: each window's striking ticks play its move's hit.x..hit.y, the gap
+## before it plays that move's windup (start..hit.x) squeezed in; the last
+## window ends at hit.y and the recovery goes on from there (attack_time).
+## Pure.
+static func cycle_time(attack: AttackParams, tick: float, shown: Move) -> float:
+	var interval := float(maxi(attack.window_interval_ticks, 1))
+	var strike := _window_strike(attack)
+	var since := maxf(tick - attack.windup_ticks, 0.0)
+	var window := mini(floori(since / interval), attack.windows - 1)
+	var within := since - window * interval
+	if window == attack.windows - 1:
+		var active := float(maxi(attack.active_ticks, 1))
+		return lerpf(shown.hit.x, shown.hit.y, clampf(within / active, 0.0, 1.0))
+	if within < strike:
+		return lerpf(shown.hit.x, shown.hit.y, within / strike)
+	return lerpf(shown.start, shown.hit.x,
+			clampf((within - strike) / maxf(interval - strike, 1.0), 0.0, 1.0))
 
 
 ## How far through a leap's dash (0..1) `tick` of `ability` is.

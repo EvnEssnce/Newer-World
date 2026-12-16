@@ -1031,3 +1031,69 @@ func test_restart_weight_eases_in_over_the_blend() -> void:
 	assert_almost(PlayerAnimation.restart_weight(0.06, 0.12), 0.5)
 	assert_almost(PlayerAnimation.restart_weight(0.5, 0.12), 1.0)
 	assert_almost(PlayerAnimation.restart_weight(0.0, 0.0), 1.0, 0.0001, "no blend")
+
+
+## A Frenzy-like flurry: windup 6, 4 windows of 5 live ticks every 10 (at 6,
+## 16, 26, 36), recovery from 41 to 59, cycling a chop and a backhand.
+func _flurry() -> AbilityParams:
+	var chop := PlayerAnimation.Move.create(PlayerAnimation.LIGHT, 0.2, Vector2(0.4, 0.6), 1.0)
+	var back := PlayerAnimation.Move.create(PlayerAnimation.CROSS_SLASH, 0.5, Vector2(0.7, 0.9), 1.5)
+	var flurry := PlayerAnimation.Move.create(chop.clip, chop.start, chop.hit, chop.end)
+	flurry.window_cycle = [chop, back]
+	flurry.upper_only = true
+	flurry.hips_follow = 0.0
+	timing.moves["frenzy"] = flurry
+	timing.ability_moves["frenzy"] = "frenzy"
+	timing.lengths[PlayerAnimation.CROSS_SLASH] = 2.0
+	var ability := _ability("frenzy")
+	ability.windup_ticks = 6
+	ability.active_ticks = 5
+	ability.windows = 4
+	ability.window_interval_ticks = 10
+	ability.recovery_ticks = 18
+	view.attack_type = PlayerState.ATTACK_ABILITY
+	return ability
+
+
+func test_a_flurry_shows_each_window_in_turn() -> void:
+	var a := _flurry()
+	assert_eq(PlayerAnimation.window_index(a, 0.0), 0, "the windup: the first window's")
+	assert_eq(PlayerAnimation.window_index(a, 8.0), 0, "the first window")
+	assert_eq(PlayerAnimation.window_index(a, 11.0), 1, "the gap: the next window winding up")
+	assert_eq(PlayerAnimation.window_index(a, 16.0), 1)
+	assert_eq(PlayerAnimation.window_index(a, 36.0), 3, "the last window")
+	assert_eq(PlayerAnimation.window_index(a, 50.0), 3, "the recovery: the last window's")
+	var flurry: PlayerAnimation.Move = timing.moves["frenzy"]
+	assert_eq(PlayerAnimation.window_move(a, 8.0, flurry).clip, PlayerAnimation.LIGHT)
+	assert_eq(PlayerAnimation.window_move(a, 16.0, flurry).clip, PlayerAnimation.CROSS_SLASH)
+	assert_eq(PlayerAnimation.window_move(a, 26.0, flurry).clip, PlayerAnimation.LIGHT,
+			"round again")
+	assert_eq(PlayerAnimation.window_move(a, 36.0, flurry).clip, PlayerAnimation.CROSS_SLASH)
+	var plain := PlayerAnimation.Move.create(PlayerAnimation.HEAVY, 0.0, Vector2(1.0, 1.2), -1.0)
+	assert_eq(PlayerAnimation.window_move(a, 16.0, plain), plain, "not a flurry: itself")
+
+
+func test_each_flurry_swing_lands_on_its_hit_window() -> void:
+	var a := _flurry()
+	var up := _attacking(Vector2.ZERO, 3.0, false, -1.0, a)
+	assert_eq(up.clip, PlayerAnimation.IDLE, "upper_only: the legs stand")
+	assert_eq(up.upper, PlayerAnimation.LIGHT)
+	assert_almost(up.upper_time, 0.3, 0.001, "the windup plays the chop's windup")
+	for window in 4:
+		var opens := 6.0 + window * 10.0
+		var shown := _attacking(Vector2.ZERO, opens, false, -1.0, a)
+		var clip := PlayerAnimation.LIGHT if window % 2 == 0 else PlayerAnimation.CROSS_SLASH
+		var hit := Vector2(0.4, 0.6) if window % 2 == 0 else Vector2(0.7, 0.9)
+		assert_eq(shown.upper, clip, "window %d" % window)
+		assert_almost(shown.upper_time, hit.x, 0.001, "window %d opens as its swing connects" % window)
+		assert_almost(_attacking(Vector2.ZERO, opens + 2.5, false, -1.0, a).upper_time,
+				(hit.x + hit.y) * 0.5, 0.001, "window %d halfway" % window)
+	var backhand := _attacking(Vector2.ZERO, 13.5, false, -1.0, a)
+	assert_eq(backhand.upper, PlayerAnimation.CROSS_SLASH, "the gap winds the backhand up")
+	assert_almost(backhand.upper_time, 0.6, 0.001, "halfway from its start to its hit")
+	assert_eq(backhand.upper_span, Vector2(0.5, 1.5), "the shown swing's span")
+	assert_almost(_attacking(Vector2.ZERO, 41.0, false, -1.0, a).upper_time, 0.9, 0.001,
+			"the last window ends at its hit end")
+	assert_almost(_attacking(Vector2.ZERO, 59.0, false, -1.0, a).upper_time, 1.5, 0.001,
+			"the recovery plays the last swing out")
+	assert_almost(_attacking(Vector2.ZERO, 8.0, false, -1.0, a).upper_follow, 0.0, 0.0001)
