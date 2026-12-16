@@ -1243,6 +1243,20 @@ needed" list below).
 - **Passed: the bag grid (check 12)** (Evan, 2026-12-16: "the inventory looks way better with
   the 4 standardized columns."). Nothing to change. The Forge materials window (check 11) is
   still to check.
+- **To build: inventory (I) layout, equipped on the left, bag on the right** (Evan, 2026-12-16:
+  "instead of having the equipped at the top of the menu and then the bag below that, we should
+  have the equipped be a like column on the left side of the menu that shows each one in much
+  more detail. And then have the bag be the right, let's say 75% of the menu, and then have it
+  stacked uh, in call it three columns or or two wide columns and have it go down from there.").
+  So in `InventoryPanel` (`ui/inventory_panel.gd`): the equipped cards move from the top into a
+  left column (~25% of the panel's width), one card per equip slot (Weapon 1, Weapon 2, Head,
+  Chest, Legs, Wing Enhancement) with much more detail than today (e.g. gear score, rarity,
+  primary stat, every affix, tier, crafted mark); the bag fills the right ~75%, scrolling down.
+  **Open: three columns or two wider columns** for the bag (Evan hasn't picked yet; today's grid
+  is the 4 columns he just passed in check 12). Keep the filters, sort, comparisons, tooltips,
+  discard and equip as they are, and the panel's size rules (sized to the viewport, max
+  1560x840; check at 1080p and 720p with UI scale 1.5). Hand check: equipped gear reads at a
+  glance on the left and the bag scrolls on the right.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
