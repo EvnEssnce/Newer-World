@@ -1410,6 +1410,8 @@ needed" list below).
   map legend and minimap drag requests above came from the same area).
 - **Passed: the long recall veil (check 20, session 100).** Evan: "Item 20 is awesome. That is
   definitely passing."
+- **Passed: no PvP in towns (check 33).** Evan: "33 is working." (Solo check; town PvP with
+  friends is still on the Dec 23 list.)
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
