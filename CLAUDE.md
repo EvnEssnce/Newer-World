@@ -406,8 +406,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
                      loot_hud (pickup prompt, loot feed, equip bar; the feed sits in the
                      free gap between the Controls in `LootHud.KEEP_CLEAR_GROUP` (minimap,
-                     town hint, gear box, pinned recipes) showing the newest lines that fit,
-                     loot_feed_layout.gd: LootFeedLayout, pure, tested; data/loot.cfg
+                     town hint, gear box, pinned recipes) showing the newest lines that fit;
+                     with no room there the newest line shows at the top centre
+                     (`LootFeedLayout.place_with_fallback`, `fallback_lines`/`fallback_top`);
+                     a line's time starts when it first shows; loot_feed_layout.gd: LootFeedLayout, pure, tested; data/loot.cfg
                      `[loot_feed]`; the "[F] ..." prompt and the busy bar over it rise,
                      then shrink, to keep clear of the bottom bar (`Hud.bar_rects`, Hud in
                      `Hud.GROUP`) and each other, never above the crosshair:

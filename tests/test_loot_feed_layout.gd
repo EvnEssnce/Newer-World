@@ -119,3 +119,60 @@ func test_no_room_shows_nothing() -> void:
 	var obstacles: Array[Vector2] = [Vector2(0, 300)]
 	var spot := LootFeedLayout.place(_lines(3), SEP, 6, obstacles, 310.0, MARGIN, 150.0)
 	assert_eq(spot["count"], 0)
+
+
+func test_fallback_off_without_lines_to_show() -> void:
+	var obstacles: Array[Vector2] = [Vector2(0, 300)]
+	var spot := LootFeedLayout.place_with_fallback(PackedFloat32Array(), SEP, 6, obstacles,
+			310.0, MARGIN, 150.0, 1, 8.0)
+	assert_eq(spot["count"], 0)
+	assert_false(spot["fallback"])
+
+
+func test_no_room_falls_back_to_the_top_centre() -> void:
+	# The right side is all boxes: the newest line shows at the fallback spot.
+	var obstacles: Array[Vector2] = [Vector2(0, 300)]
+	var spot := LootFeedLayout.place_with_fallback(_lines(3), SEP, 6, obstacles, 310.0,
+			MARGIN, 150.0, 1, 8.0)
+	assert_true(spot["fallback"])
+	assert_eq(spot["count"], 1)
+	assert_almost(spot["top"], 8.0)
+
+
+func test_fallback_shows_up_to_its_lines() -> void:
+	var obstacles: Array[Vector2] = [Vector2(0, 300)]
+	var spot := LootFeedLayout.place_with_fallback(_lines(3), SEP, 6, obstacles, 310.0,
+			MARGIN, 150.0, 2, 8.0)
+	assert_eq(spot["count"], 2)
+	# Never more than there are, nor than max_lines.
+	spot = LootFeedLayout.place_with_fallback(_lines(1), SEP, 6, obstacles, 310.0,
+			MARGIN, 150.0, 3, 8.0)
+	assert_eq(spot["count"], 1)
+
+
+func test_fallback_always_shows_one_line() -> void:
+	# A screen too short for even one line still shows the newest one.
+	var obstacles: Array[Vector2] = [Vector2(0, 30)]
+	var spot := LootFeedLayout.place_with_fallback(_lines(2), SEP, 6, obstacles, 30.0,
+			MARGIN, 15.0, 1, 8.0)
+	assert_true(spot["fallback"])
+	assert_eq(spot["count"], 1)
+
+
+func test_fallback_off_is_the_plain_layout() -> void:
+	var obstacles: Array[Vector2] = [Vector2(0, 300)]
+	var spot := LootFeedLayout.place_with_fallback(_lines(3), SEP, 6, obstacles, 310.0,
+			MARGIN, 150.0, 0, 8.0)
+	assert_eq(spot["count"], 0)
+	assert_false(spot["fallback"])
+
+
+func test_room_on_the_right_never_falls_back() -> void:
+	# 1080p: same spot as place().
+	var boxes: Array[Vector2] = [Vector2(12, 180), _minimap(1080.0)]
+	var plain := LootFeedLayout.place(_lines(6), SEP, 6, boxes, 1080.0, MARGIN, 540.0)
+	var spot := LootFeedLayout.place_with_fallback(_lines(6), SEP, 6, boxes, 1080.0, MARGIN,
+			540.0, 1, 8.0)
+	assert_false(spot["fallback"])
+	assert_eq(spot["count"], plain["count"])
+	assert_almost(spot["top"], plain["top"])
