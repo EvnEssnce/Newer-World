@@ -114,3 +114,9 @@ func test_minimap_radius_save_load() -> void:
 	cfg.save(PATH)
 	assert_eq(PlayerSettings.load_from(PATH).minimap_radius, null, "not positive: ignored")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func test_ui_off_100_percent_snaps_2d_vertices() -> void:
+	assert_false(PlayerSettings.snaps_2d_vertices(1.0), "100%: drawn as before")
+	for f: float in [0.75, 1.25, 1.5]:
+		assert_true(PlayerSettings.snaps_2d_vertices(f), "glyphs land on whole pixels at %s" % f)

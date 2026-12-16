@@ -309,19 +309,13 @@ static func _check_box(text: String) -> CheckBox:
 	return box
 
 
-## A 16 px empty box with a light 2 px outline.
+## A 16 px empty box with a light 2 px outline. An SVG DPITexture, redrawn at the
+## UI scale (like the default theme's own icons): an Image scaled up blurred.
 static func _unchecked_icon() -> Texture2D:
-	const SIZE := 16
-	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0.1, 0.1, 0.12, 0.9))
-	var edge := Color(0.85, 0.8, 0.7)
-	for i in SIZE:
-		for w in 2:
-			image.set_pixel(i, w, edge)
-			image.set_pixel(i, SIZE - 1 - w, edge)
-			image.set_pixel(w, i, edge)
-			image.set_pixel(SIZE - 1 - w, i, edge)
-	return ImageTexture.create_from_image(image)
+	const SVG := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\">" \
+			+ "<rect x=\"1\" y=\"1\" width=\"14\" height=\"14\" fill=\"#1a1a1f\" fill-opacity=\"0.9\"" \
+			+ " stroke=\"#d9ccb3\" stroke-width=\"2\"/></svg>"
+	return DPITexture.create_from_string(SVG)
 
 
 ## A key cap look: the buttons read as text otherwise under the panel's dark.
