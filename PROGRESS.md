@@ -1361,6 +1361,21 @@ needed" list below).
   fresh `Enemy` and its look, and freeing a `World/Ghosts` copy, at the view edge. Measure with
   `--perf-log` on an empty user dir (shader cache off). Hand check: walk in and out of the Husk
   camp's view edge with the FPS counter: no drop as they fade in or out.
+- **Passed: graphics default Medium / Sunfall leaves (check 28) and the navmesh (check 29).**
+  Evan: "28, 29, you can mark those as fine."
+- **To build: leave a character and go back to the character select screen, in game.** Evan:
+  "on the accounts and tools section, something that we should add, by the way, is the ability
+  for me as a user, whether it's through the O panel or or something else, to sign out of a
+  character and go back to the character select screen." Today there's no way out of the World
+  but closing the game: "Log out" exists only on the character list (`ui/connect_menu.gd`,
+  `logout_requested` → `Main._log_out`, which disconnects). Build a "Character select" button
+  (in the O panel, or an Esc/game menu if one is added) that saves the character, leaves the
+  World (server: the same path as a disconnect for that character, `Net.peer_leaving` order, so
+  party, trade, crafting and saves end cleanly) and shows the character list again while staying
+  logged in, without reconnecting or re-entering the password; the Recall-style out-of-combat
+  rule (or a short cast) so it can't be used to escape a fight is a choice for the run to list.
+  Hand check: in game, choose Character select: the list shows, pick another character or the
+  same one, it loads as saved; the other player sees you leave and come back.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
