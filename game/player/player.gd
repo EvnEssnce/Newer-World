@@ -293,6 +293,13 @@ var _hammer_pivot: Node3D
 var _upheaval_puffed := false
 ## A pulse_color attack's ring was shown for the current use (_pulse_ring).
 var _pulse_shown := false
+## The attack serial the last landing dust (LandingDust) was shown for, so a
+## landing makes one burst however often the prediction replays it.
+var _dust_serial := -1
+## The attack serial and ability tick drawn on the last frame (-1 = none), so a
+## slow frame that jumps past a landing still shows its dust.
+var _dust_drawn_serial := -1
+var _dust_drawn_tick := -1.0
 ## Seconds a pulse ring takes to reach the attack's range, and its band (m).
 const PULSE_RING_TIME := 0.4
 const PULSE_RING_BAND := 1.2
@@ -1095,6 +1102,7 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_show_hitbox(attack, attack_tick, line)
 	_beam.update(attack, attack_tick, line[0], line[1], line[2])
 	_pulse_ring(attack, attack_tick)
+	_landing_dust(view, ability, attack_tick)
 	if _marker:
 		_marker.show_for(view.statuses, params.statuses)
 	_show_phoenix(view, attack, attack_tick)
@@ -1872,6 +1880,32 @@ func _pulse_ring(attack: AttackParams, tick: float) -> void:
 				PULSE_RING_BAND, color, 0.08 * i)
 	if LaunchArgs.has_flag("verbose"):
 		print("[client] %d pulse goes off (frame %d)" % [peer_id, Time.get_ticks_msec() / 250])
+
+
+## A leap's landing kick-up (client, cosmetic): once per attack serial, as
+## the drawn leap of a [landing_dust] ability touches down (LandingDust.fires),
+## a LandingDustVisual at the drawn feet, sized by the slam's hit radius and
+## tinted by the ground there.
+func _landing_dust(view: PlayerState, ability: AbilityParams, tick: float) -> void:
+	var s := LandingDust.tuned()
+	var serial := view.attack_serial if ability else -1
+	var prev := _dust_drawn_tick if serial == _dust_drawn_serial else -1.0
+	_dust_drawn_serial = serial
+	_dust_drawn_tick = tick if ability else -1.0
+	if not LandingDust.fires(ability, tick, prev, view.attack_serial, _dust_serial, s,
+			Engine.physics_ticks_per_second):
+		return
+	_dust_serial = view.attack_serial
+	var at := global_position + _draw_offset
+	var map := get_node_or_null("/root/Main/World/Map") as GameMap
+	var dust := LandingDustVisual.new()
+	dust.top_level = true
+	add_child(dust)
+	dust.setup(at, ability.hitbox_range, LandingDust.ground_color_at(map, at),
+			LandingDust.seed_for(peer_id, view.attack_serial), s)
+	if LaunchArgs.has_flag("verbose"):
+		print("[client] %d landing dust %s (frame %d)" % [peer_id, ability.id,
+				Time.get_ticks_msec() / 250])
 
 
 ## Rebirth burst (client, cosmetic): a fire ring out to [rebirth] burst_radius
