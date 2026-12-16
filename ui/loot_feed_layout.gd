@@ -78,3 +78,19 @@ static func place(heights: PackedFloat32Array, separation: float, max_lines: int
 	var height := lines_height(heights, separation, count)
 	var top := clampf(center - height * 0.5, best_gap.x, maxf(best_gap.x, best_gap.y - height))
 	return {"top": top, "count": count}
+
+
+## `place`, with a fallback so a notice never goes unseen: when no gap beside the
+## boxes fits even one line, the newest `fallback_lines` that fit (at least one)
+## show at `fallback_top` (the top centre of the screen: the caller centres it
+## horizontally). {"top", "count", "fallback": true when it is there}.
+static func place_with_fallback(heights: PackedFloat32Array, separation: float, max_lines: int,
+		obstacles: Array[Vector2], screen_height: float, margin: float, center: float,
+		fallback_lines: int, fallback_top: float) -> Dictionary:
+	var spot := place(heights, separation, max_lines, obstacles, screen_height, margin, center)
+	spot["fallback"] = false
+	if spot["count"] > 0 or heights.is_empty() or fallback_lines <= 0:
+		return spot
+	var room := screen_height - fallback_top - margin
+	var count := maxi(fitting_lines(heights, separation, room, mini(fallback_lines, max_lines)), 1)
+	return {"top": fallback_top, "count": count, "fallback": true}
