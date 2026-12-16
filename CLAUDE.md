@@ -997,7 +997,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `PlayerAnimation.Move` (a clip and its start, `hit_start`, `hit_end`, end marks):
   windup → start..`hit_start`, the hit windows (or the projectile/zone tick) →
   `hit_start..hit_end`, recovery → the rest up to end (`PlayerAnimation.attack_time`),
-  so retuning an attack keeps the swing on its hit window. Light and heavy are
+  so retuning an attack keeps the swing on its hit window. A new swing on the clip
+  just shown (seeked time jumping back over `[attack_restart] min_jump`,
+  `PlayerAnimation.restarted`; whole body `pick.swing`, or the overlay's
+  `upper_seek`) blends from the last pose shown over `[attack_restart] blend`
+  (`CharacterModel._hold_on_restart`/`_blend_from_held`: every bone, or the upper
+  body's + hips; drawing only). Light and heavy are
   `[attack_light]`/`[attack_heavy]` (same keys as a move; the light is
   `gather_chop`'s flat cross-body swing, no pirouette; a light combo's step N
   plays `[attack_light_N]` (move `light_N`) if there is one, else the light:

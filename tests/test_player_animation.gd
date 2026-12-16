@@ -992,3 +992,42 @@ func test_the_real_line_poke_tuning_is_inside_the_stab_move() -> void:
 	assert_true(t.poke_clip.x <= t.poke_clip.y and t.poke_clip.y <= t.poke_clip.z
 			and t.poke_clip.z <= t.poke_clip.w, "start <= reach <= back_from <= end")
 	assert_true(t.poke_times.x > 0.0 and t.poke_times.y >= 0.0 and t.poke_times.z > 0.0)
+
+
+func test_a_whole_body_swing_is_marked_and_nothing_else_is() -> void:
+	assert_true(_pick(swing, 3.0).swing, "a light standing still")
+	assert_false(_pick(swing, 3.0, -1.0, 6.0).swing, "on the move: the upper body's (upper_seek)")
+	assert_false(_pick(null, -1.0, -1.0, 6.0).swing, "running")
+	assert_false(_pick(null, -1.0, 0.5).swing, "a roll")
+	view.dead = true
+	assert_false(_pick(swing, 3.0, -1.0, 0.0, 1.0).swing, "death")
+
+
+func test_a_swing_restarts_when_the_same_clip_jumps_back() -> void:
+	var heavy := PlayerAnimation.HEAVY
+	assert_true(PlayerAnimation.restarted(heavy, 1.9, heavy, 0.1, 0.15), "end to start")
+	assert_false(PlayerAnimation.restarted(heavy, 0.5, heavy, 0.52, 0.15), "running on")
+	assert_false(PlayerAnimation.restarted(heavy, 0.5, heavy, 0.4, 0.15), "a small step back")
+	assert_false(PlayerAnimation.restarted(PlayerAnimation.LIGHT, 1.9, heavy, 0.1, 0.15),
+			"another clip: the clips' own crossfade")
+	assert_false(PlayerAnimation.restarted("", 1.9, heavy, 0.1, 0.15), "no swing before")
+	assert_false(PlayerAnimation.restarted(heavy, 1.9, "", 0.1, 0.15), "no swing now")
+
+
+func test_back_to_back_heavies_restart_but_one_heavy_never_does() -> void:
+	var last := _pick(swing, 0.0)
+	for tick in range(1, 31):
+		var now := _pick(swing, float(tick))
+		assert_false(PlayerAnimation.restarted(last.clip, last.time, now.clip, now.time, 0.15),
+				"tick %d of one swing" % tick)
+		last = now
+	var next := _pick(swing, 0.0)
+	assert_true(PlayerAnimation.restarted(last.clip, last.time, next.clip, next.time, 0.15),
+			"the next heavy")
+
+
+func test_restart_weight_eases_in_over_the_blend() -> void:
+	assert_almost(PlayerAnimation.restart_weight(0.0, 0.12), 0.0)
+	assert_almost(PlayerAnimation.restart_weight(0.06, 0.12), 0.5)
+	assert_almost(PlayerAnimation.restart_weight(0.5, 0.12), 1.0)
+	assert_almost(PlayerAnimation.restart_weight(0.0, 0.0), 1.0, 0.0001, "no blend")

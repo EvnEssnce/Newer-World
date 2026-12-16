@@ -118,6 +118,10 @@ var clip := IDLE
 var seek := false
 var time := 0.0
 var speed := 1.0
+## True when `clip` is an attack's move on the whole body (seeked): a new
+## attack on the same clip blends in from the last pose shown
+## (CharacterModel, `restarted`; the upper body's swings are `upper_seek`).
+var swing := false
 ## A clip the upper body plays over `clip` ("" = none): the guard while
 ## walking, running or in the air with block held, or the attack's move
 ## (seeked) while attacking on the move.
@@ -292,6 +296,11 @@ class Timing:
 	var tick_seconds := 1.0 / 60.0
 	## Seconds to crossfade into or out of a gathering clip.
 	var gather_blend := 0.3
+	## A new swing on the clip just shown ([attack_restart]): seconds it
+	## blends in from the last pose shown, and how far back (s of clip time)
+	## the clip must jump to count as a new swing.
+	var restart_blend := 0.12
+	var restart_min_jump := 0.15
 	## A Hold the Line poke ([line_poke]): the stab clip's times (s) where it
 	## starts (x), reaches out (y), starts back (z) and is back (w).
 	var poke_clip := Vector4(0.2, 0.47, 0.9, 1.13)
@@ -455,6 +464,8 @@ static func tuned() -> Timing:
 			_tuned.gather_swings[section] = int(Tuning.get_optional("animations", section, "swings", 0))
 		_tuned.tick_seconds = 1.0 / float(Engine.physics_ticks_per_second)
 		_tuned.gather_blend = _value("gather", "blend")
+		_tuned.restart_blend = _value("attack_restart", "blend")
+		_tuned.restart_min_jump = _value("attack_restart", "min_jump")
 		_tuned.poke_clip = Vector4(_value("line_poke", "start"), _value("line_poke", "reach"),
 				_value("line_poke", "back_from"), _value("line_poke", "end"))
 		_tuned.poke_times = Vector3(_value("line_poke", "out_time"),
@@ -589,6 +600,7 @@ static func pick(view: PlayerState, attack: AttackParams, attack_tick: float,
 			a.clip = move_clip_now
 			a.seek = true
 			a.time = time
+			a.swing = true
 	elif gather_section(view, t) != "" and not airborne and ground_speed < t.idle_below:
 		# Gathering, standing at the node (walking within its range plays the
 		# walk; the lock goes on), or kneeling for a recall.
@@ -662,6 +674,25 @@ static func poke_time(elapsed: float, t: Timing) -> float:
 	if elapsed < times.x + times.y:
 		return t.poke_clip.y
 	return lerpf(t.poke_clip.z, t.poke_clip.w, (elapsed - times.x - times.y) / times.z)
+
+
+## Whether a swing showing `clip_name` at `at` (s) started over on the clip the
+## last frame showed at `prev_time` (`prev_clip`; "" = no swing then, or now:
+## `clip` ""): the same clip, jumped back more than `min_jump` s (back-to-back
+## heavies, an ability twice, two Hold the Line pokes). A swing never runs
+## back that fast on its own (Perforate's pull-backs and a Rebirth's death
+## play back smoothly). Pure.
+static func restarted(prev_clip: String, prev_time: float, clip_name: String, at: float,
+		min_jump: float) -> bool:
+	return clip_name != "" and clip_name == prev_clip and at < prev_time - maxf(min_jump, 0.0)
+
+
+## How much of the new swing shows (0..1) `elapsed` s after it restarted, over
+## `blend` s from the last pose shown (linear, like the clips' crossfades). Pure.
+static func restart_weight(elapsed: float, blend: float) -> float:
+	if blend <= 0.0:
+		return 1.0
+	return clampf(elapsed / blend, 0.0, 1.0)
 
 
 ## Whether an attack plays over walking legs at `ground_speed` (m/s):
