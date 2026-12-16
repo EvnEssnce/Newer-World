@@ -1219,6 +1219,22 @@ needed" list below).
   Lunge push-off (session 99), the Rising Cut launch pose (session 98), back-to-back swings blend
   (session 100), landing dust (session 100), hits stop at walls (session 100), weapon cooldowns
   follow the weapon (session 101). Nothing to change.
+- **Passed: chop and mine (check 8)** (Evan, 2026-12-16: "number 8, Chop and Mine, um, looks
+  good."): about 4.5 s with three whole swings. Nothing to change.
+- **Passed: wood node textures (check 9, trees)** (Evan, 2026-12-16: "the textures on the tree
+  also look good."). The ore nodes are still to check.
+- **To build: the fiber node should look like a wheat stalk** (Evan, 2026-12-16: "I would like us
+  to adjust the fiber texture as well to make it look more like, uh, a wheat stalk, for
+  example."). Today `GatherNodeVisual._build_fiber` (`game/gathering/gather_node_visual.gd`) is
+  five low leafy lumps (SphereMesh) with a thin stem and a round bloom on each, plain
+  `StandardMaterial3D` colours, not textured (session 97 textured only wood and ore). Fix to try:
+  build it with `MeshBuilder` like the wood and ore nodes: a clump of tall, thin stalks (slight
+  random lean, seeded by position), each topped with a long grain head (a stack of small kernels
+  or a tapered spindle with a few awns), a few narrow leaf blades low down; straw/gold colours
+  for tier 1 Thistlebrush, and keep tier 2 fibers' own tint; sway with the grass/tree wind
+  (`[tree_sway]`) if cheap. Keep the node's interaction size, the depleted (cut stubble) look and
+  the collider (fiber has none). Code-made mesh only, no new art files. Hand check: the node
+  reads as a wheat stalk clump from 10 m and on the minimap distance, not a bush.
 
 ### Playtest feedback to build (2026-12-15, branch `claude/scheduled-2026-12-15-1210`)
 
