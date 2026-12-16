@@ -1271,6 +1271,9 @@ needed" list below).
 - **Passed: minimap Forge icons within 150 m (check 13)** (Evan, 2026-12-16: "I am glad that
   the ... icons, uh range has been uh, adjusted, so that looks good too", then after walking up
   to one: "I think 150 meters is a good range."). Keep 150 m.
+- **Checking: tier 2 node icons (check 14)** (Evan, 2026-12-16: "I also like the improvements to
+  the nodes where the tier two ones have two dots above them."). The pips are liked; still to
+  look at: the bigger size, the blue badge, the thick ring and the "Tier 2" legend entry on M.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
