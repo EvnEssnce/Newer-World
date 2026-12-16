@@ -1240,6 +1240,9 @@ needed" list below).
   tier 2 ores' own tint. Code-made mesh and existing CC0 textures only, no new art files. Hand
   check: from 3 m and 10 m the vein looks like part of the rock, not a rectangle.
 - **Passed: the Forge (check 10)** (Evan, 2026-12-16: "the forge looks a lot better.").
+- **Passed: the bag grid (check 12)** (Evan, 2026-12-16: "the inventory looks way better with
+  the 4 standardized columns."). Nothing to change. The Forge materials window (check 11) is
+  still to check.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
