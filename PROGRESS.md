@@ -1268,10 +1268,9 @@ needed" list below).
   glance on the left and the bag scrolls on the right.
 - **Passed: the Recall cooldown indicator (check 19)** (Evan, 2026-12-16: "the recall indicator
   on the bottom right of the UI looks great. We can mark that as passing.").
-- **Checking: minimap Forge icons within 150 m (check 13)** (Evan, 2026-12-16: "I am glad that
-  the ... icons, uh range has been uh, adjusted, so that looks good too. I'm gonna just get close
-  to it so I can see if the 150 meters ... is a good benchmark or if it needs to be a little
-  different."). The change is liked; the 150 m distance is still to confirm.
+- **Passed: minimap Forge icons within 150 m (check 13)** (Evan, 2026-12-16: "I am glad that
+  the ... icons, uh range has been uh, adjusted, so that looks good too", then after walking up
+  to one: "I think 150 meters is a good range."). Keep 150 m.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
