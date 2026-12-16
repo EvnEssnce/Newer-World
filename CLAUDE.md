@@ -2082,12 +2082,21 @@ charges are cross-class).
   the top (the slanted break is above) and the fallen drum lying on its side, each
   inside the octagon drawn there (unit tested by rays against the model). Every
   other kind is one box of `size`.
-- **Palisade** (session 74): wall segments (box colliders between corners rounded to
-  1/4096, `WALL_COLLIDER_HEIGHT` 6 m tall over the ~3.2 m stakes: never vaulted over) are left out where `in_gate`; each run of left-out segments
-  (`Palisade.openings`) gets a gatehouse with **colliders** for its two posts and two
+- **Palisade** (session 74; even gates 2026-12-16): wall segments (box colliders between
+  corners rounded to 1/4096, `WALL_COLLIDER_HEIGHT` 6 m tall over the ~3.2 m stakes: never
+  vaulted over) round the ring, and one left-out segment per gate (`Palisade.openings`,
+  `corner_angles`): its two posts stand on the ring at the gate's direction ±
+  `gate_half_angle` (asin of `gate_width` / 2 / radius), so every gate is `gate_width`
+  (8 m) between post centres and centred on its direction (Ashvale: 7.998 m each, was
+  6 m east, 9 m west/north); each stretch of wall between two gates is cut into equal
+  segments about `segment` (3 m) long. A gate touching another is left out (warned).
+  Each gap gets a gatehouse with **colliders** for its two posts and two
   leaves (open 90° into the town; `gate_colliders`, built in `gate_frame`, square by
   construction, from the rounded corners with + − × ÷ and sqrt only, so every machine
   builds the same). Everything else (stakes, rails, lintel, roof) is one visual mesh.
+  Tests (`tests/test_maps.gd`): gates the same width and centred, Ashvale's roads through
+  the gates clear of the posts (WestRoad's P1 moved to (−40, 105) so it runs straight
+  west through its gate).
 - **Water** (session 76): `Terrain/Waters` markers (`metadata/radius` = the shoreline on
   average, `depth` of water at the deepest (≤ 1.3 m: wadeable, no swimming), `bank`,
   `blend`, `wobble`; `fixed_height` as for flats). `TerrainShape._water_bed` levels the

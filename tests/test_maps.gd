@@ -341,30 +341,101 @@ func test_palisade_gates() -> void:
 
 func test_palisade_openings_match_the_left_out_segments() -> void:
 	var palisade := Palisade.new()  # Ashvale's: r 36, gates east, west, north, 8 m
+	var ring := palisade.corners()
 	var count := palisade.segment_count()
+	assert_eq(ring.size(), count + 1)
+	assert_eq(ring[count], ring[0], "closed")
 	var openings := palisade.openings()
 	assert_eq(openings.size(), 3)
-	var skipped := 0
-	for i in count:
-		if palisade.in_gate(360.0 * (i + 0.5) / count):
-			skipped += 1
-	var covered := 0
+	var gaps := {}
 	for gate in openings:
-		covered += gate.y - gate.x + 1
-		assert_false(palisade.in_gate(360.0 * (posmod(gate.x - 1, count) + 0.5) / count), "wall before")
-		assert_false(palisade.in_gate(360.0 * (posmod(gate.y + 1, count) + 0.5) / count), "wall after")
-	assert_eq(covered, skipped, "every gap is a gate")
-	assert_true(openings.any(func(g: Vector2i) -> bool: return g.y >= count), "the east gate wraps past 0")
+		assert_eq(gate.x, gate.y, "one segment per gate")
+		gaps[gate.x] = true
+	for i in count:
+		var mid := (ring[i] + ring[i + 1]) / 2.0
+		var degrees := fposmod(rad_to_deg(atan2(mid.z, mid.x)), 360.0)
+		assert_eq(palisade.in_gate(degrees), gaps.has(i), "segment %d: a gap exactly where a gate is" % i)
 	palisade.free()
+
+
+## Every gate the same: posts `gate_width` apart, centred on its direction,
+## on Ashvale's palisade as the scene sets it (and with odd settings).
+func test_palisade_gates_are_all_gate_width_and_centred() -> void:
+	var scene: Node = (load("res://game/maps/ashvale.tscn") as PackedScene).instantiate()
+	var ashvale := scene.get_node("Props/Palisade") as Palisade
+	var odd := Palisade.new()
+	odd.radius = 27.5
+	odd.segment = 2.3
+	odd.gate_width = 6.5
+	odd.gates = PackedFloat32Array([350.0, 95.0, 181.0, 268.5])
+	for palisade: Palisade in [ashvale, odd]:
+		var ring := palisade.corners()
+		var openings := palisade.openings()
+		assert_eq(openings.size(), palisade.gates.size(), "every gate built")
+		var directions := Array(palisade.gates).map(func(g: float) -> float: return fposmod(g, 360.0))
+		directions.sort()
+		for k in openings.size():
+			var left := ring[openings[k].x]
+			var right := ring[openings[k].y + 1]
+			assert_almost((right - left).length(), palisade.gate_width, 0.01, "posts gate_width apart")
+			var mid := (left + right) / 2.0
+			var degrees := fposmod(rad_to_deg(atan2(mid.z, mid.x)), 360.0)
+			assert_almost(degrees, directions[k], 0.05, "centred on its direction")
+		for i in palisade.segment_count():
+			var length := (ring[i + 1] - ring[i]).length()
+			if openings.any(func(g: Vector2i) -> bool: return g.x == i):
+				continue
+			assert_true(absf(length - palisade.segment) < palisade.segment * 0.25,
+					"wall segment %d %.2f m, about `segment`" % [i, length])
+		for c in ring:
+			for v: float in [c.x / palisade.radius, c.z / palisade.radius]:
+				assert_eq(v * 4096.0, roundf(v * 4096.0), "cos/sin rounded to 1/4096")
+	odd.free()
+	scene.free()
+
+
+## Ashvale's roads leave the town through its gates: where a road crosses the
+## ring it's between the posts with its whole width clear of them.
+func test_ashvale_roads_pass_through_the_palisade_gates() -> void:
+	var scene: Node = (load("res://game/maps/ashvale.tscn") as PackedScene).instantiate()
+	var palisade := scene.get_node("Props/Palisade") as Palisade
+	var centre := palisade.position * Vector3(1, 0, 1)
+	var ring := palisade.corners()
+	var crossings := 0
+	for road: Node in scene.get_node("Terrain/Roads").get_children():
+		var width: float = road.get_meta("width", 4.0)
+		var points: Array[Vector3] = []
+		for marker: Node in road.get_children():
+			points.append((marker as Node3D).position * Vector3(1, 0, 1) - centre)
+		for i in points.size() - 1:
+			# Sample the road; where it crosses the ring it must be in a gate,
+			# its whole width clear of that gate's posts.
+			var steps := ceili(points[i].distance_to(points[i + 1]) / 0.25)
+			for s in steps:
+				var p := points[i].lerp(points[i + 1], float(s) / steps)
+				var q := points[i].lerp(points[i + 1], float(s + 1) / steps)
+				if (p.length() < palisade.radius) == (q.length() < palisade.radius):
+					continue
+				crossings += 1
+				var degrees := fposmod(rad_to_deg(atan2(p.z, p.x)), 360.0)
+				assert_true(palisade.in_gate(degrees), "%s crosses the ring at %.1f°" % [road.name, degrees])
+				for gate in palisade.openings():
+					for post: Vector3 in [ring[gate.x], ring[gate.y + 1]]:
+						if post.distance_to(p) > 10.0:
+							continue
+						var clear := Geometry3D.get_closest_point_to_segment(post, points[i], points[i + 1]).distance_to(post)
+						assert_true(clear >= width / 2.0 + Palisade.GATE_POST_RADIUS,
+								"%s clear of a post (%.2f m)" % [road.name, clear])
+	assert_eq(crossings, 3, "the east, west and north roads")
+	scene.free()
 
 
 func test_palisade_gates_leave_a_clear_way_through() -> void:
 	var palisade := Palisade.new()
 	var ring := palisade.corners()
-	var count := palisade.segment_count()
 	for gate in palisade.openings():
-		var left := ring[posmod(gate.x, count)]
-		var right := ring[posmod(gate.y + 1, count)]
+		var left := ring[gate.x]
+		var right := ring[gate.y + 1]
 		var frame := Palisade.gate_frame(left, right)
 		assert_almost(frame.x.dot(frame.z), 0.0, 0.000001, "across square to inward (colliders need it)")
 		assert_true(frame.z.dot(-(left + right)) > 0.0, "inward points to the town")
