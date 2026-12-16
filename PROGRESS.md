@@ -1376,6 +1376,8 @@ needed" list below).
   rule (or a short cast) so it can't be used to escape a fight is a choice for the run to list.
   Hand check: in game, choose Character select: the list shows, pick another character or the
   same one, it loads as saved; the other player sees you leave and come back.
+- **Passed: the optional `-Bots 6` smoke test on Windows (check 32).** Evan: "the item 32
+  optional smoke test, uh, passed on the PC."
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
