@@ -1438,7 +1438,7 @@ needed" list below).
 - **To build: landing dust on Pounce** (Assassin), not on Backstep Shot (`animations.cfg
   [landing_dust]`, the same rule as the other leaps; size to fit a small leap). Hand check: as an
   Assassin, Pounce: dust where you land; Backstep Shot: none.
-- **To change: the water's foam line a touch stronger** (`graphics.cfg [water]`, foam strength
+- **To change: the water's foam line a touch stronger** (`graphics.cfg [water] foam_line_strength`,
   0.45 today; try ~0.55-0.6, width unchanged unless it looks thin). Hand check: Mirror Lake's
   shore at Low/Medium/High: the foam line reads clearly but isn't a white band.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
