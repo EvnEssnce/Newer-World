@@ -1328,6 +1328,15 @@ needed" list below).
   Whichever is used, each strike should land on its hit window. If the flurry should be 5
   strikes, that's a tuning change (`windows=5`) for Evan to confirm. Hand check: Frenzy reads
   as a fast flurry of separate strikes, not one slow swing.
+- **To change: the loot feed never leaves the far right; newer lines wait for older ones to fade
+  (check 24, the loot feed fallback).** Evan: "I think for number 24, we should never have the loot
+  feed move away from the far right side of the screen. So um, we should wait for older lines to
+  vanish before showing newer lines." Drop session 101's top-centre fallback
+  (`LootFeedLayout.place_with_fallback`, `loot.cfg [loot_feed] fallback_lines` / `fallback_top`):
+  a line with no room on the right stays queued until an older line there fades, then shows in
+  order; its time counts from when it first shows (as session 101 already does). Not marked passed.
+  Hand check: shrink the window or raise O → UI scale, pick up several items at once; every line
+  shows on the right edge, in order, none at the top centre.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
@@ -1880,6 +1889,8 @@ Say "keep" or what to change.
   - Loot feed fallback: when no gap on the right fits a line, show the newest **1** line at the
     **top centre**, 8 px down (`loot.cfg [loot_feed] fallback_lines`, `fallback_top`; 0 lines =
     off). Or put it above the bottom bar instead? Keep?
+    **Answered 2026-12-16 (Evan): change. No top-centre fallback; lines wait on the right (see the
+    2026-12-16 playtest section).**
   - Feed lines now wait unseen instead of expiring (time counts from first shown). Keep, or
     drop lines that waited longer than some limit?
   - Cooldowns of a weapon taken off keep counting down while it's off (not frozen), and a
