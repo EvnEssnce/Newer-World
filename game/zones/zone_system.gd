@@ -406,6 +406,18 @@ func _ground_below(from: Vector3, snap_from := SNAP_FROM) -> Vector3:
 
 # --- Client ---
 
+## Client: where a zone's look at `at` (on the ground, as placed) is drawn:
+## at the water surface when `at` is on a pond's or stream's bed, so a disc,
+## cloud, trap, orb, rain or strip isn't hidden under the water (WaterLevel).
+## Walls (Shield Wall, Sheltering Wings, Flame Wall) and decoys stand on the
+## bed, as the server has them. Drawing only: the zone's area is unchanged.
+func drawn_at(p: ZoneParams, at: Vector3) -> Vector3:
+	if p.wall or p.decoy:
+		return at
+	var terrain: Array = WaterLevel.terrain_of(world)
+	return WaterLevel.lift_point(terrain[0], terrain[1], at)
+
+
 ## Client: while the local player holds an aimed zone ability's key to aim
 ## (World.held_aimed_attack) or the ability is in its windup (before its
 ## zone_time), a faint outline of the zone's size where it will land, from
@@ -444,7 +456,7 @@ func _update_marker() -> void:
 		add_child(_marker)
 		_marker_kind = attack.zone
 	var target := aimed_target(player, attack)
-	_marker.global_position = _ground_below(target[0], target[1])
+	_marker.global_position = drawn_at(params, _ground_below(target[0], target[1]))
 	# Not attacking yet while held: the facing it will cast with is the aim's.
 	_marker.rotation.y = player.last_aim_yaw if held_aim else player.state.yaw
 	_marker.visible = true
@@ -507,7 +519,7 @@ func _receive_zone(id: int, kind: String, position_: Vector3, yaw: float, ticks_
 	var visual := ZoneVisual.new()
 	visual.setup(p, yaw, size)
 	add_child(visual)
-	visual.global_position = position_
+	visual.global_position = drawn_at(p, position_)
 	visual.scale = Vector3(zone_scale, 1.0, zone_scale)
 	_shown[id] = [zone, visual]
 	if world.is_verbose():
@@ -520,7 +532,8 @@ func _receive_zone(id: int, kind: String, position_: Vector3, yaw: float, ticks_
 func _receive_zone_moved(id: int, to: Vector3) -> void:
 	if _shown.has(id):
 		(_shown[id][0] as Zone).position = to
-		(_shown[id][1] as ZoneVisual).global_position = to
+		(_shown[id][1] as ZoneVisual).global_position = drawn_at(
+				(_shown[id][0] as Zone).params, to)
 
 
 @rpc("authority", "call_remote", "reliable")

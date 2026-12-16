@@ -83,6 +83,8 @@ game/
                      the ponds' and streams' surfaces and plants, visual only; prewarms
                      water.gdshader) + water_meshes.gd (WaterMeshes: surface over the
                      ground below the water, depth tint, reeds and lily pads; unit tested),
+                     water_level.gd (WaterLevel: drawing at the water surface, wading
+                     rules; pure, tested) + wading_splashes.gd (WadingSplashes: ripples),
                      decor.gd + decor_scatter.gd (seeded trees/rocks; pure part tested;
                      drawn in cells, decor_cells.gd: DecorCells, pure, tested),
                      graphics_quality.gd (GraphicsQuality: the lighting look and
@@ -1989,6 +1991,17 @@ charges are cross-class).
   (prewarm). A test keeps Ashvale's waters off markers, props, flats and roads,
   walkable (< 40°) and never drawn over a dry hollow past the bank (a pond on a slope
   needs a wider `blend`; a stream's channel through the bank is allowed).
+  **Drawn at the surface** (client only, drawing only): a loot drop's look on a bed
+  floats there (`LootDropVisual.floating`, half sunk, rocking) and zone looks are
+  drawn at the surface (`ZoneSystem.drawn_at`; walls and decoys stay on the bed);
+  server positions, areas and pickup reach unchanged (`WaterLevel.lift_point`,
+  `TerrainShape.water_height_at`). **Wading** (`WadingSplashes`, World/Wading, made
+  by `World`'s client branch when the map has water and a screen): ripple rings
+  round each drawn player and enemy in water ≥ `min_depth` (more often when faster,
+  now and then standing; none when the feet are over the surface: jumps, Vault) and
+  droplet spray from `spray_speed` (run, roll); two pooled MultiMeshes, unshaded,
+  after the water (`render_priority` 1), on `MapGrass.RENDER_LAYER`; data/graphics.cfg
+  `[wading]`. No sound, slowdown or swimming.
 - **Streams** (2026-12-13): `Terrain/Streams/<Node3D>/<Marker3D>...`, the centre line
   from the source down to the mouth (like a road; on the stream node `metadata/width`
   3, `depth` 0.45 (wadeable, no swimming), `bank` 2, `blend` 5, `wobble` 0.3).

@@ -3,13 +3,24 @@ extends Node3D
 ## Client: one of our drops on the ground. A small bobbing sack, a beam of
 ## light in the colour of its best item's rarity (seen from across the camp),
 ## and that item's name above it, drawn on top of everything so a body or a
-## crate can't hide it. Placeholder art, built in code.
+## crate can't hide it. Placeholder art, built in code. A drop on a pond's or
+## stream's bed is drawn at the water surface (`floating`, set by LootSystem):
+## the sack rides half sunk, bobbing and rocking on the water.
 
 const SACK_COLOR := Color(0.45, 0.32, 0.2)
 const BEAM_HEIGHT := 3.0
 const BOB_HEIGHT := 0.06
 const BOB_SPEED := 2.5
 const SPIN_SPEED := 0.8
+## Floating: meters the sack's middle sits over the surface (half sunk), how
+## far it bobs, and how far it rocks (radians).
+const FLOAT_HEIGHT := 0.06
+const FLOAT_BOB := 0.04
+const FLOAT_BOB_SPEED := 1.6
+const FLOAT_ROCK := 0.18
+
+## True when it is drawn on the water (LootSystem: lifted off a bed).
+var floating := false
 
 var _sack: MeshInstance3D
 var _beam_material: StandardMaterial3D
@@ -68,6 +79,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if floating:
+		# Riding the ripples: a slow bob and a rock, turning gently.
+		_sack.position.y = FLOAT_HEIGHT + sin(_time * FLOAT_BOB_SPEED) * FLOAT_BOB
+		_sack.rotation = Vector3(sin(_time * 1.3) * FLOAT_ROCK, _time * SPIN_SPEED * 0.4,
+				sin(_time * 1.1 + 1.0) * FLOAT_ROCK)
+		return
 	_sack.position.y = 0.2 + sin(_time * BOB_SPEED) * BOB_HEIGHT
 	_sack.rotation.y = _time * SPIN_SPEED
 

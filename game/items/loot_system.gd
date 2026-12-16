@@ -696,7 +696,12 @@ func _receive_drop(id: int, position: Vector3, item_data: Array) -> void:
 	_drops_seen += 1
 	var visual := LootDropVisual.new()
 	add_child(visual)
-	visual.global_position = position
+	# On a pond's or stream's bed it's drawn floating at the surface (drawing
+	# only: the drop stays where the server put it, and pickup reach is horizontal).
+	var terrain: Array = WaterLevel.terrain_of(get_parent())
+	var drawn := WaterLevel.lift_point(terrain[0], terrain[1], position)
+	visual.global_position = drawn
+	visual.floating = drawn.y > position.y
 	visual.show_items(items, _db)
 	_seen[id] = [position, items, visual]
 
