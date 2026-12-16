@@ -846,6 +846,8 @@ func _prewarm_step() -> void:
 		return
 	_prewarm_node = ProjectileVisual.prewarm_looks()
 	_prewarm_node.add_child(ProjectileImpactVisual.prewarm_looks())
+	# The leaps' landing dust (Player._landing_dust) shares this warm-up.
+	_prewarm_node.add_child(LandingDustVisual.prewarm_look())
 	_prewarm_node.position = Vector3(0.0, 0.0, -4.0)
 	_prewarm_node.scale = Vector3.ONE * 0.2
 	camera.add_child(_prewarm_node)

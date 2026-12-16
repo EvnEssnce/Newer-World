@@ -165,6 +165,13 @@ game/
   combat/shock_ring.gd       ShockRing: an expanding ground ring (Earthshaker): growth, swept band,
                              hit once. Pure logic, unit tested. shock_ring_visual.gd: its look
                              (band + ridge; also Upheaval's dust puff).
+  combat/landing_dust.gd     LandingDust: a leaping slam's landing kick-up (animations.cfg
+                             `[landing_dust]` lists the abilities: Diving Strike, Meteor Drop,
+                             Crashing Leap, Pole Vault, Guardian's Leap): fires at the dash end
+                             from the drawn state, once per attack serial (`Player._landing_dust`;
+                             replays and slow frames included), seeded puffs and pebbles, size by
+                             hit radius, tinted by the ground. Pure, unit tested.
+                             landing_dust_visual.gd: its look (client; prewarmed with the projectile looks).
   combat/embedded_knives.gd  Knives embedded in targets (per-thrower cap, expiry, Recall).
                              Pure logic, unit tested.
   combat/projectile_params.gd  One projectile kind (data/projectiles.cfg [projectile_<id>]).
