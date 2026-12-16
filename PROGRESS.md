@@ -1535,7 +1535,7 @@ From the developer's hand check of `claude/scheduled-2026-12-12-0610` (session 8
   is no cast animation now). Needs a clip (Mixamo; `design/animations.md`, the developer
   approves it) or a code pose; seen by others too, like `gather_anim`.
 - Later (once the world is bigger than one zone): a screen graphic when a recall covers a
-  very long distance (see "Later").
+  very long distance (see "Later"; built in session 100).
 
 ### To build (developer's decisions, 2026-12-13)
 
@@ -1621,8 +1621,9 @@ Each with what the developer said and the fix agreed on the call.
 - **Built (session 81):** zoom on the full map, icons growing with it.
 - **Built (session 81, clips only; tool models not built):** gathering animations: chopping (axe), mining (pickaxe), picking/shearing (sickle) clips,
   the tools built in code, and a synced gather kind so others see it.
-- Diving Strike landing: a dust kick-up (art polish).
-- A screen graphic (a transition) when a recall covers a very long distance, once the
+- **Built (session 100):** Diving Strike landing: a dust kick-up (art polish), also Meteor Drop,
+  Crashing Leap, Pole Vault and Guardian's Leap.
+- **Built (session 100):** a screen graphic (a transition) when a recall covers a very long distance, once the
   world is bigger than Ashvale (developer, 2026-12-13).
 - Mixamo downloads (`design/animations.md`; the developer approves each; round 3
   already brought jumps, a thrust, rising and cross slashes, a throw, a leap attack and
@@ -1665,6 +1666,86 @@ Say "keep" or what to change.
      replacing T3's crafting-level placeholder once quests exist (proposal at the end
      of `design/quests.md`).
 
+- **Session 100 hand checks** (`claude/project-thread-k3vt2h`, Evan's on-demand run, stacked on
+  session 99's `claude/scheduled-2026-12-16-0010`; all from §4 Known issues or the Later list):
+  1. **"[F] Mine ..." prompt at UI scale 1.5** (Known issue): in a 1280x720 window with O → UI
+     scale 1.5, walk up to an ore node: the "[F] ..." prompt and, once you press F, the gathering
+     bar sit above the weapon line and the Q/E/R slots without touching them, and never above
+     the crosshair. At 1080p, UI scale 1.0, both sit where they did. (Shrinking, for a very small
+     window, was only unit tested.)
+  2. **Wading and things in ponds** (Known issue): walk into Mirror Lake: ripple rings spread
+     round your legs (more often when running), droplets fly up when you run or roll, nothing
+     when you jump over the water. Kill a Husk standing in the shallows: its loot sack floats
+     half sunk at the surface and rocks a little, and F still picks it up. Arrow Rain or Meteor
+     Fall aimed at the water draws on the surface; Shield Wall still stands on the bottom.
+     (`data/graphics.cfg [wading]`.)
+  3. **Long recall veil** (Later list): from Coldmarch Watch or a Coldmarch camp, press B: in
+     the last moment of the cast an ember glow with rising sparks covers the screen, the town's
+     name shows ("Ashvale Hold"), and it fades as you arrive. A short recall (within 150 m of the
+     town) shows nothing new; a recall cancelled by moving fades out without a name.
+     (`data/recall.cfg [recall] transition_distance`, `[transition]`.)
+  4. **Landing dust** (Later list): Diving Strike (Fighter Wings), Meteor Drop (Juggernaut
+     Wings), Crashing Leap, Pole Vault and Guardian's Leap kick up a puff of dust and pebbles
+     where they land, tinted like the ground, bigger for the bigger slams. Not on a jump or roll.
+     (`data/animations.cfg [landing_dust]`.)
+  5. **Hit numbers in time with the swing** (Known issue, needs a second player or the bot):
+     watch the bot hit a Husk or you: the damage number and flash now show as its swing lands on
+     your screen (about 0.1 s later than before), not before the weapon reaches the target. Your
+     own hits still show at once. (`data/network.cfg [client] hit_display_sync`, `hit_display_max_delay`.)
+  6. **Fade in and out at the view edge** (Known issue): walk out of Ashvale Hold's west gate
+     toward the Husks (−55, 72) and on to the Thornlings (−105, 51). Each camp fades up over about
+     half a second at ~60 m (nameplate too) instead of popping in. Walk back east until they're
+     ~70 m behind and turn: they fade away where they stood. Recall (B): everything at the town
+     appears at once. Anything within 30 m pops as before. Weapons pop at half fade (they share a
+     material). (`data/network.cfg [client] view_fade_*`.)
+  7. **Back-to-back swings blend** (Known issue): as a Fighter beside the training dummy, keep
+     holding left click so a second heavy follows the first: no one-frame pop back to the windup.
+     With the Spear or Dual Axes (no light combo), tap lights quickly, standing and walking: each
+     light eases into its windup and the legs keep walking. Hold the Line pokes back to back flow
+     too. (`data/animations.cfg [attack_restart] blend` 0.12 s.)
+  8. **Minimap zoom** (Known issue): O → General → "Minimap zoom": right end (40 m) shows just the
+     town, left end (160 m) most of south Ashvale with a faint ring at the 60 m view edge (players
+     and enemies show only inside it). Defaults puts it back to 70 m. On the Keys tab, "Minimap
+     zoom in/out" have no key: bind two free keys, step through the zoom, restart: it's kept;
+     right-click a key button clears it.
+  9. **Hits stop at walls** (Known issue, server rule): stand against a house wall in Ashvale
+     Hold with the training dummy on the other side: a heavy (or, as a Juggernaut, Gale Burst on
+     Z) does nothing. Over a
+     waist-high crate or barrel, lights and heavies still land. Husks outside the palisade can't
+     hit you through the stakes. A Husk coming round a corner into your Hold the Line guard is
+     poked as it comes into view. The server's `SUMMARY melee_walls` line counts `blocked=`.
+  10. **Navmesh without edge errors** (Known issue): start a server on Ashvale: no "Navigation
+      region synchronization had ... edge error(s)" warning; `SUMMARY nav ... polygons=` about
+      35k (was 72k). Pull the east Husks (55, 66) across EastBrook's ford and the Seers into
+      LakeBrook's channel north of Mirror Lake: they walk straight down into the water to you,
+      and still go round crates, gates and a Shield Wall.
+  11. **Smoke test with more bots** (tooling, Windows): `tools\smoke_test.ps1 -Bots 6` once, then
+      the usual run and `-Party`: all pass, all 6 clients print SUMMARY lines. Nothing to check
+      in game.
+- **Decisions needed from Evan (session 100)** (every value is in `data/`; say "keep" or what to change):
+  - Hits stopped by walls is **on** (`combat.cfg [melee_walls] enabled`): the line goes from the
+    attacker's chest (0.7 of its height) to 0.7, 0.95 or 0.4 of the target's (any clear one
+    lets the hit through), so low crates are swung over. The Rebirth burst is stopped by walls
+    too. Keep?
+  - View fade: 0.6 s in, 0.4 s out; bodies nearer than 30 m and everything after you move 20 m
+    in one go (respawn, Recall) pop as before; weapons pop at half fade. Keep?
+  - Hit display waits for the attacker's swing on your screen, at most 0.3 s. Keep?
+  - Minimap zoom steps 40 / 70 / 110 / 160 m, default 70, closer to the right on the slider,
+    the view ring from 100 m, the zoom keys unbound by default. Keep?
+  - Long recall veil from 150 m away (0 = every recall, −1 = never), 0.4 s rise, 0.7 s hold,
+    0.9 s fade. Keep?
+  - Back-to-back blend 0.12 s (`[attack_restart] blend`), counted as a new swing when the clip
+    jumps back 0.15 s or more. Keep?
+  - Landing dust on Diving Strike, Meteor Drop, Crashing Leap, Pole Vault and Guardian's Leap
+    (not Pounce or Backstep Shot). Keep, or add those two?
+  - Wading ripples from 0.15 m of water, spray from 4.5 m/s, no sound or slowdown. Keep?
+  - "[F]" prompt and gathering bar rise clear of the bottom bar first, then shrink to 70% at
+    most (`hud.cfg [prompt]`). Keep?
+  - Navmesh baked without Recast's detail heights (`navigation.cfg [navmesh] detail_heights`
+    false): half the polygons, faster path queries, no edge errors; the navmesh can sit up to
+    ~4 m above the ground in hollows, so path ends are snapped up or down (`[paths]
+    snap_height` 6 m). A few paths changed length (most shorter, the worst one 18% longer).
+    Keep?
 - **Session 99 hand checks** (`claude/scheduled-2026-12-16-0010`, stacked on session 98's
   `claude/scheduled-2026-12-15-1809`):
   1. **Broadsword combo swing 2** (your 2026-12-15 feedback): as a Fighter with the Broadsword,
@@ -2095,8 +2176,9 @@ Say "keep" or what to change.
 ### Known issues
 
 Gameplay:
-- A heavy's hitbox can hit both Husks at once when they stand together. Attacks pass
-  through crates (hitboxes ignore world geometry).
+- A heavy's hitbox can hit both Husks at once when they stand together. (Fixed in session 100: melee,
+  beam, radial, Hold the Line and Rebirth-burst hits need a clear line through the world,
+  `combat.cfg [melee_walls]`, so they no longer pass through crates or walls.)
 - (Fixed in session 95: projectile impact bursts (`ProjectileImpact`, `projectiles.cfg [impact]`), and an own throw no longer drawn twice when the server's spawn arrives late.)
 - Statuses only tick while a player's inputs arrive (keeps prediction exact; a lagging
   player's bleed pauses). Bloodlust survives a weapon swap.
@@ -2125,11 +2207,14 @@ Maps (session 64):
 - (Fixed in session 88: the navmesh is baked in 32 m tiles, `data/navigation.cfg
   [navmesh] tile_size`; Ashvale startup ~0.65 s, a wall is cut out ~0.1 s after it goes
   up instead of ~1 s. Edge connections are off on the navigation map; paths over
-  ~290 m can stop short at Godot's 4096-polygon search limit.) Ashvale's bake warns
-  "2 edge error(s)" since the streams' finer mesh (session 87), tiled or not; paths
-  still work.
+  ~290 m can stop short at Godot's 4096-polygon search limit.) (Fixed in session 100:
+  Ashvale's bake warned "2 edge error(s)" (Recast's detail mesh on steep banks); now baked
+  without detail heights, path ends snapped onto the navmesh, `navigation.cfg`.) About
+  230-250 edge pieces on tile borders still don't join their neighbour (split at different
+  points, no warning; paths use the joined stretches).
 - Interest management: enemies and players appear at 60 m, which an open map shows
-  more than the walled test map did (the fog starts at 90 m).
+  more than the walled test map did (the fog starts at 90 m). Since session 100 they fade
+  in and out there (`network.cfg [client] view_fade_*`) instead of popping.
 - (Fixed in session 88: ruin walls collide as stepped boxes under their broken tops.
   Since session 89 ruin pillars collide as their column: plinth box, hex prisms
   for the moulding, drums and a fallen drum.) The smoke test's gathering check failed once in
@@ -2157,7 +2242,8 @@ Networking:
 - The code version check (session 61) can't tell an old exe (from before it) apart
   from a silent connection: those get "Disconnected from server." after 10 s
   (`[server] version_timeout`), not the message. Exports from now on get the message.
-- Hit events arrive before the attacker's swing is drawn on other clients.
+- (Fixed in session 100: hits others land show when the render clock reaches their tick,
+  `HitDisplayQueue`, `[client] hit_display_sync`.)
 - About 1 smoke run in 15–20 shows a few (≤4) small unexpected corrections, mostly at
   seq 7–8 right after spawning (server y 0.0008 on the floor, predicted 0.0; identical
   `PlayerState`, so it's in the physics step). The smoke test tolerates ≤5; `--verbose`
@@ -2167,31 +2253,30 @@ Networking:
 Testing:
 - The smoke test's former luck checks (guard hit, player/enemy knockback, death +
   respawn, bleed tick, gather) are now scheduled by the bot (session 53): a failure there
-  is real. Untested on Linux and with `-Bots 6` (duel pairs come from each bot's nearest
-  player and may not match up). "An enemy was moved by force" can be met by the
+  is real. (Session 100: `-Bots 4` and `-Bots 6` pass on Linux: duel partners paired by
+  sorted peer id, `BotPairs`; the server waits for clients to leave, `--quit-grace`.) "An enemy was moved by force" can be met by the
   training-dummy push, not only a Husk.
 - (Session 80: the client now takes its party size 1 s before `--quit-after` ends,
   so the following no longer fails `-Party`.) Linux only: two bots quitting at the same instant print `party_members=0` for one of
   them (session 76: in 3 of 4 `-Party` runs on 4 cores, on the unchanged base commit too;
   the party formed, the other bot's disconnect dissolved it before the summary);
   `-Bots 6` on 4 cores needs the server to quit later (seconds + 8) or late clients miss
-  their summaries.
+  their summaries (fixed in session 100: `--quit-grace=25`).
 
 Water and maps (session 76):
 - No streams (the 4 m terrain grid is too coarse for a channel); the sand ring and deep
-  tint follow the grid's triangles (zig-zag edges); no wading splash, slowdown or
-  swimming; drops or zones landing in a pond sit on the bed.
-- Minimap: the picture is taken once at load; the minimap itself has no zoom
-  (the full map has since session 81, and the loot prompt/feed now hide under it).
+  tint follow the grid's triangles (zig-zag edges); no slowdown or swimming (wading ripples
+  and spray, drops floating and zones drawn at the surface since session 100).
+- Minimap: the picture is taken once at load. (The minimap zooms since session 100: O panel
+  slider, optional unbound keys; the full map since session 81.)
   (Session 98 fixed the loot feed reaching it at 720p and the one-red enemies.)
 - Loot feed (session 98): if no gap on the right fits even one line (a tiny window or a
   huge UI scale) it shows nothing until room frees up, so a notice can go unseen. At UI
   scale 1.5 and 720p the keybinds list overlapped the debug text and the party box, and the
-  Wing slots ran under the minimap (fixed in session 99: `HudLayout`, `data/hud.cfg`). Still at
-  UI scale 1.5: the "[F] Mine ..." prompt and the gathering progress bar (90 px below the screen
-  middle) overlap the weapon line and the ability slots.
+  Wing slots ran under the minimap (fixed in session 99: `HudLayout`, `data/hud.cfg`). (Session 100: the "[F]" prompt and gathering
+  bar rise clear of the bottom bar too, `hud.cfg [prompt]`.)
 - Spinning abilities walk the legs while they spin (feedback item 5); back-to-back
-  swings of the same clip jump from end to start.
+  swings of the same clip blend since session 100 (`[attack_restart]`).
 
 Housekeeping:
 - Placeholder swing/flash/damage-number constants live in `player.gd` (to be replaced
@@ -2394,6 +2479,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 97 | 2026-12-15 | Scheduled run on `claude/scheduled-2026-12-15-1809` (from main after Evan's 2026-12-15 merge), four agents in worktrees, merged clean. Evan's 2026-12-15 feedback: **no PvP in towns** (`data/towns.cfg`, `TownSafety`, `World.town_blocks_pvp` refusing PvP damage, debuffs, force, zones, pokes, Rebirth burst and Splinters when either player is within 40 m of Ashvale Hold / 30 m of the outposts; `town_pvp_refused=`; "no PvP" hint; smoke tunes it off for its duel); **chop/mine 4.5 s, three swings**; **Recall cooldown on the HUD** (owner RPC `_receive_cooldown`); **bag grid fixed equal columns**; **Forge "Your materials" window**; **minimap Forges within 150 m**; **clearer tier 2/3 node icons** (bigger, tinted badge, thick ring, pips); **region banner "Recommended level N+"** (`regions.cfg recommended_level_min/max`); **full map pan and zoom** (cursor, right-drag, wheel about the cursor, Home re-centres); **textured gather nodes** (`GatherNodeMeshes`, tier 2 blue-green instead of snow); **a textured working Forge** (`StationMeshes`); **G1b2** (default preset Medium, Sunfall's gold on leaves only: `trunk_tint`). 1603 unit tests pass; smoke and smoke `-Party` pass on Linux, 0 corrections (agents saw one air-dodge and one loot-luck failure that passed on rerun). Skipped: Broadsword combo leg glide, Lunge push-off and the launch pose (feel/animation work for Evan's eye), the `-Tune` script parameter (a suggestion, not asked for). Hand checks and decisions in §4 |
 | 98 | 2026-12-15 | Extra run before the 7 PM scheduled run (Evan asked for more work through subagents), on `claude/project-thread-fwx7t8` = session 97's `claude/scheduled-2026-12-15-1809` + this work (not merged to main; the next run should stack on this branch). Three agents in worktrees, merged clean. **Launch pose** (Evan's Rising Cut feedback): `LaunchPose` (pure), enemies and players launched upward tip back face up, held while falling, eased back on landing; drawing only (`animations.cfg [launch_pose]`). **Minimap fighting enemies** (Known issue): `Enemy.drawn_mode` from the snapshot's mode, `MapIcons.enemy_fighting` (CHASE/ATTACK/STAGGERED) drawn bigger, bright and rimmed over idle ones on the minimap and full map (`minimap.cfg [enemies]`, legend "Fighting"). **Loot feed clear of the minimap** (Known issue): `LootFeedLayout` (pure) places the feed in the free gap between the boxes in `LootHud.KEEP_CLEAR_GROUP` (minimap, town hint, gear box, pinned recipes) and shows only the newest lines that fit, at any window size and UI scale (`loot.cfg [loot_feed]`, replacing `FEED_MS`/`MAX_FEED_LINES`). 1625 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (restart fingerprint, recall and version refusal checked). Still for Evan's eye: Broadsword combo leg glide, Lunge push-off; the `-Tune` script parameter (suggestion). Hand checks and decisions in §4 |
 | 99 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-0010` (stacked on session 98's `claude/scheduled-2026-12-15-1809`), three agents in worktrees (they started from main by mistake; their commits were cherry-picked clean onto the branch). **Broadsword combo swing 2** (Evan's feedback): measured `cross_slash` 0.55-1.5 (hips turn ~105°, a foot glides 0.34 m under pinned hips); new per-move keys `upper_only` (the move as the anchored upper-body overlay over idle/guard legs, even standing) and `hips_follow`, set on `[attack_light_2]` (true, 0). **Lunge push-off** (Evan's feedback, data only): windup 0.25 → 0.4 s, dash 0.2-0.45 s (same 4.5 m, 18 m/s, same hit window after it), `[move_lunge] start` 0.25 so the draw-back plays standing and the front foot lifts as the dash starts. **HUD at 720p / UI scale 1.5** (Known issue): `HudLayout` (pure) moves and if needed shrinks the bottom bar clear of the minimap and places the F1 list in the free gap (fewer rows + "+N more"), `data/hud.cfg`; 1080p unchanged. 1643 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (a baseline run before merging had the known stray 1-correction recall flake). Skipped: the `-Tune` script parameter (a suggestion), map place names/coordinates (Evan to decide), G1w/G1h (Evan's PC). Hand checks and decisions in §4 |
+| 100 | 2026-12-16 | Evan's on-demand run ("build more outstanding items from progress.md using subagents") on `claude/project-thread-k3vt2h`, stacked on session 99's `claude/scheduled-2026-12-16-0010` (`61024fa`); eleven agents in three rounds, each in its own git worktree, merged clean. Round 1: **"[F]" prompt and gathering bar clear of the bottom bar at UI scale 1.5** (`HudLayout.fit_stack`, `hud.cfg [prompt]`); **wading and water surface** (`WaterLevel`, `WadingSplashes` ripples and spray, drops float, zones drawn at the surface, `graphics.cfg [wading]`); **long recall veil** (`RecallTransition`, `RecallVeil`, `recall.cfg [transition]`); **landing dust** for leaping slams (`LandingDust`, `animations.cfg [landing_dust]`); **hit display in time with the drawn swing** (`HitDisplayQueue`, `_receive_hit` carries the server tick, `network.cfg [client] hit_display_*`). Round 2: **view fade** at the interest edge (`ViewFade`, `World/Ghosts`, `[client] view_fade_*`); **back-to-back same-clip swings blend** (`PlayerAnimation.restarted`, `[attack_restart]`); **minimap zoom** (O panel slider, optional unbound keys, view ring, `minimap.cfg zoom_steps`); **melee hits stop at walls** (`MeleeWalls`, `combat.cfg [melee_walls]`, `SUMMARY melee_walls`). Round 3: **`-Bots 4`/`-Bots 6` smoke on Linux** (`BotPairs`, `BotUnstick`, `--quit-grace`, bot names clear of the name filter); **navmesh edge errors** (Recast detail mesh off, `NavHeight` snaps path ends, `navigation.cfg`; 72k → 35k polygons). 1747 unit tests pass; smoke default and `-Party` pass on Linux, 0 corrections (one `-Party` run had a lone stray correction, the rerun 0); `-Bots 6` passes. Skipped (need Evan, an open decision or his PC): G1w wings, Mixamo clips, the loot-feed fallback, Shield Wall in PvP, the gates. Hand checks and decisions in §4 |
 | 94 (decisions) | 2026-12-15 | Evan's answers to the session 93 and 94 graphics questions recorded in §4 under each question: keep all, except the default preset becomes Medium and Sunfall's tint covers leaves only (G1b2 in §3). Terrain textures: CC0 ambientCG placeholders, fetched on the PC. No code changed, no tests run |
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 
