@@ -224,7 +224,12 @@ game/
                              footprint + agent_radius touches, in the background, swapped in
                              together. nav_tiles.gd: NavTiles, the grid and which tiles a box
                              touches (pure, unit tested). `SUMMARY nav ... tiles= startup_bake_ms=
-                             max_wall_bake_ms= max_wall_tiles=`.
+                             max_wall_bake_ms= max_wall_tiles= snapped_ends= unsnapped_ends=`.
+                             No Recast detail mesh (`[navmesh] detail_heights=false`: its
+                             overlapping triangles were Godot's "N edge error(s)" warning), so the
+                             surface can sit ~1-4 m off the ground; `find_path` moves its ends
+                             straight onto it first (`[paths] snap_height`; nav_height.gd:
+                             NavHeight, pure, unit tested).
   items/item_database.gd     Rarity, item, affix and loot table definitions; validate().
   items/perk_defs.gd         PerkDefs: gear perks (data/perks.cfg), the roll by rarity and
                              slot, validate(), the effects' maths. Pure, unit tested (see "Loot and gear").

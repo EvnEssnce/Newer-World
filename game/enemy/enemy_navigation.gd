@@ -16,7 +16,10 @@ extends Node
 ## static geometry plus every wall's footprint, and swapped in together once
 ## all are done. `version` follows the map's iteration id, so every EnemyPath
 ## asks for a new path once the swapped map is live. Until the first map sync
-## find_path returns nothing (enemies walk straight).
+## find_path returns nothing (enemies walk straight). Baked without Recast's
+## detail mesh ([navmesh] detail_heights): its overlapping triangle edges were
+## Godot's "edge error(s)" warning; find_path moves its ends straight onto the
+## surface (NavHeight) since that surface can sit off the ground.
 ##
 ## Tuning in data/navigation.cfg [navmesh] and [paths].
 
@@ -28,6 +31,10 @@ const WALL_SINK := 0.3
 const BORDER_EXTRA_CELLS := 3
 ## Recast's edge simplification must stay at or under 1 cell for tiles to meet.
 const TILE_EDGE_MAX_ERROR := 1.0
+## detail_sample_max_error (cell heights) when [navmesh] detail_heights is off:
+## more than any height on the map, so Recast's detail mesh adds no sample
+## points and each tile's triangles are its polygons' own corners only.
+const NO_DETAIL_MAX_ERROR := 10000.0
 
 ## The navigation map's iteration id (changes when a new mesh is live).
 var version := 0
@@ -45,6 +52,10 @@ var max_wall_bake_ms := 0.0
 ## Most tiles one wall rebake baked.
 var max_wall_tiles := 0
 var polygons := 0
+## find_path's ends moved vertically onto the walkable area (NavHeight), and
+## those left to Godot's nearest point (no surface within snap_height).
+var snapped_ends := 0
+var unsnapped_ends := 0
 
 var _map := RID()
 var _tiles: NavTiles
@@ -59,6 +70,10 @@ var _border := 0.0
 ## zone id -> [outline: PackedVector3Array, base y, height]
 var _walls: Dictionary[int, Array] = {}
 var _wall_padding := 0.0
+## Tile index -> [vertices, polygons] of its live mesh, for NavHeight (built
+## when first needed, dropped when the tile's mesh is swapped).
+var _surfaces: Dictionary[int, Array] = {}
+var _snap_height := 0.0
 ## Tile index -> mesh baking in the background (the current batch).
 var _baking: Dictionary[int, NavigationMesh] = {}
 var _bake_started_usec := 0
@@ -87,6 +102,13 @@ func bake_static(root: Node3D) -> void:
 	_template.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_template.geometry_collision_mask = 1
 	_template.edge_max_error = minf(_template.edge_max_error, TILE_EDGE_MAX_ERROR)
+	if not Tuning.get_value(FILE, "navmesh", "detail_heights"):
+		# Recast's detail triangles overlapped or nearly repeated an edge on
+		# steep banks, which Godot's region sync reports as "edge error(s)"
+		# (such an edge joins nothing). Without them the triangles are the
+		# polygons' own, which never do.
+		_template.detail_sample_max_error = NO_DETAIL_MAX_ERROR
+	_snap_height = Tuning.get_value(FILE, "paths", "snap_height")
 	_border = _template.agent_radius + BORDER_EXTRA_CELLS * cell
 	_template.border_size = _border
 	_wall_padding = Tuning.get_value(FILE, "navmesh", "wall_padding")
@@ -144,7 +166,37 @@ func find_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	if not _map.is_valid() or version == 0:
 		return PackedVector3Array()
 	path_queries += 1
-	return NavigationServer3D.map_get_path(_map, from, to, true)
+	return NavigationServer3D.map_get_path(_map, _on_surface(from), _on_surface(to), true)
+
+
+## `point` moved straight up or down onto the walkable area (the surface nearest
+## its height within snap_height), else as it is (off the walkable area: Godot
+## takes the nearest point).
+func _on_surface(point: Vector3) -> Vector3:
+	if _snap_height <= 0.0 or _tiles == null:
+		return point
+	var best := NAN
+	for tile in _tiles.touching(Rect2(point.x, point.z, 0.0, 0.0)):
+		var surface := _surface(_tiles.index_of(tile))
+		var y := NavHeight.height_at(surface[0], surface[1], point.x, point.z, point.y, _snap_height)
+		if not is_nan(y) and (is_nan(best) or absf(y - point.y) < absf(best - point.y)):
+			best = y
+	if is_nan(best):
+		unsnapped_ends += 1
+		return point
+	snapped_ends += 1
+	return Vector3(point.x, best, point.z)
+
+
+## [vertices, polygons] of tile `index`'s live mesh.
+func _surface(index: int) -> Array:
+	if not _surfaces.has(index):
+		var mesh := _meshes[index]
+		var polygons: Array[PackedInt32Array] = []
+		for i in mesh.get_polygon_count():
+			polygons.append(mesh.get_polygon(i))
+		_surfaces[index] = [mesh.get_vertices(), polygons]
+	return _surfaces[index]
 
 
 ## A new EnemyPath on this navigation, with params' following tuning.
@@ -173,6 +225,7 @@ func _physics_process(_delta: float) -> void:
 	max_wall_tiles = maxi(max_wall_tiles, _baking.size())
 	for index: int in _baking:
 		_meshes[index] = _baking[index]
+		_surfaces.erase(index)
 		NavigationServer3D.region_set_navigation_mesh(_regions[index], _baking[index])
 	_baking.clear()
 	if not _dirty.is_empty():
@@ -232,6 +285,7 @@ func _source_with_walls() -> NavigationMeshSourceGeometryData3D:
 
 
 func print_summary() -> void:
-	print("SUMMARY nav bakes=%d tiles=%d tile_bakes=%d polygons=%d startup_bake_ms=%.1f max_wall_bake_ms=%.1f max_wall_tiles=%d walls=%d path_queries=%d version=%d" % [
+	print("SUMMARY nav bakes=%d tiles=%d tile_bakes=%d polygons=%d startup_bake_ms=%.1f max_wall_bake_ms=%.1f max_wall_tiles=%d walls=%d path_queries=%d snapped_ends=%d unsnapped_ends=%d version=%d" % [
 			bakes, _tiles.count() if _tiles else 0, tile_bakes, polygons, startup_bake_ms,
-			max_wall_bake_ms, max_wall_tiles, walls_added, path_queries, version])
+			max_wall_bake_ms, max_wall_tiles, walls_added, path_queries, snapped_ends,
+			unsnapped_ends, version])
