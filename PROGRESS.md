@@ -1246,8 +1246,9 @@ needed" list below).
   good.").
 - **To build: every Forge tab the same width** (Evan, 2026-12-16: "I'm noticing that the refining
   and the armor craft window are not as wide as the weapon forging window. Can we make all 3 the
-  same width?"). In `CraftingPanel` (`ui/crafting_panel.gd`) the panel's width follows the tab's
-  content, so the Refining and Armor tabs come out narrower than Weapons. Fix: one fixed width
+  same width?"). In `CraftingPanel` (`ui/crafting_panel.gd`) `PANEL_WIDTH` is only a
+  `custom_minimum_size`, so a tab with wider rows (Weapons) widens the panel and Refining and
+  Armor come out narrower. Fix: one fixed width
   for every tab (the widest tab's, or a set width from the viewport, kept within the screen at
   720p with UI scale 1.5), so switching tabs never changes the panel's size; the Pinned tab
   too. Hand check: switch between all tabs at the Forge and the panel stays the same width.
