@@ -1271,9 +1271,17 @@ needed" list below).
 - **Passed: minimap Forge icons within 150 m (check 13)** (Evan, 2026-12-16: "I am glad that
   the ... icons, uh range has been uh, adjusted, so that looks good too", then after walking up
   to one: "I think 150 meters is a good range."). Keep 150 m.
-- **Checking: tier 2 node icons (check 14)** (Evan, 2026-12-16: "I also like the improvements to
-  the nodes where the tier two ones have two dots above them."). The pips are liked; still to
-  look at: the bigger size, the blue badge, the thick ring and the "Tier 2" legend entry on M.
+- **Passed: tier 2 node icons (check 14)** (Evan, 2026-12-16: "I also like the improvements to
+  the nodes where the tier two ones have two dots above them", then on the badge, ring and the
+  "Tier 2" legend entry: "that is great.").
+- **To build: the full map's legend in its own window on the right** (Evan, 2026-12-16: "considering
+  the legend looks a little um, condensed now, [we should] move it to be to the right side of the
+  map and give it its own window."). Today `MapPanel._draw_legend` (`ui/map_panel.gd`) draws it
+  in a strip under the map, as wide as the map. Fix: a separate panel to the right of the map
+  square, one entry per line with its icon and room to read, the "Tier 2" entry included; the
+  map and legend together fit the screen at 1080p and 720p with UI scale 1.5 (shrink the map
+  square, not the legend's text). Hand check: press M, the legend sits in its own window on the
+  right and reads easily.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
