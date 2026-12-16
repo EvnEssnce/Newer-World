@@ -630,6 +630,23 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
+**Session 104 (branch `claude/scheduled-2026-12-16-1809`, stacked on session 103's `claude/project-thread-atdlkw`; two Known issues):**
+1. **Town gates all one width:** walk out of Ashvale Hold through the east, west and north
+   gates: each opening is the same width (~8 m between the posts, was 6 m east and 9 m west and
+   north), centred on its road; the gate leaves still open into the town and you can't walk
+   through a post. The west road now runs straight west out of the gate (its first bend moved
+   6 m out). Enemies still path in and out of town through every gate.
+2. **No stray corrections after joining:** join a few times (and respawn a few times) with the
+   HUD's "Corrections" in view: it stays 0 right after you appear (the camera/model no longer
+   glides a few cm a moment after spawning). Movement, jumping off ledges and landings feel as
+   before.
+
+- **Decisions needed from Evan (session 104)** (say "keep" or what to change):
+  - Gates: every gate exactly `gate_width` (8 m, the value already in the scene) between post
+    centres; the wall between gates is cut into equal ~3 m segments. Keep 8 m, or wider/narrower?
+  - WestRoad's first point moved from (−34, 105) to (−40, 105) so the 4 m road clears the narrower
+    west gate's posts (colour only; no heights changed). Keep?
+
 **Session 103 (branch `claude/project-thread-atdlkw`, from main; the 2026-12-16 feedback list):**
 1. **Ore veins:** Rustvein and Gloomsteel nodes show seams of ore along the stone, with a few
    glinting flecks; they read as ore from 10 m.
@@ -2685,9 +2702,8 @@ Maps (session 64):
   props); the rerun passed.
 - No ambient sounds; roads are colour only. Trees sway since session 95 (`[tree_sway]`). Houses have no interiors (solid boxes, as
   before). The gates are always open (no closing doors).
-- The palisade's gaps are whole wall segments, so its gates aren't all `gate_width`
-  wide: on Ashvale the east one is 2 segments (~6 m between posts), west and north 3
-  (~9 m).
+- (Fixed in session 104: every palisade gate is `gate_width` (8 m) between its posts and
+  centred on its direction; it was 6 m east and 9 m west and north.)
 
 Networking:
 - Snapshots fit one packet up to about 6 players and 8 enemies **in view** (6 bots,
@@ -2707,10 +2723,12 @@ Networking:
   (`[server] version_timeout`), not the message. Exports from now on get the message.
 - (Fixed in session 100: hits others land show when the render clock reaches their tick,
   `HitDisplayQueue`, `[client] hit_display_sync`.)
-- About 1 smoke run in 15–20 shows a few (≤4) small unexpected corrections, mostly at
-  seq 7–8 right after spawning (server y 0.0008 on the floor, predicted 0.0; identical
-  `PlayerState`, so it's in the physics step). The smoke test tolerates ≤5; `--verbose`
-  logs them.
+- (Fixed in session 104: the few small unexpected corrections at seq 7–10 right after
+  spawning. A reconcile restored an in-air `PlayerState` but left the body's own floor flag
+  set from the client's earlier landing, so the replay snapped to the floor ticks before the
+  server landed; `PlayerMovement.match_floor_flag` now sets the flag both ways. A focused
+  repro went from 32 of 50 client runs with a correction to 0 of 50. The smoke test still
+  tolerates ≤5.)
 - When 9 bots quit at once the server had one ~100 ms tick (disconnect handling).
 
 Testing:
@@ -2949,6 +2967,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 95 (decisions) | 2026-12-15 | Evan's answers to the six session 95 graphics questions recorded in §4: keep all as built (model textures from ambientCG at tint 0.8, leaves textured, awnings plain, sway 0.2 m, SDFGI off by default on High only, impacts as built). |
 | 102 (playtest) | 2026-12-16 | Evan's hand playtest of sessions 97-102 (all 34 checks) and his answers to the session 97-102 decisions recorded in §4 ("Playtest feedback to build (2026-12-16 ...)", with a summary of the decisions); `claude/scheduled-2026-12-16-1209` merged to main. No code changed |
 | 103 | 2026-12-16 | Thread session on `claude/project-thread-atdlkw` from the new main (Evan's "start work on the next session"): every item of the 2026-12-16 feedback list built by ten agents in separate worktrees and merged without conflicts: ore veins, fiber wheat with sway, Forge tab width and Forge colliders, inventory layout, full map left-drag and legend window, minimap drag pan, crisp UI at 125%/150%, Frenzy per-window swings, Juggernaut two-handed holds, Pounce dust, loot feed queue (no top-centre fallback), banner and Recall line, bag cards without a type line, Mirror Lake per-pixel shore and softer foam, the wading strip bug, view fade prewarm (no hitch), Character select, rename cooldown (migration 3). Unit tests 1818 passed; smoke default and -Party pass (character select checked in the restart phase). Hand checks and decisions in §4. |
+| 104 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-1809`, stacked on session 103's `claude/project-thread-atdlkw` (`2d39917`); two agents in worktrees, merged clean. §3 and every feedback list are built or wait on Evan's PC (Mixamo, Blender, G1w/G1h), so this run took two §4 Known issues. **Post-spawn corrections fixed:** `Player._reconcile` now sets the body's floor flag to the restored state both ways (`PlayerMovement.match_floor_flag`; before, a landed client body replaying a server state still in the air snapped to the floor early), repro 32/50 → 0/50 client runs with a correction. **Palisade gates:** every gate's posts exactly `gate_width` apart and centred (`Palisade.gate_half_angle`, walls between gates in equal ~3 m segments, corners still 1/4096), Ashvale east 6 → 8 m, west/north 9 → 8 m; WestRoad's first point moved 6 m west to clear the posts. 1823 tests (5 new); smoke default and `-Party` pass (0 corrections); an Ashvale bot run 0 corrections, nav bake 676 tiles. Needs the hand checks in §4 |
 
 ---
 
