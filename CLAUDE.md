@@ -976,6 +976,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   recovery (`PlayerAnimation.move_clip`: Tripwire's `[move_kneel]`, `kneel_down` then
   `kneel_up`, whole body). Lunge (`[move_lunge]`, `lunge`), Rising Cut
   (`[move_uppercut]`, `rising_cut`, whole body) have their own clips (2026-12-13).
+  Lunge's 0.4 s windup (2026-12-16) shows the clip's draw-back first, with no travel;
+  its dash (0.2-0.45 s, 18 m/s) starts as the clip's front foot lifts and ends just
+  after the hit window opens (comments in `[move_lunge]`, `[ability_lunge]`).
   **Dives** (`dive=true`, `[move_dive]`: Diving Strike, `dive_strike`, hips capped) are seeked by how far through the
   dash the leap is (`dive_time`) and pitch the body forward about `RollPivot`
   (`dive_pitch` → `pick.pitch`, `[dive]`; the hilted weapons point ahead of the head,

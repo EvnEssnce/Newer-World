@@ -29,18 +29,19 @@ func before_each() -> void:
 	view.attack_type = PlayerState.ATTACK_ABILITY
 
 
-## Lunge's shape: windup 15 ticks (the dash 3..18 during it), hit 15..24,
-## recovery to 48.
+## Lunge's shape (2026-12-16): windup 24 ticks (its first half the
+## anticipation, the dash 12..27 from its second half into the hit window),
+## hit 24..33, recovery to 57.
 func _lunge() -> AbilityParams:
 	var a := AbilityParams.new()
 	a.id = "lunge"
 	a.shape = AttackParams.SHAPE_BOX
-	a.windup_ticks = 15
+	a.windup_ticks = 24
 	a.active_ticks = 9
 	a.recovery_ticks = 24
 	a.dash_speed = 18.0
-	a.dash_start_tick = 3
-	a.dash_end_tick = 18
+	a.dash_start_tick = 12
+	a.dash_end_tick = 27
 	return a
 
 
@@ -75,16 +76,18 @@ func _pick(attack: AttackParams, tick: float, speed := 0.0, before := false) -> 
 
 
 func test_lunge_steps_in_with_its_whole_body() -> void:
-	timing.moves["lunge"] = PlayerAnimation.Move.create(PlayerAnimation.LUNGE, 0.55,
+	timing.moves["lunge"] = PlayerAnimation.Move.create(PlayerAnimation.LUNGE, 0.25,
 			Vector2(1.0, 1.3), 2.0)
 	timing.ability_moves["lunge"] = "lunge"
 	var lunge := _lunge()
-	var dashing := _pick(lunge, 8.0, 18.0)
+	var dashing := _pick(lunge, 18.0, 18.0)
 	assert_eq(dashing.clip, PlayerAnimation.LUNGE, "its own feet step in, even dashing")
 	assert_eq(dashing.upper, "", "no running legs under it")
-	assert_almost(dashing.time, 0.55 + 0.45 * 8.0 / 15.0, 0.001, "seeked as usual")
-	assert_almost(_pick(lunge, 15.0).time, 1.0, 0.001, "full reach as the hit window opens")
-	assert_almost(_pick(lunge, 48.0).time, 2.0, 0.001, "back in its stance")
+	assert_almost(dashing.time, 0.25 + 0.75 * 18.0 / 24.0, 0.001, "seeked as usual")
+	assert_true(_pick(lunge, float(lunge.dash_start_tick)).time >= 0.55,
+			"the spear is drawn back (0.25..0.55 s of the clip) before the dash starts")
+	assert_almost(_pick(lunge, 24.0).time, 1.0, 0.001, "full reach as the hit window opens")
+	assert_almost(_pick(lunge, 57.0).time, 2.0, 0.001, "back in its stance")
 	assert_true(PlayerAnimation.LUNGE in PlayerAnimation.TWO_HANDED, "the spear in both hands")
 
 
