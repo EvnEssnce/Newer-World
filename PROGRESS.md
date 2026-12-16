@@ -1388,6 +1388,23 @@ needed" list below).
   lists otherwise. Old names stay free at once (he didn't ask to reserve them). Hand check:
   rename a character, then try again: refused with the date; with the cooldown tuned to a minute,
   it works again after it.
+- **To build: the Juggernaut's weapons held two-handed.** Evan: "just looking at the weapons for
+  the Juggernaut, is there a way for us to change the, like, default poses and animations to make
+  them two-handed?" Asked whether to add it to the next dev run: "Yes, you should." Today only the
+  spear's thrust, lunge and guard count as two-handed (`PlayerAnimation.TWO_HANDED`, where
+  `CharacterModel.two_hand_aim` turns the spear from the right hand through the left); the
+  Greataxe and War Hammer (and the Halberd, also a Juggernaut weapon: include it unless the run
+  lists a reason not to) sit in the right hand (`Player._attach_to_body`, HILT grip) while the
+  left hand follows the clip. Cloud run (code, no new art): with a Juggernaut weapon out, put the
+  left hand on the handle below the right in idle, walk/run, guard, jumps and every swing
+  (two-bone IK on the left arm to a point on the shaft, like `straighten_spear_guard`'s hands,
+  run after the overlay; weighted so clips that need the left hand free, such as gathering and
+  the recall kneel, keep it), and aim the weapon so its handle runs between the two hands; tune
+  the grip spacing per weapon in `data/animations.cfg`. Proper two-handed swing clips from
+  Mixamo need Evan's PC and login (with the shield bash pose and the kneel replacements, not a
+  cloud run). Hand check: as a Juggernaut with each of the three weapons, stand, walk, run, block,
+  jump, light, heavy and each ability: both hands stay on the handle, nothing bends through the
+  body; check from behind and the side.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
