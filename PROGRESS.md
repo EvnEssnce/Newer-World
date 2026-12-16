@@ -1408,6 +1408,8 @@ needed" list below).
 - **Passed: region banner, full map pan and zoom, minimap fighting enemies, minimap zoom
   (checks 15 to 18).** Evan: "We can mark 15 to 18 as completed." No other feedback (the full
   map legend and minimap drag requests above came from the same area).
+- **Passed: the long recall veil (check 20, session 100).** Evan: "Item 20 is awesome. That is
+  definitely passing."
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
