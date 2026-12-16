@@ -16,6 +16,9 @@ var password_min := 6
 var password_max := 64
 ## PBKDF2 iterations for new hashes (PasswordHash.make).
 var hash_iterations := 310000
+## Seconds after a rename before the character may be renamed again
+## ([rename] cooldown_days; 0 = no cooldown).
+var rename_cooldown := 7 * 86400
 ## Name filter (data/name_filter.cfg, see blocked_name): words refused anywhere
 ## in a name, words refused as the whole name, and ordinary words cut out first.
 var blocked_contains := PackedStringArray()
@@ -41,6 +44,8 @@ static func from_tuning() -> AccountRules:
 	r.password_min = Tuning.get_value("accounts", "password", "min_length")
 	r.password_max = Tuning.get_value("accounts", "password", "max_length")
 	r.hash_iterations = Tuning.get_value("accounts", "password", "iterations")
+	r.rename_cooldown = maxi(0, roundi(float(Tuning.get_value("accounts", "rename",
+			"cooldown_days")) * 86400.0))
 	r.blocked_contains = PackedStringArray(Tuning.get_optional("name_filter", "filter", "contains", []))
 	r.blocked_whole = PackedStringArray(Tuning.get_optional("name_filter", "filter", "whole", []))
 	r.allowed_words = PackedStringArray(Tuning.get_optional("name_filter", "filter", "allowed", []))
@@ -79,20 +84,84 @@ func character_count_error(count: int) -> String:
 
 
 ## "" if character `character_id` may be renamed to `new_name` (already
-## stripped): it must be one of `characters` (the account's, [{id, name, ...}]),
-## the name must differ (a change of case is a change) and pass the character
-## name rules. Whether another character has the name is the database's check.
-func rename_error(characters: Array, character_id: int, new_name: String) -> String:
+## stripped) at `now` (unix seconds, the server's clock): it must be one of
+## `characters` (the account's, [{id, name, renamed_at, ...}]; renamed_at = the
+## last rename that started the cooldown, missing or 0 = never), the name must
+## differ (a change of case is a change), no rename cooldown may be running and
+## it must pass the character name rules. Whether another character has the
+## name is the database's check.
+func rename_error(characters: Array, character_id: int, new_name: String, now := 0) -> String:
 	var old_name := ""
+	var renamed_at := 0
 	for entry: Dictionary in characters:
 		if int(entry["id"]) == character_id:
 			old_name = str(entry["name"])
+			renamed_at = int(entry.get("renamed_at", 0))
 			break
 	if old_name.is_empty():
 		return "That character isn't yours."
 	if new_name == old_name:
 		return "That's already its name."
+	var wait := rename_wait(renamed_at, now)
+	if wait > 0:
+		return "%s can be renamed again in %s." % [old_name, wait_text(wait)]
 	return character_name_error(new_name)
+
+
+## Seconds from `now` until a character last renamed at `renamed_at` (unix
+## seconds, 0 = never) may be renamed again (0 = now).
+func rename_wait(renamed_at: int, now: int) -> int:
+	if renamed_at <= 0 or rename_cooldown <= 0:
+		return 0
+	return maxi(0, renamed_at + rename_cooldown - now)
+
+
+## Whether renaming `old_name` to `new_name` starts the cooldown: a change of
+## case only doesn't (a typo fix, not a new identity). Neither does the name a
+## character is made with.
+static func starts_rename_cooldown(old_name: String, new_name: String) -> bool:
+	return old_name.to_lower() != new_name.to_lower()
+
+
+## A wait in words, rounded up: "3 days", "5 h", "12 min", "40 s".
+static func wait_text(seconds: int) -> String:
+	if seconds >= 2 * 86400:
+		return "%d days" % ceili(seconds / 86400.0)
+	if seconds >= 3600:
+		return "%d h" % ceili(seconds / 3600.0)
+	if seconds >= 60:
+		return "%d min" % ceili(seconds / 60.0)
+	return "%d s" % maxi(1, seconds)
+
+
+const MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
+		"Oct", "Nov", "Dec"]
+
+
+## When a rename is allowed again, for the character list's greyed Rename
+## button: the time ("2:05 PM") if that's later today, else the date ("Dec 23").
+## Both arguments are local unix seconds (unix time + the time zone's offset),
+## so the client shows its own time whatever the server's zone.
+static func available_text(ready_local: int, now_local: int) -> String:
+	var ready := Time.get_datetime_dict_from_unix_time(ready_local)
+	if floori(ready_local / 86400.0) == floori(now_local / 86400.0):
+		var hour: int = ready["hour"]
+		return "%d:%02d %s" % [(hour + 11) % 12 + 1, ready["minute"], "AM" if hour < 12 else "PM"]
+	return "%s %d" % [MONTHS[int(ready["month"]) - 1], ready["day"]]
+
+
+## "" if a player may leave the world for the character list now: never while
+## defeated (a Rebirth included), and with `out_of_combat` ([character_select]
+## in data/accounts.cfg) not while in combat (`combat_ticks` > 0), so it can't
+## be used to escape a fight.
+static func leave_world_error(dead: bool, combat_ticks: int, ticks_per_second: int,
+		out_of_combat: bool) -> String:
+	if dead:
+		return "You can't go to character select while defeated."
+	if out_of_combat and combat_ticks > 0:
+		return "You can't go to character select in combat (%d s)." % ceili(
+				combat_ticks / float(maxi(1, ticks_per_second)))
+	return ""
 
 
 ## True if the name holds a blocked word (data/name_filter.cfg): lower-cased,

@@ -56,7 +56,7 @@ func _ready() -> void:
 	defs = TradeskillDefs.current()
 	if multiplayer.is_server():
 		_rng.randomize()
-		Net.peer_left.connect(_on_peer_left)
+		Net.player_left.connect(_on_peer_left)
 		return
 	_is_client = true
 	local = Tradeskills.new(defs)

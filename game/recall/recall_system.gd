@@ -112,7 +112,7 @@ func _ready() -> void:
 				str(Tuning.get_optional("recall", "recall", "animation", ""))))
 		_cooldown_ticks = maxi(0, roundi(float(Tuning.get_value("recall", "recall", "cooldown")) * tps))
 		_out_of_combat = bool(Tuning.get_value("recall", "recall", "out_of_combat"))
-		Net.peer_left.connect(func(peer: int) -> void: _active.erase(peer))
+		Net.player_left.connect(func(peer: int) -> void: _active.erase(peer))
 		return
 	_is_client = true
 	veil = RecallVeil.new()

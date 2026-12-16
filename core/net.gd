@@ -10,10 +10,17 @@ signal connection_failed(reason: String)
 signal server_disconnected
 ## Server only.
 signal peer_joined(peer_id: int)
-## Server only. Fired just before peer_left, while every system still holds
-## the peer's data: saving it (World/Saves) happens here.
-signal peer_leaving(peer_id: int)
-## Server only.
+## Server only. A peer's player leaves the world: it disconnected, or it went
+## back to the character list (leave_world) and stays logged in. Fired just
+## before player_left, while every system still holds the player's data:
+## saving it (World/Saves) happens here. Also fired for a peer that never had
+## a player (handlers ignore what they don't hold).
+signal player_leaving(peer_id: int)
+## Server only. The world forgets the player: World and its systems (party,
+## trade, crafting, recall, loot, tradeskills, progression, interest) drop it.
+signal player_left(peer_id: int)
+## Server only. The connection is gone (after player_leaving and player_left):
+## the login session and the version check forget the peer.
 signal peer_left(peer_id: int)
 
 var is_server := false
@@ -114,8 +121,15 @@ func _on_peer_connected(peer_id: int) -> void:
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	if is_server:
-		peer_leaving.emit(peer_id)
+		leave_world(peer_id)
 		peer_left.emit(peer_id)
+
+
+## Server: `peer`'s player leaves the world, the same way on a disconnect and
+## on going back to character select (AccountService._request_leave_world).
+func leave_world(peer_id: int) -> void:
+	player_leaving.emit(peer_id)
+	player_left.emit(peer_id)
 
 
 func _on_connected_to_server() -> void:

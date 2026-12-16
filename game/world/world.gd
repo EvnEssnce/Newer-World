@@ -509,7 +509,7 @@ func _ready() -> void:
 		_lag_max_rewind = roundi(float(Tuning.get_value("network", "lag_compensation", "max_rewind"))
 				* Engine.physics_ticks_per_second)
 		_lag_break_distance = Tuning.get_value("network", "lag_compensation", "teleport_distance")
-		Net.peer_left.connect(_on_peer_left)
+		Net.player_left.connect(_on_peer_left)
 		_add_save_service()
 		enemy_navigation = EnemyNavigation.new()
 		enemy_navigation.name = "EnemyNav"
@@ -813,7 +813,7 @@ func _note_entry_size(kind: int, size: int) -> void:
 
 
 ## Peers with a player in the world. A peer can be mid-disconnect for a moment
-## before peer_left fires, so check the connection too.
+## before player_left fires, so check the connection too.
 func _connected_player_ids() -> Array[int]:
 	var connected := multiplayer.get_peers()
 	var ids: Array[int] = []
@@ -3192,6 +3192,11 @@ func _mantle_heal(target: Player, base_damage: float, guarded: bool) -> void:
 	_heal_player(target, prevented * node.amount, target.peer_id)
 
 
+## A player by peer id, or null (AccountService: character select's rules).
+func player_of(peer_id: int) -> Player:
+	return _player_by_id(peer_id)
+
+
 ## A player by peer id (null for enemies' ids, 0 or a player who left).
 func _player_by_id(id: int) -> Player:
 	if id <= 0:
@@ -3579,6 +3584,11 @@ func _bot_input() -> Array:
 	if recalling != null:
 		_bot_last_phase = phase
 		return [recalling, 0, _local_player.get_camera_yaw()]
+	# --bot-reselect: stands still until it has been back to character select.
+	var accounts := get_node_or_null("../Accounts") as AccountService
+	if accounts and accounts.bot_holds_still():
+		_bot_last_phase = phase
+		return [Vector2.ZERO, 0, _local_player.get_camera_yaw()]
 	var other_player := _nearest_remote_player()
 	# Remembered: with interest management the other bot can be out of view.
 	if other_player != null:

@@ -14,10 +14,23 @@ extends Node
 ## Client → server, reliable: _request_login(account, password, create),
 ## _request_create_character(name, class_id), _request_play(character_id),
 ## _request_delete_character(character_id),
-## _request_rename_character(character_id, new_name).
+## _request_rename_character(character_id, new_name), _request_leave_world().
 ## Server → that client: _receive_login(error, account, characters),
-## _receive_characters(error, characters), _receive_play(error). A character
-## entry is {id, name, class_id}. Logging out = disconnecting.
+## _receive_characters(error, characters), _receive_play(error),
+## _receive_left_world(error, characters). A character entry is {id, name,
+## class_id, rename_in} (rename_in: seconds until it may be renamed again, 0 =
+## now; data/accounts.cfg [rename], stored as renamed_at). Logging out =
+## disconnecting.
+##
+## Character select (_request_leave_world, the Settings panel's button): the
+## peer's player leaves the world the way a disconnect takes it out
+## (Net.leave_world: saved, then party, trade, crafting, recall, loot and the
+## rest forget it, and the other players get _receive_name_removed), but the
+## login stays: the session goes back to "no character chosen" (the login
+## timeout runs again) and the answer carries the character list, so the
+## client frees its World and shows the list; _request_play then enters again
+## as on the first join. Refused while defeated, and in combat unless
+## [character_select] out_of_combat is false (AccountRules.leave_world_error).
 ##
 ## Server → that client, just before the server disconnects it:
 ## _receive_disconnect_reason(text) (the address screen shows it).
@@ -38,7 +51,9 @@ extends Node
 ## --bot clients log in without typing (start_bot): account --account= (default
 ## bot_<peer id>), password "botpassword", the account's character named
 ## --character= (default "Bot" + the peer id in letters), made with --class= if
-## missing.
+## missing. --bot-reselect[=S]: S s (4) after entering the world (standing still
+## meanwhile, World._bot_input), it goes back to character select once and
+## plays the same character again.
 
 ## Client: the login screen's result. characters: [{id, name, class_id}].
 signal login_finished(error: String, account_name: String, characters: Array)
@@ -50,6 +65,9 @@ signal play_finished(error: String)
 signal name_changed(peer: int)
 ## Client: why the server is about to disconnect this client.
 signal disconnect_reason(text: String)
+## Client: the answer to leave_world(): "" = the player has left the world (free
+## it and show `characters`), else why not (still in the world).
+signal left_world(error: String, characters: Array)
 
 const BOT_PASSWORD := "botpassword"
 const LOGIN_FAILED := "Wrong account name or password."
@@ -86,6 +104,7 @@ var _refused := 0
 var _throttled := 0
 var _lockouts := 0
 var _login_timeouts := 0
+var _world_leaves := 0
 ## Server: failed logins per peer, per account name and per address.
 var _peer_throttle: LoginThrottle
 var _account_throttle: LoginThrottle
@@ -94,11 +113,26 @@ var _address_throttle: LoginThrottle
 ## must have (msec, Time.get_ticks_msec).
 var _login_deadlines: Dictionary[int, int] = {}
 
+## Client: the account logged in as ("" before a login).
+var account_name := ""
+
 # Client --bot state.
 var _bot := false
 var _bot_tried_create := false
 var _bot_account := ""
 var _bot_character := ""
+## --bot-reselect[=S]: once in the world, the bot goes back to character
+## select after S s (default BOT_RESELECT_MS) and plays the same character
+## again (once a run; a refusal, in combat, is tried again every
+## BOT_RESELECT_RETRY_MS up to BOT_RESELECT_TRIES times).
+## 0 = not yet, 1 = waiting to leave, 2 = asked, 3 = done.
+var _bot_reselect := 0
+var _bot_reselect_at := 0
+var _bot_reselect_tries := 0
+## --bot-reselect: default ms in the world before leaving, and between refused tries.
+const BOT_RESELECT_MS := 4000
+const BOT_RESELECT_RETRY_MS := 1000
+const BOT_RESELECT_TRIES := 15
 
 
 ## Server: opens the database at `path` (user://, absolute, or ":memory:").
@@ -109,6 +143,7 @@ func server_open(path: String) -> bool:
 		printerr("[server] database: %s" % persistence.last_error)
 		return false
 	print("[server] database %s (schema %d)" % [path, persistence.schema_version()])
+	Net.player_left.connect(_on_player_left)
 	Net.peer_left.connect(_on_peer_left)
 	var failures: int = Tuning.get_value("accounts", "login", "max_failures")
 	var window: float = Tuning.get_value("accounts", "login", "failure_window")
@@ -141,6 +176,11 @@ func _on_peer_left(peer: int) -> void:
 	_login_deadlines.erase(peer)
 	if _peer_throttle:
 		_peer_throttle.clear(_peer_key(peer))
+
+
+## Server: a player left the world (a disconnect or character select): the
+## others forget its name.
+func _on_player_left(peer: int) -> void:
 	if names.forget(peer):
 		for other in names.peers():
 			if Net.is_peer_connected(other):
@@ -156,9 +196,10 @@ static func player_name(from: Node, peer: int) -> String:
 
 func print_summary() -> void:
 	print(("SUMMARY accounts logins=%d accounts_created=%d characters_created=%d plays=%d refused=%d"
-			+ " characters_deleted=%d throttled=%d lockouts=%d login_timeouts=%d characters_renamed=%d") % [
+			+ " characters_deleted=%d throttled=%d lockouts=%d login_timeouts=%d characters_renamed=%d"
+			+ " world_leaves=%d") % [
 			_logins, _accounts_created, _characters_created, _plays, _refused, _characters_deleted,
-			_throttled, _lockouts, _login_timeouts, _characters_renamed])
+			_throttled, _lockouts, _login_timeouts, _characters_renamed, _world_leaves])
 
 
 # --- Server: requests ---
@@ -216,6 +257,11 @@ func _start_hash(peer: int, work: Callable, done: Callable) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _bot_reselect == 1 and Time.get_ticks_msec() >= _bot_reselect_at:
+		_bot_reselect = 2
+		_bot_reselect_tries += 1
+		print("[client] bot goes back to character select")
+		leave_world()
 	if not _login_deadlines.is_empty():
 		_check_login_deadlines()
 	for i in range(_hash_jobs.size() - 1, -1, -1):
@@ -406,8 +452,10 @@ func _request_delete_character(character_id: int) -> void:
 	_receive_characters.rpc_id(peer, error, characters)
 
 
-## Client → server: give one of the account's characters a new name (free, any
-## number of times; AccountRules.rename_error, then unique ignoring case). Only
+## Client → server: give one of the account's characters a new name (free;
+## AccountRules.rename_error: the name rules and the rename cooldown, then
+## unique ignoring case). A rename other than a change of case stores the
+## server's time as the character's renamed_at, which starts the cooldown. Only
 ## from the character list (not while playing one). Answered with
 ## _receive_characters (the list with the new name, or why not).
 @rpc("any_peer", "call_remote", "reliable")
@@ -419,22 +467,24 @@ func _request_rename_character(character_id: int, new_name: String) -> void:
 	if session == null or session.account_id == 0 or session.character_id != 0:
 		return
 	new_name = new_name.strip_edges()
-	var characters := _characters(session)
-	var error := AccountRules.from_tuning().rename_error(characters, character_id, new_name)
+	var rows := persistence.list_characters(session.account_id)
+	var now := _unix_now()
+	var error := AccountRules.from_tuning().rename_error(rows, character_id, new_name, now)
 	if error.is_empty():
-		if persistence.rename_character(character_id, new_name):
-			var old_name := ""
-			for entry in characters:
-				if entry["id"] == character_id:
-					old_name = entry["name"]
+		var old_name := ""
+		for entry in rows:
+			if entry["id"] == character_id:
+				old_name = entry["name"]
+		var renamed_at := now if AccountRules.starts_rename_cooldown(old_name, new_name) else -1
+		if persistence.rename_character(character_id, new_name, renamed_at):
 			_characters_renamed += 1
-			characters = _characters(session)
-			print("[server] account %s renamed %s to %s" % [session.account_name, old_name, new_name])
+			print("[server] account %s renamed %s to %s%s" % [session.account_name, old_name,
+					new_name, "" if renamed_at >= 0 else " (a change of case: no cooldown)"])
 		else:
 			error = persistence.last_error
 	if not error.is_empty():
 		_refused += 1
-	_receive_characters.rpc_id(peer, error, characters)
+	_receive_characters.rpc_id(peer, error, _characters(session))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -468,11 +518,52 @@ func _send_names(peer: int, character_name: String) -> void:
 	_receive_names.rpc_id(peer, names.to_dict())
 
 
+## Client → server: leave the world for the character list, staying logged in
+## (see the top). Answered with _receive_left_world.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_leave_world() -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var session: Session = _sessions.get(peer)
+	if session == null or session.character_id == 0:
+		return
+	var error := ""
+	var world := get_node_or_null("../World") as World
+	var player := world.player_of(peer) if world else null
+	if player:
+		error = AccountRules.leave_world_error(player.state.dead, player.state.combat_ticks,
+				Engine.physics_ticks_per_second,
+				Tuning.get_value("accounts", "character_select", "out_of_combat"))
+	if not error.is_empty():
+		_refused += 1
+		_receive_left_world.rpc_id(peer, error, [])
+		return
+	# Saved, then forgotten by the world: the same path as a disconnect.
+	Net.leave_world(peer)
+	print("[server] peer %d left the world for character select (%s)" % [peer, session.character_name])
+	session.character_id = 0
+	session.character_name = ""
+	session.class_id = ""
+	_world_leaves += 1
+	_on_peer_verified(peer)  # the login timeout again: choose a character in time
+	_receive_left_world.rpc_id(peer, "", _characters(session))
+
+
+## The account's characters as the client gets them (see the top).
 func _characters(session: Session) -> Array:
+	var rules := AccountRules.from_tuning()
+	var now := _unix_now()
 	var result := []
 	for entry in persistence.list_characters(session.account_id):
-		result.append({"id": entry["id"], "name": entry["name"], "class_id": entry["class_id"]})
+		result.append({"id": entry["id"], "name": entry["name"], "class_id": entry["class_id"],
+				"rename_in": rules.rename_wait(int(entry["renamed_at"]), now)})
 	return result
+
+
+## The server's clock for stored times (unix seconds).
+static func _unix_now() -> int:
+	return int(Time.get_unix_time_from_system())
 
 
 # --- Client ---
@@ -497,12 +588,19 @@ func rename_character(character_id: int, new_name: String) -> void:
 	_request_rename_character.rpc_id(1, character_id, new_name)
 
 
+## Back to the character list, staying logged in (answered by left_world).
+func leave_world() -> void:
+	_request_leave_world.rpc_id(1)
+
+
 @rpc("authority", "call_remote", "reliable")
-func _receive_login(error: String, account_name: String, characters: Array) -> void:
+func _receive_login(error: String, account: String, characters: Array) -> void:
+	if error.is_empty():
+		account_name = account
 	if _bot:
 		_bot_after_login(error, characters)
 	else:
-		login_finished.emit(error, account_name, characters)
+		login_finished.emit(error, account, characters)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -520,7 +618,29 @@ func _receive_characters(error: String, characters: Array) -> void:
 func _receive_play(error: String) -> void:
 	if _bot and not error.is_empty():
 		printerr("[client] bot couldn't play: %s" % error)
+	var reselect_after := LaunchArgs.get_value("bot-reselect",
+			str(BOT_RESELECT_MS / 1000.0) if LaunchArgs.has_flag("bot-reselect") else "")
+	if _bot and error.is_empty() and _bot_reselect == 0 and not reselect_after.is_empty():
+		_bot_reselect = 1
+		_bot_reselect_at = Time.get_ticks_msec() + int(float(reselect_after) * 1000.0)
 	play_finished.emit(error)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_left_world(error: String, characters: Array) -> void:
+	if error.is_empty():
+		print("[client] left the world for character select")
+		# The players' names come again (all of them) on the next play.
+		names.clear()
+	left_world.emit(error, characters)
+	if _bot and _bot_reselect == 2:
+		if error.is_empty():
+			_bot_reselect = 3
+			_bot_choose(characters)
+		else:
+			print("[client] bot couldn't go to character select yet: %s" % error)
+			_bot_reselect = 1 if _bot_reselect_tries < BOT_RESELECT_TRIES else 3
+			_bot_reselect_at = Time.get_ticks_msec() + BOT_RESELECT_RETRY_MS
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -548,6 +668,12 @@ func _receive_name_removed(peer: int) -> void:
 
 
 # --- Client: --bot ---
+
+## --bot-reselect: the bot stands still in the world until it has been back to
+## character select (so it's out of combat when it asks).
+func bot_holds_still() -> bool:
+	return _bot_reselect in [1, 2]
+
 
 ## Logs in (or makes the account), then plays its character (made if missing).
 func start_bot() -> void:

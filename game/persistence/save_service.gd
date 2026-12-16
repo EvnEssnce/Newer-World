@@ -9,7 +9,7 @@ extends Node
 ## bag, gear or tradeskills (the `save_changed` signals of World/Builds, Loot
 ## and Tradeskills) marks the character; it's written `after_change` s after
 ## its first unsaved change. Everyone online is written together every
-## `interval` s, when they leave (Net.peer_leaving, before any system forgets
+## `interval` s, when they leave (Net.player_leaving, before any system forgets
 ## them) and at shutdown (save_everyone, from Main).
 ##
 ## What a save holds is CharacterSave.capture of the live objects at that
@@ -45,7 +45,7 @@ func _ready() -> void:
 	_verbose = LaunchArgs.has_flag("verbose")
 	schedule = SaveSchedule.new(Tuning.get_value("saving", "save", "interval"),
 			Tuning.get_value("saving", "save", "after_change"), 0.0)
-	Net.peer_leaving.connect(_on_peer_leaving)
+	Net.player_leaving.connect(_on_peer_leaving)
 
 
 ## The stored save of a character about to join, with items whose definition

@@ -41,6 +41,11 @@ const MIGRATIONS := [
 	[
 		"ALTER TABLE characters ADD COLUMN progression TEXT NOT NULL DEFAULT '{}';",
 	],
+	# 3: when a character was last renamed (unix seconds, 0 = never): the
+	# rename cooldown (data/accounts.cfg [rename]).
+	[
+		"ALTER TABLE characters ADD COLUMN renamed_at INTEGER NOT NULL DEFAULT 0;",
+	],
 ]
 
 ## Why the last call failed ("" after a success).
@@ -138,10 +143,12 @@ func create_character(account_id: int, save: CharacterSave) -> int:
 	return _ok_id(save.id)
 
 
-## An account's characters, oldest first: [{id, name, class_id}].
+## An account's characters, oldest first: [{id, name, class_id, renamed_at}]
+## (renamed_at: unix seconds of the last rename that started the cooldown, 0 = never).
 func list_characters(account_id: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	for row in _select("SELECT id, name, class_id FROM characters WHERE account_id = ? ORDER BY id;",
+	for row in _select("""SELECT id, name, class_id, renamed_at FROM characters
+			WHERE account_id = ? ORDER BY id;""",
 			[account_id]):
 		result.append(_plain(row))
 	return result
@@ -202,8 +209,10 @@ func save_characters(saves: Array[CharacterSave]) -> bool:
 
 ## Gives a stored character a new name (its save is untouched). False with
 ## last_error if there's no such character or another one has the name (any
-## case; a change of case of its own name is fine).
-func rename_character(character_id: int, new_name: String) -> bool:
+## case; a change of case of its own name is fine). `renamed_at` (unix
+## seconds) is stored as its last rename when >= 0 (the rename cooldown); -1
+## leaves the stored time as it was (a change of case only).
+func rename_character(character_id: int, new_name: String, renamed_at := -1) -> bool:
 	if not _check_open():
 		return false
 	if _select("SELECT id FROM characters WHERE id = ?;", [character_id]).is_empty():
@@ -211,6 +220,9 @@ func rename_character(character_id: int, new_name: String) -> bool:
 	if not _select("SELECT id FROM characters WHERE name = ? AND id != ?;",
 			[new_name, character_id]).is_empty():
 		return _failed("The name %s is taken." % new_name)
+	if renamed_at >= 0:
+		return _run("UPDATE characters SET name = ?, renamed_at = ? WHERE id = ?;",
+				[new_name, renamed_at, character_id]) and _ok()
 	return _run("UPDATE characters SET name = ? WHERE id = ?;", [new_name, character_id]) and _ok()
 
 

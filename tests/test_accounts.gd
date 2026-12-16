@@ -165,6 +165,59 @@ func test_rename_rules() -> void:
 	assert_eq(rules.rename_error(mine, 9, "Dungy"), AccountRules.BLOCKED_NAME, "the name filter")
 
 
+func test_the_rename_cooldown() -> void:
+	rules.rename_cooldown = 7 * 86400
+	var now := 1_800_000_000
+	var mine := [{"id": 4, "name": "Ashwyn", "class_id": "fighter", "renamed_at": 0},
+			{"id": 9, "name": "Corva", "class_id": "mage", "renamed_at": now - 86400}]
+	assert_eq(rules.rename_error(mine, 4, "Embra", now), "", "never renamed: free")
+	assert_eq(rules.rename_error(mine, 9, "Embra", now), "Corva can be renamed again in 6 days.")
+	assert_eq(rules.rename_error(mine, 9, "corva", now), "Corva can be renamed again in 6 days.",
+			"a change of case waits too while the cooldown runs")
+	assert_eq(rules.rename_error(mine, 9, "Embra", now + 6 * 86400), "", "a week later")
+	assert_eq(rules.rename_error(mine, 9, "Embra", now + 6 * 86400 - 1),
+			"Corva can be renamed again in 1 s.")
+	assert_eq(rules.rename_error(mine, 9, "Corva", now), "That's already its name.",
+			"the same name says so first")
+	assert_eq(rules.rename_wait(0, now), 0)
+	assert_eq(rules.rename_wait(now - 86400, now), 6 * 86400)
+	assert_eq(rules.rename_wait(now - 8 * 86400, now), 0, "long past")
+	rules.rename_cooldown = 0
+	assert_eq(rules.rename_wait(now, now), 0, "no cooldown")
+	assert_eq(rules.rename_error(mine, 9, "Embra", now), "")
+	assert_true(AccountRules.starts_rename_cooldown("Corva", "Embra"))
+	assert_false(AccountRules.starts_rename_cooldown("corva", "Corva"), "a change of case only")
+
+
+func test_rename_wait_and_date_texts() -> void:
+	assert_eq(AccountRules.wait_text(6 * 86400 + 5), "7 days", "rounded up")
+	assert_eq(AccountRules.wait_text(2 * 86400), "2 days")
+	assert_eq(AccountRules.wait_text(47 * 3600 + 1), "48 h")
+	assert_eq(AccountRules.wait_text(3600), "1 h")
+	assert_eq(AccountRules.wait_text(3599), "60 min")
+	assert_eq(AccountRules.wait_text(61), "2 min")
+	assert_eq(AccountRules.wait_text(59), "59 s")
+	assert_eq(AccountRules.wait_text(0), "1 s")
+	# 2026-12-16 09:30 and later, as local unix seconds (UTC fields).
+	var morning := int(Time.get_unix_time_from_datetime_string("2026-12-16T09:30:00"))
+	assert_eq(AccountRules.available_text(morning + 4 * 3600 + 35 * 60, morning), "2:05 PM",
+			"later today: the time")
+	assert_eq(AccountRules.available_text(morning + 150 * 60, morning), "12:00 PM")
+	assert_eq(AccountRules.available_text(morning + 60, morning), "9:31 AM")
+	assert_eq(AccountRules.available_text(morning + 7 * 86400, morning), "Dec 23", "another day: the date")
+	assert_eq(AccountRules.available_text(morning + 15 * 3600, morning), "Dec 17", "after midnight")
+	assert_eq(AccountRules.available_text(morning + 17 * 86400, morning), "Jan 2")
+
+
+func test_leaving_the_world_for_character_select() -> void:
+	assert_eq(AccountRules.leave_world_error(false, 0, 60, true), "")
+	assert_eq(AccountRules.leave_world_error(false, 90, 60, true),
+			"You can't go to character select in combat (2 s).")
+	assert_eq(AccountRules.leave_world_error(false, 90, 60, false), "", "combat allowed")
+	assert_eq(AccountRules.leave_world_error(true, 0, 60, false),
+			"You can't go to character select while defeated.", "never while defeated")
+
+
 func test_passwords() -> void:
 	assert_eq(rules.password_error("abcdef"), "")
 	assert_eq(rules.password_error("any chars ok"), "", "spaces and anything else are allowed")

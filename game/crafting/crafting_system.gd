@@ -160,7 +160,7 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		_verbose = LaunchArgs.has_flag("verbose")
 		_rng.randomize()
-		Net.peer_left.connect(func(peer: int) -> void: _active.erase(peer))
+		Net.player_left.connect(func(peer: int) -> void: _active.erase(peer))
 		return
 	_is_client = true
 	_bot = LaunchArgs.has_flag("bot")

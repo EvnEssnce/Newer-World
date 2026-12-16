@@ -44,6 +44,12 @@ var _rename_ok: Button
 var _rename_cancel: Button
 ## The character the open name field renames (0 = closed).
 var _rename_id := 0
+## Per listed character: when it may be renamed again (this machine's unix
+## seconds: the server's rename_in added to the time the list arrived, so the
+## two clocks needn't agree). Rename is greyed with the date until then.
+var _rename_ready_at: Array[int] = []
+## Waiting on the server (set_status busy): the buttons stay disabled.
+var _busy := false
 ## The status line to show when the server accepts the last request.
 var _success_text := ""
 var _character_name: LineEdit
@@ -75,6 +81,7 @@ func set_address(address: String) -> void:
 
 
 func set_status(text: String, busy: bool = false) -> void:
+	_busy = busy
 	_status.text = text
 	_status.visible = not text.is_empty()
 	for control: Control in _controls.get(_page, []):
@@ -109,6 +116,8 @@ func show_characters(account_name: String, characters: Array, status: String = "
 	_characters.clear()
 	_character_ids.clear()
 	_character_names.clear()
+	_rename_ready_at.clear()
+	var now := int(Time.get_unix_time_from_system())
 	_delete_armed_id = 0
 	_close_rename()
 	for entry: Dictionary in characters:
@@ -117,6 +126,7 @@ func show_characters(account_name: String, characters: Array, status: String = "
 		_characters.add_item("%s   %s" % [entry["name"], class_name_text])
 		_character_ids.append(int(entry["id"]))
 		_character_names.append(str(entry["name"]))
+		_rename_ready_at.append(now + int(entry.get("rename_in", 0)))
 	_character_count = characters.size()
 	if _character_count > 0:
 		_characters.select(_character_count - 1 if _page == "create" else 0)
@@ -276,12 +286,27 @@ func _show_page(page_name: String) -> void:
 func _update_character_buttons() -> void:
 	_play_button.disabled = _characters.get_selected_items().is_empty()
 	_delete_button.disabled = _play_button.disabled
-	_rename_button.disabled = _play_button.disabled or _rename_id != 0
 	var selected := _characters.get_selected_items()
+	var wait_until := _rename_ready_at[selected[0]] if not selected.is_empty() else 0
+	var now := int(Time.get_unix_time_from_system())
+	_rename_button.disabled = _play_button.disabled or _rename_id != 0 or wait_until > now
+	if wait_until > now:
+		# The local time zone's offset, so the date is this player's own.
+		var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+		_rename_button.text = "Rename available %s" % AccountRules.available_text(
+				wait_until + bias, now + bias)
+	else:
+		_rename_button.text = "Rename"
 	var armed := _delete_armed_id != 0 and not selected.is_empty()
 	_delete_button.text = "Delete %s for good?" % _character_names[selected[0]] if armed else "Delete"
 	var rules := AccountRules.from_tuning()
 	_new_button.disabled = not rules.character_count_error(_character_count).is_empty()
+
+
+## A greyed Rename comes back on its own once its time has come.
+func _process(_delta: float) -> void:
+	if _page == "characters" and not _busy and Engine.get_process_frames() % 30 == 0:
+		_update_character_buttons()
 
 
 # --- Requests ---

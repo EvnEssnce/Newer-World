@@ -126,7 +126,7 @@ func _ready() -> void:
 		_spot_probe.radius = Tuning.get_value("loot", "drops", "spot_probe_radius")
 		_rng.randomize()
 		_verbose = LaunchArgs.has_flag("verbose")
-		Net.peer_left.connect(_on_peer_left)
+		Net.player_left.connect(_on_peer_left)
 	else:
 		_is_client = true
 		_bot = LaunchArgs.has_flag("bot")

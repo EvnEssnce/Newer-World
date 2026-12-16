@@ -54,7 +54,7 @@ var _level_ups_seen := 0
 func _ready() -> void:
 	defs = ProgressionDefs.current()
 	if multiplayer.is_server():
-		Net.peer_left.connect(_on_peer_left)
+		Net.player_left.connect(_on_peer_left)
 		return
 	_is_client = true
 	local = Progression.new(defs)

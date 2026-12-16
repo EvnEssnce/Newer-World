@@ -248,7 +248,8 @@ func test_character_round_trip() -> void:
 	var id := p.create_character(account, save)
 	assert_true(id > 0, p.last_error)
 	assert_eq(save.id, id)
-	assert_eq(p.list_characters(account), [{"id": id, "name": "Ash", "class_id": "fighter"}])
+	assert_eq(p.list_characters(account), [{"id": id, "name": "Ash", "class_id": "fighter",
+			"renamed_at": 0}], "never renamed")
 
 	var loaded := p.load_character(id)
 	assert_eq(loaded.name, "Ash")
@@ -331,7 +332,8 @@ func test_a_schema_1_database_gains_progression() -> void:
 	assert_true(p._run("""INSERT INTO characters (account_id, name, class_id, tradeskills,
 			created_at, saved_at) VALUES (?, 'Old', 'fighter', '{"mining":[3,0]}', 0, 0);""",
 			[account]), p.last_error)
-	var id: int = p.list_characters(account)[0]["id"]
+	# (Not list_characters: it reads columns later migrations add.)
+	var id: int = Persistence._plain(p._select("SELECT id FROM characters;", [])[0])["id"]
 	p = _reopen(p)
 	assert_eq(p.schema_version(), Persistence.MIGRATIONS.size())
 	var loaded := p.load_character(id)
@@ -377,4 +379,42 @@ func test_rename_character() -> void:
 	assert_false(p.rename_character(999, "Nobody"))
 	assert_true(p.last_error.contains("No character"), p.last_error)
 	assert_true(p.create_character(other, _sample_save("Ash")) > 0, "the old name is free again")
+	_cleanup(p)
+
+
+func test_the_last_rename_is_stored() -> void:
+	var p := _open()
+	var account := p.create_account("ember", "hash")
+	var id := p.create_character(account, _sample_save("Ash"))
+	assert_true(p.rename_character(id, "Embra", 1_800_000_000), p.last_error)
+	assert_eq(p.list_characters(account)[0]["renamed_at"], 1_800_000_000)
+	assert_true(p.rename_character(id, "EMBRA"), "a change of case keeps the time")
+	assert_eq(p.list_characters(account)[0]["renamed_at"], 1_800_000_000)
+	assert_eq(p.list_characters(account)[0]["name"], "EMBRA")
+	p = _reopen(p)
+	assert_eq(p.list_characters(account)[0]["renamed_at"], 1_800_000_000, "kept on disk")
+	assert_true(p.rename_character(id, "Corva", 1_800_100_000))
+	assert_eq(p.list_characters(account)[0]["renamed_at"], 1_800_100_000)
+	_cleanup(p)
+
+
+func test_a_schema_2_database_gains_renamed_at() -> void:
+	var p := _open()
+	# Rebuild the file as schema 2 had it, with a character stored then.
+	for sql in ["DROP TABLE characters;", "DROP TABLE accounts;"]:
+		assert_true(p._run(sql, []), p.last_error)
+	for version in 2:
+		for sql: String in Persistence.MIGRATIONS[version]:
+			assert_true(p._run(sql, []), p.last_error)
+	assert_true(p._run("PRAGMA user_version = 2;", []))
+	var account := p.create_account("ember", "hash")
+	assert_true(p._run("""INSERT INTO characters (account_id, name, class_id, created_at,
+			saved_at) VALUES (?, 'Old', 'fighter', 0, 0);""", [account]), p.last_error)
+	p = _reopen(p)
+	assert_eq(p.schema_version(), Persistence.MIGRATIONS.size())
+	var listed := p.list_characters(account)
+	assert_eq(listed.size(), 1)
+	if listed.size() == 1:
+		assert_eq(listed[0]["name"], "Old", "old data kept")
+		assert_eq(listed[0]["renamed_at"], 0, "never renamed: no cooldown")
 	_cleanup(p)

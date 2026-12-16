@@ -92,7 +92,7 @@ func _ready() -> void:
 	_verbose = LaunchArgs.has_flag("verbose")
 	if multiplayer.is_server():
 		rules = TradeRules.from_tuning()
-		Net.peer_left.connect(_on_peer_left)
+		Net.player_left.connect(_on_peer_left)
 		return
 	_is_client = true
 	_bot = LaunchArgs.has_flag("bot")
