@@ -19,6 +19,7 @@ const PREWARM_FRAMES := 3
 @export_tool_button("Rebuild") var _rebuild_button := rebuild
 
 static var _surface_material: ShaderMaterial
+static var _version := -1
 static var _plant_material: StandardMaterial3D
 
 var _built: Array[Node] = []
@@ -80,12 +81,49 @@ func rebuild() -> void:
 			and DisplayServer.get_name() != "headless")
 
 
-## The water shader's material (shared by every pond).
+## The water shader's material (shared by every pond), its uniforms set from
+## data/graphics.cfg [water] again whenever the tuning moves (Tuning.version;
+## not in the editor: the shader's defaults there).
 static func surface_material() -> ShaderMaterial:
 	if _surface_material == null:
 		_surface_material = ShaderMaterial.new()
 		_surface_material.shader = SHADER
+	if not Engine.is_editor_hint() and _version != Tuning.version:
+		_version = Tuning.version
+		var params := shader_params(GraphicsQuality.section("water"))
+		for key: String in params:
+			_surface_material.set_shader_parameter(key, params[key])
 	return _surface_material
+
+
+## [water] as the shader's uniforms (pure, unit tested): `enabled` (per-pixel
+## depth on), foam/full depth (full > foam > 0), the edge fade and foam line
+## (>= 0, strength 0..1), and WaterMeshes' depth colours as Vector4s (the
+## vertex colours' curve, so both ways look alike). Missing or wrong-typed keys take
+## the defaults.
+static func shader_params(section: Dictionary) -> Dictionary:
+	var foam := maxf(_num(section.get("foam_depth"), WaterMeshes.FOAM_DEPTH), 0.01)
+	return {
+		"use_depth": section.get("enabled", true) if section.get("enabled", true) is bool else true,
+		"foam_depth": foam,
+		"full_depth": maxf(_num(section.get("full_depth"), WaterMeshes.FULL_DEPTH), foam + 0.01),
+		"edge_fade": maxf(_num(section.get("edge_fade"), 0.06), 0.0),
+		"foam_line_width": maxf(_num(section.get("foam_line_width"), 0.3), 0.0),
+		"foam_line_strength": clampf(_num(section.get("foam_line_strength"), 0.45), 0.0, 1.0),
+		"foam_color": _vec4(WaterMeshes.FOAM),
+		"shallow_color": _vec4(WaterMeshes.SHALLOW),
+		"deep_color": _vec4(WaterMeshes.DEEP),
+	}
+
+
+## A colour as a plain Vector4: Forward+ treats a Color uniform as sRGB and
+## converts it, a Vector4 reaches the shader as the vertex colours do.
+static func _vec4(c: Color) -> Vector4:
+	return Vector4(c.r, c.g, c.b, c.a)
+
+
+static func _num(value: Variant, default: float) -> float:
+	return float(value) if value is float or value is int else default
 
 
 func _process(_delta: float) -> void:

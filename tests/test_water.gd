@@ -210,3 +210,35 @@ func test_ashvale_waters_keep_clear() -> void:
 					in_stream = in_stream or s.stream_offset(j, p.x, p.z) < 0.0
 				assert_true(s.shore_offset(i, p.x, p.z) < 1.0 or in_stream, "%s: water over dry ground at %s" % [label, p])
 	map.free()
+
+
+func test_shader_params_defaults_follow_the_vertex_curve() -> void:
+	var p := MapWater.shader_params({})
+	assert_eq(p["use_depth"], true)
+	assert_eq(p["foam_depth"], WaterMeshes.FOAM_DEPTH)
+	assert_eq(p["full_depth"], WaterMeshes.FULL_DEPTH)
+	var foam: Color = WaterMeshes.FOAM
+	assert_eq(p["foam_color"], Vector4(foam.r, foam.g, foam.b, foam.a))
+	var shallow: Color = WaterMeshes.SHALLOW
+	assert_eq(p["shallow_color"], Vector4(shallow.r, shallow.g, shallow.b, shallow.a))
+	var deep: Color = WaterMeshes.DEEP
+	assert_eq(p["deep_color"], Vector4(deep.r, deep.g, deep.b, deep.a))
+	assert_true(p["edge_fade"] >= 0.0)
+
+
+func test_shader_params_reads_and_clamps_the_section() -> void:
+	var p := MapWater.shader_params({"enabled": false, "foam_depth": 0.2, "full_depth": 0.1,
+			"edge_fade": -1, "foam_line_width": 0.5, "foam_line_strength": 3.0})
+	assert_eq(p["use_depth"], false)
+	assert_eq(p["foam_depth"], 0.2)
+	assert_true(p["full_depth"] > p["foam_depth"], "full depth kept past the foam")
+	assert_eq(p["edge_fade"], 0.0)
+	assert_eq(p["foam_line_width"], 0.5)
+	assert_eq(p["foam_line_strength"], 1.0)
+
+
+func test_shader_params_ignore_wrong_types() -> void:
+	var p := MapWater.shader_params({"enabled": "yes", "foam_depth": "deep", "edge_fade": 2})
+	assert_eq(p["use_depth"], true)
+	assert_eq(p["foam_depth"], WaterMeshes.FOAM_DEPTH)
+	assert_eq(p["edge_fade"], 2.0)

@@ -2055,7 +2055,16 @@ charges are cross-class).
   four), coloured by the depth under each corner (foamy and clear at the shore, dark
   and opaque in the middle); `water.gdshader` ripples it (three crossing sine waves)
   and shades it flat (normals from `dFdx`/`dFdy`, a little fresnel; under an
-  orthographic camera, the minimap's picture, it draws `map_shallow`/`map_deep` blue); reeds with
+  orthographic camera, the minimap's picture, it draws `map_shallow`/`map_deep` blue).
+  **Depth per pixel** (`data/graphics.cfg [water]`, client drawing only): the shader
+  reads the ground under each pixel from `hint_depth_texture` (Forward+ and
+  Compatibility both checked) and colours by that vertical depth with the vertex
+  curve (`foam_depth`, `full_depth`; colours from `WaterMeshes`, sent as Vector4s:
+  Forward+ converts a Color uniform as sRGB, a vertex colour not), a soft waterline
+  (`edge_fade`) and a foam line off the shore (`foam_line_width`/`strength`), so the
+  shore and deep tint no longer zig-zag on the 4 m triangles; `enabled=false` = the
+  vertex colours; `MapWater.shader_params` (pure, tested) sets the uniforms when
+  `Tuning.version` moves. The terrain's own sand ring is still per triangle. Reeds with
   cattails along the shoreline and lily pads (some with a bud), seeded. No collider:
   players and enemies wade, enemies path over the beds (layer 1 ground). On a client
   `MapWater` draws one invisible triangle in front of the camera for 3 frames
