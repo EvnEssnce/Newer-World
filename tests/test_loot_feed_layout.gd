@@ -1,6 +1,7 @@
 extends TestCase
 ## LootFeedLayout: the loot feed fits beside the minimap, the gear box and the
-## pinned recipes box (UI pixels), showing the newest lines that fit.
+## pinned recipes box (UI pixels), showing the oldest lines that fit; the newer
+## ones wait, in order, and the feed never leaves the right side.
 
 const SEP := 4.0
 const MARGIN := 8.0
@@ -30,11 +31,15 @@ func test_exact_fit_counts() -> void:
 	assert_eq(LootFeedLayout.fitting_lines(_lines(3), SEP, 73.0, 6), 2)
 
 
-func test_newest_lines_win() -> void:
-	# Oldest first: a tall old line, then two short new ones. 50 px holds the two new ones.
-	var heights := PackedFloat32Array([40.0, 20.0, 20.0])
+func test_oldest_lines_show_first() -> void:
+	# Oldest first: two short old lines, then a tall new one. 50 px holds the two old ones;
+	# the new one waits even though it alone would fit.
+	var heights := PackedFloat32Array([20.0, 20.0, 40.0])
 	assert_eq(LootFeedLayout.fitting_lines(heights, SEP, 50.0, 6), 2)
 	assert_almost(LootFeedLayout.lines_height(heights, SEP, 2), 44.0)
+	# A tall old line that doesn't fit holds back the short new ones (order kept).
+	heights = PackedFloat32Array([40.0, 20.0, 20.0])
+	assert_eq(LootFeedLayout.fitting_lines(heights, SEP, 30.0, 6), 0)
 
 
 func test_max_lines_caps() -> void:
@@ -86,7 +91,7 @@ func test_720p_stays_above_the_minimap() -> void:
 	assert_true(spot["top"] >= gear.y + MARGIN, "top %s under the gear box" % spot["top"])
 
 
-func test_ui_scale_drops_the_oldest_lines() -> void:
+func test_ui_scale_keeps_the_newest_lines_waiting() -> void:
 	# 720p at UI scale 1.5: the UI is 480 px tall, the minimap 216..446.
 	var minimap := _minimap(480.0)
 	var gear := Vector2(12, 95)
@@ -121,58 +126,31 @@ func test_no_room_shows_nothing() -> void:
 	assert_eq(spot["count"], 0)
 
 
-func test_fallback_off_without_lines_to_show() -> void:
+
+func test_waiting_lines_show_in_order_as_older_ones_fade() -> void:
+	# 720p at UI scale 1.5 again: room for 4 lines beside the boxes, 6 picked up at once.
+	var boxes: Array[Vector2] = [Vector2(12, 95), _minimap(480.0)]
+	var waiting := _lines(6)
+	var spot := LootFeedLayout.place(waiting, SEP, 6, boxes, 480.0, MARGIN, 240.0)
+	assert_eq(spot["count"], 4, "lines 1-4 show, 5-6 wait")
+	# Lines 1 and 2 fade: 3-6 are the oldest left, and all of them fit.
+	waiting = waiting.slice(2)
+	spot = LootFeedLayout.place(waiting, SEP, 6, boxes, 480.0, MARGIN, 240.0)
+	assert_eq(spot["count"], 4, "lines 3-6 show")
+
+
+func test_past_max_lines_the_newest_wait() -> void:
+	var boxes: Array[Vector2] = [_minimap(1080.0)]
+	var spot := LootFeedLayout.place(_lines(9), SEP, 6, boxes, 1080.0, MARGIN, 540.0)
+	assert_eq(spot["count"], 6, "the oldest 6 show, 3 wait")
+	assert_almost(spot["top"], 464.0)  # the same spot as 6 lines alone
+
+
+func test_the_feed_stays_on_the_right_with_no_room() -> void:
+	# The right side is all boxes: nothing shows (no fallback elsewhere), it all waits.
 	var obstacles: Array[Vector2] = [Vector2(0, 300)]
-	var spot := LootFeedLayout.place_with_fallback(PackedFloat32Array(), SEP, 6, obstacles,
-			310.0, MARGIN, 150.0, 1, 8.0)
+	var spot := LootFeedLayout.place(_lines(3), SEP, 6, obstacles, 310.0, MARGIN, 150.0)
 	assert_eq(spot["count"], 0)
-	assert_false(spot["fallback"])
-
-
-func test_no_room_falls_back_to_the_top_centre() -> void:
-	# The right side is all boxes: the newest line shows at the fallback spot.
-	var obstacles: Array[Vector2] = [Vector2(0, 300)]
-	var spot := LootFeedLayout.place_with_fallback(_lines(3), SEP, 6, obstacles, 310.0,
-			MARGIN, 150.0, 1, 8.0)
-	assert_true(spot["fallback"])
-	assert_eq(spot["count"], 1)
-	assert_almost(spot["top"], 8.0)
-
-
-func test_fallback_shows_up_to_its_lines() -> void:
-	var obstacles: Array[Vector2] = [Vector2(0, 300)]
-	var spot := LootFeedLayout.place_with_fallback(_lines(3), SEP, 6, obstacles, 310.0,
-			MARGIN, 150.0, 2, 8.0)
-	assert_eq(spot["count"], 2)
-	# Never more than there are, nor than max_lines.
-	spot = LootFeedLayout.place_with_fallback(_lines(1), SEP, 6, obstacles, 310.0,
-			MARGIN, 150.0, 3, 8.0)
-	assert_eq(spot["count"], 1)
-
-
-func test_fallback_always_shows_one_line() -> void:
-	# A screen too short for even one line still shows the newest one.
-	var obstacles: Array[Vector2] = [Vector2(0, 30)]
-	var spot := LootFeedLayout.place_with_fallback(_lines(2), SEP, 6, obstacles, 30.0,
-			MARGIN, 15.0, 1, 8.0)
-	assert_true(spot["fallback"])
-	assert_eq(spot["count"], 1)
-
-
-func test_fallback_off_is_the_plain_layout() -> void:
-	var obstacles: Array[Vector2] = [Vector2(0, 300)]
-	var spot := LootFeedLayout.place_with_fallback(_lines(3), SEP, 6, obstacles, 310.0,
-			MARGIN, 150.0, 0, 8.0)
+	assert_false(spot.has("fallback"))
+	spot = LootFeedLayout.place(PackedFloat32Array(), SEP, 6, obstacles, 310.0, MARGIN, 150.0)
 	assert_eq(spot["count"], 0)
-	assert_false(spot["fallback"])
-
-
-func test_room_on_the_right_never_falls_back() -> void:
-	# 1080p: same spot as place().
-	var boxes: Array[Vector2] = [Vector2(12, 180), _minimap(1080.0)]
-	var plain := LootFeedLayout.place(_lines(6), SEP, 6, boxes, 1080.0, MARGIN, 540.0)
-	var spot := LootFeedLayout.place_with_fallback(_lines(6), SEP, 6, boxes, 1080.0, MARGIN,
-			540.0, 1, 8.0)
-	assert_false(spot["fallback"])
-	assert_eq(spot["count"], plain["count"])
-	assert_almost(spot["top"], plain["top"])

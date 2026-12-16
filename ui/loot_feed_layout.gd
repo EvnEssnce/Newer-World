@@ -7,18 +7,20 @@ extends RefCounted
 ##
 ## The boxes on the right are vertical spans (top, bottom); the free gaps between
 ## them (and the screen's top and bottom), each `margin` clear of them, are where
-## the feed may sit. It takes the gap that shows the most of its newest lines
+## the feed may sit. It takes the gap that shows the most of its oldest lines
 ## (ties: the one nearest `center`, the feed's usual middle), centred on `center`
-## as far as that gap allows. Lines that don't fit wait hidden, oldest first.
+## as far as that gap allows. The feed never leaves the right side: lines that
+## don't fit wait hidden under the shown ones, in order, and show as the older
+## ones fade (Evan, 2026-12-16; session 101's top-centre fallback is gone).
 
 
-## How many of the newest lines (the end of `heights`) fit in `available`
-## pixels with `separation` between lines; at most `max_lines`.
+## How many of the oldest lines (the start of `heights`) fit in `available`
+## pixels with `separation` between lines; at most `max_lines`. The rest wait.
 static func fitting_lines(heights: PackedFloat32Array, separation: float, available: float,
 		max_lines: int) -> int:
 	var used := 0.0
 	var count := 0
-	for i in range(heights.size() - 1, -1, -1):
+	for i in heights.size():
 		if count >= max_lines:
 			break
 		var need := heights[i] + (separation if count > 0 else 0.0)
@@ -29,10 +31,10 @@ static func fitting_lines(heights: PackedFloat32Array, separation: float, availa
 	return count
 
 
-## The height of the newest `count` lines.
+## The height of the oldest `count` lines.
 static func lines_height(heights: PackedFloat32Array, separation: float, count: int) -> float:
 	var total := 0.0
-	for i in range(heights.size() - count, heights.size()):
+	for i in mini(count, heights.size()):
 		total += heights[i]
 	return total + separation * maxf(count - 1, 0)
 
@@ -55,8 +57,9 @@ static func free_gaps(obstacles: Array[Vector2], screen_top: float, screen_botto
 	return gaps
 
 
-## Where the feed goes: {"top": its top edge, "count": how many of the newest
-## lines show}. `center` is where its middle would like to be.
+## Where the feed goes: {"top": its top edge, "count": how many of the oldest
+## lines show (the rest wait)}. `center` is where its middle would like to be.
+## With no room beside the boxes, count is 0: everything waits.
 static func place(heights: PackedFloat32Array, separation: float, max_lines: int,
 		obstacles: Array[Vector2], screen_height: float, margin: float,
 		center: float) -> Dictionary:
@@ -79,18 +82,3 @@ static func place(heights: PackedFloat32Array, separation: float, max_lines: int
 	var top := clampf(center - height * 0.5, best_gap.x, maxf(best_gap.x, best_gap.y - height))
 	return {"top": top, "count": count}
 
-
-## `place`, with a fallback so a notice never goes unseen: when no gap beside the
-## boxes fits even one line, the newest `fallback_lines` that fit (at least one)
-## show at `fallback_top` (the top centre of the screen: the caller centres it
-## horizontally). {"top", "count", "fallback": true when it is there}.
-static func place_with_fallback(heights: PackedFloat32Array, separation: float, max_lines: int,
-		obstacles: Array[Vector2], screen_height: float, margin: float, center: float,
-		fallback_lines: int, fallback_top: float) -> Dictionary:
-	var spot := place(heights, separation, max_lines, obstacles, screen_height, margin, center)
-	spot["fallback"] = false
-	if spot["count"] > 0 or heights.is_empty() or fallback_lines <= 0:
-		return spot
-	var room := screen_height - fallback_top - margin
-	var count := maxi(fitting_lines(heights, separation, room, mini(fallback_lines, max_lines)), 1)
-	return {"top": fallback_top, "count": count, "fallback": true}

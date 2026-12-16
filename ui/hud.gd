@@ -572,8 +572,8 @@ func _build_ability_bar() -> void:
 
 ## The Recall line, over the Wing slots (from the Z slot's left edge, on the
 ## weapon line's row, clear of the minimap at 1280 x 720): "[B] Recall 3:12" while the cooldown runs
-## (RecallSystem.cooldown_seconds_left, as the server last said), a dimmer
-## "[B] Recall ready" once it's over.
+## (RecallSystem.cooldown_seconds_left, as the server last said), hidden
+## while Recall is ready (RecallRules.hud_text gives "").
 func setup_recall(recall: RecallSystem) -> void:
 	_recall = recall
 	_recall_label = Label.new()
@@ -588,6 +588,7 @@ func setup_recall(recall: RecallSystem) -> void:
 	_recall_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_recall_label.add_theme_constant_override("outline_size", 3)
 	_recall_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_recall_label.visible = false
 	_bottom.add_child(_recall_label)
 	_update_recall()
 
@@ -597,7 +598,8 @@ func _update_recall() -> void:
 	var text := RecallRules.hud_text(InputActions.key_label(&"recall"), seconds)
 	if _recall_label.text != text:
 		_recall_label.text = text
-		_recall_label.modulate = Color(1, 1, 1, 0.6) if seconds <= 0.0 else Color(1.0, 0.85, 0.55)
+		_recall_label.visible = not text.is_empty()
+		_recall_label.modulate = Color(1.0, 0.85, 0.55)
 
 
 ## The magazine readout, right-aligned just left of the ability bar.

@@ -76,8 +76,11 @@ func test_recommended_level_text() -> void:
 	south.level_min = 15
 	south.level_max = 30
 	assert_eq(south.level_text(), "Recommended level 15+")
+	south.level_min = 2
+	assert_eq(south.level_text(), "Recommended level 2+")
 	south.level_min = 1
-	assert_eq(south.level_text(), "Recommended level 1+")
+	south.level_max = 15
+	assert_eq(south.level_text(), "", "a region from level 1 (Ashvale): no banner line")
 	assert_eq(rules.validate().size(), 0, ", ".join(rules.validate()))
 
 

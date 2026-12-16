@@ -6,10 +6,10 @@ extends CanvasLayer
 ## while gear goes on or comes off. All hidden while the full map (M) is open.
 ## The feed keeps clear of the boxes on the right (the minimap, the town hint over
 ## it, the gear box, the pinned recipes: Controls in KEEP_CLEAR_GROUP) at any
-## window size and UI scale: LootFeedLayout picks its place and how many of its newest lines fit; the rest
-## wait hidden, and a line's time on screen starts when it first shows. When nothing fits
-## beside the boxes, the newest line shows at the top centre (data/loot.cfg [loot_feed]
-## fallback_lines, fallback_top), so no notice goes unseen.
+## window size and UI scale: LootFeedLayout picks its place and how many of its oldest lines fit
+## (at most [loot_feed] max_lines); the rest wait hidden under them, in order, and show as the
+## older ones fade. A line's time on screen starts when it first shows. The feed never leaves
+## the right side (with no room there at all, every line waits).
 
 const NOTICE_COLOR := Color(1.0, 0.95, 0.8)
 ## Visible Controls in this group are boxes the feed never covers.
@@ -32,8 +32,7 @@ var _feed_lines: Array[Array] = []  # [Control, expires_msec (-1: not shown yet)
 var _feed_ms := 5000
 var _max_feed_lines := 6
 var _feed_margin := 8.0
-var _fallback_lines := 1
-var _fallback_top := 8.0
+var _max_waiting_lines := 12
 var _middle_margin := 8.0
 var _middle_gap := 6.0
 var _crosshair_clearance := 20.0
@@ -45,8 +44,7 @@ func _ready() -> void:
 	_feed_ms = roundi(float(Tuning.get_value("loot", "loot_feed", "line_seconds")) * 1000.0)
 	_max_feed_lines = int(Tuning.get_value("loot", "loot_feed", "max_lines"))
 	_feed_margin = float(Tuning.get_value("loot", "loot_feed", "margin"))
-	_fallback_lines = int(Tuning.get_value("loot", "loot_feed", "fallback_lines"))
-	_fallback_top = float(Tuning.get_value("loot", "loot_feed", "fallback_top"))
+	_max_waiting_lines = int(Tuning.get_value("loot", "loot_feed", "max_waiting"))
 	_middle_margin = float(Tuning.get_value("hud", "prompt", "margin"))
 	_middle_gap = float(Tuning.get_value("hud", "prompt", "gap"))
 	_crosshair_clearance = float(Tuning.get_value("hud", "prompt", "crosshair_clearance"))
@@ -132,8 +130,8 @@ func _drop_line(index: int) -> void:
 
 
 ## Puts the feed in the free gap beside the right-side boxes (its middle at the
-## screen's middle when that gap allows) and shows the newest lines that fit;
-## with no room there, the newest line at the top centre (LootFeedLayout.place_with_fallback).
+## screen's middle when that gap allows) and shows the oldest lines that fit
+## (LootFeedLayout.place); the newer ones wait hidden under them.
 func _place_feed() -> void:
 	var screen := _feed.get_parent_area_size()
 	var heights := PackedFloat32Array()
@@ -146,24 +144,15 @@ func _place_feed() -> void:
 			var rect := box.get_global_rect()
 			obstacles.append(Vector2(rect.position.y, rect.end.y))
 	var separation := float(_feed.get_theme_constant(&"separation"))
-	var spot := LootFeedLayout.place_with_fallback(heights, separation, _max_feed_lines,
-			obstacles, screen.y, _feed_margin, screen.y * 0.5, _fallback_lines, _fallback_top)
+	var spot := LootFeedLayout.place(heights, separation, _max_feed_lines,
+			obstacles, screen.y, _feed_margin, screen.y * 0.5)
 	var count: int = spot["count"]
 	var now := Time.get_ticks_msec()
 	for i in _feed_lines.size():
-		var shown := i >= _feed_lines.size() - count
+		var shown := i < count
 		(_feed_lines[i][0] as Control).visible = shown
 		if shown and visible and _feed_lines[i][1] < 0:
 			_feed_lines[i][1] = now + _feed_ms  # its time on screen starts now
-	# Right edge 16 px in, or (the fallback) centred at the top.
-	var anchor := 0.5 if spot["fallback"] else 1.0
-	if _feed.anchor_left != anchor:
-		_feed.anchor_left = anchor
-		_feed.anchor_right = anchor
-		_feed.grow_horizontal = Control.GROW_DIRECTION_BOTH if anchor < 1.0 \
-				else Control.GROW_DIRECTION_BEGIN
-		_feed.offset_left = 0.0 if anchor < 1.0 else -16.0
-		_feed.offset_right = _feed.offset_left
 	var top: float = spot["top"]
 	_feed.offset_top = top
 	_feed.offset_bottom = top + LootFeedLayout.lines_height(heights, separation, count)
@@ -242,6 +231,8 @@ func add_feed_line(text: String, color: Color, icon: Control = null) -> void:
 		line = row
 	_feed.add_child(line)
 	_feed_lines.append([line, -1])  # its clock starts when it shows (_place_feed)
-	while _feed_lines.size() > _max_feed_lines:
+	# A long burst of pickups mustn't trail on for minutes: past max_lines shown
+	# + max_waiting waiting, the oldest line goes (and the next one shows).
+	while _feed_lines.size() > _max_feed_lines + maxi(_max_waiting_lines, 0):
 		_drop_line(0)
 	_place_feed()

@@ -71,10 +71,11 @@ static func time_text(ticks: int, ticks_per_second: int) -> String:
 
 
 ## The HUD's Recall line: "[B] Recall 3:12" while `seconds_left` (> 0) runs,
-## else "[B] Recall ready". `key` = the bound key's label.
+## else "" (no line while Recall is ready; Evan, 2026-12-16). `key` = the
+## bound key's label.
 static func hud_text(key: String, seconds_left: float) -> String:
 	if seconds_left <= 0.0:
-		return "[%s] Recall ready" % key
+		return ""
 	return "[%s] Recall %s" % [key, time_text(ceili(seconds_left * 1000.0), 1000)]
 
 

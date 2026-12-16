@@ -69,9 +69,10 @@ class Region:
 		return "GS %d-%d" % [gs_min, gs_max]
 
 	## "Recommended level 15+" (the region banner's line), or "" with no
-	## recommended level.
+	## recommended level or one starting at level 1 (Ashvale: anyone may go
+	## there, so the line says nothing; Evan, 2026-12-16).
 	func level_text() -> String:
-		return "Recommended level %d+" % level_min if level_min > 0 else ""
+		return "Recommended level %d+" % level_min if level_min > 1 else ""
 
 
 static var _cache: Dictionary = {}

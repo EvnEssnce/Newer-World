@@ -7,7 +7,7 @@ extends Control
 ## (data/regions.cfg [banner] border_margin). Also shows once where you are
 ## when your character first appears ([banner] show_on_join). Leaving every
 ## region shows nothing. Under the name: "Recommended level N+" (regions.cfg
-## recommended_level_min; no line without one); the tier and gear score band
+## recommended_level_min; no line without one or where it is 1); the tier and gear score band
 ## stay on the full map (M).
 
 const NAME_COLOR := Color(0.98, 0.93, 0.8)
