@@ -263,6 +263,16 @@ var _dropped: Array = []
 var distance_seen := 0.0
 ## The state currently being drawn (remote players only); the test bot reads it.
 var view_state := PlayerState.new()
+## Client, a remote player: fading in as it came into view, or out as a ghost
+## after it left (World, ViewFade); null = fully shown. Drawing only.
+var view_fade: ViewFade = null
+## Client: the first frames of the first remote player drawn this run use the
+## faded (alpha) material, so the fade's shader variant is compiled before a
+## fade needs it, not mid-game (alpha PREWARM_ALPHA: looks the same).
+var _prewarm_frames := 0
+static var _prewarmed := false
+const PREWARM_FRAMES := 3
+const PREWARM_ALPHA := 0.996
 
 var _material: StandardMaterial3D
 var _base_color := REMOTE_COLOR
@@ -386,6 +396,9 @@ func _ready() -> void:
 		_name_label.visible = false
 		return
 	_base_color = LOCAL_COLOR if is_local else REMOTE_COLOR
+	if not is_local and not _prewarmed:
+		_prewarmed = true
+		_prewarm_frames = PREWARM_FRAMES
 	_material = StandardMaterial3D.new()
 	_material.albedo_color = _base_color
 	_joint_material = StandardMaterial3D.new()
@@ -1033,7 +1046,16 @@ func _set_status_text(text: String) -> void:
 ## Nameplate colour for players in your party (client, cosmetic). Set by
 ## PartySystem every frame.
 func set_party_member(member: bool) -> void:
-	_name_label.modulate = PARTY_NAME_COLOR if member else Color.WHITE
+	var color := PARTY_NAME_COLOR if member else Color.WHITE
+	_name_label.modulate = Color(color, _name_label.modulate.a)  # keeps a view fade's alpha
+
+
+## A nameplate (and its health and status lines) at `alpha`: its text and
+## outline, keeping their colours (client, drawing only; Enemy uses it too).
+static func fade_label(label: Label3D, alpha: float) -> void:
+	if label.modulate.a != alpha:
+		label.modulate.a = alpha
+		label.outline_modulate.a = alpha
 
 
 ## True while one of this player's thrown axes is in flight: the right hand's
@@ -1129,9 +1151,15 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	# Stealth (Veiled): faint to everyone, its own player included; others
 	# also lose its nameplate. Visual only: its position is still sent.
 	var veiled := view.statuses.veiled(params.statuses) and not view.dead
-	_material.transparency = (BaseMaterial3D.TRANSPARENCY_ALPHA if veiled
+	# Coming into view or leaving it (ViewFade, World): the fade multiplies
+	# the veil's alpha, never the colour, so tints and the veil keep theirs.
+	var alpha := ViewFade.times(VEILED_ALPHA if veiled else 1.0, view_fade)
+	if _prewarm_frames > 0:
+		_prewarm_frames -= 1
+		alpha = minf(alpha, PREWARM_ALPHA)
+	_material.transparency = (BaseMaterial3D.TRANSPARENCY_ALPHA if alpha < 1.0
 			else BaseMaterial3D.TRANSPARENCY_DISABLED)
-	_material.albedo_color.a = VEILED_ALPHA if veiled else 1.0
+	_material.albedo_color.a = alpha
 	# The joints: the same colour, darker (flashes and the fade included).
 	_joint_material.albedo_color = Color(_material.albedo_color.darkened(JOINT_DARKEN),
 			_material.albedo_color.a)
@@ -1139,6 +1167,14 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_joint_material.metallic = _material.metallic
 	_joint_material.roughness = _material.roughness
 	_name_label.visible = not is_local and not veiled
+	fade_label(_name_label, view_fade.alpha() if view_fade else 1.0)
+	# Weapons, wings and the gathering tool share their materials with other
+	# players, so they can't fade: hidden for the faint half of a fade.
+	if view_fade and view_fade.alpha() < ViewFade.CARRIED_FROM:
+		for carried: Node3D in [_right_hand, _left_hand, _tool_hand, _rebirth_fire]:
+			carried.visible = false
+		for wing: Node3D in _wing_pivots:
+			wing.visible = false
 
 
 ## The rigged body's clip for this frame (PlayerAnimation) and the hands'

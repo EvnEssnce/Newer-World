@@ -881,6 +881,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   rotated or lost snapshot) a remote player or enemy carries on at the last two samples'
   velocity for up to `[client] extrapolate_max` (0.1) s, unless faster than
   `extrapolate_max_speed` (`SnapshotGap`), so it neither freezes nor flips to idle.
+  **View fades** (drawing only, `ViewFade` in core/view_fade.gd, pure, tested): one
+  coming into view fades in over `[client] view_fade_in` s, one leaving fades out over
+  `view_fade_out` as a ghost under `World/Ghosts` (out of Players/Enemies: no hits,
+  snapshots or counters; `out_of_view=` unchanged; one coming back replaces its ghost
+  from the same progress) (`World._fade_view`/`_step_view_fades`). Not on the first
+  snapshot, after the local player moved over `view_fade_jump` m between two snapshots,
+  or for a body nearer than `view_fade_near` × enter_radius (those pop). The fade
+  multiplies alpha only: the veil's (`Player._show`), the enemy tint's
+  (`EnemyLook.apply_tint(..., alpha)`), the nameplate's (`Player.fade_label`); a
+  player's weapons, wings and tool (shared materials) hide below `CARRIED_FROM` 0.5.
 - **Hit display sync** (`HitDisplayQueue`, pure, tested): `_receive_hit` carries the
   server tick of the hit; a hit someone else landed (remote player, enemy, their
   bleed/zone; the local player as target too) shows its number/flash/label when

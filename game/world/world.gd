@@ -332,6 +332,19 @@ var _out_of_view := 0
 ## Client: players and enemies kept through a snapshot that skipped their entry
 ## (a crowd rotating: still in view).
 var _skipped_kept := 0
+## Client, drawing only (ViewFade, network.cfg [client] view_fade_*): seconds
+## a body takes to fade in as it comes into view and out as a ghost as it
+## leaves, the distance (m) under which it pops instead, and how far (m) the
+## local player may move between two snapshots before nothing fades.
+var _view_fade_in := 0.0
+var _view_fade_out := 0.0
+var _view_fade_near := 0.0
+var _view_fade_jump := 0.0
+## Client: bodies that left view, fading out where they were last drawn: out
+## of World/Players and World/Enemies, so nothing finds, hits or counts them.
+var _ghosts: Node3D
+## Client: the local player's position at the previous snapshot (its jumps).
+var _fade_anchor := Vector3.INF
 ## Bot: the peer id of the last other player it saw (its turn order).
 var _bot_other_peer := 0
 ## The click that captures the mouse mustn't also attack: after capturing, the
@@ -482,6 +495,14 @@ func _ready() -> void:
 		_interpolation_delay = Tuning.get_value("network", "client", "interpolation_delay")
 		_extrapolate_max = Tuning.get_value("network", "client", "extrapolate_max")
 		_extrapolate_max_speed = Tuning.get_value("network", "client", "extrapolate_max_speed")
+		_view_fade_in = Tuning.get_value("network", "client", "view_fade_in")
+		_view_fade_out = Tuning.get_value("network", "client", "view_fade_out")
+		_view_fade_near = (float(Tuning.get_value("network", "client", "view_fade_near"))
+				* float(Tuning.get_value("network", "interest", "enter_radius")))
+		_view_fade_jump = Tuning.get_value("network", "client", "view_fade_jump")
+		_ghosts = Node3D.new()
+		_ghosts.name = "Ghosts"
+		add_child(_ghosts)
 		_input_redundancy = Tuning.get_value("network", "client", "input_redundancy")
 		_hit_display_sync = Tuning.get_value("network", "client", "hit_display_sync")
 		_hit_display_max_delay = Tuning.get_value("network", "client", "hit_display_max_delay")
@@ -534,6 +555,7 @@ func _process(delta: float) -> void:
 				player.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
 		for enemy: Enemy in _enemies.get_children():
 			enemy.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
+		_step_view_fades(delta)
 	_show_due_hits(delta)
 	_update_hud()
 	_maybe_save_screenshot()
@@ -4088,12 +4110,15 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 	for id in (decoded[2] as PackedInt32Array):
 		skipped[id] = true
 	var seen := {}
+	var arrived: Array[Node3D] = []  # spawned now: they may fade in (_fade_view)
 	for state: Array in states:
 		var peer_id: int = state[0]
 		seen[peer_id] = true
 		var player := _players.get_node_or_null(str(peer_id)) as Player
 		if player == null:
 			player = _spawn_client_player(peer_id, peer_id == my_id, state[1])
+			if not player.is_local:
+				arrived.append(player)
 		var health: Vector2  # (health, max health)
 		if player.is_local:
 			player.client_receive_ack(state[1], state[2], state[3], state[4])
@@ -4105,8 +4130,10 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 		player.bonus_max_health += health.y - player.max_health()
 		player.set_health(health.x)
 	# Missing from both lists: it left, or it's out of view (interest
-	# management): either way it's dropped here and spawned fresh if it comes
-	# back. Skipped: still in view, drawn on from what it has.
+	# management): either way it's dropped here (left to fade out as a ghost)
+	# and spawned fresh if it comes back. Skipped: still in view, drawn on
+	# from what it has.
+	var departed: Array[Node3D] = []
 	for player: Player in _players.get_children():
 		if skipped.has(player.peer_id):
 			_skipped_kept += 1
@@ -4116,12 +4143,16 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 			_out_of_view += 1
 			_departed_seen[player.peer_id] = _departed_seen.get(player.peer_id, 0.0) + player.distance_seen
 			_players.remove_child(player)
-			player.queue_free()
-	_receive_enemy_states(server_time, decoded[1], skipped)
+			departed.append(player)
+	_receive_enemy_states(server_time, decoded[1], skipped, arrived, departed)
+	_fade_view(arrived, departed)
 
 
 ## Enemy snapshot entries: Enemy.get_snapshot(). `skipped`: ids kept as they are.
-func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dictionary) -> void:
+## `arrived` / `departed`: enemies spawned now / dropped now are added (they
+## may fade, _fade_view).
+func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dictionary,
+		arrived: Array[Node3D], departed: Array[Node3D]) -> void:
 	var seen := {}
 	for state: Array in enemy_states:
 		var enemy_id: int = state[0]
@@ -4135,6 +4166,7 @@ func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dic
 			enemy.placed_gear_score = placed_gear_score(enemy_id)
 			enemy.position = state[2]
 			_enemies.add_child(enemy)
+			arrived.append(enemy)
 		enemy.push_snapshot(server_time, state[2], state[3], state[4], state[5], state[7])
 		enemy.set_health(state[6])
 		enemy.set_statuses(state[8])
@@ -4144,7 +4176,97 @@ func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dic
 		elif not seen.has(enemy.enemy_id):
 			_out_of_view += 1
 			_enemies.remove_child(enemy)
-			enemy.queue_free()
+			departed.append(enemy)
+
+
+## Client, after a snapshot: the bodies that came into view fade in and the
+## ones that left fade out as ghosts (ViewFade.fades: not on joining, not
+## after the local player's own respawn or teleport, not for a body near it);
+## the rest appear or are freed at once. A ghost of a body coming back is
+## replaced, its fade carried on from where it was (no flicker). Drawing only.
+func _fade_view(arrived: Array[Node3D], departed: Array[Node3D]) -> void:
+	var here := _local_player.global_position if _local_player else Vector3.INF
+	var jump := here.distance_to(_fade_anchor) if _fade_anchor.is_finite() and here.is_finite() else INF
+	var first := not _fade_anchor.is_finite()
+	_fade_anchor = here
+	for body: Node3D in arrived:
+		var ghost := _ghosts.get_node_or_null(_ghost_name(body)) as Node3D
+		var from := 0.0
+		if ghost:
+			var ghost_fade: ViewFade = ghost.get("view_fade")
+			from = ghost_fade.progress if ghost_fade else 0.0
+			_ghosts.remove_child(ghost)
+			ghost.queue_free()
+		var distance := _flat_distance(body.position, here)
+		var fades := ViewFade.fades(_view_fade_in, first, jump, _view_fade_jump, distance,
+				_view_fade_near)
+		if fades:
+			body.set("view_fade", ViewFade.fading_in(_view_fade_in, from))
+		if _verbose and not first:
+			print("[client] %s in view at %.0f m: %s (frame %d)" % [_ghost_name(body), distance,
+					"fades in" if fades else "at once", Time.get_ticks_msec() / 250])
+	for body: Node3D in departed:
+		var distance := _flat_distance(body.position, here)
+		var fades := ViewFade.fades(_view_fade_out, first, jump, _view_fade_jump, distance,
+				_view_fade_near)
+		if _verbose:
+			print("[client] %s out of view at %.0f m: %s (frame %d)" % [_ghost_name(body), distance,
+					"fades out" if fades else "at once", Time.get_ticks_msec() / 250])
+		if fades:
+			var fade: ViewFade = body.get("view_fade")
+			body.set("view_fade", ViewFade.fading_out(_view_fade_out,
+					fade.progress if fade else 1.0))
+			var old := _ghosts.get_node_or_null(_ghost_name(body))
+			if old:
+				_ghosts.remove_child(old)
+				old.queue_free()
+			body.name = _ghost_name(body)
+			_ghosts.add_child(body)
+		else:
+			body.queue_free()
+
+
+## A ghost's node name under World/Ghosts: never a live body's id.
+static func _ghost_name(body: Node3D) -> String:
+	var player := body as Player
+	return "player_%d" % player.peer_id if player else "enemy_%d" % (body as Enemy).enemy_id
+
+
+## Horizontal metres between two positions (World/Players, World/Enemies and
+## World/Ghosts sit at the origin, so a body's position is its global one, in
+## the tree or not).
+static func _flat_distance(a: Vector3, b: Vector3) -> float:
+	if not a.is_finite() or not b.is_finite():
+		return INF
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Client, each frame after drawing: fades move on; a body faded in drops
+## its fade, a ghost faded out is freed. Ghosts keep drawing their last pose
+## (Player/Enemy.interpolate: on through their last samples, a moment past
+## them by SnapshotGap, then held).
+func _step_view_fades(delta: float) -> void:
+	for container: Node3D in [_players, _enemies]:
+		for body: Node3D in container.get_children():
+			var fade: ViewFade = body.get("view_fade")
+			if fade:
+				fade.step(delta)
+				if fade.shown():
+					body.set("view_fade", null)
+	for ghost: Node3D in _ghosts.get_children():
+		if ghost.is_queued_for_deletion():
+			continue
+		var player := ghost as Player
+		if player:
+			player.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
+		else:
+			(ghost as Enemy).interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
+		var fade: ViewFade = ghost.get("view_fade")
+		if fade == null or fade.gone():
+			_ghosts.remove_child(ghost)
+			ghost.queue_free()
+		else:
+			fade.step(delta)
 
 
 ## Counters, the bot's reads and the respawn banner take the hit on arrival;

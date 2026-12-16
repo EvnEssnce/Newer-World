@@ -110,6 +110,15 @@ var _launch_at_ms := -1
 ## How far down (m) the ground is looked for under a launched body.
 const LAUNCH_GROUND_PROBE := 30.0
 
+## Client: fading in as it came into view, or out as a ghost after it left
+## (World, ViewFade); null = fully shown. Drawing only.
+var view_fade: ViewFade = null
+## Client: the first frames of each kind's first enemy drawn this run use the
+## faded (alpha) materials, so a fade's shader variants are compiled before
+## it needs them (alpha Player.PREWARM_ALPHA: looks the same).
+var _prewarm_frames := 0
+static var _prewarmed_kinds := {}
+
 @onready var _model: Node3D = $Model
 @onready var _body_pivot: Node3D = $Model/BodyPivot
 @onready var _club_pivot: Node3D = $Model/BodyPivot/ClubPivot
@@ -150,6 +159,9 @@ func _ready() -> void:
 		part.material_override = own
 		_look.tint_material(own)
 	_look.build()
+	if not _prewarmed_kinds.has(kind):
+		_prewarmed_kinds[kind] = true
+		_prewarm_frames = Player.PREWARM_FRAMES
 	_name_label.position.y = _look.label_height()
 	# A mark's ring (Sapped) around the body's middle, sized to the look.
 	_marker = StatusMarker.new()
@@ -503,4 +515,9 @@ func _show(yaw: float, staggered: bool, attack_tick: float) -> void:
 		var active := attack_tick >= windup and attack_tick < strike_end
 		_hitbox_material.albedo_color = Color(1.0, 0.2, 0.2, 0.45 if active else 0.1)
 
-	_look.apply_tint(telegraph, Time.get_ticks_msec() < _hit_flash_until, dead)
+	var alpha := ViewFade.times(1.0, view_fade)
+	Player.fade_label(_name_label, alpha)
+	if _prewarm_frames > 0:
+		_prewarm_frames -= 1
+		alpha = minf(alpha, Player.PREWARM_ALPHA)
+	_look.apply_tint(telegraph, Time.get_ticks_msec() < _hit_flash_until, dead, alpha)

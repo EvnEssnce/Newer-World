@@ -33,6 +33,8 @@ class TintedMaterial:
 	var albedo: Color
 	var emission: Color
 	var energy: float
+	## Its own transparency mode (a view fade switches an opaque one to alpha).
+	var transparency: BaseMaterial3D.Transparency
 
 ## Turns with its yaw. Scale it for a bigger or smaller kind.
 var model: Node3D
@@ -155,6 +157,7 @@ func tint_material(m: StandardMaterial3D) -> void:
 	t.albedo = m.albedo_color
 	t.emission = m.emission
 	t.energy = m.emission_energy_multiplier
+	t.transparency = m.transparency
 	_tinted.append(t)
 
 
@@ -183,13 +186,28 @@ func set_base_emission(m: StandardMaterial3D, color: Color, energy: float) -> vo
 
 
 ## Colours every tinted material: telegraph 0..1 through the windup, flash
-## during a hit flash, dead.
-func apply_tint(telegraph: float, flash: bool, dead: bool) -> void:
+## during a hit flash, dead. `alpha` (a view fade, ViewFade) multiplies each
+## part's own alpha and leaves its colour to the tint.
+func apply_tint(telegraph: float, flash: bool, dead: bool, alpha := 1.0) -> void:
 	for t in _tinted:
-		t.material.albedo_color = tinted_albedo(t.albedo, telegraph, flash, dead)
+		var color := tinted_albedo(t.albedo, telegraph, flash, dead)
+		color.a = t.albedo.a * alpha
+		t.material.albedo_color = color
+		var mode := faded_transparency(t.transparency, alpha)
+		if t.material.transparency != mode:
+			t.material.transparency = mode
 		if t.material.emission_enabled:
 			t.material.emission = tinted_emission(t.emission, telegraph, flash)
 			t.material.emission_energy_multiplier = 0.0 if dead else t.energy
+
+
+## A part's transparency mode at a view fade's `alpha`: its own, or alpha
+## blending while an opaque part is faded. Pure.
+static func faded_transparency(own: BaseMaterial3D.Transparency,
+		alpha: float) -> BaseMaterial3D.Transparency:
+	if alpha < 1.0 and own == BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return BaseMaterial3D.TRANSPARENCY_ALPHA
+	return own
 
 
 ## A part's colour: dead grey, else the hit flash's white, else its own colour

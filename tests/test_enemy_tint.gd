@@ -78,6 +78,35 @@ func test_crag_fists_heat_under_the_tint() -> void:
 	_model.free()
 
 
+func test_a_view_fade_multiplies_alpha_and_keeps_the_tint() -> void:
+	for kind: String in KINDS:
+		var look := _built(kind)
+		var body := look.body.material_override as StandardMaterial3D
+		look.apply_tint(1.0, false, false, 0.4)
+		assert_almost(body.albedo_color.a, 0.4, 0.0001, "%s: faded" % kind)
+		assert_true(Color(body.albedo_color, 1.0).is_equal_approx(EnemyLook.TELEGRAPH_COLOR),
+				"%s: still telegraphing" % kind)
+		assert_eq(body.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA, "%s: blended" % kind)
+		for m in look.tinted_materials():
+			assert_true(m.albedo_color.a <= 0.4001, "%s: every part fades" % kind)
+		look.apply_tint(0.0, false, true, 0.5)
+		assert_true(Color(body.albedo_color, 1.0).is_equal_approx(EnemyLook.DEAD_COLOR),
+				"%s: dead grey under a fade" % kind)
+		look.apply_tint(0.0, false, false)
+		assert_eq(body.albedo_color, look.base_color(), "%s: shown again" % kind)
+		assert_eq(body.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED, "%s: opaque again" % kind)
+		_model.free()
+
+
+func test_faded_transparency_keeps_a_parts_own_mode() -> void:
+	assert_eq(EnemyLook.faded_transparency(BaseMaterial3D.TRANSPARENCY_DISABLED, 1.0),
+			BaseMaterial3D.TRANSPARENCY_DISABLED)
+	assert_eq(EnemyLook.faded_transparency(BaseMaterial3D.TRANSPARENCY_DISABLED, 0.5),
+			BaseMaterial3D.TRANSPARENCY_ALPHA)
+	assert_eq(EnemyLook.faded_transparency(BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR, 0.5),
+			BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR, "a part's own mode stays")
+
+
 ## A kind's look built on a stand-in of enemy.tscn's nodes, registered the way
 ## Enemy._ready does it.
 func _built(kind: String) -> EnemyLook:
