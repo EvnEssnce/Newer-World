@@ -1282,6 +1282,18 @@ needed" list below).
   map and legend together fit the screen at 1080p and 720p with UI scale 1.5 (shrink the map
   square, not the legend's text). Hand check: press M, the legend sits in its own window on the
   right and reads easily.
+- **To build: drag the minimap around while zoomed in** (Evan, 2026-12-16: "Can we also add the
+  ability to like drag and click and hold on the mini map and move it around while zoomed in?").
+  The full map (M) already pans by right-drag (`MinimapMath.pan_focus`, session 97); the
+  minimap (bottom right, `ui/minimap.gd`) is always centred on you, and the mouse is captured
+  during play, so a drag there needs the mouse free first. Defaults for the dev run to pick and
+  list under "Decisions needed" (Evan didn't say): with the mouse freed (Esc), click and hold on
+  the minimap and drag to pan it at its current zoom (`zoom_steps`), kept inside the map
+  (`MinimapMath.zoomed_square`'s clamp); a small "re-centre" mark shows while panned; it snaps
+  back to centring on you when the mouse is recaptured, on a click on that mark, or after
+  `[minimap] pan_return` s (new, e.g. 5) without dragging. Clicks on the minimap never reach the
+  game (no attack). Unit test the pan maths; hand check: zoom the minimap in, free the mouse,
+  drag it around, then see it come back to you.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
