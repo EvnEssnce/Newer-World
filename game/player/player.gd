@@ -269,13 +269,6 @@ var view_state := PlayerState.new()
 ## Client, a remote player: fading in as it came into view, or out as a ghost
 ## after it left (World, ViewFade); null = fully shown. Drawing only.
 var view_fade: ViewFade = null
-## Client: the first frames of the first remote player drawn this run use the
-## faded (alpha) material, so the fade's shader variant is compiled before a
-## fade needs it, not mid-game (alpha PREWARM_ALPHA: looks the same).
-var _prewarm_frames := 0
-static var _prewarmed := false
-const PREWARM_FRAMES := 3
-const PREWARM_ALPHA := 0.996
 
 var _material: StandardMaterial3D
 var _base_color := REMOTE_COLOR
@@ -399,9 +392,6 @@ func _ready() -> void:
 		_name_label.visible = false
 		return
 	_base_color = LOCAL_COLOR if is_local else REMOTE_COLOR
-	if not is_local and not _prewarmed:
-		_prewarmed = true
-		_prewarm_frames = PREWARM_FRAMES
 	_material = StandardMaterial3D.new()
 	_material.albedo_color = _base_color
 	_joint_material = StandardMaterial3D.new()
@@ -409,6 +399,9 @@ func _ready() -> void:
 	_character.position = Vector3.DOWN * BODY_HEIGHT / 2.0  # feet on the ground
 	_roll_pivot.add_child(_character)
 	_character.set_materials(_material, _joint_material)
+	# A view fade or the veil turns these to alpha and back: their shaders in
+	# both modes are kept for the run, or each fade rebuilt them (a hitch).
+	FadePrewarm.keep("player", [_material, _joint_material])
 	_hitbox_material = StandardMaterial3D.new()
 	_hitbox_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_hitbox_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1159,16 +1152,15 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	# Coming into view or leaving it (ViewFade, World): the fade multiplies
 	# the veil's alpha, never the colour, so tints and the veil keep theirs.
 	var alpha := ViewFade.times(VEILED_ALPHA if veiled else 1.0, view_fade)
-	if _prewarm_frames > 0:
-		_prewarm_frames -= 1
-		alpha = minf(alpha, PREWARM_ALPHA)
-	_material.transparency = (BaseMaterial3D.TRANSPARENCY_ALPHA if alpha < 1.0
+	var mode := (BaseMaterial3D.TRANSPARENCY_ALPHA if alpha < 1.0
 			else BaseMaterial3D.TRANSPARENCY_DISABLED)
+	if _material.transparency != mode:  # a set queues a shader update, even the same
+		_material.transparency = mode
+		_joint_material.transparency = mode
 	_material.albedo_color.a = alpha
 	# The joints: the same colour, darker (flashes and the fade included).
 	_joint_material.albedo_color = Color(_material.albedo_color.darkened(JOINT_DARKEN),
 			_material.albedo_color.a)
-	_joint_material.transparency = _material.transparency
 	_joint_material.metallic = _material.metallic
 	_joint_material.roughness = _material.roughness
 	_name_label.visible = not is_local and not veiled
