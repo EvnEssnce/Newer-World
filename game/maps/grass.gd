@@ -324,15 +324,13 @@ func _height_at(x: float, z: float) -> float:
 	return _shape.surface_height(x, z) + _height_offset
 
 
-## Houses (BlockoutBuilding) and props (MapProp): no grass inside their box
-## (plus a hand's width), looked up through a coarse grid.
+## Houses (BlockoutBuilding), props (MapProp) and crafting stations (their
+## colliders' footprint): no grass inside their box (plus a hand's width),
+## looked up through a coarse grid.
 func _collect_keep_out(map: Node) -> void:
-	var props := map.get_node_or_null(GameMap.PROPS)
-	if props == null:
-		return
 	const MARGIN := 0.1
-	const GRID := 16.0
-	for prop: Node in props.get_children():
+	var props := map.get_node_or_null(GameMap.PROPS)
+	for prop: Node in props.get_children() if props else []:
 		var size := Vector3.ZERO
 		if prop is BlockoutBuilding:
 			size = (prop as BlockoutBuilding).size
@@ -340,19 +338,37 @@ func _collect_keep_out(map: Node) -> void:
 			size = (prop as MapProp).size
 		else:
 			continue
-		var xform := (prop as Node3D).transform
-		var half := Vector2(size.x / 2.0 + MARGIN, size.z / 2.0 + MARGIN)
-		var index := _keep_out.size()
-		_keep_out.append([xform.affine_inverse(), half.x, half.y])
-		var reach := half.length()
-		var lo := GrassScatter.chunk_of(xform.origin.x - reach, xform.origin.z - reach, GRID)
-		var hi := GrassScatter.chunk_of(xform.origin.x + reach, xform.origin.z + reach, GRID)
-		for gz in range(lo.y, hi.y + 1):
-			for gx in range(lo.x, hi.x + 1):
-				var key := Vector2i(gx, gz)
-				if not _keep_out_grid.has(key):
-					_keep_out_grid[key] = PackedInt32Array()
-				(_keep_out_grid[key] as PackedInt32Array).append(index)
+		_add_keep_out((prop as Node3D).transform, Vector2(size.x / 2.0 + MARGIN, size.z / 2.0 + MARGIN))
+	# Crafting stations: their colliders' footprint (data/stations.cfg).
+	var stations := map.get_node_or_null("Stations")
+	if stations == null:
+		return
+	var defs := RecipeDefs.current()
+	for marker: Node in stations.get_children():
+		var def := defs.get_station(str(marker.get_meta("kind", ""))) if marker is Marker3D else null
+		if def == null or def.colliders.is_empty():
+			continue
+		var area := CraftingStation.footprint(def.colliders)
+		var xform := (marker as Node3D).transform
+		var middle := area.get_center()
+		xform.origin = xform * Vector3(middle.x, 0.0, middle.y)
+		_add_keep_out(xform, area.size / 2.0 + Vector2.ONE * MARGIN)
+
+
+## One keep-out box: `xform` at its middle, `half` its half sizes (x, z).
+func _add_keep_out(xform: Transform3D, half: Vector2) -> void:
+	const GRID := 16.0
+	var index := _keep_out.size()
+	_keep_out.append([xform.affine_inverse(), half.x, half.y])
+	var reach := half.length()
+	var lo := GrassScatter.chunk_of(xform.origin.x - reach, xform.origin.z - reach, GRID)
+	var hi := GrassScatter.chunk_of(xform.origin.x + reach, xform.origin.z + reach, GRID)
+	for gz in range(lo.y, hi.y + 1):
+		for gx in range(lo.x, hi.x + 1):
+			var key := Vector2i(gx, gz)
+			if not _keep_out_grid.has(key):
+				_keep_out_grid[key] = PackedInt32Array()
+			(_keep_out_grid[key] as PackedInt32Array).append(index)
 
 
 func _in_keep_out(x: float, z: float) -> bool:

@@ -5,8 +5,9 @@ extends Node3D
 ## chimney, bellows, an anvil on a stump, a quench trough, a tool rack) with
 ## glowing coals in the hearth, lit by a flickering orange light. Drawn with
 ## ModelTextures' material on a client with a screen (stone, metal and wood
-## textures like the town's props), else a plain vertex-colour material. Not
-## collidable (players walk through it, like gathering nodes).
+## textures like the town's props), else a plain vertex-colour material.
+## Drawing only: the station is solid through CraftingSystem's colliders
+## (data/stations.cfg colliders, built on every machine).
 
 var _embers: StandardMaterial3D
 var _light: OmniLight3D

@@ -22,8 +22,20 @@ extends Control
 ## a CraftResultDialog over the panel: OK keeps it, Discard (twice) throws it away.
 ## Beside it, a ForgeResources side window lists every resource in the bag
 ## with its count (raw, then refined), refreshed with the panel.
+## **One width for every tab** (panel_width): set from the viewport, never from
+## what a tab lists, so switching tabs never resizes it; rows wrap inside it
+## (inputs and gear odds flow onto more lines, texts wrap) and anything still
+## too wide is clipped by the list, never widening the panel.
 
-const PANEL_WIDTH := 780.0
+## The panel's width (px, UI units): the viewport's width less the materials
+## window, the gap and SCREEN_MARGIN each side, within these.
+const MAX_PANEL_WIDTH := 960.0
+const MIN_PANEL_WIDTH := 480.0
+const SCREEN_MARGIN := 20.0
+## Between the panel and the materials window (px).
+const PAIR_GAP := 8.0
+## The panel's inner margin (px, each side).
+const PANEL_PADDING := 14.0
 ## Most of the viewport's height the recipe list takes before it scrolls.
 const LIST_HEIGHT_FRACTION := 0.68
 const QUANTITY_CHOICES: PackedStringArray = ["1", "5", "Max"]
@@ -37,6 +49,7 @@ const LOCKED_ALPHA := 0.55
 const PROGRESS_FILL := Color(0.95, 0.6, 0.3)
 
 var _system: CraftingSystem
+var _panel: PanelContainer
 var _hint: Label
 var _title: Label
 ## The current craft's box: its name, bar and "3 / 5   1.4 s left".
@@ -46,10 +59,10 @@ var _progress_bar: ProgressBar
 var _progress_status: Label
 var _list: VBoxContainer
 var _scroll: ScrollContainer
-## Recipe id -> {recipe, root, name, inputs (HBoxContainer), odds (gear: HBoxContainer of the gear\n## score label, then one label per rarity in rarity order; else null), status, quantity, craft, mode}.
+## Recipe id -> {recipe, root, name, inputs (HFlowContainer), odds (gear: HFlowContainer of the gear\n## score label, then one label per rarity in rarity order; else null), status, quantity, craft, mode}.
 var _rows: Dictionary[String, Dictionary] = {}
 ## The tab buttons, the tab shown, and the open station's recipes.
-var _tabs: HBoxContainer
+var _tabs: HFlowContainer
 var _tab := ""
 var _recipes: Array[RecipeDefs.Recipe] = []
 ## Gear just crafted (one card at a time, over the panel).
@@ -93,6 +106,14 @@ static func tabs_for(recipes: Array[RecipeDefs.Recipe], skills: TradeskillDefs, 
 	return tabs
 
 
+## The panel's width for a viewport `viewport_width` px wide (UI units), the
+## same on every tab: room beside the materials window, whole pixels, within
+## MIN_PANEL_WIDTH..MAX_PANEL_WIDTH.
+static func panel_width(viewport_width: float) -> float:
+	var room := viewport_width - ForgeResources.WIDTH - PAIR_GAP - 2.0 * SCREEN_MARGIN
+	return floorf(clampf(room, MIN_PANEL_WIDTH, MAX_PANEL_WIDTH))
+
+
 static func tab_title(tab: String, skills: TradeskillDefs) -> String:
 	match tab:
 		TAB_PINNED:
@@ -117,17 +138,17 @@ func _ready() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = PANEL_WIDTH
+	_panel = panel
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.08, 0.07, 0.07, 0.95)
 	style.border_color = Color(0.95, 0.6, 0.3, 0.8)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(6)
-	style.set_content_margin_all(14)
+	style.set_content_margin_all(PANEL_PADDING)
 	panel.add_theme_stylebox_override(&"panel", style)
 	# The panel with the materials window on its right, centred together.
 	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override(&"separation", 8)
+	pair.add_theme_constant_override(&"separation", int(PAIR_GAP))
 	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(pair)
 	pair.add_child(panel)
@@ -140,6 +161,7 @@ func _ready() -> void:
 	column.add_child(header)
 	_title = _label("", 20, Color.WHITE)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.clip_text = true
 	header.add_child(_title)
 	var close_button := Button.new()
 	close_button.text = "X"
@@ -149,20 +171,27 @@ func _ready() -> void:
 	close_button.pressed.connect(close)
 	header.add_child(close_button)
 	column.add_child(_build_progress_box())
-	_tabs = HBoxContainer.new()
-	_tabs.add_theme_constant_override(&"separation", 4)
+	_tabs = HFlowContainer.new()  # more tabs than fit go on a second line
+	_tabs.add_theme_constant_override(&"h_separation", 4)
+	_tabs.add_theme_constant_override(&"v_separation", 4)
 	column.add_child(_tabs)
 	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Never: a row too wide for the panel is clipped instead of widening it.
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	column.add_child(_scroll)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override(&"separation", 6)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
+	# Wrapped lines change the rows' height once laid out at the panel's width.
+	_list.minimum_size_changed.connect(func() -> void:
+		if visible:
+			_fit_list.call_deferred())
 	_hint = _label(_hint_text(), 12, HINT_COLOR)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.custom_minimum_size.x = PANEL_WIDTH - 28.0
 	column.add_child(_hint)
+	_fit_width()
+	resized.connect(_fit_width)
 	_result = CraftResultDialog.new()
 	_result.setup(_system.loot if _system else null)
 	add_child(_result)  # last: drawn over the panel
@@ -192,6 +221,7 @@ func _build_progress_box() -> Control:
 	line.add_child(crafting)
 	_progress_name = _label("", 15, OUTPUT_COLOR)
 	_progress_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_progress_name.clip_text = true
 	line.add_child(_progress_name)
 	_progress_status = _label("", 14, Color.WHITE)
 	line.add_child(_progress_status)
@@ -248,6 +278,7 @@ func open(station: RecipeDefs.StationDef, recipes: Array[RecipeDefs.Recipe]) -> 
 		InventoryPanel.hide_other_modals(self)  # one mouse panel at a time
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_scroll.scroll_vertical = 0
+	_fit_width()
 	refresh()
 	_fit_list.call_deferred()
 
@@ -313,6 +344,14 @@ func _rebuild() -> void:
 		_fit_list.call_deferred()
 
 
+## The tab after the one shown (the last wraps to the first): screenshot checks
+## (--crafting-panel-tabs).
+func show_next_tab() -> void:
+	var tabs := tabs_for(_recipes, _system.tradeskills.defs, not _system.pins.ids.is_empty())
+	if not tabs.is_empty():
+		_select_tab(tabs[(tabs.find(_tab) + 1) % tabs.size()])
+
+
 func _select_tab(tab: String) -> void:
 	if tab == _tab:
 		return
@@ -329,6 +368,16 @@ func _toggle_pin(recipe_id: String) -> void:
 		_rebuild()  # the Pinned tab appears, disappears or loses a row
 	else:
 		refresh()
+
+
+## The panel's width from the viewport (panel_width), on opening and whenever
+## the window or the UI scale changes it; never from a tab's rows.
+func _fit_width() -> void:
+	if _panel == null:
+		return
+	var width := panel_width(get_viewport_rect().size.x)
+	_panel.custom_minimum_size.x = width
+	_hint.custom_minimum_size.x = width - 2.0 * PANEL_PADDING
 
 
 ## The list as tall as its rows, up to LIST_HEIGHT_FRACTION of the viewport (then it scrolls).
@@ -367,19 +416,21 @@ func _recipe_row(recipe: RecipeDefs.Recipe) -> Control:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override(&"separation", 2)
 	row.add_child(info)
-	var name_label := _label("", 15, OUTPUT_COLOR)
+	var name_label := _wrapping(_label("", 15, OUTPUT_COLOR))
 	info.add_child(name_label)
-	var inputs := HBoxContainer.new()
-	inputs.add_theme_constant_override(&"separation", 14)
+	# Flows: the inputs and the gear odds go on more lines in a narrow panel
+	# rather than widening it.
+	var inputs := HFlowContainer.new()
+	inputs.add_theme_constant_override(&"h_separation", 14)
 	info.add_child(inputs)
 	for item_id in recipe.inputs:
 		var input_label := _label("", 13, HAVE_COLOR)
 		input_label.set_meta(&"item", item_id)
 		inputs.add_child(input_label)
-	var odds: HBoxContainer = null
+	var odds: HFlowContainer = null
 	if recipe.output_kind == RecipeDefs.OUTPUT_GEAR:
-		odds = HBoxContainer.new()
-		odds.add_theme_constant_override(&"separation", 12)
+		odds = HFlowContainer.new()
+		odds.add_theme_constant_override(&"h_separation", 12)
 		info.add_child(odds)
 		odds.add_child(_label("", 13, OUTPUT_COLOR))  # the gear score range
 		var db := ItemDatabase.current()
@@ -387,7 +438,7 @@ func _recipe_row(recipe: RecipeDefs.Recipe) -> Control:
 			var rarity_label := _label("", 13, db.rarities[rarity].color)
 			rarity_label.set_meta(&"rarity", rarity)
 			odds.add_child(rarity_label)
-	var status := _label("", 12, DETAIL_COLOR)
+	var status := _wrapping(_label("", 12, DETAIL_COLOR))
 	info.add_child(status)
 	var picker := HBoxContainer.new()
 	picker.add_theme_constant_override(&"separation", 2)
@@ -476,7 +527,7 @@ func refresh() -> void:
 		(row["root"] as Control).modulate.a = LOCKED_ALPHA if locked else 1.0
 		var made := CraftingRules.made(recipe, shown)
 		(row["name"] as Label).text = "%s  x%d" % [recipe.display_name(db), made]
-		for input_label: Label in (row["inputs"] as HBoxContainer).get_children():
+		for input_label: Label in (row["inputs"] as Container).get_children():
 			var item_id: String = input_label.get_meta(&"item")
 			var need: int = recipe.inputs[item_id] * shown
 			var have := bag.count_of(item_id)
@@ -510,7 +561,7 @@ func refresh() -> void:
 
 ## A gear recipe's roll at `level`: "Tier 2 · GS 175-185", then "Rare 14%"
 ## per rarity that can roll (others hidden).
-func _show_odds(odds: HBoxContainer, skills: TradeskillDefs, level: int, tier: int,
+func _show_odds(odds: HFlowContainer, skills: TradeskillDefs, level: int, tier: int,
 		db: ItemDatabase) -> void:
 	var gs_range := skills.gear_score_range(level, tier)
 	(odds.get_child(0) as Label).text = "Tier %d · GS %d–%d" % [tier, gs_range.x, gs_range.y]
@@ -530,6 +581,13 @@ static func _percent(chance: float) -> String:
 	if percent >= 10.0 or is_equal_approx(percent, roundf(percent)):
 		return str(roundi(percent))
 	return "%.1f" % percent
+
+
+## A label that wraps at its container's width (so it never widens the panel).
+static func _wrapping(label: Label) -> Label:
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return label
 
 
 func _label(text: String, size: int, color: Color) -> Label:

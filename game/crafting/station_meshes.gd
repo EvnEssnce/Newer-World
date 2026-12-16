@@ -15,8 +15,9 @@ extends RefCounted
 ##
 ## Meters; origin on the ground at the station's marker, front toward +Z
 ## (the marker's +Z), everything inside FORGE_BOUNDS (about where the old
-## primitive forge stood, clear of the props around the three Forges). Not
-## collidable (players walk through stations, as before). Seeded, so every
+## primitive forge stood, clear of the props around the three Forges).
+## Drawing only: the boxes it collides as are data/stations.cfg's colliders
+## (CraftingSystem), fitted round this model. Seeded, so every
 ## machine draws the same; pure apart from making ArrayMeshes; unit tested
 ## (tests/test_station_meshes.gd).
 
