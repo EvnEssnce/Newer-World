@@ -646,6 +646,8 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
     centres; the wall between gates is cut into equal ~3 m segments. Keep 8 m, or wider/narrower?
   - WestRoad's first point moved from (−34, 105) to (−40, 105) so the 4 m road clears the narrower
     west gate's posts (colour only; no heights changed). Keep?
+  - **Evan's answers (2026-12-16, 5:11 PM):** "8m is good, and west road is fine": both kept as
+    built (gates 8 m, WestRoad's first point at (−40, 105)).
 
 **Session 103 (branch `claude/project-thread-atdlkw`, from main; the 2026-12-16 feedback list):**
 1. **Ore veins:** Rustvein and Gloomsteel nodes show seams of ore along the stone, with a few
