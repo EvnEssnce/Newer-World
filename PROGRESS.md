@@ -1307,6 +1307,25 @@ needed" list below).
   icons stay crisp at every scale the slider allows (e.g. 75%, 125%, 150%), with the 3D view
   still at full resolution. Hand check: set 150% and 125% at 1080p and 720p, and text and icons
   are as sharp as at 100%.
+- **To build: Frenzy should look like a fast flurry of 4-5 attacks** (Evan, 2026-12-16: "we need
+  to change the frenzy animation to be something different because right now it's just a slowed
+  down version of the heavy animation. But really, it should be like a really fast series of
+  like four to five attacks. So if there's a way we can create or find an animation that does
+  that, that's what we should be doing."). Today Dual Axes Frenzy (`[ability_frenzy]` in
+  `data/weapon_dual_axes.cfg`: 4 chops, each its own hit window, 0.16 s apart) isn't in
+  `data/animations.cfg [ability_moves]`, so it plays the heavy clip seeked across all four
+  windows. Two ways:
+  1. **Cloud run, existing clips (a stopgap):** a `[move_frenzy]` with `per_window=true` (like
+     `[move_stab]`: one swing per hit window), each window playing a fast existing swing and
+     alternating hands/directions (e.g. the light's `gather_chop` cross-body swing, the cross
+     slash, `stab_one_hand`, mirrored where the overlay allows), sped to fit 0.16 s. Code and
+     existing clips only, no new art.
+  2. **A real flurry clip:** pick a Mixamo multi-hit dual-weapon combo (4-5 strikes); needs
+     Evan's PC and Mixamo login and his approval of the clip, so it goes with the shield bash
+     and kneel replacements in a PC session.
+  Whichever is used, each strike should land on its hit window. If the flurry should be 5
+  strikes, that's a tuning change (`windows=5`) for Evan to confirm. Hand check: Frenzy reads
+  as a fast flurry of separate strikes, not one slow swing.
 - **To build: the Forge should be solid** (Evan, 2026-12-16, asked: "is it intentional that I
   should be able to walk through the forge?"). Not intended: stations are `Marker3D`s under
   `World/Map/Stations` and `StationVisual._build_forge` (`game/crafting/station_visual.gd`) is a
