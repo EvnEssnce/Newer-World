@@ -2,10 +2,10 @@ class_name PlayerSettings
 extends RefCounted
 ## One machine's player settings (client only, never sent anywhere), kept in
 ## user://settings.cfg: the UI scale, whether the minimap turns with the
-## camera, its shape (round or square), the graphics preset, SDFGI (global
+## camera, its shape (round or square), its zoom, the graphics preset, SDFGI (global
 ## illumination, High only), and rebound keys. A setting the player never touched is null and falls back to the
-## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate
-## and square; the graphics preset to data/graphics.cfg [quality] default,
+## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate,
+## square and radius; the graphics preset to data/graphics.cfg [quality] default,
 ## SDFGI to its [sdfgi] enabled).
 ## `current()` is the one copy everything reads; the settings panel (O,
 ## SettingsPanel) changes and saves it. Pure apart from load/save and
@@ -19,6 +19,9 @@ var ui_scale: Variant = null
 var minimap_rotate: Variant = null
 ## Whether the minimap is square (false: round), or null (data/minimap.cfg).
 var minimap_square: Variant = null
+## The minimap's radius in meters (its zoom: one of data/minimap.cfg
+## zoom_steps), or null (data/minimap.cfg radius).
+var minimap_radius: Variant = null
 ## The graphics quality preset ("low", "medium", "high": GraphicsQuality), or null.
 var graphics_preset: Variant = null
 ## SDFGI on or off (GraphicsQuality: only where the preset allows it), or null.
@@ -49,6 +52,36 @@ func minimap_rotate_or(default: bool) -> bool:
 
 func minimap_square_or(default: bool) -> bool:
 	return bool(minimap_square) if minimap_square != null else default
+
+
+## The minimap's radius (meters) to use: the player's zoom step (snapped to
+## the nearest of `steps`, MinimapMath.zoom_steps), else `default` as it is.
+func minimap_radius_or(default: float, steps: Array[float]) -> float:
+	return MinimapMath.minimap_radius(minimap_radius, default, steps)
+
+
+## One zoom step in (closer) or out from the radius in use: sets
+## minimap_radius (the caller saves). False if it was already the closest /
+## farthest step (nothing changes then).
+func step_minimap_zoom(zoom_in: bool, default: float, steps: Array[float]) -> bool:
+	var now := minimap_radius_or(default, steps)
+	var next := MinimapMath.step_minimap_radius(now, steps, zoom_in)
+	if is_equal_approx(next, now):
+		return false
+	minimap_radius = next
+	return true
+
+
+## The minimap radius from data/minimap.cfg's radius and zoom_steps.
+func tuned_minimap_radius() -> float:
+	var default := float(Tuning.get_value("minimap", "minimap", "radius"))
+	return minimap_radius_or(default, tuned_zoom_steps())
+
+
+## data/minimap.cfg's zoom steps (MinimapMath.zoom_steps), closest first.
+static func tuned_zoom_steps() -> Array[float]:
+	return MinimapMath.zoom_steps(Tuning.get_value("minimap", "minimap", "zoom_steps"),
+			float(Tuning.get_value("minimap", "minimap", "radius")))
 
 
 ## The graphics preset to use: the player's if it's a preset, else `default`.
@@ -95,6 +128,8 @@ func save(path := PATH) -> void:
 		cfg.set_value("minimap", "rotate", bool(minimap_rotate))
 	if minimap_square != null:
 		cfg.set_value("minimap", "square", bool(minimap_square))
+	if minimap_radius != null:
+		cfg.set_value("minimap", "radius", float(minimap_radius))
 	if graphics_preset != null:
 		cfg.set_value("graphics", "preset", String(graphics_preset))
 	if sdfgi != null:
@@ -122,6 +157,10 @@ static func load_from(path := PATH) -> PlayerSettings:
 			if cfg.has_section_key("minimap", "square") else null
 	if square is bool:
 		settings.minimap_square = square
+	var radius: Variant = cfg.get_value("minimap", "radius") \
+			if cfg.has_section_key("minimap", "radius") else null
+	if (radius is float or radius is int) and float(radius) > 0.0:
+		settings.minimap_radius = float(radius)
 	var preset: Variant = cfg.get_value("graphics", "preset") \
 			if cfg.has_section_key("graphics", "preset") else null
 	if preset is String and GraphicsQuality.PRESETS.has(preset):

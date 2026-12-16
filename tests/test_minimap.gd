@@ -331,3 +331,63 @@ func test_fighting_enemies_are_drawn_bigger() -> void:
 	style.fighting_scale = 1.5
 	assert_almost(MapIcons.enemy_size(8.0, true, style), 12.0, 0.001, "fighting grows")
 	assert_almost(MapIcons.enemy_size(8.0, false, style), 8.0, 0.001, "idle keeps its size")
+
+
+func test_zoom_steps_are_sorted_positive_and_unique() -> void:
+	assert_eq(MinimapMath.zoom_steps([110.0, 40, 70.0, 40.0, -3.0, "x", 0.0], 70.0), [40.0, 70.0, 110.0])
+	assert_eq(MinimapMath.zoom_steps(null, 70.0), [70.0], "no steps: the radius alone")
+	assert_eq(MinimapMath.zoom_steps([], 55.0), [55.0])
+
+
+func test_nearest_zoom_step() -> void:
+	var steps: Array[float] = [40.0, 70.0, 110.0, 160.0]
+	assert_eq(MinimapMath.nearest_zoom_step(70.0, steps), 1)
+	assert_eq(MinimapMath.nearest_zoom_step(5.0, steps), 0)
+	assert_eq(MinimapMath.nearest_zoom_step(500.0, steps), 3)
+	assert_eq(MinimapMath.nearest_zoom_step(55.0, steps), 0, "a tie goes closer")
+	assert_eq(MinimapMath.nearest_zoom_step(60.0, steps), 1)
+
+
+func test_minimap_radius_from_a_setting() -> void:
+	var steps: Array[float] = [40.0, 70.0, 110.0, 160.0]
+	assert_eq(MinimapMath.minimap_radius(null, 70.0, steps), 70.0)
+	assert_eq(MinimapMath.minimap_radius(150, 70.0, steps), 160.0, "ints work, snapped")
+	assert_eq(MinimapMath.minimap_radius("far", 70.0, steps), 70.0, "not a number: the default")
+	var none: Array[float] = []
+	assert_eq(MinimapMath.minimap_radius(40.0, 70.0, none), 70.0)
+
+
+func test_step_minimap_radius() -> void:
+	var steps: Array[float] = [40.0, 70.0, 110.0, 160.0]
+	assert_eq(MinimapMath.step_minimap_radius(70.0, steps, true), 40.0)
+	assert_eq(MinimapMath.step_minimap_radius(70.0, steps, false), 110.0)
+	assert_eq(MinimapMath.step_minimap_radius(40.0, steps, true), 40.0, "closest stays")
+	assert_eq(MinimapMath.step_minimap_radius(160.0, steps, false), 160.0, "farthest stays")
+	assert_eq(MinimapMath.step_minimap_radius(90.0, steps, true), 70.0, "between steps: the next one in")
+	assert_eq(MinimapMath.step_minimap_radius(90.0, steps, false), 110.0)
+	assert_eq(MinimapMath.step_minimap_radius(10.0, steps, true), 40.0, "below every step: the closest")
+
+
+func test_view_ring_only_when_zoomed_out_past_it() -> void:
+	assert_false(MinimapMath.show_view_ring(70.0, 60.0, 100.0), "the default zoom: no ring")
+	assert_true(MinimapMath.show_view_ring(110.0, 60.0, 100.0))
+	assert_true(MinimapMath.show_view_ring(160.0, 60.0, 100.0))
+	assert_false(MinimapMath.show_view_ring(110.0, 120.0, 100.0), "the view reaches past the rim")
+	assert_false(MinimapMath.show_view_ring(160.0, 60.0, 0.0), "0 = never")
+
+
+func test_stations_and_pins_follow_the_zoom() -> void:
+	var here := Vector2.ZERO
+	var forge := Vector2(130.0, 0.0)
+	# 40 m: within the 150 m pin range, so pinned to the rim.
+	assert_true(MinimapMath.station_on_minimap(forge, here, 150.0, 40.0))
+	assert_false(MinimapMath.station_on_minimap(Vector2(155.0, 0.0), here, 150.0, 40.0))
+	# 160 m: past the pin range, the station inside the rim is still drawn.
+	assert_true(MinimapMath.station_on_minimap(Vector2(155.0, 0.0), here, 150.0, 160.0))
+	# The pixel offset of a point 30 m east on a 112 px minimap at each zoom.
+	for radius_m: float in [40.0, 160.0]:
+		var scale := 112.0 / radius_m
+		var p := MinimapMath.to_map(Vector2(30.0, 0.0), here, 0.0, scale)
+		assert_almost(p.x, 30.0 * scale, 0.001)
+		var pinned := MinimapMath.clamp_to_frame(MinimapMath.to_map(forge, here, 0.0, scale), 100.0, false)
+		assert_almost(pinned.length(), minf(130.0 * scale, 100.0), 0.001, "pinned at the rim or inside")

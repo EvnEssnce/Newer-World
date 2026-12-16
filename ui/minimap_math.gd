@@ -73,6 +73,67 @@ static func station_on_minimap(xz: Vector2, here: Vector2, pin_range: float, rad
 	return xz.distance_squared_to(here) <= reach * reach
 
 
+## The minimap's zoom steps (meters from you to the rim, data/minimap.cfg
+## [minimap] zoom_steps) as a sorted list, closest first: the positive numbers
+## in `raw` (an Array), repeats dropped; `default_radius` alone if none.
+static func zoom_steps(raw: Variant, default_radius: float) -> Array[float]:
+	var out: Array[float] = []
+	if raw is Array:
+		for value: Variant in raw:
+			if (value is float or value is int) and float(value) > 0.0 and not out.has(float(value)):
+				out.append(float(value))
+	if out.is_empty():
+		out.append(default_radius)
+	out.sort()
+	return out
+
+
+## The index in `steps` (zoom_steps) of the step nearest `radius` (the closer
+## one on a tie).
+static func nearest_zoom_step(radius: float, steps: Array[float]) -> int:
+	var best := 0
+	for i in steps.size():
+		if absf(steps[i] - radius) < absf(steps[best] - radius):
+			best = i
+	return best
+
+
+## The minimap's radius (meters) for a saved choice `setting` (meters, or null
+## = never chosen): null keeps `default_radius` (data/minimap.cfg radius) as
+## it is; a choice snaps to the nearest of `steps`, so a hand-edited file or
+## changed steps never leave the minimap between them.
+static func minimap_radius(setting: Variant, default_radius: float, steps: Array[float]) -> float:
+	if not (setting is float or setting is int) or steps.is_empty():
+		return default_radius
+	return steps[nearest_zoom_step(float(setting), steps)]
+
+
+## The radius one zoom step from `radius`: `zoom_in` = the next smaller step
+## (closer), else the next larger one; the closest / farthest step stays.
+## A radius between steps (a data default that isn't one) goes to the next
+## step that way.
+static func step_minimap_radius(radius: float, steps: Array[float], zoom_in: bool) -> float:
+	if steps.is_empty():
+		return radius
+	if zoom_in:
+		for i in range(steps.size() - 1, -1, -1):
+			if steps[i] < radius - 0.001:
+				return steps[i]
+		return steps[0]
+	for step in steps:
+		if step > radius + 0.001:
+			return step
+	return steps[steps.size() - 1]
+
+
+## Whether the minimap draws a ring at the view radius (players and enemies
+## past it aren't known): only when the minimap reaches past it and its
+## radius is at least `ring_from` meters (data/minimap.cfg view_ring_from; 0
+## or less = never).
+static func show_view_ring(radius_m: float, view_radius: float, ring_from: float) -> bool:
+	return ring_from > 0.0 and radius_m >= ring_from and view_radius < radius_m
+
+
 ## inside / inside_square by the minimap's shape (`square`).
 static func inside_frame(offset: Vector2, half: float, square: bool) -> bool:
 	return inside_square(offset, half) if square else inside(offset, half)

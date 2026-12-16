@@ -38,6 +38,11 @@ const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"map_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
 	# Centre the full map on you again after dragging or zooming it elsewhere.
 	&"map_center": [KEY_HOME],
+	# Zoom the corner minimap one step (data/minimap.cfg zoom_steps; saved like
+	# the O panel's Minimap zoom). No default key (optional: the player binds one
+	# in O, Keys, and can clear it again with a right click).
+	&"minimap_zoom_in": [],
+	&"minimap_zoom_out": [],
 	# Player settings (SettingsPanel): UI scale, minimap turning.
 	&"toggle_settings": [KEY_O],
 	# Recall to the nearest town (RecallSystem).
@@ -85,6 +90,8 @@ const ACTION_NAMES: Dictionary[StringName, String] = {
 	&"map_zoom_in": "Map zoom in",
 	&"map_zoom_out": "Map zoom out",
 	&"map_center": "Map: centre on you",
+	&"minimap_zoom_in": "Minimap zoom in",
+	&"minimap_zoom_out": "Minimap zoom out",
 	&"toggle_settings": "Settings",
 	&"recall": "Recall to town",
 	&"party_invite": "Party invite",
@@ -370,6 +377,24 @@ static func clear_second(bindings: Dictionary, action: StringName) -> Dictionary
 	var out := bindings.duplicate(true)
 	if out.has(action) and (out[action] as Array).size() > 1:
 		(out[action] as Array).resize(1)
+	return out
+
+
+## An optional action: no default key (KEY_BINDINGS []), so it may be left
+## with none (the minimap zoom keys).
+static func is_optional(action: StringName) -> bool:
+	return KEY_BINDINGS.has(action) and (KEY_BINDINGS[action] as Array).is_empty()
+
+
+## Clears `action`'s key number `slot`: the second key of any action
+## (clear_second), either key of an optional one (its second moves up). Every
+## other action keeps its first key.
+static func clear_key(bindings: Dictionary, action: StringName, slot: int) -> Dictionary:
+	if slot != 0 or not is_optional(action):
+		return clear_second(bindings, action) if slot == 1 else bindings.duplicate(true)
+	var out := bindings.duplicate(true)
+	if out.has(action) and not (out[action] as Array).is_empty():
+		(out[action] as Array).remove_at(0)
 	return out
 
 
