@@ -695,11 +695,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   m around the town (`World.teleport_player`: `note_teleport`, a server event, so no
   correction) and starts the `cooldown`, kept per character id (AccountService) while
   the server runs (relogging doesn't reset it; not saved, a restart does). Owner RPCs:
-  `_receive_recall_ended(result)` (done/cancelled/refused; the bot and the client
-  summary) and `_receive_cooldown(seconds)` (as the cooldown starts, on joining with
+  `_receive_recall_ended(result, town)` (done/cancelled/refused, the town id on done; the
+  bot and the client summary) and `_receive_cooldown(seconds)` (as the cooldown starts, on joining with
   one running, on a refusal during it: `send_cooldown`) → the HUD's "[B] Recall 3:12"
   / dim "[B] Recall ready" line over the Wing slots (`Hud.setup_recall`,
-  `RecallRules.hud_text`/`seconds_left`; drawing only). Nothing new in snapshots or `PlayerState`. `SUMMARY recall requests=
+  `RecallRules.hud_text`/`seconds_left`; drawing only). **Long-recall veil** (drawing only, the
+  recaller's screen): a cast from ≥ `[recall] transition_distance` m (150) from its town
+  shows `RecallVeil` (World/Recall/Veil, layer 5, `ui/recall_veil.gdshader`: ember glow,
+  rising sparks, the town's name): it rises over the predicted cast's last `[transition]
+  fade_in` s, holds `hold` s once done, fades `fade_out` s; nameless fade on a
+  cancel/refusal or after `wait_max` s (`RecallTransition`, pure, tested). Nothing new in snapshots or `PlayerState`. `SUMMARY recall requests=
   started= cancelled= done= refused= towns=` (server); the smoke test's restart-phase
   bot recalls (`--bot-recall`, 0.5 s cast) and checks done ≥ 1 with no correction.
 - **Trade** (`World/Trade`, `TradeSystem`, rules in `TradeRules`; data/trade.cfg;
