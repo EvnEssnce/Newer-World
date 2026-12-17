@@ -50,6 +50,12 @@ var defs: QuestDefs
 ## Quest id -> Active, in the order they were accepted.
 var active: Dictionary[String, Active] = {}
 var completed: PackedStringArray = []
+## Loot tiers kept from the crafting placeholder by a character saved before
+## the quest rule (LootRules.kept_tiers: kind -> tier, only tiers above 1).
+## `loot_tiers_settled` = that was worked out (saved as the
+## "kept_loot_tiers" key; a save without it is an older one).
+var kept_loot_tiers: Dictionary = {}
+var loot_tiers_settled := false
 
 
 func _init(quest_defs: QuestDefs) -> void:
@@ -525,12 +531,29 @@ static func _add_all(items: Array[Item], bag: Inventory, db: ItemDatabase) -> bo
 
 # --- Saving and sending ---
 
-## {"active": {id: {"step": n, "counts": [..]}}, "completed": [ids]}.
+## A character saved before the quest loot rule keeps the tiers the crafting
+## placeholder gave it (LootRules.kept_tiers, from its saved tradeskills);
+## done once: a save that already has kept tiers (or a character settled
+## before) is left alone. Returns true when it was worked out now.
+func settle_loot_tiers(saved_tradeskills: Dictionary, weapon_skill: String, armor_skill: String,
+		start_levels: PackedInt32Array) -> bool:
+	if loot_tiers_settled:
+		return false
+	loot_tiers_settled = true
+	kept_loot_tiers = LootRules.kept_tiers(saved_tradeskills, weapon_skill, armor_skill, start_levels)
+	return true
+
+
+## {"active": {id: {"step": n, "counts": [..]}}, "completed": [ids]}, plus
+## "kept_loot_tiers": {kind: tier} once worked out (loot_tiers_settled).
 func to_dict() -> Dictionary:
 	var running := {}
 	for id in active:
 		running[id] = {"step": active[id].step, "counts": Array(active[id].counts)}
-	return {"active": running, "completed": Array(completed)}
+	var data := {"active": running, "completed": Array(completed)}
+	if loot_tiers_settled:
+		data["kept_loot_tiers"] = kept_loot_tiers.duplicate()
+	return data
 
 
 ## The state saved as to_dict. Quest ids `defs` doesn't know any more are
@@ -547,6 +570,12 @@ static func from_dict(data: Dictionary, quest_defs: QuestDefs,
 					rules.completed.append(str(id))
 			else:
 				dropped.append(str(id))
+	var kept: Variant = data.get("kept_loot_tiers")
+	if kept is Dictionary:
+		rules.loot_tiers_settled = true
+		for kind: Variant in kept:
+			if int(kept[kind]) > 1:
+				rules.kept_loot_tiers[str(kind)] = int(kept[kind])
 	var running: Variant = data.get("active", {})
 	if running is Dictionary:
 		for key: Variant in running:

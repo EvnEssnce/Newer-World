@@ -2561,11 +2561,18 @@ key (`InputActions.key_label`); server notices that name a key carry a
   has an item at every tier. **Bands** (T1/T6): loot.cfg `[tiers] gear_score_min`/`max`
   = 100-199 / 200-299 / 300-399 / 400-499 / 500-599; a drop's or craft's gear score
   never leaves its tier's band (`ItemDatabase.tier_band`, `clamp_to_tier`). **Tier
-  unlock** (T3, `LootRules`, pure, tested): each player's roll takes the enemy's tier
-  capped at `LootRules.unlocked_tier` (placeholder until zone quests: the matching
-  crafting skill at a tier's start level, 20 / 45; Weaponforging for weapons,
-  Armorcraft for armor, the higher for Wing Enhancements; `loot.cfg [unlock]`);
-  `LootSystem` passes the player's tradeskills; `roll_loot.ps1 -UnlockedTier N`. **Affix lean**: items.cfg `affix_weights` (affix id →
+  unlock** (T3 → Q6, `LootRules`, pure, `tests/test_loot_unlock.gd`): each player's
+  roll takes the enemy's tier capped at `LootRules.player_tiers` (per kind: weapon,
+  armor, wings): tier 1 always; completing a quest with quests.cfg `unlocks_loot_tier`
+  N opens up to N for every kind (`quest_tier`, the feed line "Tier N gear can now drop
+  for you.", the J log's "Tier N loot: complete <quest>", `next_unlock_text`); a save
+  from before this keeps the old crafting rule's tiers once at load
+  (`QuestRules.settle_loot_tiers` → `LootRules.kept_tiers` from the saved tradeskills,
+  saved as the quests dict's `kept_loot_tiers`, its presence the marker; new
+  characters `{}`); `loot.cfg [unlock] crafting_path=true` brings back the crafting
+  path (a skill at a tier's start level, 20 / 45; weapon/armor skill, the higher for
+  Wing Enhancements; default false). `LootSystem._unlocked_tiers` reads
+  `QuestSystem`; `roll_loot.ps1 -UnlockedTier N`. **Affix lean**: items.cfg `affix_weights` (affix id →
   relative weight, missing 1; only affixes the slot can roll): Ringmail/Ashplate lean
   to Hearth/Scorch at 1.3× Padded's armor, Wayfarer/Ashbloom to Ferocity/Rage at
   0.75×. Shown as "Tier N" in `Item.kind_text` (tooltips, trade, craft result) and

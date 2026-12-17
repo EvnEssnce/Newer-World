@@ -60,8 +60,12 @@ var npcs: NpcSystem
 ## World/Interact (client: F uses a quest interactable after an NPC, before
 ## nodes). Set by World.
 var interact: InteractSystem
-## Set by World (server): crafting levels for the loot tier unlock (LootRules).
+## Set by World (server): crafting levels for the loot tier unlock's crafting
+## path (LootRules, loot.cfg [unlock] crafting_path).
 var tradeskills: TradeskillSystem
+## Set by World (server): each character's completed quests and kept tiers
+## for the loot tier unlock (LootRules).
+var quests: QuestSystem
 ## Server: (peer, item_id) -> bool, true while a quest still names that quest
 ## item (QuestSystem.keeps_item): discarding it is refused. Set by World.
 var keeps_quest_item: Callable
@@ -278,20 +282,28 @@ func on_enemy_killed(enemy: Enemy) -> void:
 		_send_drop(drop)
 
 
-## peer -> unlocked item tiers (LootRules.unlocked_tiers) from each player's
-## crafting levels (loot.cfg [unlock]); empty when the rule is off or there's
-## no tradeskill system (drops then aren't capped).
+## peer -> unlocked item tiers (LootRules.player_tiers): the quests each
+## player completed, tiers kept from the old crafting rule and, with loot.cfg
+## [unlock] crafting_path, its crafting levels; empty when the rule is off
+## (drops then aren't capped).
 func _unlocked_tiers(peers: Array[int]) -> Dictionary[int, Dictionary]:
 	var result: Dictionary[int, Dictionary] = {}
-	if tradeskills == null or not Tuning.get_optional("loot", "unlock", "enabled", true):
+	if not Tuning.get_optional("loot", "unlock", "enabled", true):
 		return result
 	var weapon_skill: String = Tuning.get_optional("loot", "unlock", "weapon_skill", "weaponsmithing")
 	var armor_skill: String = Tuning.get_optional("loot", "unlock", "armor_skill", "armoring")
+	var crafting_path: bool = Tuning.get_optional("loot", "unlock", "crafting_path", false)
 	var start_levels := TradeskillDefs.current().tier_start_level
 	for peer in peers:
-		var levels := {weapon_skill: tradeskills.level(peer, weapon_skill),
-				armor_skill: tradeskills.level(peer, armor_skill)}
-		result[peer] = LootRules.unlocked_tiers(levels, weapon_skill, armor_skill, start_levels)
+		var rules := quests.quests_of(peer) if quests else null
+		var from_quests := LootRules.quest_tier(rules.completed, rules.defs) if rules else 1
+		var kept := rules.kept_loot_tiers if rules else {}
+		var crafting := {}
+		if crafting_path and tradeskills:
+			var levels := {weapon_skill: tradeskills.level(peer, weapon_skill),
+					armor_skill: tradeskills.level(peer, armor_skill)}
+			crafting = LootRules.unlocked_tiers(levels, weapon_skill, armor_skill, start_levels)
+		result[peer] = LootRules.player_tiers(from_quests, kept, crafting)
 	return result
 
 

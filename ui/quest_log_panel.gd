@@ -196,6 +196,14 @@ func _fill_list(active: PackedStringArray, done: PackedStringArray) -> void:
 	if _show_completed:
 		for id in done:
 			_list.add_child(_quest_button(defs.get_quest(id), true))
+	# What opens the next loot tier ("Tier 2 loot: complete <quest>"), if any quest does.
+	var next_tier := LootRules.next_unlock_text(_quests.local.completed, defs,
+			_quests.local.kept_loot_tiers)
+	if not next_tier.is_empty():
+		_list.add_child(HSeparator.new())
+		var hint := _label(next_tier, 13, DIM_COLOR)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_list.add_child(hint)
 
 
 func _quest_button(quest: QuestDefs.Quest, completed: bool) -> Button:

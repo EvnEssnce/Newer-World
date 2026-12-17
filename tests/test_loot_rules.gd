@@ -1,7 +1,9 @@
 extends TestCase
 ## Tier bands and the loot tier unlock (PROGRESS.md §3 T1, T3): item tiers'
 ## gear score bands (ItemDatabase.tier_band / clamp_to_tier), LootRules (which
-## tiers a player has unlocked) and kills capped by it. A hand-built
+## tiers a player has unlocked; the crafting path, loot.cfg [unlock]
+## crafting_path; the quest path: tests/test_loot_unlock.gd) and kills
+## capped by it. A hand-built
 ## ItemDatabase, plus checks that the real data's bands agree.
 
 var db: ItemDatabase

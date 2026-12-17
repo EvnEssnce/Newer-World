@@ -83,6 +83,7 @@ var _deliveries := 0
 var _items_given := 0
 var _items_taken := 0
 var _rebirths := 0
+var _loot_unlocks := 0
 ## Server: set while this system changes a bag itself (its save_changed call
 ## back is skipped; the caller rechecks quest items after).
 var _bag_busy := false
@@ -121,6 +122,14 @@ func add_player(peer: int, save: CharacterSave = null) -> void:
 		_dropped_ids += dropped.size()
 		print("[server] %s: dropped saved quests no longer in data/quests.cfg: %s" % [
 				save.name, ", ".join(dropped)])
+	# A save from before the quest loot rule keeps its crafting tiers (once).
+	var rules := _rules[peer]
+	if rules.settle_loot_tiers(save.tradeskills if save else {},
+			Tuning.get_optional("loot", "unlock", "weapon_skill", "weaponsmithing"),
+			Tuning.get_optional("loot", "unlock", "armor_skill", "armoring"),
+			TradeskillDefs.current().tier_start_level) and not rules.kept_loot_tiers.is_empty():
+		print("[server] %s keeps loot tiers %s from the crafting unlock" % [
+				save.name if save else str(peer), rules.kept_loot_tiers])
 	_send(peer)
 	_complete_ready(peer)
 
@@ -435,12 +444,17 @@ func _complete_ready(peer: int) -> void:
 			var at := _waiting[peer].find(id)
 			if at >= 0:
 				_waiting[peer].remove_at(at)
+		var tier_before := LootRules.quest_tier(rules.completed, defs)
 		rules.complete(id)
 		_completed += 1
 		for item_id: String in take:
 			_items_taken += int(take[item_id])
 		_changed(peer)
 		_line(peer, "Quest complete: %s" % quest.name)
+		var unlocked := LootRules.unlock_line(tier_before, LootRules.quest_tier(rules.completed, defs))
+		if not unlocked.is_empty() and Tuning.get_optional("loot", "unlock", "enabled", true):
+			_loot_unlocks += 1
+			_line(peer, unlocked)
 		if not items.is_empty() or not take.is_empty():
 			var gained := []
 			for item in items:
@@ -517,10 +531,10 @@ func print_summary() -> void:
 	var active := 0
 	for rules in _rules.values():
 		active += rules.active.size()
-	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d quest_drops=%d deliveries=%d items_given=%d items_taken=%d rebirths=%d" % [
+	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d quest_drops=%d deliveries=%d items_given=%d items_taken=%d rebirths=%d loot_unlocks=%d" % [
 			_accepted, _objectives_advanced, _completed, _abandoned, _refused, _steps_done,
 			_reward_waits, active, _dropped_ids, _npc_accepts, _turn_ins, _quest_drops,
-			_deliveries, _items_given, _items_taken, _rebirths])
+			_deliveries, _items_given, _items_taken, _rebirths, _loot_unlocks])
 
 
 # --- Client ---

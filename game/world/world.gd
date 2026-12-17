@@ -3386,6 +3386,8 @@ func _add_quest_system() -> void:
 	loot.save_changed.connect(quests.on_bag_changed)
 	# Quest items a quest still names can't be discarded.
 	loot.keeps_quest_item = quests.keeps_item
+	# Completed quests open loot tiers (LootRules).
+	loot.quests = quests
 
 
 ## World/Interact must exist on the server and every client (RPCs by path).

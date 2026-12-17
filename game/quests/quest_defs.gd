@@ -132,6 +132,9 @@ class Quest:
 	var items: Array[RewardItem] = []
 	## Items the bag must hold to complete it, taken as it completes (a hand-in).
 	var consume: Array[ItemCount] = []
+	## Completing it opens loot of tiers up to this for the character (a
+	## zone's final quest; LootRules.quest_tier); 0 = none.
+	var unlocks_loot_tier := 0
 
 	func step(index: int) -> Step:
 		return steps[index] if index >= 0 and index < steps.size() else null
@@ -198,6 +201,7 @@ static func from_tuning() -> QuestDefs:
 		quest.min_level = Tuning.get_optional("quests", section, "min_level", 1)
 		quest.xp = Tuning.get_optional("quests", section, "xp", 0)
 		quest.mastery_xp = Tuning.get_optional("quests", section, "mastery_xp", 0)
+		quest.unlocks_loot_tier = Tuning.get_optional("quests", section, "unlocks_loot_tier", 0)
 		for entry: Variant in Tuning.get_optional("quests", section, "items", []):
 			quest.items.append(reward_from_dict(entry if entry is Dictionary else {}))
 		for entry: Variant in Tuning.get_optional("quests", section, "consume", []):
@@ -324,6 +328,8 @@ func validate() -> PackedStringArray:
 			problems.append("%s isn't auto and has no giver: nobody can give it" % where)
 		if quest.min_level < 1:
 			problems.append("%s min_level must be at least 1" % where)
+		if quest.unlocks_loot_tier < 0:
+			problems.append("%s unlocks_loot_tier can't be negative" % where)
 		if quest.xp < 0 or quest.mastery_xp < 0:
 			problems.append("%s rewards can't be negative" % where)
 		for reward in quest.items:
