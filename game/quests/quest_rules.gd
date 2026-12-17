@@ -135,12 +135,18 @@ func complete(id: String) -> QuestDefs.Quest:
 
 # --- Progress events ---
 
-## An enemy of `kind` (from camp `camp`, "" = none) died with this character's
-## kill credit.
-func on_kill(kind: String, camp: String = "") -> Array[Advance]:
+## An enemy of `kind` (from camp `camp`, "" = none; placed by the EnemySpawns
+## marker named `marker`) died with this character's kill credit.
+func on_kill(kind: String, camp: String = "", marker: String = "") -> Array[Advance]:
 	return _advance(func(o: QuestDefs.Objective) -> int:
-		return 1 if o.kind == QuestDefs.KILL and o.target == kind \
-				and (o.camp.is_empty() or o.camp == camp) else 0)
+		return 1 if o.kind == QuestDefs.KILL and enemy_matches(o, kind, camp, marker) else 0)
+
+
+## Whether a kill/quest_drop objective counts an enemy of `kind`, camp `camp`
+## and spawn marker `marker`: its kind, and its camp and marker when it names them.
+static func enemy_matches(o: QuestDefs.Objective, kind: String, camp: String, marker: String) -> bool:
+	return o.target == kind and (o.camp.is_empty() or o.camp == camp) \
+			and (o.marker.is_empty() or o.marker == marker)
 
 
 ## A gather of a `node_kind` node of `skill` yielded `amount` units.
@@ -149,10 +155,16 @@ func on_gather(node_kind: String, skill: String, amount: int) -> Array[Advance]:
 		return amount if o.kind == QuestDefs.GATHER and (o.target == node_kind or o.target == skill) else 0)
 
 
-## A craft of recipe `recipe_id` made `amount` items.
-func on_craft(recipe_id: String, amount: int) -> Array[Advance]:
+## A craft of recipe `recipe_id` made `amount` items, its output an item of
+## items.cfg slot `slot` and tier `tier` (for objectives with a slot and no target).
+func on_craft(recipe_id: String, amount: int, slot: String = "", tier: int = 0) -> Array[Advance]:
 	return _advance(func(o: QuestDefs.Objective) -> int:
-		return amount if o.kind == QuestDefs.CRAFT and o.target == recipe_id else 0)
+		if o.kind != QuestDefs.CRAFT:
+			return 0
+		if not o.target.is_empty():
+			return amount if o.target == recipe_id else 0
+		return amount if not slot.is_empty() and o.slot == slot \
+				and (o.tier <= 0 or o.tier == tier) else 0)
 
 
 ## The character stands at (x, z): reach objectives whose circle holds it.
@@ -166,6 +178,20 @@ func on_reach(x: float, z: float) -> Array[Advance]:
 func on_talk(npc_id: String) -> Array[Advance]:
 	return _advance(func(o: QuestDefs.Objective) -> int:
 		return 1 if o.kind == QuestDefs.TALK and o.target == npc_id else 0)
+
+
+## Quest `id` was just taken from `npc_id` through its dialogue: the player is
+## talking to that NPC, so the quest's own open talk objectives to it count
+## (a first step "Talk to Tovin" is done as Tovin gives the quest). Never a
+## turn-in step. [] if nothing moved.
+func on_accepted_from(id: String, npc_id: String) -> Array[Advance]:
+	if npc_id.is_empty() or not active.has(id):
+		return []
+	var step := _current_step(id)
+	if step == null or step.turn_in:
+		return []
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return 1 if o.kind == QuestDefs.TALK and o.target == npc_id else 0, id)
 
 
 ## Hands active quest `id` in to `npc_id` (the "Complete" option of its turn_in
@@ -217,11 +243,11 @@ func on_items(held: Callable) -> Array[Advance]:
 		return int(held.call(o.item)) if o.kind == QuestDefs.QUEST_DROP else -1)
 
 
-## What a kill of `kind` (camp `camp`) may drop for this character: one
+## What a kill of `kind` (camp `camp`, marker `marker`) may drop for this character: one
 ## {"item", "chance", "quest"} per unfinished quest_drop objective of a
 ## current step that matches (the server rolls each, one item per success).
 ## An item already dropping for another objective isn't listed twice.
-func quest_drops(kind: String, camp: String = "") -> Array[Dictionary]:
+func quest_drops(kind: String, camp: String = "", marker: String = "") -> Array[Dictionary]:
 	var drops: Array[Dictionary] = []
 	var listed := {}
 	for id in active:
@@ -232,7 +258,7 @@ func quest_drops(kind: String, camp: String = "") -> Array[Dictionary]:
 			var o := step.objectives[i]
 			if o.kind != QuestDefs.QUEST_DROP or active[id].counts[i] >= o.count:
 				continue
-			if o.target != kind or not (o.camp.is_empty() or o.camp == camp) or listed.has(o.item):
+			if not enemy_matches(o, kind, camp, marker) or listed.has(o.item):
 				continue
 			listed[o.item] = true
 			drops.append({"item": o.item, "chance": o.chance, "quest": id})

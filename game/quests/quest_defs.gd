@@ -13,9 +13,11 @@ const GIVE_SUFFIX := "_give"
 
 ## Objective kinds. Each counts up to its `count`; a step is done when all of
 ## its objectives are.
-const KILL := "kill"          ## target = enemy kind (data/enemy_<kind>.cfg); optional camp
+const KILL := "kill"          ## target = enemy kind (data/enemy_<kind>.cfg); optional camp, marker
 const GATHER := "gather"      ## target = node kind (data/gathering.cfg) or gathering skill; counts units
-const CRAFT := "craft"        ## target = recipe id (data/recipes.cfg); counts items made
+## target = recipe id (data/recipes.cfg), or "" with `slot` (+ optional `tier`):
+## any recipe whose output item has that items.cfg slot (and tier); counts items made.
+const CRAFT := "craft"
 const REACH := "reach"        ## x, z, radius (m, horizontal); count is always 1
 const TALK := "talk"          ## target = NPC id (QuestSystem.on_talked)
 const INTERACT := "interact"  ## target = an interact target id (QuestSystem.on_interacted)
@@ -32,6 +34,8 @@ const KINDS: PackedStringArray = [KILL, GATHER, CRAFT, REACH, TALK, INTERACT, EM
 		QUEST_DROP, DELIVER]
 ## Kinds whose count is always 1.
 const SINGLE_KINDS: PackedStringArray = [REACH, EMBER]
+## The items.cfg slots a craft objective's `slot` may name.
+const CRAFT_SLOTS: PackedStringArray = ["weapon", "head", "chest", "legs", "wings", "resource"]
 
 
 class Objective:
@@ -41,6 +45,13 @@ class Objective:
 	var count := 1
 	## KILL: only enemies of this camp (marker metadata/camp) count; "" = any.
 	var camp := ""
+	## KILL / QUEST_DROP: only the enemy placed by the EnemySpawns marker of
+	## this node name (a named enemy: "BramsHusk"); "" = any.
+	var marker := ""
+	## CRAFT with no target: any recipe whose output item has this items.cfg
+	## slot ("weapon"), and this tier (0 = any tier).
+	var slot := ""
+	var tier := 0
 	## REACH: the place's centre (x, z) and radius (m).
 	var x := 0.0
 	var z := 0.0
@@ -59,6 +70,8 @@ class Objective:
 	func label() -> String:
 		if not text.is_empty():
 			return text
+		if kind == CRAFT and target.is_empty():
+			return "Craft a %s" % slot
 		match kind:
 			REACH:
 				return "Reach (%d, %d)" % [roundi(x), roundi(z)]
@@ -223,6 +236,9 @@ static func objective_from_dict(data: Dictionary) -> Objective:
 	objective.target = str(data.get("target", ""))
 	objective.count = int(data.get("count", 1))
 	objective.camp = str(data.get("camp", ""))
+	objective.marker = str(data.get("marker", ""))
+	objective.slot = str(data.get("slot", ""))
+	objective.tier = int(data.get("tier", 0))
 	objective.x = float(data.get("x", 0.0))
 	objective.z = float(data.get("z", 0.0))
 	objective.radius = float(data.get("radius", 0.0))
@@ -351,6 +367,12 @@ func _objective_problem(objective: Objective) -> String:
 		return "%s has no item" % objective.kind
 	if objective.kind == QUEST_DROP and (objective.chance <= 0.0 or objective.chance > 1.0):
 		return "quest_drop chance must be above 0 and at most 1"
+	if objective.kind == CRAFT and objective.target.is_empty():
+		if not objective.slot in CRAFT_SLOTS:
+			return "craft needs a target recipe or a slot (%s)" % ", ".join(CRAFT_SLOTS)
+		return "" if objective.tier >= 0 else "craft tier can't be negative"
+	if objective.kind == CRAFT and not objective.slot.is_empty():
+		return "craft takes a target or a slot, not both"
 	if objective.target.is_empty():
 		return "%s has no target" % objective.kind
 	return ""
@@ -389,7 +411,8 @@ func validate_references(items: ItemDatabase, enemy_kinds: PackedStringArray,
 					KILL, QUEST_DROP: known = enemy_kinds
 					GATHER: known = gather_targets
 					CRAFT: known = recipe_ids
-				if not known.is_empty() and not objective.target in known:
+				if not known.is_empty() and not objective.target in known \
+						and not (objective.kind == CRAFT and objective.target.is_empty()):
 					problems.append("[%s%s] %s target %s isn't known" % [QUEST_PREFIX, id,
 							objective.kind, objective.target])
 		if items == null:

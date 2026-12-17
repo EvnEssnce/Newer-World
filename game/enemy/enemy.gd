@@ -32,6 +32,12 @@ var kind := "husk"
 ## Its placement's gear score (World, from its marker's metadata/gear_score on
 ## both sides); -1 = its kind's own. params are scaled to it (EnemyParams.scaled_to).
 var placed_gear_score := -1
+## Its own name (a named enemy: World.placed_name, the marker's metadata/name,
+## on both sides); "" = its kind's name. Only the label shows it.
+var title := ""
+## Server: the node name of the EnemySpawns marker that placed it (quest
+## kill/quest_drop objectives' `marker` filter).
+var marker_name := ""
 var params: EnemyParams
 ## Its camp: where it wanders, returns to and respawns.
 var home := Vector3.ZERO
@@ -444,10 +450,10 @@ func set_statuses(data: PackedInt32Array) -> void:
 
 func _update_label() -> void:
 	var status := "Defeated" if health <= 0.0 else str(ceili(health))
-	var title := params.display_name
+	var shown := title if not title.is_empty() else params.display_name
 	if not params.stationary:
-		title += "  GS %d" % params.gear_score
-	_name_label.text = "%s\n%s" % [title, status]
+		shown += "  GS %d" % params.gear_score
+	_name_label.text = "%s\n%s" % [shown, status]
 	if not _status_text.is_empty():
 		_name_label.text += "\n" + _status_text
 	if not _meter_text.is_empty():
