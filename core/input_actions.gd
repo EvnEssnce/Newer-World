@@ -31,6 +31,8 @@ const KEY_BINDINGS: Dictionary[StringName, Array] = {
 	&"toggle_inventory": [KEY_I],
 	# Tradeskills panel (TradeskillSystem).
 	&"toggle_tradeskills": [KEY_P],
+	# The quest log (QuestLogPanel; the tracker on the right is always on).
+	&"toggle_quest_log": [KEY_J],
 	# The full map (MapPanel; the minimap is always on).
 	&"toggle_map": [KEY_M],
 	# Zoom the full map while it's open (the mouse wheel does too).
@@ -86,6 +88,7 @@ const ACTION_NAMES: Dictionary[StringName, String] = {
 	&"toggle_inventory": "Inventory",
 	&"toggle_mastery": "Mastery trees",
 	&"toggle_tradeskills": "Tradeskills",
+	&"toggle_quest_log": "Quest log",
 	&"toggle_map": "Map",
 	&"map_zoom_in": "Map zoom in",
 	&"map_zoom_out": "Map zoom out",

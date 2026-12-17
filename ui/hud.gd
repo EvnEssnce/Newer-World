@@ -161,6 +161,24 @@ func setup_equipment(loot: LootSystem) -> void:
 	_equipment_summary.setup(loot)
 
 
+## The quest tracker (right side, under the gear box) and the quest log (J)
+## for this client's quests (World calls it). `open_log`: open the log at once
+## (--quest-log-panel, for screenshots).
+func setup_quests(quests: QuestSystem, open_log: bool) -> void:
+	var tracker := QuestTracker.new()
+	tracker.setup(quests)
+	add_child(tracker)
+	var layer := CanvasLayer.new()
+	layer.name = "QuestLog"
+	layer.layer = 2  # with the other panels, above the HUD and the loot feed
+	add_child(layer)
+	var panel := QuestLogPanel.new()
+	panel.setup(quests)
+	layer.add_child(panel)
+	if open_log:
+		panel.toggle()
+
+
 ## The minimap and the full map (M) for `world`'s map (World calls it).
 ## `open_map`: open the full map at once (--map-panel, for screenshots).
 func setup_minimap(world: World, open_map: bool) -> void:

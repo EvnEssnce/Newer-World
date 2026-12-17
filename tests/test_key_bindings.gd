@@ -253,13 +253,13 @@ func test_minimap_zoom_actions_have_no_default_key() -> void:
 func test_optional_action_binds_and_clears() -> void:
 	var table := _table()
 	table[&"minimap_zoom_in"] = []
-	var r := InputActions.assign(table, &"minimap_zoom_in", 1, KEY_J)
+	var r := InputActions.assign(table, &"minimap_zoom_in", 1, KEY_U)
 	assert_eq(r["error"], "")
-	assert_eq(r["bindings"][&"minimap_zoom_in"], [KEY_J], "a second key with no first becomes the first")
+	assert_eq(r["bindings"][&"minimap_zoom_in"], [KEY_U], "a second key with no first becomes the first")
 	var taken := InputActions.assign(table, &"minimap_zoom_in", 0, KEY_F)
 	assert_true(taken["error"] != "", "an action's only key isn't taken")
 	var two: Dictionary = InputActions.assign(r["bindings"], &"minimap_zoom_in", 1, KEY_H)["bindings"]
-	assert_eq(two[&"minimap_zoom_in"], [KEY_J, KEY_H])
+	assert_eq(two[&"minimap_zoom_in"], [KEY_U, KEY_H])
 	var cleared := InputActions.clear_key(two, &"minimap_zoom_in", 0)
 	assert_eq(cleared[&"minimap_zoom_in"], [KEY_H], "the second moves up")
 	assert_eq(InputActions.clear_key(cleared, &"minimap_zoom_in", 0)[&"minimap_zoom_in"], [],
@@ -269,9 +269,9 @@ func test_optional_action_binds_and_clears() -> void:
 
 
 func test_optional_binding_saves_and_merges() -> void:
-	var bound: Dictionary = InputActions.assign(InputActions.defaults(), &"minimap_zoom_out", 0, KEY_J)["bindings"]
+	var bound: Dictionary = InputActions.assign(InputActions.defaults(), &"minimap_zoom_out", 0, KEY_U)["bindings"]
 	var saved := InputActions.overrides_of(bound)
-	assert_eq(saved, {"minimap_zoom_out": [KEY_J]})
-	assert_eq(InputActions.merged(saved)[&"minimap_zoom_out"], [KEY_J])
+	assert_eq(saved, {"minimap_zoom_out": [KEY_U]})
+	assert_eq(InputActions.merged(saved)[&"minimap_zoom_out"], [KEY_U])
 	var cleared := InputActions.clear_key(bound, &"minimap_zoom_out", 0)
 	assert_eq(InputActions.overrides_of(cleared).size(), 0, "cleared: back to the default")

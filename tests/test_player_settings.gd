@@ -120,3 +120,17 @@ func test_ui_off_100_percent_snaps_2d_vertices() -> void:
 	assert_false(PlayerSettings.snaps_2d_vertices(1.0), "100%: drawn as before")
 	for f: float in [0.75, 1.25, 1.5]:
 		assert_true(PlayerSettings.snaps_2d_vertices(f), "glyphs land on whole pixels at %s" % f)
+
+
+func test_untracked_quests_round_trip() -> void:
+	var s := PlayerSettings.new()
+	s.untracked_quests = PackedStringArray(["husk_cull", "ore_for_the_forge"])
+	s.save(PATH)
+	var back := PlayerSettings.load_from(PATH)
+	assert_eq(back.untracked_quests, PackedStringArray(["husk_cull", "ore_for_the_forge"]))
+	var cfg := ConfigFile.new()
+	cfg.set_value("quests", "untracked", ["husk_cull", 4])
+	cfg.save(PATH)
+	assert_eq(PlayerSettings.load_from(PATH).untracked_quests, PackedStringArray(["husk_cull"]),
+			"non-strings ignored")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

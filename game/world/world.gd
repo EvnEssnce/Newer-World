@@ -558,6 +558,8 @@ func _ready() -> void:
 		_hud.setup_recall(recall)
 		# The minimap and the full map (M); --map-panel opens the full map, for screenshots.
 		_hud.setup_minimap(self, LaunchArgs.has_flag("map-panel"))
+		# The quest tracker and the quest log (J); --quest-log-panel opens the log, for screenshots.
+		_hud.setup_quests(quests, LaunchArgs.has_flag("quest-log-panel"))
 		_mastery_panel = MasteryPanel.new()
 		_hud.add_child(_mastery_panel)
 		_mastery_panel.setup(_builds)

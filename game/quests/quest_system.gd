@@ -39,6 +39,9 @@ const REFUSED_COLOR := Color(1.0, 0.6, 0.5)
 
 ## Server: `peer`'s quests changed (World/Saves marks it for saving).
 signal save_changed(peer: int)
+## Client: `local` was replaced by a new state from the server (the quest log
+## and the tracker redraw).
+signal local_changed
 
 ## Set by World before it's added.
 var players: Node
@@ -397,6 +400,7 @@ func request_abandon(quest_id: String) -> void:
 func _receive_quests(data: Dictionary) -> void:
 	local = QuestRules.from_dict(data, defs)
 	_updates_received += 1
+	local_changed.emit()
 	# --bot: takes the test quests (data/testing.cfg [quests] bot_quests) once,
 	# after its first state arrives (it's in the world then).
 	if not _bot_asked and LaunchArgs.has_flag("bot"):

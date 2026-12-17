@@ -43,6 +43,7 @@ const ENTRIES: Array[Array] = [
 	["Inventory", [&"toggle_inventory"]],
 	["Mastery trees", [&"toggle_mastery"]],
 	["Tradeskills", [&"toggle_tradeskills"]],
+	["Quest log", [&"toggle_quest_log"]],
 	["Map", [&"toggle_map"]],
 	["Settings", [&"toggle_settings"]],
 	["Recall to town", [&"recall"]],

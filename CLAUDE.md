@@ -377,6 +377,26 @@ ui/                  connect_menu (client start screens: address, login/create a
                      craft_result_dialog (after a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
                      side under the gear box: pinned recipes' have/need),
+                     quest_log_panel (J, `toggle_quest_log`: QuestLogPanel, `modal_ui`; left the
+                     quests under way (name, level; "> " = tracked) and a collapsible Completed
+                     list, right the selected quest's summary, giver/turn-in NPC names
+                     (NpcDefs), steps (done ticked and grey, the current one's counters, later
+                     ones "..."), rewards (XP, mastery XP, items with ItemIcon), a Track box and
+                     Abandon (two clicks, 3 s) → `QuestSystem.request_abandon`; redraws on
+                     `QuestSystem.local_changed`; made by `Hud.setup_quests` on a layer-2
+                     CanvasLayer; `--quest-log-panel`), quest_tracker (QuestTracker: right side,
+                     in `LootHud.KEEP_CLEAR_GROUP`, the tracked quests' current objectives
+                     "Husks slain 2/3", done ticked; every active quest tracked (accept order) up
+                     to data/hud.cfg `[quest_tracker] max_quests` unless unticked in the log
+                     (`PlayerSettings.untracked_quests`, `[quests] untracked` in
+                     user://settings.cfg, pruned to active quests on each update); sits in the
+                     first free gap of its column, top down, clear of the gear box, pinned
+                     recipes, town hint and minimap (`QuestLogView.tracker_gap`), showing the
+                     lines that fit (≤ `max_lines`, "+N more"); a moved counter glows
+                     `highlight_seconds`; hidden while the full map is open), both over
+                     quest_log_view (QuestLogView: objective lines, step rows, tracked ids,
+                     tracker lines, counter changes, rewards, NPC names; pure,
+                     tests/test_quest_log_view.gd) and quest_tick (QuestTick: the drawn tick box),
                      keybinds_panel (F1: the key list, bottom left, as bound; rebuilt on a rebind;
                      placed each frame by `HudLayout.place_list` in the lowest free gap on the
                      left clear of `KeybindsPanel.KEEP_CLEAR_GROUP` (debug text, party box, XP
@@ -499,7 +519,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      guards, jumps, attacking on the move, gathering loops),
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
-                     hud (the bottom bar's and keybinds list's margins, the bar's min scale),
+                     hud (the bottom bar's and keybinds list's margins, the bar's min scale;
+                     `[quest_tracker]`: max quests/lines, width, margin, highlight time),
                      graphics (drawing only: decor cells and view distances; the ground's
                      textures; grass; the lighting look and quality presets; SDFGI) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
@@ -972,7 +993,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   "Quest complete: X", refusals); client copy `local`. Saved: `CharacterSave.quests`
   (schema 3 `quests` column, in the fingerprint), `save_changed` on every change;
   unknown saved ids dropped and logged (`dropped_ids=`). `--bot` accepts
-  `data/testing.cfg [quests] bot_quests` after its first state. No quest log UI yet.
+  `data/testing.cfg [quests] bot_quests` after its first state. Client UI: the quest
+  log (J, `QuestLogPanel`) and the tracker (`QuestTracker`), both from `local`, redrawn on
+  the `local_changed` signal (emitted in `_receive_quests`); see the ui/ layout.
   `SUMMARY quests accepted= objectives_advanced= completed= abandoned= refused=
   steps_done= reward_waits= active_now= dropped_ids= npc_accepts= turn_ins=` (server, no
   smoke check) and
@@ -2397,7 +2420,7 @@ reach, else talk to an NPC (within `[talk] range` and `aim_angle` of the crossha
 Forge's smith doesn't take F from the Forge), else gather a node, else use a station:
 nearest the crosshair within each; `GatherNode.interact_choice`; F also closes the
 dialogue or Forge panel it opened), P
-tradeskills, G trade with the player at the crosshair (Y/N answer a request while no
+tradeskills, J quest log (J or Esc closes it; the quest tracker on the right is always on), G trade with the player at the crosshair (Y/N answer a request while no
 party invite waits; the trade panel's Cancel or Esc ends it), I
 inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; it frees the mouse: left-drag pans, the wheel or = / - zoom it, Home re-centres; the minimap is always
 on, bottom right), B recall to the nearest town (stand still for the cast), F3 hitboxes, F1 shows/hides the keybinds list (bottom
@@ -2755,7 +2778,7 @@ refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
 opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=keys` on its Keys tab),
 `--ui-scale=F` (client: this UI scale for the run, not saved; e.g. 1.5 with Godot's
-`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
+`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--quest-log-panel` (the J panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step, and `PerfStats` over

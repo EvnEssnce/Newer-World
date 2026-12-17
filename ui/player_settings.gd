@@ -3,7 +3,8 @@ extends RefCounted
 ## One machine's player settings (client only, never sent anywhere), kept in
 ## user://settings.cfg: the UI scale, whether the minimap turns with the
 ## camera, its shape (round or square), its zoom, the graphics preset, SDFGI (global
-## illumination, High only), and rebound keys. A setting the player never touched is null and falls back to the
+## illumination, High only), rebound keys and the quests taken off the tracker.
+## A setting the player never touched is null and falls back to the
 ## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate,
 ## square and radius; the graphics preset to data/graphics.cfg [quality] default,
 ## SDFGI to its [sdfgi] enabled).
@@ -30,6 +31,9 @@ var sdfgi: Variant = null
 ## other action keeps InputActions.KEY_BINDINGS; InputActions.merged() drops
 ## what's unknown or reserved.
 var key_overrides: Dictionary = {}
+## Quests the player took off the quest tracker (QuestTracker; the quest log's
+## Track box). Kept only while those quests are under way (QuestLogView.prune_untracked).
+var untracked_quests := PackedStringArray()
 
 static var _current: PlayerSettings
 
@@ -149,6 +153,8 @@ func save(path := PATH) -> void:
 		cfg.set_value("graphics", "sdfgi", bool(sdfgi))
 	for action: String in key_overrides:
 		cfg.set_value("keys", action, Array(key_overrides[action]))
+	if not untracked_quests.is_empty():
+		cfg.set_value("quests", "untracked", Array(untracked_quests))
 	cfg.save(path)
 
 
@@ -189,4 +195,10 @@ static func load_from(path := PATH) -> PlayerSettings:
 				var ints: Array = (keys as Array).filter(func(k: Variant) -> bool: return k is int)
 				if not ints.is_empty():
 					settings.key_overrides[action] = ints
+	var untracked: Variant = cfg.get_value("quests", "untracked") \
+			if cfg.has_section_key("quests", "untracked") else null
+	if untracked is Array:
+		for id: Variant in untracked:
+			if id is String:
+				settings.untracked_quests.append(id)
 	return settings
