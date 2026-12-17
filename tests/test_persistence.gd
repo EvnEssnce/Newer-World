@@ -367,7 +367,8 @@ func test_quests_round_trip_and_a_schema_2_database_gains_them() -> void:
 	assert_true(p._run("""INSERT INTO characters (account_id, name, class_id, progression,
 			created_at, saved_at) VALUES (?, 'Old', 'fighter', '{"level":3,"xp":0,"mastery":{}}', 0, 0);""",
 			[account]), p.last_error)
-	var id: int = p.list_characters(account)[0]["id"]
+	# (Not list_characters: it reads columns later migrations add.)
+	var id: int = Persistence._plain(p._select("SELECT id FROM characters;", [])[0])["id"]
 	p = _reopen(p)
 	assert_eq(p.schema_version(), Persistence.MIGRATIONS.size())
 	var loaded := p.load_character(id)
