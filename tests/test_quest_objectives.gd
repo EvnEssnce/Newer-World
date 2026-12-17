@@ -272,3 +272,36 @@ func test_the_save_round_trip_keeps_quest_progress_and_items() -> void:
 	assert_eq(loaded.active["thorns"].step, 1)
 	assert_eq(loaded.active["thorns"].counts, PackedInt32Array([2]))
 	assert_eq(back.make_inventory(2).count_of("thorn"), 2)
+
+
+func test_interact_with_an_item_needs_it_and_lays_it_in() -> void:
+	_quest("cores", [[_o({"kind": "interact", "target": "brazier", "item": "clasp"})]])
+	rules.accept("cores", 1)
+	var take := {}
+	assert_eq(rules.on_interact("brazier", _held, take).size(), 0, "nothing held: no use")
+	assert_eq(take, {})
+	bag.add_stack("clasp", 1, 1, true)
+	assert_eq(rules.on_interact("well", _held, take).size(), 0, "another object")
+	assert_eq(rules.on_interact("brazier", _held, take).size(), 1, "held: laid in")
+	assert_eq(take, {"clasp": 1})
+	assert_true(rules.is_ready("cores"))
+	assert_true(defs.get_quest("cores").item_ids().has("clasp"), "the quest keeps it in the bag")
+
+
+func test_interact_without_an_item_still_counts_without_a_bag() -> void:
+	_quest("kneel", [[_o({"kind": "interact", "target": "brazier"})]])
+	rules.accept("kneel", 1)
+	assert_eq(rules.on_interact("brazier").size(), 1)
+	assert_true(rules.is_ready("kneel"))
+
+
+func test_a_kill_and_its_drop_in_one_step_both_count() -> void:
+	_quest("boss", [[_o({"kind": "kill", "target": "cinderhide"}),
+			_o({"kind": "quest_drop", "target": "cinderhide", "item": "clasp", "chance": 1.0})]])
+	rules.accept("boss", 1)
+	var drops := rules.quest_drops("cinderhide")
+	assert_eq(drops.size(), 1, "the drop is open with the kill")
+	bag.add_stack("clasp", 1, 1, true)
+	rules.on_kill("cinderhide")
+	rules.on_items(_held)
+	assert_true(rules.is_ready("boss"), "kill and drop done together")

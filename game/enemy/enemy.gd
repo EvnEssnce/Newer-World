@@ -67,6 +67,17 @@ var damaged_by: Dictionary[int, Dictionary] = {}
 var force := ForcedMotion.new()
 ## Server: its zone casts' timers (params.casts).
 var casts := EnemyCasts.new()
+## Server: which of its boss phases (params.phases) have fired; re-armed on a
+## reset, when it walks home healed and on respawn.
+var phases := BossPhases.new()
+## Server: for an add (called by a boss phase; BossPhases.add_id), the boss's
+## enemy id; 0 = an ordinary enemy. Adds never respawn: World removes them.
+var boss_id := 0
+## Server: for an add, the tick it leaves on its own (-1 = never), and once dead
+## the tick its body is removed.
+var despawn_at_tick := -1
+## Server: for an add, whether it gives its kind's loot, XP and quest credit.
+var gives_rewards := true
 ## Server: the player whose knockback is moving it and who has the Tempest
 ## Wings capstone (a wall hit stuns), or 0.
 var wall_stun_source := 0
@@ -210,6 +221,7 @@ func server_step(targets: Dictionary, delta: float) -> void:
 	if brain.arrived_home:
 		health = params.max_health
 		damaged_by.clear()
+		phases.reset()
 	if params.reset_ticks > 0 and _ticks_since_damage < params.reset_ticks:
 		_ticks_since_damage += 1
 		if _ticks_since_damage == params.reset_ticks:
@@ -295,6 +307,7 @@ func respawn() -> void:
 	damaged_by.clear()
 	var switches := brain.target_switches
 	casts = EnemyCasts.new()
+	phases.reset()
 	brain = EnemyBrain.new()
 	brain.target_switches = switches
 	brain.wander_point = home
@@ -319,6 +332,7 @@ func _reset() -> void:
 	force.stop()
 	wall_stun_source = 0
 	damaged_by.clear()
+	phases.reset()
 
 
 # --- Forced movement (server) ---

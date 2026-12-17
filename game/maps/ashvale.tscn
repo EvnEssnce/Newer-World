@@ -163,6 +163,12 @@ metadata/radius = 11.0
 metadata/blend = 10.0
 metadata/ground = "dirt"
 
+[node name="CinderhideCrown" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 4, 0, -152)
+metadata/radius = 10.0
+metadata/blend = 10.0
+metadata/ground = "dirt"
+
 [node name="WatchYard" type="Marker3D" parent="Terrain/Flats"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -45, 0, -285)
 metadata/radius = 9.0
@@ -1770,7 +1776,13 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 56, 0, 74)
 metadata/kind = "husk"
 metadata/name = "Bram's Husk"
 metadata/gear_score = 130
-metadata/_note = "Side quest The Lantern for Bram: a named Husk at the east Husk camp (quests.cfg kill/quest_drop marker BramsHusk). Keep it last: enemy ids count the markers."
+metadata/_note = "Side quest The Lantern for Bram: a named Husk at the east Husk camp (quests.cfg kill/quest_drop marker BramsHusk). New markers go after it: enemy ids count the markers."
+
+[node name="OldCinderhide" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 4, 0, -152)
+metadata/kind = "cinderhide"
+metadata/camp = "cinderhide_crown"
+metadata/gear_score = 195
 
 [node name="GatherNodes" type="Node3D" parent="."]
 

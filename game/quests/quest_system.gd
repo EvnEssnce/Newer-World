@@ -313,10 +313,21 @@ func on_talked(peer: int, npc_id: String) -> bool:
 
 ## Server: `peer` interacted with `target_id` (a quest object, a body, a
 ## brazier...). Returns whether it moved any quest on.
+## An interact objective naming an item takes it from the bag (one per use).
 func on_interacted(peer: int, target_id: String) -> bool:
 	if _is_client or not _rules.has(peer):
 		return false
-	return _apply(peer, _rules[peer].on_interact(target_id))
+	var bag := loot.bag_of(peer) if loot else null
+	var take := {}
+	var moved := _rules[peer].on_interact(target_id, bag.count_of if bag else _none_held, take)
+	if bag and not take.is_empty():
+		for item_id: String in take:
+			bag.remove_count(item_id, int(take[item_id]))
+			_items_taken += int(take[item_id])
+		_bag_busy = true
+		loot.bag_changed(peer, [])
+		_bag_busy = false
+	return _apply(peer, moved)
 
 
 ## World/Loot's `save_changed` (the bag or gear changed): quests waiting for

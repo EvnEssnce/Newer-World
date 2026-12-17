@@ -169,7 +169,7 @@ func test_every_marker_a_quest_names_places_that_kind_on_ashvale() -> void:
 	map.free()
 
 
-func test_brams_husk_is_named_at_the_east_camp_and_placed_last() -> void:
+func test_brams_husk_is_named_at_the_east_camp_and_placed_after_older_markers() -> void:
 	var map := GameMap.instantiate_map("ashvale")
 	var spawns := map.markers("EnemySpawns")
 	var bram: Marker3D = null
@@ -182,7 +182,12 @@ func test_brams_husk_is_named_at_the_east_camp_and_placed_last() -> void:
 		assert_eq(int(bram.get_meta("gear_score", 0)), 130)
 		assert_true(Vector2(bram.position.x - 55, bram.position.z - 66).length() < 12.0,
 				"at the east Husk camp")
-		assert_true(spawns.find(bram) == spawns.size() - 1, "the last marker: older ids don't move")
+		var before := -1
+		for i in spawns.size():
+			if spawns[i].name == "StubbleCrag":
+				before = i
+		assert_eq(spawns.find(bram), before + 1,
+				"right after the markers before it (StubbleCrag): older ids don't move")
 	map.free()
 
 

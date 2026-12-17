@@ -219,9 +219,21 @@ func is_at_turn_in(id: String, npc_id: String) -> bool:
 	return step != null and step.turn_in
 
 
-func on_interact(target_id: String) -> Array[Advance]:
+## Using interactable `target_id`. An interact objective that names an `item`
+## (laying it in: the dimmed feathercores in the brazier) only counts while
+## the bag holds one (`held.call(item_id)`) and hands it over: added to `take`
+## (item id -> count; the caller takes it out of the bag), one per use.
+func on_interact(target_id: String, held: Callable = Callable(), take: Dictionary = {}) -> Array[Advance]:
 	return _advance(func(o: QuestDefs.Objective) -> int:
-		return 1 if o.kind == QuestDefs.INTERACT and o.target == target_id else 0)
+		if o.kind != QuestDefs.INTERACT or o.target != target_id:
+			return 0
+		if o.item.is_empty():
+			return 1
+		var spoken_for: int = take.get(o.item, 0)
+		if not held.is_valid() or int(held.call(o.item)) - spoken_for < 1:
+			return 0
+		take[o.item] = spoken_for + 1
+		return 1)
 
 
 ## The character's Ember is `ember` and `combat_ticks` (PlayerState) is its
