@@ -165,7 +165,115 @@ func test_turn_in_adds_a_talk_step() -> void:
 	rules.accept("errand", 1)
 	rules.on_kill("husk")
 	assert_false(rules.is_ready("errand"))
-	assert_true(rules.on_talk("corra")[0].quest_ready)
+	assert_true(rules.is_at_turn_in("errand", "corra"))
+	assert_true(quest.steps[1].turn_in)
+	assert_eq(rules.on_talk("corra").size(), 0, "a plain talk doesn't hand it in")
+	assert_eq(rules.turn_in("errand", "maera").size(), 0, "only to its turn_in NPC")
+	assert_true(rules.turn_in("errand", "corra")[0].quest_ready)
+	assert_eq(rules.turn_in("errand", "corra").size(), 0, "once")
+
+
+func test_turn_in_needs_the_turn_in_step() -> void:
+	var quest := _quest("errand", [[_objective("kill", "husk")]])
+	quest.turn_in = "corra"
+	defs.finish(quest)
+	rules.accept("errand", 1)
+	assert_false(rules.is_at_turn_in("errand", "corra"), "the kill isn't done")
+	assert_eq(rules.turn_in("errand", "corra").size(), 0)
+	assert_eq(rules.active["errand"].step, 0)
+
+
+func test_a_talk_step_before_the_turn_in_still_moves_on_talk() -> void:
+	var quest := _quest("chat", [[_objective("talk", "corra")]])
+	quest.turn_in = "corra"
+	defs.finish(quest)
+	rules.accept("chat", 1)
+	assert_eq(rules.on_talk("corra").size(), 1)
+	assert_true(rules.is_at_turn_in("chat", "corra"))
+	assert_eq(rules.on_talk("corra").size(), 0)
+
+
+func _npc_quests() -> void:
+	var cull := defs.get_quest("cull")
+	cull.giver = "corra"
+	cull.auto = false
+	cull.offer_text = "Put them down."
+	var errand := _quest("errand", [[_objective("kill", "husk")]])
+	errand.giver = "corra"
+	errand.turn_in = "oren"
+	errand.complete_text = "Thank you."
+	errand.summary = "Go see Oren."
+	errand.requires = PackedStringArray(["cull"])
+	defs.finish(errand)
+	var deep := _quest("deep", [[_objective("kill", "crag")]])
+	deep.giver = "corra"
+	deep.min_level = 5
+
+
+func test_offers_follow_accept_error() -> void:
+	_npc_quests()
+	assert_eq(rules.offers_from("corra", 1), PackedStringArray(["cull"]), "errand needs cull, deep level 5")
+	assert_eq(rules.offers_from("corra", 5), PackedStringArray(["cull", "deep"]))
+	assert_eq(rules.offers_from("oren", 5), PackedStringArray())
+	assert_eq(rules.offers_from("", 5), PackedStringArray(), "no giver isn't an NPC")
+	assert_eq(rules.accept("cull", 1, "corra"), "")
+	assert_eq(rules.offers_from("corra", 1), PackedStringArray(), "taken: no longer offered")
+	rules.on_kill("husk")
+	rules.on_kill("husk")
+	rules.on_kill("husk")
+	assert_true(rules.is_completed("cull") or rules.is_ready("cull"))
+	rules.complete("cull")
+	assert_eq(rules.offers_from("corra", 1), PackedStringArray(["errand"]))
+
+
+func test_a_full_log_offers_nothing() -> void:
+	_npc_quests()
+	for id in ["forge", "shrine", "deep"]:
+		rules.active[id] = QuestRules.Active.new()
+	assert_eq(rules.offers_from("corra", 9), PackedStringArray())
+	assert_eq(rules.npc_mark("corra", 9), NpcDefs.MARK_NONE)
+
+
+func test_marks_turn_in_outranks_offer() -> void:
+	_npc_quests()
+	assert_eq(rules.npc_mark("corra", 1), NpcDefs.MARK_OFFER)
+	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_NONE)
+	rules.completed.append("cull")
+	rules.accept("errand", 1, "corra")
+	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_NONE, "the kill isn't done yet")
+	rules.on_kill("husk")
+	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_TURN_IN)
+	var also := _quest("also", [[_objective("kill", "thorn")]])
+	also.giver = "oren"
+	assert_eq(rules.offers_from("oren", 1), PackedStringArray(["also"]))
+	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_TURN_IN, "turn_in outranks offer")
+	rules.turn_in("errand", "oren")
+	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_OFFER)
+
+
+func test_npc_options_hand_ins_first_then_offers() -> void:
+	_npc_quests()
+	var options := rules.npc_options("corra", 1)
+	assert_eq(options.size(), 1)
+	assert_eq(options[0]["id"], "accept:cull")
+	assert_eq(options[0]["text"], "Quest: Cull")
+	assert_eq(options[0]["kind"], NpcDefs.KIND_OFFER)
+	assert_eq(options[0]["reply"], PackedStringArray(["Put them down."]))
+	rules.completed.append("cull")
+	rules.accept("errand", 1, "corra")
+	rules.on_kill("husk")
+	var also := _quest("also", [[_objective("kill", "thorn")]])
+	also.giver = "oren"
+	options = rules.npc_options("oren", 1)
+	assert_eq(options.size(), 2)
+	assert_eq(options[0]["id"], "complete:errand")
+	assert_eq(options[0]["text"], "Complete: Errand")
+	assert_eq(options[0]["kind"], NpcDefs.KIND_TURN_IN)
+	assert_eq(options[0]["reply"], PackedStringArray(["Thank you."]))
+	assert_eq(options[1]["id"], "accept:also")
+	assert_eq(options[1]["reply"], PackedStringArray(), "no offer text or summary: no reply")
+	assert_eq(NpcDefs.clean_options(options).size(), 2, "the shape NpcSystem takes")
+	assert_eq(rules.npc_options("errand_summary_check", 1), [])
 
 
 func test_dict_round_trip_and_unknown_quests_dropped() -> void:

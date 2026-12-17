@@ -3371,6 +3371,7 @@ func _add_quest_system() -> void:
 	quests.players = _players
 	quests.loot = loot
 	quests.progression = progression
+	quests.npcs = npcs
 	add_child(quests)
 	gathering.gathered.connect(quests.on_gathered)
 	crafting.crafted.connect(quests.on_crafted)

@@ -40,6 +40,10 @@ signal option_chosen(peer_id: int, npc_id: String, option_id: String)
 
 ## Bot: talks to an NPC this much inside the talk range (a fraction of it).
 const BOT_REACH := 0.9
+## Bot: talks again to an NPC showing a quest mark at most this often (ms).
+const BOT_RETALK_MS := 5000
+## Bot: most quest options it picks in one run.
+const BOT_MAX_CHOICES := 6
 ## The prompt's colour.
 const PROMPT_COLOR := NpcVisual.NAME_COLOR
 
@@ -72,7 +76,8 @@ var _dialogues := 0
 var _options_sent := 0
 var _bot := false
 var _bot_talked := false
-var _bot_chose := false
+var _bot_talked_at := -BOT_RETALK_MS
+var _bot_choices := 0
 ## --dialogue-panel (screenshot checks): open on the nearest NPC with sample
 ## options once the local player exists (nothing is sent).
 var _panel_flag := false
@@ -221,10 +226,10 @@ func _receive_dialogue(npc_id: String, data: Dictionary) -> void:
 		print("[client] npcs: %s says %d lines, %d options" % [npc_id, data.get("lines", []).size(),
 				data.get("options", []).size()])
 	if _bot:
-		var options: Array = data.get("options", [])
-		if not _bot_chose and not options.is_empty():
-			_bot_chose = true
-			choose(str(options[0].get("id", "")), npc_id)
+		var pick := bot_option(data.get("options", []))
+		if not pick.is_empty() and _bot_choices < BOT_MAX_CHOICES:
+			_bot_choices += 1
+			choose(pick, npc_id)
 		return
 	if get_npc(npc_id) != null and _panel:
 		_panel.show_dialogue(data)
@@ -242,13 +247,26 @@ func _process(_delta: float) -> void:
 		_open_sample(local)
 	elif _panel.visible and _should_close(local):
 		close_panel()
-	if _bot and not _bot_talked and not local.state.dead:
+	if _bot and not local.state.dead \
+			and Time.get_ticks_msec() - _bot_talked_at >= BOT_RETALK_MS:
 		var nearest := _nearest(local.global_position, defs.talk_range * BOT_REACH)
-		if not nearest.is_empty():
+		# Once to anyone it passes, then again only to one with a quest mark.
+		if not nearest.is_empty() and (not _bot_talked or mark_for(nearest) != NpcDefs.MARK_NONE):
 			_bot_talked = true
+			_bot_talked_at = Time.get_ticks_msec()
 			request_talk(nearest)
 			if LaunchArgs.has_flag("verbose"):
 				print("[client] talks to %s (frame %d)" % [nearest, Time.get_ticks_msec() / 250])
+
+
+## Bot: the option it picks from a dialogue's options: a hand-in first, then
+## an offer; "" for none (plain talk options are left alone). Pure.
+static func bot_option(options: Array) -> String:
+	for kind: String in [NpcDefs.KIND_TURN_IN, NpcDefs.KIND_OFFER]:
+		for option: Variant in options:
+			if option is Dictionary and str(option.get("kind", "")) == kind:
+				return str(option.get("id", ""))
+	return ""
 
 
 func _should_close(local: Player) -> bool:

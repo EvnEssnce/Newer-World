@@ -24,6 +24,15 @@ extends Node
 ## PlayerState.
 ##
 ## Client: the local player's copy (`local`) and the feed lines (LootHud's feed).
+##
+## NPCs (World/Npcs, `npcs`): the server sets NpcSystem.options_hook to
+## QuestRules.npc_options (quests that NPC gives which the player may take now,
+## and quests waiting to be handed in to it) and takes NpcSystem.option_chosen
+## (an "accept:<id>" option → accept(peer, id, npc), a "complete:<id>" one →
+## hand_in(peer, id, npc)) and NpcSystem.talked (on_talked: talk objectives).
+## Clients set NpcSystem.mark_hook to QuestRules.npc_mark of `local` at the
+## local character's level (asked every frame, so marks follow quest and
+## level changes).
 
 const QUEST_COLOR := Color(1.0, 0.78, 0.45)
 const REFUSED_COLOR := Color(1.0, 0.6, 0.5)
@@ -35,6 +44,8 @@ signal save_changed(peer: int)
 var players: Node
 var loot: LootSystem
 var progression: ProgressionSystem
+## World/Npcs (both sides), or null. Set by World before it's added.
+var npcs: NpcSystem
 
 var defs: QuestDefs
 var _is_client := false
@@ -54,6 +65,8 @@ var _abandoned := 0
 var _refused := 0
 var _reward_waits := 0
 var _dropped_ids := 0
+var _npc_accepts := 0
+var _turn_ins := 0
 
 # Client
 ## The local player's quests, as the server last sent them.
@@ -68,9 +81,15 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		_rng.randomize()
 		Net.player_left.connect(_on_peer_left)
+		if npcs:
+			npcs.options_hook = npc_options
+			npcs.option_chosen.connect(_on_npc_option)
+			npcs.talked.connect(on_talked)
 		return
 	_is_client = true
 	local = QuestRules.new(defs)
+	if npcs:
+		npcs.mark_hook = npc_mark
 
 
 # --- Server ---
@@ -111,6 +130,39 @@ func accept(peer: int, quest_id: String, npc: String = "") -> String:
 	if rules.wants(QuestDefs.REACH):
 		_check_reach(peer)
 	return ""
+
+
+## Server: `peer` hands quest `quest_id` in to NPC `npc` (its turn_in): the
+## turn-in step is done and the quest completes (or waits for bag room).
+## Returns the refusal ("" = handed in).
+func hand_in(peer: int, quest_id: String, npc: String) -> String:
+	var rules: QuestRules = _rules.get(peer)
+	if rules == null:
+		return "No player."
+	var moved := rules.turn_in(quest_id, npc)
+	if moved.is_empty():
+		_refused += 1
+		var error := "That quest isn't ready to hand in here."
+		_line(peer, error, true)
+		return error
+	_turn_ins += 1
+	_apply(peer, moved)
+	return ""
+
+
+## Server: NpcSystem.options_hook: what `npc_id` offers `peer` now.
+func npc_options(peer: int, npc_id: String) -> Array:
+	var rules: QuestRules = _rules.get(peer)
+	return rules.npc_options(npc_id, _level(peer)) if rules else []
+
+
+## Server: NpcSystem.option_chosen: a quest offer taken or a quest handed in.
+func _on_npc_option(peer: int, npc_id: String, option_id: String) -> void:
+	if option_id.begins_with(QuestRules.OFFER_PREFIX):
+		if accept(peer, option_id.trim_prefix(QuestRules.OFFER_PREFIX), npc_id).is_empty():
+			_npc_accepts += 1
+	elif option_id.begins_with(QuestRules.TURN_IN_PREFIX):
+		hand_in(peer, option_id.trim_prefix(QuestRules.TURN_IN_PREFIX), npc_id)
 
 
 ## Server: `peer` drops quest `quest_id` (its progress is lost).
@@ -315,12 +367,21 @@ func print_summary() -> void:
 	var active := 0
 	for rules in _rules.values():
 		active += rules.active.size()
-	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d" % [
+	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d" % [
 			_accepted, _objectives_advanced, _completed, _abandoned, _refused, _steps_done,
-			_reward_waits, active, _dropped_ids])
+			_reward_waits, active, _dropped_ids, _npc_accepts, _turn_ins])
 
 
 # --- Client ---
+
+## Client: NpcSystem.mark_hook: the mark over `npc_id` for the local
+## character (its quests as last sent, its level).
+func npc_mark(npc_id: String) -> String:
+	if local == null:
+		return NpcDefs.MARK_NONE
+	var progress := progression.local if progression else null
+	return local.npc_mark(npc_id, progress.level() if progress else Progression.START_LEVEL)
+
 
 ## Client: asks the server to take an auto quest.
 func request_accept(quest_id: String) -> void:

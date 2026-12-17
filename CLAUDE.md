@@ -764,10 +764,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   asked afresh. Client: `mark_hook: Callable(npc_id) -> String` → `mark_for(npc_id)`
   ("", "offer", "turn_in"): the mark over the NPC (NpcVisual), on the minimap and full map
   (MapIcons.draw_npc/draw_quest_mark; full-map names and an "NPC" legend entry, "Quest"
-  once any mark shows). Hooks unset = no options, data lines, no marks (the quest system
-  sets them). A `--bot` talks once to an NPC it comes within 0.9 × range of (the test
-  map's stands beside the Forge, so both bots talk on their Forge trips) and picks the
-  first option if any. `--dialogue-panel`: the nearest NPC's lines and sample options,
+  once any mark shows). Hooks unset = no options, data lines, no marks; QuestSystem sets
+  `options_hook`, `mark_hook` and connects `talked`/`option_chosen` (see "Quests"). A
+  `--bot` talks once to an NPC it comes within 0.9 × range of (the test map's stands
+  beside the Forge, so both bots talk on their Forge trips), again (every 5 s at most)
+  to one showing a quest mark, and picks a hand-in, else an offer
+  (`NpcSystem.bot_option`, at most 6 a run; plain talk options never). `--dialogue-panel`: the nearest NPC's lines and sample options,
   shown locally. `SUMMARY npcs talks= options= refused= npcs=` (server, no smoke check),
   `SUMMARY client=N npcs talks_sent= dialogues= options_sent=`. Placed: Ashvale's Act 1
   cast (Maera Dawnplume (−3, 101) by the plaza brazier, Tovin Coalhand (6.4, 93.2) beside
@@ -941,7 +943,22 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   objective open), and two calls for NPCs/objects to make: **`on_talked(peer: int,
   npc_id: String) -> bool`** and **`on_interacted(peer: int, target_id: String) ->
   bool`** (true if a quest moved). Events count only toward the current step; a step
-  is done when all its objectives are; a `turn_in` NPC adds a last talk step. Server
+  is done when all its objectives are; a `turn_in` NPC adds a last step
+  (`Step.turn_in`) that a plain talk doesn't move: only handing in through that NPC's
+  dialogue (`QuestRules.turn_in`). **NPC dialogue** (Q3): the server's
+  `NpcSystem.options_hook` = `QuestSystem.npc_options` → `QuestRules.npc_options(npc,
+  level)` (pure, tested): hand-ins first ("Complete: <name>", id `complete:<quest>`,
+  kind turn_in, reply = quests.cfg `complete_text`), then offers (`offers_from`: quests
+  whose `giver` is that NPC and `accept_error(id, level, npc)` is ""; "Quest: <name>",
+  id `accept:<quest>`, reply = `offer_text`, else `summary`). `option_chosen` →
+  `_on_npc_option` → `accept(peer, id, npc)` / `hand_in(peer, id, npc)` (then the usual
+  feed lines and completion); `talked` → `on_talked`. Clients: `NpcSystem.mark_hook` =
+  `QuestSystem.npc_mark` → `QuestRules.npc_mark(npc, level)` on `local` at
+  `ProgressionSystem.local`'s level ("turn_in" outranks "offer"; asked every frame).
+  `QuestDefs.validate_npcs` checks givers, turn-ins and talk targets against npcs.cfg;
+  a non-`auto` quest needs a giver. Placeholders: Husks on the Road (Corra gives),
+  Ore for the Forge (Tovin gives and takes), The West Shrine (Corra gives, Oren takes),
+  First Ember (Maera gives and takes, not auto: the bots' NPC path on the test map). Server
   `accept(peer, quest_id, npc = "") -> String` (refusal or ""; a non-`auto` quest needs
   its `giver` as `npc`), `abandon(peer, quest_id)`. Completion is at once: XP and
   mastery XP for the weapon out through `ProgressionSystem.grant` (level-ups, feed
@@ -957,7 +974,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   unknown saved ids dropped and logged (`dropped_ids=`). `--bot` accepts
   `data/testing.cfg [quests] bot_quests` after its first state. No quest log UI yet.
   `SUMMARY quests accepted= objectives_advanced= completed= abandoned= refused=
-  steps_done= reward_waits= active_now= dropped_ids=` (server, no smoke check) and
+  steps_done= reward_waits= active_now= dropped_ids= npc_accepts= turn_ins=` (server, no
+  smoke check) and
   `SUMMARY client=N quests updates= active= completed= lines_seen=`.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +

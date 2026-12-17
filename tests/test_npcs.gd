@@ -229,3 +229,13 @@ func test_ashvale_npcs_stand_on_level_open_ground() -> void:
 
 static func _flat(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
+
+
+func test_the_bot_picks_a_hand_in_then_an_offer_never_plain_talk() -> void:
+	var talk := {"id": "t", "kind": NpcDefs.KIND_TALK}
+	var offer := {"id": "accept:a", "kind": NpcDefs.KIND_OFFER}
+	var hand_in := {"id": "complete:b", "kind": NpcDefs.KIND_TURN_IN}
+	assert_eq(NpcSystem.bot_option([talk, offer, hand_in]), "complete:b")
+	assert_eq(NpcSystem.bot_option([talk, offer]), "accept:a")
+	assert_eq(NpcSystem.bot_option([talk]), "")
+	assert_eq(NpcSystem.bot_option([]), "")

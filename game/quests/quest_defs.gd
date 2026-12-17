@@ -47,6 +47,10 @@ class Objective:
 class Step:
 	extends RefCounted
 	var objectives: Array[Objective] = []
+	## The last step a `turn_in` NPC adds (finish()): it moves on only when the
+	## player hands the quest in through that NPC's dialogue (QuestRules.turn_in),
+	## not on a plain talk.
+	var turn_in := false
 
 
 ## One item a quest gives: a gear item rolled at `rarity` and `gear_score`
@@ -71,6 +75,10 @@ class Quest:
 	## talk to that NPC.
 	var giver := ""
 	var turn_in := ""
+	## What the giver says as the quest is taken through its dialogue, and what
+	## the turn_in NPC says as it's handed in ("" = the summary / nothing).
+	var offer_text := ""
+	var complete_text := ""
 	## Quest ids to complete first.
 	var requires: PackedStringArray = []
 	## Character level needed to accept.
@@ -123,6 +131,8 @@ static func from_tuning() -> QuestDefs:
 		quest.auto = Tuning.get_optional("quests", section, "auto", true)
 		quest.giver = Tuning.get_optional("quests", section, "giver", "")
 		quest.turn_in = Tuning.get_optional("quests", section, "turn_in", "")
+		quest.offer_text = Tuning.get_optional("quests", section, "offer_text", "")
+		quest.complete_text = Tuning.get_optional("quests", section, "complete_text", "")
 		quest.requires = PackedStringArray(Tuning.get_optional("quests", section, "requires", []))
 		quest.min_level = Tuning.get_optional("quests", section, "min_level", 1)
 		quest.xp = Tuning.get_optional("quests", section, "xp", 0)
@@ -180,6 +190,7 @@ func finish(quest: Quest) -> void:
 	if quest.turn_in.is_empty():
 		return
 	var step := Step.new()
+	step.turn_in = true
 	var talk := Objective.new()
 	talk.kind = TALK
 	talk.target = quest.turn_in
@@ -224,6 +235,8 @@ func validate() -> PackedStringArray:
 				problems.append("%s requires itself" % where)
 			elif not quests.has(required):
 				problems.append("%s requires unknown quest %s" % [where, required])
+		if not quest.auto and quest.giver.is_empty():
+			problems.append("%s isn't auto and has no giver: nobody can give it" % where)
 		if quest.min_level < 1:
 			problems.append("%s min_level must be at least 1" % where)
 		if quest.xp < 0 or quest.mastery_xp < 0:
@@ -293,4 +306,21 @@ func validate_references(items: ItemDatabase, enemy_kinds: PackedStringArray,
 			elif not items.items[reward.item_id].is_resource() and not items.rarities.has(reward.rarity):
 				problems.append("[%s%s] reward rarity %s isn't in loot.cfg" % [QUEST_PREFIX, id,
 						reward.rarity])
+	return problems
+
+
+## Problems with the NPC ids the quests name (giver, turn_in, talk targets)
+## against `npc_ids` (data/npcs.cfg).
+func validate_npcs(npc_ids: PackedStringArray) -> PackedStringArray:
+	var problems := PackedStringArray()
+	for id in order:
+		var quest := quests[id]
+		var named: Array[String] = [quest.giver, quest.turn_in]
+		for step in quest.steps:
+			for objective in step.objectives:
+				if objective.kind == TALK:
+					named.append(objective.target)
+		for npc in named:
+			if not npc.is_empty() and not npc in npc_ids:
+				problems.append("[%s%s] names NPC %s, not in npcs.cfg" % [QUEST_PREFIX, id, npc])
 	return problems

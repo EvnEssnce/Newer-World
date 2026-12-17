@@ -161,9 +161,29 @@ func on_reach(x: float, z: float) -> Array[Advance]:
 				and Vector2(x - o.x, z - o.z).length_squared() <= o.radius * o.radius else 0)
 
 
+## Talking to `npc_id` (a turn-in step isn't moved by this: turn_in does that).
 func on_talk(npc_id: String) -> Array[Advance]:
 	return _advance(func(o: QuestDefs.Objective) -> int:
 		return 1 if o.kind == QuestDefs.TALK and o.target == npc_id else 0)
+
+
+## Hands active quest `id` in to `npc_id` (the "Complete" option of its turn_in
+## NPC): finishes its turn-in step, so it's ready. [] if it isn't at that step
+## or that's not its turn_in NPC.
+func turn_in(id: String, npc_id: String) -> Array[Advance]:
+	if not is_at_turn_in(id, npc_id):
+		return []
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return 1 if o.kind == QuestDefs.TALK and o.target == npc_id else 0, id)
+
+
+## Active quest `id` waits at its turn-in step for `npc_id`.
+func is_at_turn_in(id: String, npc_id: String) -> bool:
+	var quest := defs.get_quest(id)
+	if quest == null or not active.has(id) or quest.turn_in != npc_id:
+		return false
+	var step := _current_step(id)
+	return step != null and step.turn_in
 
 
 func on_interact(target_id: String) -> Array[Advance]:
@@ -184,15 +204,18 @@ func wants(kind: String) -> bool:
 	return false
 
 
-## Counts `gain(objective)` toward each active quest's current step; moves
-## steps on. Returns what moved.
-func _advance(gain: Callable) -> Array[Advance]:
+## Counts `gain(objective)` toward each active quest's current step (only
+## quest `only` when given; a turn-in step only then); moves steps on.
+## Returns what moved.
+func _advance(gain: Callable, only: String = "") -> Array[Advance]:
 	var moved: Array[Advance] = []
 	for id in active:
+		if not only.is_empty() and id != only:
+			continue
 		var quest := defs.get_quest(id)
 		var entry := active[id]
 		var step := _current_step(id)
-		if step == null:
+		if step == null or (step.turn_in and only.is_empty()):
 			continue
 		var in_step: Array[Advance] = []
 		for i in step.objectives.size():
@@ -240,6 +263,66 @@ func _start_step(quest: QuestDefs.Quest, entry: Active, index: int) -> void:
 	if step:
 		entry.counts.resize(step.objectives.size())
 		entry.counts.fill(0)
+
+
+# --- NPCs: what they offer and take ---
+
+## Option ids in an NPC's dialogue: OFFER_PREFIX + quest id takes it,
+## TURN_IN_PREFIX + quest id hands it in.
+const OFFER_PREFIX := "accept:"
+const TURN_IN_PREFIX := "complete:"
+
+
+## Quests `npc_id` gives that this character may take now (accept_error ""
+## at `level`), in data order.
+func offers_from(npc_id: String, level: int) -> PackedStringArray:
+	var ids := PackedStringArray()
+	if npc_id.is_empty():
+		return ids
+	for id in defs.order:
+		if defs.quests[id].giver == npc_id and accept_error(id, level, npc_id).is_empty():
+			ids.append(id)
+	return ids
+
+
+## Active quests waiting at their turn-in step for `npc_id`, in accept order.
+func turn_ins_to(npc_id: String) -> PackedStringArray:
+	var ids := PackedStringArray()
+	for id in active:
+		if is_at_turn_in(id, npc_id):
+			ids.append(id)
+	return ids
+
+
+## The mark over `npc_id` for this character (NpcDefs.MARK_*): "turn_in" with
+## a quest to hand in there (it outranks), "offer" with one to take, else "".
+func npc_mark(npc_id: String, level: int) -> String:
+	if not turn_ins_to(npc_id).is_empty():
+		return NpcDefs.MARK_TURN_IN
+	if not offers_from(npc_id, level).is_empty():
+		return NpcDefs.MARK_OFFER
+	return NpcDefs.MARK_NONE
+
+
+## `npc_id`'s dialogue options for this character (NpcSystem.options_hook's
+## shape): hand-ins first ("Complete: <name>", reply = complete_text), then
+## offers ("Quest: <name>", reply = offer_text, else the summary).
+func npc_options(npc_id: String, level: int) -> Array:
+	var options: Array = []
+	for id in turn_ins_to(npc_id):
+		var quest := defs.get_quest(id)
+		options.append({"id": TURN_IN_PREFIX + id, "text": "Complete: %s" % quest.name,
+				"kind": NpcDefs.KIND_TURN_IN, "reply": _reply(quest.complete_text)})
+	for id in offers_from(npc_id, level):
+		var quest := defs.get_quest(id)
+		options.append({"id": OFFER_PREFIX + id, "text": "Quest: %s" % quest.name,
+				"kind": NpcDefs.KIND_OFFER,
+				"reply": _reply(quest.offer_text if not quest.offer_text.is_empty() else quest.summary)})
+	return options
+
+
+static func _reply(text: String) -> PackedStringArray:
+	return PackedStringArray([text]) if not text.is_empty() else PackedStringArray()
 
 
 # --- Rewards ---

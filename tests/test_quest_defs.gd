@@ -76,6 +76,21 @@ func test_references_to_other_data() -> void:
 			PackedStringArray()), PackedStringArray())
 
 
+func test_npc_names_and_givers() -> void:
+	var defs := _valid()
+	var quest := defs.get_quest("cull")
+	quest.auto = false
+	assert_true(" | ".join(defs.validate()).contains("no giver"), "not auto needs a giver")
+	quest.giver = "corra"
+	quest.turn_in = "ghost"
+	defs.finish(quest)
+	assert_eq(defs.validate(), PackedStringArray())
+	var problems := defs.validate_npcs(PackedStringArray(["corra"]))
+	assert_eq(problems.size(), 2, str(problems))  # turn_in and its talk step
+	assert_true(problems[0].contains("NPC ghost"))
+	assert_eq(defs.validate_npcs(PackedStringArray(["corra", "ghost"])), PackedStringArray())
+
+
 func test_the_real_quests_file() -> void:
 	var defs := QuestDefs.from_tuning()
 	assert_eq(defs.validate(), PackedStringArray())
@@ -92,3 +107,5 @@ func test_the_real_quests_file() -> void:
 			recipe_ids), PackedStringArray())
 	for id: Variant in Tuning.get_optional("testing", "quests", "bot_quests", []):
 		assert_true(defs.has_quest(str(id)), "bot quest %s exists" % id)
+	assert_eq(defs.validate_npcs(PackedStringArray(NpcDefs.from_tuning().npcs.keys())),
+			PackedStringArray())
