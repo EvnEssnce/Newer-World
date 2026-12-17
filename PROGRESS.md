@@ -122,12 +122,12 @@ Rough order (one item a run or a few in parallel worktrees; names are defaults):
   something to give or turn in, and on the minimap/full map.
 - **Built (session 105, `claude/scheduled-2026-12-17-0009`, needs its hand check).** **Q4 Quest log and tracker:** a quest log panel (a free key, rebindable; not 1-9) and
   a small on-screen tracker of the current objectives; feed lines on progress.
-- **Next up.** **Q5 Act 1's chain playable:** the five Act 1 quests from `design/quests.md` (Maera
+- **Built (session 106, `claude/scheduled-2026-12-17-0609`, needs its hand check); NPCs who move or escort, Old Cinderhide and "finish the fight while your core cools" not built.** **Q5 Act 1's chain playable:** the five Act 1 quests from `design/quests.md` (Maera
   Dawnplume, Tovin Coalhand, Sergeant Corra Flintwing, Archivist Oren Quillsong) in
   Ashvale, with the new objective kinds they name (an interact step with a busy lock, an
   objective reading the Ember level, a carried quest item handed in), ending where "The
   Ash on the Ridge" would start. Old Cinderhide (the boss) can wait for boss phases.
-- **Q6 After that:** Ashvale's side quests, then Act 2 (Coldmarch Watch, Lanternford) and
+- **Next up.** **Q6 After that:** Ashvale's side quests, then Act 2 (Coldmarch Watch, Lanternford) and
   the zone final quest that replaces the loot tier unlock placeholder (`LootRules`, §3 T3).
 
 ### Next focus (Evan, Dec 13): a larger world and more progression
@@ -671,6 +671,48 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Session 106 (branch `claude/scheduled-2026-12-17-0609`, stacked on session 105's `claude/scheduled-2026-12-17-0009`; §3 Q5, Act 1's main chain). Start a new character on Ashvale:**
+1. **1.1 The Waking Core (Maera at the plaza brazier):** take it in her dialogue. Walk to the
+   great brazier: "[F] Kneel at the great brazier" shows only while the quest wants it (aim at it
+   within 3 m); the kneel takes 3 s with a busy bar and the Recall kneel pose; moving, being hit
+   or a dodge cancels it (a notice). Then hit the training dummy until Ember reaches 75 (the
+   tracker shows the step); a Brazier Brand lands in the bag (a quest item: "Quest item" on its
+   card, can't be discarded, traded or salvaged). Talk to Tovin at the Forge: the brand leaves
+   the bag. Hand in to Maera: 150 XP, 50 mastery, Common Padded Leggings GS 105.
+2. **1.2 Ember and Ash (Maera):** reach the west thicket (-105, 51), fight until Ember is 80, then
+   step away and rest until it settles back to 50 (out of combat); then kill Thornlings for 3
+   Ember-thorns (60% a kill); talk to Oren at the west shrine (the thorns go); hand in to Maera.
+3. **1.3 The Husks at the West Gate (Corra at the west gate):** kill 6 Husks (any Husk: Husks have
+   no camp names), kneel beside the fallen Husk at the west Husks' edge (-48, 70), kill 2 Cinder
+   Seers at the stone circle; hand in to Corra (a Rare Padded Jerkin GS 120).
+4. **1.4 Fall and Rise (Maera):** fall with Ember at 50+ so the Rebirth fires; once risen, Husks
+   drop a Cold Feather Clasp (50% a kill); hand in to Maera (the clasp stays in the bag).
+5. **1.5 The Cold Clasp (Maera):** talk to Tovin (he keeps the clasp), talk to Maera, then reach
+   the north spawn shrine (25, -85); hand in to Maera (a Rare Padded Cap GS 130). Check each
+   quest only appears once the one before is done, the "!"/"?" marks move along, the log (J)
+   and tracker follow every step, and a relog mid-chain keeps the step, counters and the quest
+   items.
+6. **Gone:** the placeholder quests "First Ember" and "The West Shrine" (the chain replaces
+   them); "Husks on the Road" and "Ore for the Forge" stay as side quests.
+
+- **Decisions needed from Evan (session 106)** (values in `data/quests.cfg`, `data/interactables.cfg`, `data/items.cfg`; say "keep" or what to change):
+  - **Interactables:** 3 m reach (+1 m server slack), 45° of the crosshair, a 3 s kneel in the
+    Recall pose; combat doesn't block a use (being hit, moving or a stagger cancels it); no
+    visual cue on the object, only the prompt while a quest wants it. Keep?
+  - **Quest items:** Ember-thorn (stacks 10), Brazier Brand and Cold Feather Clasp (1 each);
+    they always fit (past the bag's slots), can't be traded, salvaged or discarded while an
+    unfinished quest names them, and leave the bag when that quest is abandoned. Keep?
+  - **Drop chances:** Ember-thorns 60% per Thornling kill, the clasp 50% per Husk kill after the
+    Rebirth. Keep?
+  - **Ember objectives:** "settled" = out of combat and within 1 Ember of 50. Keep?
+  - **Act 1's rewards:** "Uncommon" in the design is Rare here (the game has Common/Rare/Epic/
+    Legendary): Rare Padded Jerkin GS 120 (1.3) and Rare Padded Cap GS 130 (1.5), each with a
+    50% perk roll. Keep Rare, or Common?
+  - **Skipped parts of the design:** 1.2's Oren walking back with you, 1.3's Oren waiting at
+    the camp, 1.4's "finish the fight while your core cools" step, 1.5's lookout as a plain
+    reach of the north shrine (no cut to the ridge), Old Cinderhide (waits for boss phases).
+    Build NPCs that move on a quest step (see session 105's question) next, or Act 2 first?
 
 **Session 105 (branch `claude/scheduled-2026-12-17-0009`, stacked on session 104's `claude/project-thread-atdlkw`; §3 Q1-Q4, the story and quest systems). Start a new character on Ashvale (the save gets a new `quests` column; old characters load with none):**
 1. **NPCs in Ashvale Hold (Q3):** Maera Dawnplume stands by the plaza brazier (-3, 101),
@@ -3073,6 +3115,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 103 | 2026-12-16 | Thread session on `claude/project-thread-atdlkw` from the new main (Evan's "start work on the next session"): every item of the 2026-12-16 feedback list built by ten agents in separate worktrees and merged without conflicts: ore veins, fiber wheat with sway, Forge tab width and Forge colliders, inventory layout, full map left-drag and legend window, minimap drag pan, crisp UI at 125%/150%, Frenzy per-window swings, Juggernaut two-handed holds, Pounce dust, loot feed queue (no top-centre fallback), banner and Recall line, bag cards without a type line, Mirror Lake per-pixel shore and softer foam, the wading strip bug, view fade prewarm (no hitch), Character select, rename cooldown (migration 3). Unit tests 1818 passed; smoke default and -Party pass (character select checked in the restart phase). Hand checks and decisions in §4. |
 | 104 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-1809`, stacked on session 103's `claude/project-thread-atdlkw` (`2d39917`); two agents in worktrees, merged clean. §3 and every feedback list are built or wait on Evan's PC (Mixamo, Blender, G1w/G1h), so this run took two §4 Known issues. **Post-spawn corrections fixed:** `Player._reconcile` now sets the body's floor flag to the restored state both ways (`PlayerMovement.match_floor_flag`; before, a landed client body replaying a server state still in the air snapped to the floor early), repro 32/50 → 0/50 client runs with a correction. **Palisade gates:** every gate's posts exactly `gate_width` apart and centred (`Palisade.gate_half_angle`, walls between gates in equal ~3 m segments, corners still 1/4096), Ashvale east 6 → 8 m, west/north 9 → 8 m; WestRoad's first point moved 6 m west to clear the posts. 1823 tests (5 new); smoke default and `-Party` pass (0 corrections); an Ashvale bot run 0 corrections, nav bake 676 tiles. Needs the hand checks in §4 |
 | 105 | 2026-12-17 | Scheduled run on `claude/scheduled-2026-12-17-0009`, stacked on `claude/project-thread-atdlkw` (session 104 + Evan's Dec 16 story focus); five agents in worktrees (they started from main: commits cherry-picked; two conflicts resolved: the quests migration became schema 4 after the rename-cooldown's 3, and the map legend window). Evan's "Current focus" Q1-Q4: **Q1 story pacing** (`design/story.md` "Pacing", `design/quests.md` "Main quests by act" + choices). **Q2 quest core**: `QuestDefs`/`QuestRules` (pure: kill/gather/craft/reach/talk/interact objectives, steps, prerequisites, rewards all-or-none into the bag), `World/Quests` (server advances from kills, gathers, crafts, positions; owner RPCs and feed lines; `SUMMARY quests`), saved (migration 4 `quests` column, in the fingerprint), `data/quests.cfg` with 4 placeholder quests. **Q3 NPCs and dialogue**: `data/npcs.cfg`, `Npcs` marker group (Maera, Tovin, Corra, Oren on Ashvale; Maera by the test map's Forge), `NpcSystem` (talk/option RPCs, server-checked range and offered options), drawn with `CharacterModel` + plates + "!"/"?" marks, F order loot > NPC > node > station, dialogue panel, minimap/full map icons; then quests wired in (offers, hand-ins, marks; `QuestRules.npc_options`/`npc_mark`). **Q4** quest log (J) and tracker (`QuestLogView` pure, `hud.cfg [quest_tracker]`). 1880 unit tests pass; smoke default passes (one run missed the gear equip under agent CPU load, reruns clean) and `-Party` passes (one run missed the player-force check, two reruns clean), 0 corrections; bots accept quests, one took First Ember from Maera. Skipped: Q5 (the Act 1 chain, next), G1w/G1h and Mixamo (Evan's PC). Hand checks and decisions in §4 |
+| 106 | 2026-12-17 | Scheduled run on `claude/scheduled-2026-12-17-0609`, stacked on session 105's `claude/scheduled-2026-12-17-0009`; two agents in worktrees (one CLAUDE.md conflict, both kept), the quest data by hand. §3 **Q5 Act 1's chain**: quest interactables (`Interactables` markers, `QuestInteractable` pure rules, `World/Interact` with `_request_interact`, the kneel lock, F order loot > NPC > interactable > node > station, `data/interactables.cfg`, `SUMMARY interact`, `--bot-interact`; `plaza_brazier`, `fallen_husk_west`); new objective kinds `ember` (at_least / settle_to), `rebirth`, `quest_drop`, `deliver`, step gives and `consume`; quest items (`quest=true`: Ember-thorn, Brazier Brand, Cold Feather Clasp; untradeable, unsalvageable, kept while a quest names them); quests 1.1-1.5 in `data/quests.cfg` (First Ember and West Shrine placeholders removed). 1912 tests pass; smoke and smoke -Party pass (Linux, pwsh), 0 corrections. Needs a hand playtest |
 
 ---
 
