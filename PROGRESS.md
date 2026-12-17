@@ -106,23 +106,23 @@ acts, a twist in the middle of act 5. **Open point:** lining the 30 main quests 
 up with the 5 acts; propose it in `design/quests.md` and ask in §4.
 
 Rough order (one item a run or a few in parallel worktrees; names are defaults):
-- **Q1 Story pacing:** write the 5-act pacing into `design/story.md`, map the 30 main
+- **Built (session 105, `claude/scheduled-2026-12-17-0009`, needs its hand check).** **Q1 Story pacing:** write the 5-act pacing into `design/story.md`, map the 30 main
   quests onto it (which act the finale chain joins, where the act 5 twist falls, how much
   filler each act needs to reach its hours) in `design/quests.md`; list the choices in §4.
-- **Q2 Quest system core (server-authoritative):** quest definitions in `data/quests.cfg`
+- **Built (session 105, `claude/scheduled-2026-12-17-0009`, needs its hand check).** **Q2 Quest system core (server-authoritative):** quest definitions in `data/quests.cfg`
   (steps, objectives, rewards, prerequisites), a pure `QuestRules` (accept, objective
   progress, complete, rewards; unit tested), per-character quest state saved through
   `Persistence` (a new migration) and `CharacterSave`; the server alone advances
   objectives from what it already sees (kills, gathers, crafts, reaching a place,
   interacting); owner-only RPCs like loot/XP; `SUMMARY quests`.
-- **Q3 NPCs and dialogue:** NPCs placed as `Marker3D`s (a new `Npcs` group: name, role,
+- **Built (session 105, `claude/scheduled-2026-12-17-0009`, needs its hand check); Act 1 cast placed, quest offers/turn-ins wired.** **Q3 NPCs and dialogue:** NPCs placed as `Marker3D`s (a new `Npcs` group: name, role,
   facing), drawn with `CharacterModel` (firehawk NPCs have wings once G1w exists), F to
   talk (nearest the crosshair, like gathering), a dialogue panel (`modal_ui`) with quest
   offers and turn-ins; dialogue lines in data. A quest-giver mark over an NPC with
   something to give or turn in, and on the minimap/full map.
-- **Q4 Quest log and tracker:** a quest log panel (a free key, rebindable; not 1-9) and
+- **Built (session 105, `claude/scheduled-2026-12-17-0009`, needs its hand check).** **Q4 Quest log and tracker:** a quest log panel (a free key, rebindable; not 1-9) and
   a small on-screen tracker of the current objectives; feed lines on progress.
-- **Q5 Act 1's chain playable:** the five Act 1 quests from `design/quests.md` (Maera
+- **Next up.** **Q5 Act 1's chain playable:** the five Act 1 quests from `design/quests.md` (Maera
   Dawnplume, Tovin Coalhand, Sergeant Corra Flintwing, Archivist Oren Quillsong) in
   Ashvale, with the new objective kinds they name (an interact step with a busy lock, an
   objective reading the Ember level, a carried quest item handed in), ending where "The
@@ -671,6 +671,38 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Session 105 (branch `claude/scheduled-2026-12-17-0009`, stacked on session 104's `claude/project-thread-atdlkw`; §3 Q1-Q4, the story and quest systems). Start a new character on Ashvale (the save gets a new `quests` column; old characters load with none):**
+1. **NPCs in Ashvale Hold (Q3):** Maera Dawnplume stands by the plaza brazier (-3, 101),
+   Tovin Coalhand beside the Forge (6.4, 93.2), Sergeant Corra Flintwing inside the west gate
+   (-29, 110), Archivist Oren Quillsong on the west shrine's flat (-110, 8.5). Each is the Y Bot
+   standing idle in its own tint with a name and role plate; they have no collider (you walk
+   through them), can't be hit and show on the minimap and full map (an "NPC" legend entry).
+   Walk up and aim at one within 4 m: "[F] Talk to <name>". At the Forge, F still opens the Forge
+   unless you aim at Tovin (NPCs only count within 45° of the crosshair). The dialogue card
+   (bottom centre) shows the name, role and lines; Goodbye, X, Esc, F or walking away closes it.
+2. **Quest offers and hand-ins (Q3 + Q2):** an NPC with a quest to give shows an ember "!"
+   over its head and on both maps ("Quest giver" in the legend), one with a quest to hand in a
+   gold "?". Corra offers "Husks on the Road" (kill 3 Husks) and "The West Shrine" (needs
+   the first; hand it in to Oren), Tovin "Ore for the Forge" (dig 4 ore, craft an ingot, hand in
+   to him), Maera "First Ember" (kill a Husk, hand in to her; NPC only). Choose "Quest: ..." to
+   accept, "Complete: ..." to hand in: feed lines "Quest accepted", the counters
+   ("Husks slain 2/3") and "Quest complete" with the XP and item rewards. With a full bag the
+   reward waits (one notice) and completes when room frees up. These four quests are
+   placeholders to try the systems; the real Act 1 chain is Q5.
+3. **Quest log (J) and tracker (Q4):** J opens the log (rebindable in O → Keys, listed in F1):
+   quests under way and a collapsible Completed list; the selected quest's summary, giver and
+   hand-in NPC, steps (done ticked, the current one with counters, later ones "..."), rewards,
+   Track, and Abandon (two clicks). The tracker on the right under the gear box shows up to 3
+   tracked quests' current objectives and glows when a counter moves; untick Track to hide one
+   (remembered on this PC). Check at 720p with UI scale 1.5 that it doesn't cover the minimap,
+   gear box or loot feed.
+4. **Saved:** leave mid-quest and log in again (and restart the server): the same quests, steps
+   and counters; completed ones stay completed.
+5. **Story pacing (Q1, reading only):** `design/story.md` "Pacing" and `design/quests.md`
+   "Main quests by act": the five acts at 1/2/3/4/5 h, the 30 main quests placed on them, the
+   act 5 twist and how many more side quests each act needs. The choices are in "Decisions
+   needed from Evan (session 105)" below.
 
 **Session 104 (branch `claude/scheduled-2026-12-16-1809`, stacked on session 103's `claude/project-thread-atdlkw`; two Known issues):**
 1. **Town gates all one width:** walk out of Ashvale Hold through the east, west and north
@@ -2072,6 +2104,34 @@ Each with what the developer said and the fix agreed on the call.
 
 Say "keep" or what to change.
 
+- **Decisions needed from Evan (session 105)** (quests and NPCs; values in `data/quests.cfg`, `data/npcs.cfg`, `data/hud.cfg`; story choices in `design/quests.md` "Choices for Evan (pacing)"):
+  - **Finale chain:** (a) the second half of act 5, after chain 5 (default: act 5 has 10 main
+    quests and less side time than act 4), (b) an epilogue of ~2 h after the five acts, or
+    (c) regroup the 30 quests as 4/5/6/7/8 per act?
+  - **Act 5 twist:** (a) 5.5 "The Grave of Plumes" with a new reveal, the ledger naming Ashbane
+    as Maera's teacher and Ashvale's brazier-keeper before her (default), (b) 5.5 as written
+    (his rebirth is borrowed), or (c) 5.3 "The Great Bellows"? If (a), what was Ashbane's name
+    before, and is "Maera's teacher" right?
+  - **Pacing numbers:** minutes per main quest ~7/13/15/18/19 by act (finale party quests ~25),
+    main story 62/53/42/37/65% of each act. Keep, or other numbers / a flat share?
+  - **Zone final quests:** merge into each act's last main quest (1.5, 2.5, 3.5, 4.5; default)
+    or stay separate? One per zone in tiers 2-4 (default, 4 more to write) or one per tier?
+  - **Level cap with this pacing:** level 15 in act 1's hour is ~4 min a level and the cap of 30
+    arrives 3 h into 15. Decide the cap with tier 3 (default, e.g. 60) or now?
+  - **Quest rules:** a full bag holds a finished quest's reward (one notice) until it fits;
+    mastery XP goes to the weapon out at completion; gather objectives count resources, craft
+    objectives items made; kill credit as loot (everyone who damaged it); progress counts only
+    for the current step; a hand-in NPC adds a last step completed by choosing "Complete" in
+    its dialogue; at most 10 quests at once; no tradeskill XP from quests. Keep?
+  - **NPCs:** talk range 4 m within 45° of the crosshair; drawn up to 120 m; no collider; F's
+    order loot > NPC > node > station; roles "Keeper of the Brazier", "Smith of Ashvale
+    Hold", "Warden of the West Gate", "Scholar of Feathercores"; greeting lines and tints in
+    `data/npcs.cfg`; Oren by the west shrine rather than in town. Keep?
+  - **Quest log and tracker:** J; tracker shows 3 quests, 10 lines, 260 px wide, every active
+    quest tracked until unticked. Keep?
+  - **NPCs who move on a quest step** (design/quests.md 1.2: Oren walks back to town) need a
+    second marker or a move rule; not built. Second marker per spot (simple), or a move rule?
+
 - **Decisions from Evan (world and story plan, 2026-12-14). Answered 2026-12-14: "Keep
   all defaults"** (all nine below; built as §3 T6, T7 and the changed F9; the names,
   roster, materials and quest unlock wait until those tiers and quests are built): Evan's long-term
@@ -3012,6 +3072,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 102 (playtest) | 2026-12-16 | Evan's hand playtest of sessions 97-102 (all 34 checks) and his answers to the session 97-102 decisions recorded in §4 ("Playtest feedback to build (2026-12-16 ...)", with a summary of the decisions); `claude/scheduled-2026-12-16-1209` merged to main. No code changed |
 | 103 | 2026-12-16 | Thread session on `claude/project-thread-atdlkw` from the new main (Evan's "start work on the next session"): every item of the 2026-12-16 feedback list built by ten agents in separate worktrees and merged without conflicts: ore veins, fiber wheat with sway, Forge tab width and Forge colliders, inventory layout, full map left-drag and legend window, minimap drag pan, crisp UI at 125%/150%, Frenzy per-window swings, Juggernaut two-handed holds, Pounce dust, loot feed queue (no top-centre fallback), banner and Recall line, bag cards without a type line, Mirror Lake per-pixel shore and softer foam, the wading strip bug, view fade prewarm (no hitch), Character select, rename cooldown (migration 3). Unit tests 1818 passed; smoke default and -Party pass (character select checked in the restart phase). Hand checks and decisions in §4. |
 | 104 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-1809`, stacked on session 103's `claude/project-thread-atdlkw` (`2d39917`); two agents in worktrees, merged clean. §3 and every feedback list are built or wait on Evan's PC (Mixamo, Blender, G1w/G1h), so this run took two §4 Known issues. **Post-spawn corrections fixed:** `Player._reconcile` now sets the body's floor flag to the restored state both ways (`PlayerMovement.match_floor_flag`; before, a landed client body replaying a server state still in the air snapped to the floor early), repro 32/50 → 0/50 client runs with a correction. **Palisade gates:** every gate's posts exactly `gate_width` apart and centred (`Palisade.gate_half_angle`, walls between gates in equal ~3 m segments, corners still 1/4096), Ashvale east 6 → 8 m, west/north 9 → 8 m; WestRoad's first point moved 6 m west to clear the posts. 1823 tests (5 new); smoke default and `-Party` pass (0 corrections); an Ashvale bot run 0 corrections, nav bake 676 tiles. Needs the hand checks in §4 |
+| 105 | 2026-12-17 | Scheduled run on `claude/scheduled-2026-12-17-0009`, stacked on `claude/project-thread-atdlkw` (session 104 + Evan's Dec 16 story focus); five agents in worktrees (they started from main: commits cherry-picked; two conflicts resolved: the quests migration became schema 4 after the rename-cooldown's 3, and the map legend window). Evan's "Current focus" Q1-Q4: **Q1 story pacing** (`design/story.md` "Pacing", `design/quests.md` "Main quests by act" + choices). **Q2 quest core**: `QuestDefs`/`QuestRules` (pure: kill/gather/craft/reach/talk/interact objectives, steps, prerequisites, rewards all-or-none into the bag), `World/Quests` (server advances from kills, gathers, crafts, positions; owner RPCs and feed lines; `SUMMARY quests`), saved (migration 4 `quests` column, in the fingerprint), `data/quests.cfg` with 4 placeholder quests. **Q3 NPCs and dialogue**: `data/npcs.cfg`, `Npcs` marker group (Maera, Tovin, Corra, Oren on Ashvale; Maera by the test map's Forge), `NpcSystem` (talk/option RPCs, server-checked range and offered options), drawn with `CharacterModel` + plates + "!"/"?" marks, F order loot > NPC > node > station, dialogue panel, minimap/full map icons; then quests wired in (offers, hand-ins, marks; `QuestRules.npc_options`/`npc_mark`). **Q4** quest log (J) and tracker (`QuestLogView` pure, `hud.cfg [quest_tracker]`). 1880 unit tests pass; smoke default passes (one run missed the gear equip under agent CPU load, reruns clean) and `-Party` passes (one run missed the player-force check, two reruns clean), 0 corrections; bots accept quests, one took First Ember from Maera. Skipped: Q5 (the Act 1 chain, next), G1w/G1h and Mixamo (Evan's PC). Hand checks and decisions in §4 |
 
 ---
 
