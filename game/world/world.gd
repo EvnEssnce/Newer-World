@@ -155,6 +155,10 @@ var _kills_by_kind: Dictionary[String, int] = {}
 var _camp_alerts := 0
 ## Server: zones enemies put down ([cast_<id>], the Gloamwarden).
 var _enemy_zone_casts := 0
+## Boss phases fired, adds they called and adds removed (SUMMARY enemy_kinds).
+var _boss_phases_fired := 0
+var _boss_adds_spawned := 0
+var _boss_adds_removed := 0
 ## Where each living player stands as enemies see it (_enemy_targets), this tick.
 var _enemy_view: Dictionary = {}
 ## Enemy swings that connected with a player (including blocked ones).
@@ -630,6 +634,8 @@ func _server_tick(delta: float) -> void:
 	_enemy_view = _enemy_targets()
 	for enemy: Enemy in _enemies.get_children():
 		if enemy.dead:
+			if enemy.boss_id != 0:
+				continue  # an add never respawns (_step_boss_adds removes it)
 			if _tick >= enemy.respawn_at_tick:
 				enemy.respawn()
 				if _verbose:
@@ -641,6 +647,7 @@ func _server_tick(delta: float) -> void:
 	for enemy: Enemy in _enemies.get_children():
 		if enemy.brain.take_pulled() and not enemy.dead:
 			_alert_camp(enemy)
+	_step_boss_adds()
 	for player: Player in _players.get_children():
 		_hold_the_line(player)
 	_projectiles.server_step(delta)
@@ -2672,10 +2679,16 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 		enemy.respawn_at_tick = _tick + enemy.params.respawn_ticks
 		_enemy_kills += 1
 		_kills_by_kind[enemy.kind] = _kills_by_kind.get(enemy.kind, 0) + 1
-		loot.on_enemy_killed(enemy)
-		progression.on_enemy_killed(enemy)
-		quests.on_enemy_killed(enemy)
+		if enemy.gives_rewards:
+			loot.on_enemy_killed(enemy)
+			progression.on_enemy_killed(enemy)
+			quests.on_enemy_killed(enemy)
 		_kindling(enemy)
+		if enemy.boss_id != 0:
+			enemy.despawn_at_tick = _tick + _add_corpse_ticks(enemy)
+	elif not enemy.params.phases.is_empty():
+		for phase in enemy.phases.step(enemy.params.phases, enemy.health / enemy.params.max_health):
+			_call_adds(enemy, phase)
 	_send_hit(attacker_id, enemy.enemy_id, damage, HIT_DEFEATED if killed else alive_result)
 	return killed
 
@@ -2819,6 +2832,15 @@ func _spawn_enemies() -> void:
 ## without one takes its region's default_gear_score (data/regions.cfg), except
 ## a stationary kind (the training dummy); else -1 for its kind's own.
 func placed_gear_score(enemy_id: int) -> int:
+	if BossPhases.is_add_id(enemy_id):
+		# An add: its boss's phase names it (BossPhases.add_id), on every machine.
+		var boss_index := -BossPhases.boss_of(enemy_id) - 1
+		var bosses := map.markers("EnemySpawns")
+		if boss_index < 0 or boss_index >= bosses.size():
+			return -1
+		var phases := EnemyParams.for_kind(String(bosses[boss_index].get_meta("kind", "husk"))).phases
+		var phase := BossPhases.phase_of(enemy_id)
+		return phases[phase].add_gear_score if phase < phases.size() else -1
 	var index := -enemy_id - 1
 	var spawns := map.markers("EnemySpawns")
 	if index < 0 or index >= spawns.size():
@@ -2842,6 +2864,97 @@ func _alert_camp(enemy: Enemy) -> void:
 		if mate != enemy and not mate.dead and mate.camp == enemy.camp \
 				and mate.brain.alert(enemy.brain.target_id, mate.params):
 			_camp_alerts += 1
+
+
+## Server: boss `boss` reached phase `phase` (BossPhases): its adds appear on
+## a circle around it (pulled back toward it where a wall is in the way) and
+## join its fight against its target, like an alerted campmate.
+func _call_adds(boss: Enemy, phase: int) -> void:
+	_boss_phases_fired += 1
+	var def: BossPhases.Phase = boss.params.phases[phase]
+	if not def.text.is_empty():
+		for peer: int in boss.damaged_by:
+			if _player_by_id(peer):
+				loot.notify(peer, def.text)
+	if def.add_kind.is_empty() or def.add_count <= 0 or boss.boss_id != 0:
+		return
+	var offsets := BossPhases.add_offsets(def.add_count, def.add_radius, randf() * TAU)
+	for slot in def.add_count:
+		var add_id := BossPhases.add_id(boss.enemy_id, phase, slot)
+		var old := _enemies.get_node_or_null(str(add_id)) as Enemy
+		if old:
+			_remove_add(old)
+		var add: Enemy = ENEMY_SCENE.instantiate()
+		add.enemy_id = add_id
+		add.name = str(add_id)
+		add.kind = def.add_kind
+		add.boss_id = boss.enemy_id
+		add.gives_rewards = def.add_rewards
+		add.camp = boss.camp
+		add.placed_gear_score = def.add_gear_score
+		var spot := _add_spot(boss.global_position, offsets[slot])
+		add.home = spot
+		add.position = spot
+		add.navigation = enemy_navigation
+		if def.add_lifetime_ticks > 0:
+			add.despawn_at_tick = _tick + def.add_lifetime_ticks
+		add.attack_stepped.connect(_on_enemy_attack_stepped)
+		add.projectile_released.connect(_on_enemy_projectile)
+		add.zone_cast.connect(_on_enemy_zone_cast)
+		_enemies.add_child(add)
+		_boss_adds_spawned += 1
+		if boss.brain.target_id > 0:
+			add.brain.alert(boss.brain.target_id, add.params)
+			for peer: int in boss.brain.threat.threat.keys():
+				if peer != boss.brain.target_id:
+					add.brain.add_threat(peer, maxf(add.params.threat_proximity, 0.001), add.params)
+	if _verbose:
+		print("[server] enemy %d phase %s: %d %s" % [boss.enemy_id, def.id, def.add_count, def.add_kind])
+
+
+## Where an add stands: `offset` (x, z) from the boss on the ground, or nearer
+## the boss when a wall (layer 1) is between them; the boss's own spot if both fail.
+func _add_spot(center: Vector3, offset: Vector2) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	for scale: float in [1.0, 0.5]:
+		var x := center.x + offset.x * scale
+		var z := center.z + offset.y * scale
+		var spot := Vector3(x, map.ground_height(x, z), z)
+		var query := PhysicsRayQueryParameters3D.create(center + Vector3.UP, spot + Vector3.UP, 1)
+		if space.intersect_ray(query).is_empty():
+			return spot
+	return center
+
+
+## Ticks a dead add lies there before it's removed (its phase's add_corpse_time).
+func _add_corpse_ticks(add: Enemy) -> int:
+	var boss := _enemies.get_node_or_null(str(add.boss_id)) as Enemy
+	var phase := BossPhases.phase_of(add.enemy_id)
+	if boss and phase >= 0 and phase < boss.params.phases.size():
+		return boss.params.phases[phase].add_corpse_ticks
+	return Engine.physics_ticks_per_second * 3
+
+
+## Server, every tick: adds leave once their boss is dead, gone or walking
+## home (a reset or leash), when their lifetime runs out, and a dead add's body
+## after its corpse time.
+func _step_boss_adds() -> void:
+	for add: Enemy in _enemies.get_children():
+		if add.boss_id == 0:
+			continue
+		var boss := _enemies.get_node_or_null(str(add.boss_id)) as Enemy
+		var boss_gone := boss == null or boss.dead or boss.brain.mode == EnemyBrain.Mode.RETURN \
+				or boss.brain.mode == EnemyBrain.Mode.IDLE
+		if (add.dead and _tick >= add.despawn_at_tick) or (not add.dead and (boss_gone \
+				or (add.despawn_at_tick >= 0 and _tick >= add.despawn_at_tick))):
+			_remove_add(add)
+
+
+func _remove_add(add: Enemy) -> void:
+	_enemies.remove_child(add)
+	_histories.erase(add.enemy_id)
+	add.queue_free()
+	_boss_adds_removed += 1
 
 
 ## Server: an enemy's swing reached its projectile release: thrown from its
@@ -4727,9 +4840,10 @@ func print_summary() -> void:
 		for enemy: Enemy in _enemies.get_children():
 			spawned[enemy.kind] = spawned.get(enemy.kind, 0) + 1
 			fall_resets += enemy.fall_resets
-		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d" % [
+		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d boss_phases=%d boss_adds=%d boss_adds_removed=%d" % [
 				_kind_counts(spawned), _kind_counts(_kills_by_kind), _camp_alerts,
-				_projectiles.enemy_summary(), fall_resets, _enemy_zone_casts])
+				_projectiles.enemy_summary(), fall_resets, _enemy_zone_casts, _boss_phases_fired,
+				_boss_adds_spawned, _boss_adds_removed])
 		enemy_navigation.print_summary()
 		print("SUMMARY party formed=%d parties=%d pvp_hits=%d ally_hits_ignored=%d shield_wall_covers=%d town_pvp_refused=%d" % [
 				party.rules.formed_count, party.rules.party_count(), _pvp_hits, _ally_hits_ignored,

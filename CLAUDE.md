@@ -207,7 +207,12 @@ game/
   enemy/enemy.gd/.tscn       One enemy: server runs its brain, health, death; clients interpolate.
   enemy/enemy_look.gd        EnemyLook: a kind's placeholder model built in code, its swing pose
                              and every part's tint (telegraph, hit flash, dead) (client); one per kind in enemy/looks/<kind>_look.gd (husk, dummy,
-                             thorn, seer, crag, warden), Husk's if missing.
+                             thorn, seer, crag, warden, cinderhide: the Cragmaw's look ×1.4, scorched
+                             with ember seams), Husk's if missing.
+  enemy/boss_phases.gd       BossPhases: a boss's [phase_<n>] sections (at_health, add_kind/count/
+                             radius/gear_score/lifetime/corpse_time/rewards, text), which fire at
+                             what health (once each, `reset` re-arms), the adds' ids (`add_id`,
+                             `boss_of`, `phase_of`), their circle. Pure, tested (test_boss_phases.gd).
   enemy/enemy_casts.gd       EnemyCasts: an enemy's zone casts ([cast_<id>] in its file: zone, when
                              "in_combat"/"target_near", range, cooldown, first_after); one enemy's
                              timers. Enemy.zone_cast → World → ZoneSystem.server_spawn (owner = the
@@ -493,6 +498,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      (`Item.stat_changes`), hover tooltips).
 data/                Tuning files: network, movement, combat, camera, enemy_husk, enemy_dummy,
                      enemy_thorn, enemy_seer, enemy_crag, enemy_warden (the camp kinds, design/enemies.md),
+                     enemy_cinderhide (Old Cinderhide, Ashvale's boss: [phase_1] calls Thornlings),
                      scaling (enemy health/damage/XP growth per gear score),
                      weapon_<id> (broadsword, spear, dual_axes; Juggernaut: halberd,
                      greataxe, war_hammer; Assassin: dual_talons, throwing_knives;
@@ -970,7 +976,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `[rules] reach_interval` s from the server position, only players with a reach
   objective open), and two calls for NPCs/objects to make: **`on_talked(peer: int,
   npc_id: String) -> bool`** and **`on_interacted(peer: int, target_id: String) ->
-  bool`** (true if a quest moved). Events count only toward the current step; a step
+  bool`** (true if a quest moved; an interact objective with an `item` only counts
+  while the bag holds one and takes it: the feathercores laid in the brazier, session
+  107). Events count only toward the current step; a step
   is done when all its objectives are; a `turn_in` NPC adds a last step
   (`Step.turn_in`) that a plain talk doesn't move: only handing in through that NPC's
   dialogue (`QuestRules.turn_in`). **NPC dialogue** (Q3): the server's
@@ -1955,6 +1963,24 @@ charges are cross-class).
   the windup cancels with no cooldown (`EnemyBrain._interrupt_cooldown`).
 - Enemy snapshot entries send yaw as a 32-bit float and health rounded up (drawing only).
   Clients only have the enemies in view (interest management, see "Networking model").
+- **Boss phases and adds** (session 107, `BossPhases`): a kind's `[phase_<n>]` sections
+  fire once each as its health first drops to or below `at_health` (`World._damage_enemy`
+  → `Enemy.phases.step`, not on the killing blow; re-armed by `respawn`, `_reset` and
+  walking home healed). A phase calls `add_count` `add_kind` adds (`World._call_adds`) on
+  a circle of `add_radius` m (pulled in where a wall is between), at `add_gear_score`,
+  `camp` = the boss's, alerted on the boss's target plus everyone on its threat table;
+  `text` goes to its contributors' feeds. Adds are ordinary `Enemy` nodes with
+  `boss_id` set and ids `BossPhases.add_id` (-(100000 + marker index × 1000 + phase ×
+  100 + slot)), so a client reads the boss marker → kind → phase → gear score in
+  `placed_gear_score` with nothing new in snapshots (an id costs ~2 bytes more).
+  They never respawn: `_step_boss_adds` removes them when the boss dies, is gone, is
+  IDLE or walking home, after `add_lifetime` s, and a dead add after `add_corpse_time`.
+  `add_rewards=false` (Cinderhide's): no loot, XP or quest credit from adds.
+  `SUMMARY enemy_kinds ... boss_phases= boss_adds= boss_adds_removed=` (no check).
+  **Old Cinderhide** (`cinderhide`, GS 195, 7000 health, a 110° 4.4 m guard-breaking
+  slam, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
+  its own flat (`CinderhideCrown`) at (4, −152), ~23 m from the ridge Cragmaw, the last
+  `EnemySpawns` marker of `ashvale.tscn`.
 - Optional `[ai] always_aware` (true on the training dummy): the enemy is never
   "unaware" for backstabs, so only rear-arc hits backstab it
   (`EnemyBrain.is_unaware_of`, used by `World._is_backstab`).

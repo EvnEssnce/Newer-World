@@ -49,7 +49,9 @@ class Objective:
 	## tolerance of `settle_to` (one of them set; -1 = unused).
 	var at_least := -1.0
 	var settle_to := -1.0
-	## QUEST_DROP / DELIVER: the item (items.cfg id) dropped or handed over.
+	## QUEST_DROP / DELIVER: the item (items.cfg id) dropped or handed over;
+	## INTERACT (optional): an item each use lays in (taken from the bag; the
+	## use counts only while the bag holds one).
 	var item := ""
 	## QUEST_DROP: the chance (0..1) per kill that it drops.
 	var chance := 1.0
