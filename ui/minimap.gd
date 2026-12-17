@@ -46,6 +46,7 @@ const NODE_SIZE := 13.0
 const STATION_SIZE := 11.0
 const SHRINE_SIZE := 10.0
 const CAMP_SIZE := 13.0
+const NPC_SIZE := 10.0
 ## Pixels inside the rim that pinned icons sit at.
 const PIN_INSET := 7.0
 ## The re-centre mark's radius and the click's reach round it (pixels).
@@ -251,6 +252,10 @@ func _draw() -> void:
 		var p: Vector2 = at.call(station[0])
 		MapIcons.draw_station(self, centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square),
 				STATION_SIZE)
+	for i in _source.npcs.size():
+		var p: Vector2 = at.call(_source.npcs[i][0])
+		if MinimapMath.inside_frame(p - centre, inner - NPC_SIZE, square):
+			MapIcons.draw_npc(self, p, NPC_SIZE, _source.npc_mark(i))
 	for player in _source.other_players():
 		var party := _source.in_party(local.peer_id, player.peer_id)
 		var p: Vector2 = at.call(MapSource.xz(player.global_position))

@@ -310,6 +310,8 @@ var tradeskills: TradeskillSystem
 var gathering: GatheringSystem
 ## World/Crafting: crafting stations and recipes (both sides; markers under World/Map/Stations).
 var crafting: CraftingSystem
+## World/Npcs: NPCs and dialogue (both sides; markers under World/Map/Npcs).
+var npcs: NpcSystem
 ## World/Recall: recall to the nearest town (both sides; markers under World/Map/Towns).
 var recall: RecallSystem
 ## World/Trade: trading items between two players (both sides).
@@ -483,6 +485,7 @@ func _ready() -> void:
 	gathering.time_multiplier_hook = _gather_time_multiplier
 	gathering.yield_bonus_hook = _gather_bonus_yield
 	_add_crafting_system()
+	_add_npc_system()
 	_add_recall_system()
 	_add_trade_system()
 	# World/Progression: character and weapon mastery levels (both sides).
@@ -3326,6 +3329,17 @@ func _add_crafting_system() -> void:
 	add_child(crafting)
 
 
+## World/Npcs must exist on the server and every client (RPCs by path).
+func _add_npc_system() -> void:
+	npcs = NpcSystem.new()
+	npcs.name = "Npcs"
+	npcs.players = _players
+	npcs.loot = loot
+	npcs.markers = map.group_node("Npcs")
+	loot.npcs = npcs
+	add_child(npcs)
+
+
 ## World/Recall must exist on the server and every client (RPCs by path).
 func _add_recall_system() -> void:
 	recall = RecallSystem.new()
@@ -4709,6 +4723,7 @@ func print_summary() -> void:
 		quests.print_summary()
 		gathering.print_summary()
 		crafting.print_summary()
+		npcs.print_summary()
 		recall.print_summary()
 		trade.print_summary()
 		saves.print_summary()
@@ -4739,6 +4754,7 @@ func print_summary() -> void:
 	quests.print_client_summary()
 	gathering.print_client_summary()
 	crafting.print_client_summary()
+	npcs.print_client_summary()
 	recall.print_client_summary()
 	trade.print_client_summary()
 	if _local_player:

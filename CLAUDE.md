@@ -277,6 +277,13 @@ game/
                              unknown ids). Pure, unit tested. quest_system.gd: World/Quests
                              (see "Quests").
   crafting/craft_progress.gd The Forge panel's progress maths, cancel rules, XP line text. Pure.
+  npcs/npc_defs.gd           NpcDefs: NPC definitions (data/npcs.cfg: name, role, lines, tint),
+                             talk range/tolerance/aim angle, validate(), a dialogue's Dictionary
+                             and options (`dialogue`, `clean_options`, `find_option`). npc.gd: Npc,
+                             one placed NPC, reach, `pick` (F), `from_entries`. Pure, unit tested
+                             (tests/test_npcs.gd). npc_system.gd: World/Npcs (see "NPCs" under
+                             "Networking model"); npc_visual.gd: NpcVisual (client: CharacterModel
+                             idle in its tint, name + role plate, quest mark "!"/"?" diamond).
   crafting/recipe_defs.gd    Recipes (data/recipes.cfg) and station kinds (data/stations.cfg);
                              crafting_rules.gd: can-craft checks and an atomic apply (a bag copy
                              first: a failed craft loses nothing); crafting_station.gd: reach, pick.
@@ -357,6 +364,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `HudLayout.fit_bar` moves left, then shrinks about the bottom centre,
                      to keep it `margin` clear of the `LootHud.KEEP_CLEAR_GROUP` boxes (the
                      minimap) at any window/UI scale; 1080p × 1.0 unchanged),
+                     dialogue_panel (DialoguePanel: an NPC's name, role, lines, option
+                     buttons ("!" offer in ember, "?" turn-in in gold) and Goodbye; a
+                     `modal_ui` card at the bottom centre, width min(640, window − 32);
+                     Esc, X, Goodbye, F or walking out of range close it),
                      crafting_panel (the Forge: tabs Pinned + one per recipe skill
                      (`CraftingPanel.tabs_for`), Pin buttons; one width for every tab,
                      `CraftingPanel.panel_width` (480-960 px from the viewport, rows wrap;
@@ -479,6 +490,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      gear score, map colour, palettes, moods; the entering banner),
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
+                     npcs (NPCs: talk range, tolerance, aim angle, view distance; each
+                     NPC's name, role, lines, tint),
                      recall (Recall's cast time, cooldown, out-of-combat rule), towns (no PvP
                      in towns: pvp_in_towns, default safe radius), progression
                      (character/mastery level caps and XP curves, tree points per level),
@@ -734,6 +747,34 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `RecipeDefs.validate` refuses a level below its tier's start or a tier with no band. The
   Forge rows show "Tier N · GS a–b". Levels 1/4/8 (weapons) and 1/3/6 (Padded) within a
   tier add variety, not gear score. `SUMMARY crafting ... gear_made=`.
+- **NPCs** (`World/Npcs`, `NpcSystem`, both sides; Q3 first part; `Marker3D`s under
+  `World/Map/Npcs`, `metadata/npc` = a data/npcs.cfg `[npc_<id>]`, the string id is the
+  network id; faces the marker's −Z; snapped like other markers (`GameMap.MARKER_GROUPS`);
+  never in snapshots, no collider, not hit, not on the navmesh): client → server
+  `_request_talk(npc_id: String)` (F, see "Controls") and `_request_option(npc_id,
+  option_id)`; server → owner `_receive_dialogue(npc_id, data)` (`NpcDefs.dialogue`:
+  `{npc, name, role, lines, options: [{id, text, kind}]}`). The server checks a player,
+  alive, a known NPC, within `[talk] range + range_tolerance` of its own position
+  (refusals: a feed notice), emits `talked(peer_id, npc_id)`, then `send_dialogue(peer,
+  npc_id, lines := [])`: lines = the argument, else `lines_hook`, else the data's; options
+  = `options_hook.call(peer, npc_id)` through `NpcDefs.clean_options` (`{id, text, kind
+  "offer"/"turn_in"/"talk", reply?}`), remembered per peer: an option is accepted only if
+  the last dialogue of that NPC offered it (and in range, alive) → `option_chosen(peer_id,
+  npc_id, option_id)`, then the dialogue again with the option's `reply` lines and options
+  asked afresh. Client: `mark_hook: Callable(npc_id) -> String` → `mark_for(npc_id)`
+  ("", "offer", "turn_in"): the mark over the NPC (NpcVisual), on the minimap and full map
+  (MapIcons.draw_npc/draw_quest_mark; full-map names and an "NPC" legend entry, "Quest"
+  once any mark shows). Hooks unset = no options, data lines, no marks (the quest system
+  sets them). A `--bot` talks once to an NPC it comes within 0.9 × range of (the test
+  map's stands beside the Forge, so both bots talk on their Forge trips) and picks the
+  first option if any. `--dialogue-panel`: the nearest NPC's lines and sample options,
+  shown locally. `SUMMARY npcs talks= options= refused= npcs=` (server, no smoke check),
+  `SUMMARY client=N npcs talks_sent= dialogues= options_sent=`. Placed: Ashvale's Act 1
+  cast (Maera Dawnplume (−3, 101) by the plaza brazier, Tovin Coalhand (6.4, 93.2) beside
+  the Forge, Sergeant Corra Flintwing (−29, 110) inside the west gate, Archivist Oren
+  Quillsong (−110, 8.5) at the west shrine; `tests/test_npcs.gd` keeps them on level open
+  ground, clear of spawn rings, nodes, the Forge, props, the palisade, water and decor);
+  the test map's Maera at (−9.2, 15) beside its Forge.
 - **Recall** (`World/Recall`, `RecallSystem`, both sides; towns are `Marker3D`s under
   `World/Map/Towns`, `metadata/name`, id = index): the recall key (B, `recall`) sends
   `_request_recall()` (no arguments: the server picks the town nearest the player,
@@ -1892,7 +1933,9 @@ charges are cross-class).
   test checks Ashvale's), `Towns` (where Recall goes: the nearest by distance;
   `metadata/name`; level ground like a spawn point, same test; Ashvale's one is "Ashvale
   Hold" at the town spawn (0, 105), the test map's "the Test Yard" at (10, 12); spawn
-  shrines aren't towns) and `Props` (houses, palisade, MapProps).
+  shrines aren't towns), `Npcs` (`metadata/npc`, ids are strings; see "NPCs" under
+  "Networking model"; decor keeps off them like other markers) and `Props` (houses,
+  palisade, MapProps).
 - **Regions** (F7, `data/regions.cfg`, `RegionRules`; "region", never "zone", in code:
   a zone is an area ability): rectangles per map id (`[region_<id>] map=`), each with a
   name, tier, GS band (`gs_min`/`gs_max`), `default_gear_score`, recommended levels
@@ -2332,7 +2375,10 @@ charges are cross-class).
 WASD move, Space jump, Shift dodge, left click tap = light / hold = heavy, hold right
 click = block, Q/E/R abilities, Z/C Wing abilities, X swap weapon, K mastery panel (K
 or Esc closes it), T/Y/N/L/Delete party (see below), F interact (pick up your loot in
-reach, else gather a node, else use a station: nearest the crosshair within each), P
+reach, else talk to an NPC (within `[talk] range` and `aim_angle` of the crosshair, so the
+Forge's smith doesn't take F from the Forge), else gather a node, else use a station:
+nearest the crosshair within each; `GatherNode.interact_choice`; F also closes the
+dialogue or Forge panel it opened), P
 tradeskills, G trade with the player at the crosshair (Y/N answer a request while no
 party invite waits; the trade panel's Cancel or Esc ends it), I
 inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; it frees the mouse: left-drag pans, the wheel or = / - zoom it, Home re-centres; the minimap is always

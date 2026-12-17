@@ -20,7 +20,8 @@ extends Node
 ## save_changed tells World/Saves whenever either changes.
 ## Gathering (World/Gathering) puts resource stacks in the bag through
 ## give_resources; crafting (World/Crafting) changes it through bag_of /
-## bag_changed. F is one interact key: it picks up loot in reach, else gathers
+## bag_changed. F is one interact key: it picks up loot in reach, else talks
+## to the NPC NpcSystem.target_npc names, else gathers
 ## the node GatheringSystem.target_node names, else opens the crafting panel of
 ## the station CraftingSystem.target_station names (GatherNode.interact_choice).
 ## Client: draws its own drops (LootDropVisual), shows the pickup prompt, a feed
@@ -54,6 +55,8 @@ var builds: BuildService
 var gathering: GatheringSystem
 ## World/Crafting: F opens a station's panel when no loot or node is in reach. Set by World.
 var crafting: CraftingSystem
+## World/Npcs (client: F talks to an NPC after loot, before nodes). Set by World.
+var npcs: NpcSystem
 ## Set by World (server): crafting levels for the loot tier unlock (LootRules).
 var tradeskills: TradeskillSystem
 
@@ -179,8 +182,11 @@ func _process(_delta: float) -> void:
 			prompt += "  (+%d more)" % (items.size() - 1)
 		_hud.set_prompt(prompt, best.rarity_color(_db))
 	elif gathering and local and not local.state.is_equipping():
-		prompt = gathering.prompt_text(local)
-		var color := GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
+		prompt = npcs.prompt_text(local) if npcs else ""
+		var color := NpcSystem.PROMPT_COLOR
+		if prompt.is_empty():
+			prompt = gathering.prompt_text(local)
+			color = GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
 		if prompt.is_empty() and crafting and not crafting.panel_open():
 			prompt = crafting.prompt_text(local)
 		_hud.set_prompt(prompt, color)
@@ -801,11 +807,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		if crafting and crafting.panel_open():
 			crafting.close_panel()  # F closes the crafting panel it opened
 			return
+		if npcs and npcs.panel_open():
+			npcs.close_panel()  # and the dialogue it opened
+			return
 		var local := local_player()
 		var node_id := gathering.target_node(local) if gathering else -1
 		var station_id := crafting.target_station(local) if crafting else -1
 		var loot_near := not _drops_in_reach(local, _pickup_range).is_empty()
-		match GatherNode.interact_choice(loot_near, node_id, station_id):
+		var npc_id := npcs.target_npc(local) if npcs else ""
+		match GatherNode.interact_choice(loot_near, node_id, station_id, not npc_id.is_empty()):
+			GatherNode.Interact.TALK:
+				npcs.request_talk(npc_id)
 			GatherNode.Interact.GATHER:
 				gathering.request_gather(node_id)
 			GatherNode.Interact.CRAFT:

@@ -235,3 +235,9 @@ metadata/kind = "forge"
 [node name="Yard" type="Marker3D" parent="Towns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 12)
 metadata/name = "the Test Yard"
+
+[node name="Npcs" type="Node3D" parent="."]
+
+[node name="Maera" type="Marker3D" parent="Npcs"]
+transform = Transform3D(0.852185, 0, 0.523241, 0, 1, 0, -0.523241, 0, 0.852185, -9.2, 0, 15)
+metadata/npc = "maera"

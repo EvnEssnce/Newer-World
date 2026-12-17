@@ -2,8 +2,8 @@ class_name MapSource
 extends RefCounted
 ## What the minimap and the full map (M) show, read from this client's World
 ## (client only; nothing is sent or asked for). Fixed for the map: gather
-## nodes (their state comes from World/Gathering's copy), stations, spawn
-## shrines and the enemy camps from the map's EnemySpawns markers. Live: the
+## nodes (their state comes from World/Gathering's copy), stations, NPCs
+## (with their quest marks), spawn shrines and the enemy camps from the map's EnemySpawns markers. Live: the
 ## players and enemies this client has, i.e. those in its view radius
 ## (interest management) plus party members anywhere.
 
@@ -17,6 +17,8 @@ var node_visuals := PackedStringArray()
 var node_tiers := PackedInt32Array()
 ## [Vector2 x/z, name] per crafting station.
 var stations: Array[Array] = []
+## [Vector2 x/z, name, npc id] per NPC (World/Npcs).
+var npcs: Array[Array] = []
 ## Where players appear (x, z).
 var shrines := PackedVector2Array()
 ## Camp marks (MinimapMath.group_camps) plus "name" (the kind's) and "gs_text".
@@ -48,6 +50,9 @@ func setup(world: World) -> void:
 		for station in world.crafting.stations:
 			var def: RecipeDefs.StationDef = defs.stations.get(station.kind)
 			stations.append([xz(station.position), def.name if def else station.kind.capitalize()])
+	if world.npcs:
+		for npc in world.npcs.npcs:
+			npcs.append([xz(npc.position), world.npcs.defs.get_npc(npc.id).name, npc.id])
 	var map := world.map
 	if map == null:
 		return
@@ -84,6 +89,19 @@ func _marker_gear_score(marker: Marker3D, params: EnemyParams) -> int:
 ## greyed with this number), else 0.
 func node_locked_level(i: int) -> int:
 	return _world.gathering.locked_level(i) if _world and _world.gathering else 0
+
+
+## NPC `i`'s quest mark (NpcSystem.mark_for; "" = none).
+func npc_mark(i: int) -> String:
+	return _world.npcs.mark_for(npcs[i][2]) if _world and _world.npcs else ""
+
+
+## Whether any NPC shows a quest mark (the full map's legend lists "Quest").
+func any_npc_mark() -> bool:
+	for i in npcs.size():
+		if not npc_mark(i).is_empty():
+			return true
+	return false
 
 
 static func xz(position: Vector3) -> Vector2:

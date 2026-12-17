@@ -2,7 +2,8 @@ class_name MapPanel
 extends Control
 ## The full map (M; client only, built in code): the whole map, north up, in a
 ## square in the middle of the screen, with everything the minimap shows plus
-## names (camps with their enemy kind, count and gear score, stations), your
+## names (camps with their enemy kind, count and gear score, stations, NPCs
+## with their quest marks), your
 ## view cone and a faint ring at your view radius (players and enemies past it
 ## aren't known to this client), the map's regions (data/regions.cfg: dashed
 ## borders, a faint tint, each name with its tier and gear score band), and a
@@ -36,6 +37,7 @@ const TEXT_COLOR := Color(0.92, 0.92, 0.94)
 const HINT_COLOR := Color(0.7, 0.7, 0.74)
 const CAMP_TEXT := Color(1.0, 0.72, 0.66)
 const STATION_TEXT := Color(1.0, 0.85, 0.6)
+const NPC_TEXT := Color(0.98, 0.92, 0.78)
 const VIEW_RING := Color(1.0, 0.86, 0.35, 0.35)
 ## Regions: the fill's opacity, the border's width and dash length (pixels).
 const REGION_TINT := 0.06
@@ -64,6 +66,7 @@ const NODE_SIZE := 14.0
 const STATION_SIZE := 13.0
 const SHRINE_SIZE := 12.0
 const CAMP_SIZE := 16.0
+const NPC_SIZE := 12.0
 ## The view cone: half its angle (radians) and its length (pixels).
 const CONE_HALF_ANGLE := 0.6
 const CONE_LENGTH := 70.0
@@ -335,6 +338,12 @@ func _draw_map() -> void:
 		MapIcons.draw_station(c, p, station_size)
 		_text(c, font, p + Vector2(-100.0, -station_size - 2.0), station[1], roundi(12 * text_k),
 				STATION_TEXT, 200.0)
+	for i in _source.npcs.size():
+		var p: Vector2 = at.call(_source.npcs[i][0])
+		var npc_size := NPC_SIZE * k
+		MapIcons.draw_npc(c, p, npc_size, _source.npc_mark(i))
+		_text(c, font, p + Vector2(-100.0, npc_size * 0.5 + 13.0 * text_k), _source.npcs[i][1],
+				roundi(11 * text_k), NPC_TEXT, 200.0)
 	# Idle enemies first, so fighting ones are drawn on top of them.
 	for fighting_pass: bool in [false, true]:
 		for enemy in _source.enemies():
@@ -388,9 +397,11 @@ func _draw_regions(c: Control, font: Font, view: Rect2, area: Rect2, text_k: flo
 ## regions).
 func legend_entries() -> Array[String]:
 	var entries: Array[String] = ["You", "Party member", "Other player", "Enemy", "Enemy fighting", "Camp",
-			"Ore", "Wood", "Fiber", "Tier 2 node", "Station", "Shrine", "View range"]
+			"Ore", "Wood", "Fiber", "Tier 2 node", "Station", "NPC", "Shrine", "View range"]
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
+	if _source and _source.any_npc_mark():
+		entries.insert(entries.find("NPC") + 1, "Quest giver")
 	return entries
 
 
@@ -446,6 +457,8 @@ func _draw_legend(font: Font, rect: Rect2) -> void:
 			"Fiber": MapIcons.draw_node(self, icon, NODE_SIZE, "fiber", true)
 			"Tier 2 node": MapIcons.draw_node(self, icon + Vector2(0.0, 2.0), NODE_SIZE * 0.72, "ore", true, 2)
 			"Station": MapIcons.draw_station(self, icon, 11.0)
+			"NPC": MapIcons.draw_npc(self, icon, 11.0)
+			"Quest giver": MapIcons.draw_quest_mark(self, icon, 11.0, NpcDefs.MARK_OFFER)
 			"Shrine": MapIcons.draw_shrine(self, icon, 11.0)
 			"View range": draw_arc(icon, 7.0, 0.0, TAU, 20, Color(VIEW_RING, 0.8), 1.5, true)
 			"Region border": draw_dashed_line(icon + Vector2(-8.0, 0.0), icon + Vector2(8.0, 0.0),

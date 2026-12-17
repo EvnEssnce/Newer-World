@@ -2120,3 +2120,21 @@ metadata/safe_radius = 30.0
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
 metadata/name = "Lanternford"
 metadata/safe_radius = 30.0
+
+[node name="Npcs" type="Node3D" parent="."]
+
+[node name="Maera" type="Marker3D" parent="Npcs"]
+transform = Transform3D(-0.8, 0, 0.6, 0, 1, 0, -0.6, 0, -0.8, -3, 0, 101)
+metadata/npc = "maera"
+
+[node name="Tovin" type="Marker3D" parent="Npcs"]
+transform = Transform3D(-0.879032, 0, -0.476763, 0, 1, 0, 0.476763, 0, -0.879032, 6.4, 0, 93.2)
+metadata/npc = "tovin"
+
+[node name="Corra" type="Marker3D" parent="Npcs"]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -29, 0, 110)
+metadata/npc = "corra"
+
+[node name="Oren" type="Marker3D" parent="Npcs"]
+transform = Transform3D(0.573462, 0, -0.819232, 0, 1, 0, 0.819232, 0, 0.573462, -110, 0, 8.5)
+metadata/npc = "oren"
