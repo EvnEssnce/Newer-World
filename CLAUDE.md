@@ -1049,8 +1049,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `LootSystem.notify`). On `Player.equip_finished` → `finish_interact` →
   `QuestSystem.on_interacted(peer, id)`. `--bot-interact` (with `--bot`): uses a wanted
   interactable within `range` once (stands still meanwhile, `InteractSystem.bot_step`
-  from World's bot input); no quest in data/ uses one yet, so nothing in the smoke test
-  does. `SUMMARY interact requests= started= done= cancelled= refused= objects=`
+  from World's bot input); Act 1's quests use `plaza_brazier` (1.1) and
+  `fallen_husk_west` ("Kneel beside a fallen Husk", (−48, 70) at the west Husks, 1.3);
+  the smoke test's bot quests don't, so nothing in it does. `SUMMARY interact requests= started= done= cancelled= refused= objects=`
   (server, no check), `SUMMARY client=N interact sent= done=`.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +

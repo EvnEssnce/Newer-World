@@ -261,3 +261,25 @@ func test_the_test_map_has_one_by_the_yard() -> void:
 		assert_eq(placed[0].id, "plaza_brazier", "the same id, so a quest works on both maps")
 		assert_true(Vector2(placed[0].position.x - 10.0, placed[0].position.z - 12.0).length() < 5.0)
 	map.free()
+
+
+func test_every_quest_interact_target_is_placed_on_ashvale() -> void:
+	var map := GameMap.instantiate_map("ashvale")
+	var ids := {}
+	for object in _placed(map):
+		ids[object.id] = object
+	var s := (map.get_node("Terrain") as Terrain).shape()
+	var defs := QuestDefs.from_tuning()
+	var named := 0
+	for id in defs.order:
+		for step in defs.quests[id].steps:
+			for objective in step.objectives:
+				if objective.kind != QuestDefs.INTERACT:
+					continue
+				named += 1
+				assert_true(ids.has(objective.target), "quest %s's %s is placed" % [id, objective.target])
+				if ids.has(objective.target):
+					var p: Vector3 = ids[objective.target].position
+					assert_true(s.surface_normal(p.x, p.z).y > 0.85, "%s on walkable ground" % objective.target)
+	assert_true(named >= 2, "Act 1 uses the brazier and the fallen Husk")
+	map.free()

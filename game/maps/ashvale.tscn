@@ -2146,3 +2146,10 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 0, 0, 103.6)
 metadata/id = "plaza_brazier"
 metadata/name = "the great brazier"
 metadata/verb = "Kneel at"
+
+[node name="FallenHusk" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -48, 0, 70)
+metadata/id = "fallen_husk_west"
+metadata/name = "a fallen Husk"
+metadata/verb = "Kneel beside"
+metadata/_note = "Quest 1.3 (Act 1): the Husk Oren reads, at the west Husk camp's edge."
