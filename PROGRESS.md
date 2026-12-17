@@ -127,7 +127,7 @@ Rough order (one item a run or a few in parallel worktrees; names are defaults):
   Ashvale, with the new objective kinds they name (an interact step with a busy lock, an
   objective reading the Ember level, a carried quest item handed in), ending where "The
   Ash on the Ridge" would start. Old Cinderhide (the boss) can wait for boss phases.
-- **Next up.** **Q6 After that:** Ashvale's side quests, then Act 2 (Coldmarch Watch, Lanternford) and
+- **Partly built (session 107, `claude/scheduled-2026-12-17-1210`, needs its hand check): Ashvale side quests "The Lantern for Bram" and "First Iron", boss phases + Old Cinderhide + "The Ash on the Ridge" (Ashvale's zone final quest), loot tiers opened by quests (`unlocks_loot_tier`, crafting-level placeholder off by default). Still next: "Follow the Red Stag" (needs a new animal kind and Skinning), Act 2 and "The Thaw".** **Q6 After that:** Ashvale's side quests, then Act 2 (Coldmarch Watch, Lanternford) and
   the zone final quest that replaces the loot tier unlock placeholder (`LootRules`, §3 T3).
 
 ### Next focus (Evan, Dec 13): a larger world and more progression
@@ -671,6 +671,55 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Session 107 (branch `claude/scheduled-2026-12-17-1210`, stacked on session 106's `claude/scheduled-2026-12-17-0609`; §3 Q6). On Ashvale:**
+1. **The Lantern for Bram (side):** after "The Waking Core", Hesta Furrowell (new NPC, inside the
+   east gate at (29, 100)) shows "!". Accept; talk to Maera; reach the east Husk camp (55, 66).
+   An extra Husk there is labelled "Bram's Husk  GS 130" (the others still "Husk"); ordinary Husks
+   don't count. Killing it gives Bram's Lantern (a quest item). At the plaza brazier the prompt
+   reads "[F] Light Bram's Lantern at the great brazier" (kneel). Talk to Hesta: the lantern
+   leaves the bag; "Complete" gives 400 XP and a Rare Padded Jerkin GS 130. In a party, a partner
+   who hit Bram's Husk gets credit and a lantern too.
+2. **First Iron (tradeskill):** Tovin offers it; accepting ticks "Talk to Tovin" at once and puts
+   2 Pine Planks + 1 Thistle Linen in the bag. Mine 18 ore, smelt 6 Rustvein Ingots (one batch or
+   several), forge any tier 1 weapon (armor or a refine doesn't count), hand in to Tovin: 300 XP,
+   Rare Padded Jerkin GS 120. With "Ore for the Forge" active too, both count the same work.
+3. **Old Cinderhide (boss) and The Ash on the Ridge (zone final):** after "The Cold Clasp" Maera
+   offers it. Kill Cragmaws in the hollow (-116, -121) for an Ember Shard (75%), show it to Oren.
+   Old Cinderhide stands at (4, -152) on the north ridge on its own flat: bigger than a Cragmaw,
+   ash-dark with glowing seams, "Old Cinderhide GS 195". Its slam (110° cone, 4.4 m) breaks a
+   raised guard and knocks you back. At half health 3 Thornlings (GS 185) appear round it with a
+   feed line; they give no loot or XP. Run 24 m away: it leashes home healed and the adds vanish;
+   pull it again and they come back at 50%. Kill it: 2 drops, Dimmed Feathercores in the bag (each
+   party member with credit), live adds vanish. Kneel at the plaza brazier (the cores go), hand in
+   to Maera: 2500 XP, 400 mastery, Epic Padded Jerkin GS 195, and the feed line "Tier 2 gear can
+   now drop for you."
+4. **Loot tiers by quest:** before finishing it, J shows "Tier 2 loot: complete The Ash on the
+   Ridge" under the completed list. Kill tier 2 enemies in Coldmarch/Sunfall before (tier 1 gear,
+   GS ≤ 199) and after (mostly tier 2). An older character with Weaponforging or Armorcraft 20+
+   keeps tier 2 for that kind (server log "keeps loot tiers ..."); a new character with crafting
+   20 no longer gets tier 2 drops until the quest (`--tune=loot/unlock/crafting_path=true` brings
+   the old path back). Relog: nothing changes.
+
+- **Decisions needed from Evan (session 107)** (values in `data/quests.cfg`, `data/npcs.cfg`, `data/items.cfg`, `data/enemy_cinderhide.cfg`, `data/loot.cfg`; say "keep" or what to change):
+  - **Loot unlock path:** quests only (default, `[unlock] crafting_path=false`), or also crafting
+    level as before? One quest opens weapons, armor and Wing Enhancements together. Older
+    characters keep the tiers their crafting levels gave when this loads. Keep?
+  - **Zone final quest placement:** "The Ash on the Ridge" is built as its own quest right after
+    1.5 (session 105 asked whether to merge it into 1.5). Keep separate, or merge?
+  - **Old Cinderhide:** 7000 health, 300-damage slam, 110° × 4.4 m cone, 180 s respawn, 600 XP /
+    400 mastery, always 2 drops (Common 20 / Rare 50 / Epic 25 / Legendary 5), phase at 50%:
+    3 Thornlings GS 185 for 90 s with no rewards; placed 23 m from the ridge Cragmaw (a long
+    chase can pull it in). Keep?
+  - **Rewards and names:** Lantern for Bram Rare jerkin GS 130 (the design allows Common), First
+    Iron Rare jerkin GS 120 and no mastery XP, Ash on the Ridge Epic jerkin GS 195 (existing items
+    stand in for "Furrowell Cloak", "Tovin's Leather Apron" and "Cinderhide Mantle": new named
+    items need a gear line at every tier). Hesta Furrowell, "Farmer of the East Fields". Keep, or
+    add named reward items (and how: a new line per tier, or a one-off item outside the tier rules)?
+  - **Quests and tradeskill XP:** First Iron's 150 Smelting / 300 Weaponforging XP rewards were
+    skipped (quests give no tradeskill XP, a session 105 rule). Add a tradeskill XP reward key?
+  - **First Iron's weapon step:** any tier 1 weapon (default) or only your class's level 1 weapon?
+  - **Accepting a quest counts as talking to its giver** for that quest's own talk step. Keep?
 
 **Session 106 (branch `claude/scheduled-2026-12-17-0609`, stacked on session 105's `claude/scheduled-2026-12-17-0009`; §3 Q5, Act 1's main chain). Start a new character on Ashvale:**
 1. **1.1 The Waking Core (Maera at the plaza brazier):** take it in her dialogue. Walk to the
@@ -3116,6 +3165,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | 104 | 2026-12-16 | Scheduled run on `claude/scheduled-2026-12-16-1809`, stacked on session 103's `claude/project-thread-atdlkw` (`2d39917`); two agents in worktrees, merged clean. §3 and every feedback list are built or wait on Evan's PC (Mixamo, Blender, G1w/G1h), so this run took two §4 Known issues. **Post-spawn corrections fixed:** `Player._reconcile` now sets the body's floor flag to the restored state both ways (`PlayerMovement.match_floor_flag`; before, a landed client body replaying a server state still in the air snapped to the floor early), repro 32/50 → 0/50 client runs with a correction. **Palisade gates:** every gate's posts exactly `gate_width` apart and centred (`Palisade.gate_half_angle`, walls between gates in equal ~3 m segments, corners still 1/4096), Ashvale east 6 → 8 m, west/north 9 → 8 m; WestRoad's first point moved 6 m west to clear the posts. 1823 tests (5 new); smoke default and `-Party` pass (0 corrections); an Ashvale bot run 0 corrections, nav bake 676 tiles. Needs the hand checks in §4 |
 | 105 | 2026-12-17 | Scheduled run on `claude/scheduled-2026-12-17-0009`, stacked on `claude/project-thread-atdlkw` (session 104 + Evan's Dec 16 story focus); five agents in worktrees (they started from main: commits cherry-picked; two conflicts resolved: the quests migration became schema 4 after the rename-cooldown's 3, and the map legend window). Evan's "Current focus" Q1-Q4: **Q1 story pacing** (`design/story.md` "Pacing", `design/quests.md` "Main quests by act" + choices). **Q2 quest core**: `QuestDefs`/`QuestRules` (pure: kill/gather/craft/reach/talk/interact objectives, steps, prerequisites, rewards all-or-none into the bag), `World/Quests` (server advances from kills, gathers, crafts, positions; owner RPCs and feed lines; `SUMMARY quests`), saved (migration 4 `quests` column, in the fingerprint), `data/quests.cfg` with 4 placeholder quests. **Q3 NPCs and dialogue**: `data/npcs.cfg`, `Npcs` marker group (Maera, Tovin, Corra, Oren on Ashvale; Maera by the test map's Forge), `NpcSystem` (talk/option RPCs, server-checked range and offered options), drawn with `CharacterModel` + plates + "!"/"?" marks, F order loot > NPC > node > station, dialogue panel, minimap/full map icons; then quests wired in (offers, hand-ins, marks; `QuestRules.npc_options`/`npc_mark`). **Q4** quest log (J) and tracker (`QuestLogView` pure, `hud.cfg [quest_tracker]`). 1880 unit tests pass; smoke default passes (one run missed the gear equip under agent CPU load, reruns clean) and `-Party` passes (one run missed the player-force check, two reruns clean), 0 corrections; bots accept quests, one took First Ember from Maera. Skipped: Q5 (the Act 1 chain, next), G1w/G1h and Mixamo (Evan's PC). Hand checks and decisions in §4 |
 | 106 | 2026-12-17 | Scheduled run on `claude/scheduled-2026-12-17-0609`, stacked on session 105's `claude/scheduled-2026-12-17-0009`; two agents in worktrees (one CLAUDE.md conflict, both kept), the quest data by hand. §3 **Q5 Act 1's chain**: quest interactables (`Interactables` markers, `QuestInteractable` pure rules, `World/Interact` with `_request_interact`, the kneel lock, F order loot > NPC > interactable > node > station, `data/interactables.cfg`, `SUMMARY interact`, `--bot-interact`; `plaza_brazier`, `fallen_husk_west`); new objective kinds `ember` (at_least / settle_to), `rebirth`, `quest_drop`, `deliver`, step gives and `consume`; quest items (`quest=true`: Ember-thorn, Brazier Brand, Cold Feather Clasp; untradeable, unsalvageable, kept while a quest names them); quests 1.1-1.5 in `data/quests.cfg` (First Ember and West Shrine placeholders removed). 1912 tests pass; smoke and smoke -Party pass (Linux, pwsh), 0 corrections. Needs a hand playtest |
+| 107 | 2026-12-17 | Scheduled run on `claude/scheduled-2026-12-17-1210`, stacked on session 106's `claude/scheduled-2026-12-17-0609`; three agents in worktrees, merged (conflicts in `items.cfg`, `quests.cfg`, `ashvale.tscn`: both sides kept). §3 **Q6**: Ashvale side quests **The Lantern for Bram** (Hesta Furrowell NPC, named enemies: marker `metadata/name` + objective `marker` filter, `World.placed_name`) and **First Iron** (craft objectives by `slot`/`tier`; accepting counts for the giver's talk step); **boss phases** (`BossPhases`, enemy `[phase_N]`: adds at a health fraction, despawned on death/reset/lifetime, ids from the boss marker, no rewards by default; `boss_phases=`/`boss_adds=` on `SUMMARY enemy_kinds`), **Old Cinderhide** (`cinderhide` kind, code-built look, GS 195 on the north ridge) and **The Ash on the Ridge** (interact objectives can lay in an `item`); **loot tiers opened by quests** (`unlocks_loot_tier`, on The Ash on the Ridge = tier 2; `LootRules` quest tier + kept tiers for older saves in the quests save part; crafting path behind `loot.cfg [unlock] crafting_path=false`; feed line, J hint, `loot_unlocks=`). 1950 tests pass; smoke and smoke -Party pass (Linux, pwsh), 0 corrections; Ashvale server loads the new markers clean. Needs a hand playtest |
 
 ---
 
