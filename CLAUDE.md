@@ -272,7 +272,11 @@ game/
   quests/quest_defs.gd       QuestDefs: data/quests.cfg (steps of objectives: kill/gather/craft/
                              reach/talk/interact/ember/rebirth/quest_drop/deliver, step
                              gives, consume; requires, min_level, auto/giver/turn_in,
-                             rewards), validate() + validate_references(). quest_rules.gd:
+                             rewards; kill/quest_drop `marker` = one named enemy's
+                             EnemySpawns marker, craft by output `slot`/`tier` with no
+                             target; taking a quest in its giver's dialogue counts its
+                             own talk objective to that NPC, `on_accepted_from`),
+                             validate() + validate_references(). quest_rules.gd:
                              QuestRules, one character's quests (accept, progress, steps,
                              complete, reward items all-or-none, to_dict/from_dict dropping
                              unknown ids). Pure, unit tested. quest_system.gd: World/Quests
@@ -802,7 +806,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `SUMMARY client=N npcs talks_sent= dialogues= options_sent=`. Placed: Ashvale's Act 1
   cast (Maera Dawnplume (−3, 101) by the plaza brazier, Tovin Coalhand (6.4, 93.2) beside
   the Forge, Sergeant Corra Flintwing (−29, 110) inside the west gate, Archivist Oren
-  Quillsong (−110, 8.5) at the west shrine; `tests/test_npcs.gd` keeps them on level open
+  Quillsong (−110, 8.5) at the west shrine; Hesta Furrowell (29, 100) inside the east
+  gate, side quest "The Lantern for Bram"; `tests/test_npcs.gd` keeps them on level open
   ground, clear of spawn rings, nodes, the Forge, props, the palisade, water and decor);
   the test map's Maera at (−9.2, 15) beside its Forge.
 - **Recall** (`World/Recall`, `RecallSystem`, both sides; towns are `Marker3D`s under
@@ -1950,6 +1955,12 @@ charges are cross-class).
   `dead_pose()` lays it down (the Thornling rolls on its side). The F3 box and hit
   numbers follow a scaled model. Cosmetic only: every kind hits and is hit with the
   same capsule (`BODY_RADIUS`, `BODY_HEIGHT`), even the bigger Cragmaw.
+- **Named enemies** (session 107): an EnemySpawns marker's optional `metadata/name`
+  ("Bram's Husk") replaces the kind's name on its label (`World.placed_name(enemy_id)`,
+  read from the map on every machine like `placed_gear_score`; `Enemy.title`; nothing in
+  snapshots). The server keeps each enemy's marker node name (`Enemy.marker_name`), which
+  quests' kill/quest_drop `marker` filter matches. Ashvale's `BramsHusk` (GS 130, east
+  Husk camp) is the last marker. `tests/test_side_quests.gd`.
 - A stagger after a swing has come down (its hit window or projectile release)
   starts the attack cooldown, so staggering a recovery gives no free recast; one in
   the windup cancels with no cooldown (`EnemyBrain._interrupt_cooldown`).
@@ -2369,7 +2380,7 @@ charges are cross-class).
   (−115, 5), north (25, −85), east (120, 45); Husks ×3 at (−55, 72) and (55, 66) (GS
   120); Thornlings ×3 west (−105, 51, GS 140) and east (95, 8, GS 145); Cinder Seers ×3
   in a stone circle (−75, −48, GS 150) and ×2 at ruins (123, −72, GS 155); Cragmaws ×1 on
-  the north ridge (12, −130, GS 180) and ×2 in a hollow (−116, −121, GS 185); 21 enemies;
+  the north ridge (12, −130, GS 180) and ×2 in a hollow (−116, −121, GS 185); 21 enemies (+ Bram's Husk, GS 130, at the east Husk camp: 63 on the map);
   40 gather nodes (10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
   and on hills; session 69 added the last 9; then 3 each of tier 2 gloomsteel,
   frostbark and silkreed near the Cragmaw camps, z -100..-148, F3); 4 waters (session 76): Mirror Lake

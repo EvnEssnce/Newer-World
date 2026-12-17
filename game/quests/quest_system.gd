@@ -154,6 +154,8 @@ func accept(peer: int, quest_id: String, npc: String = "") -> String:
 	_accepted += 1
 	_changed(peer)
 	_line(peer, "Quest accepted: %s" % defs.get_quest(quest_id).name)
+	# Taken in an NPC's dialogue: that counts as talking to it for this quest.
+	_apply(peer, rules.on_accepted_from(quest_id, npc))
 	# A quest can be done the moment it's taken (a reach objective where you stand).
 	if rules.wants(QuestDefs.REACH):
 		_check_reach(peer)
@@ -246,13 +248,13 @@ func on_enemy_killed(enemy: Enemy) -> void:
 		if not _rules.has(peer):
 			continue
 		var dropped: Dictionary = {}
-		for drop in _rules[peer].quest_drops(enemy.kind, enemy.camp):
+		for drop in _rules[peer].quest_drops(enemy.kind, enemy.camp, enemy.marker_name):
 			if _rng.randf() < float(drop["chance"]):
 				dropped[drop["item"]] = 1
 		if not dropped.is_empty():
 			_quest_drops += dropped.size()
 			_give(peer, dropped)
-		_apply(peer, _rules[peer].on_kill(enemy.kind, enemy.camp))
+		_apply(peer, _rules[peer].on_kill(enemy.kind, enemy.camp, enemy.marker_name))
 		_check_items(peer)
 
 
@@ -269,10 +271,19 @@ func on_gathered(peer: int, skill: String, node_kind: String, amount: int) -> vo
 		_apply(peer, _rules[peer].on_gather(node_kind, skill, amount))
 
 
-## World/Crafting's `crafted`: `made` items of recipe `recipe_id`. Server.
+## World/Crafting's `crafted`: `made` items of recipe `recipe_id` (its output
+## item's slot and tier count for craft objectives with a slot). Server.
 func on_crafted(peer: int, recipe_id: String, made: int) -> void:
-	if not _is_client and _rules.has(peer):
-		_apply(peer, _rules[peer].on_craft(recipe_id, made))
+	if _is_client or not _rules.has(peer):
+		return
+	var slot := ""
+	var tier := 0
+	var recipe := RecipeDefs.current().get_recipe(recipe_id)
+	var output: ItemDatabase.ItemDef = ItemDatabase.current().items.get(recipe.output) if recipe else null
+	if output:
+		slot = output.slot
+		tier = output.tier
+	_apply(peer, _rules[peer].on_craft(recipe_id, made, slot, tier))
 
 
 ## Server: `peer` talked to NPC `npc_id` (the NPC code calls this once per
