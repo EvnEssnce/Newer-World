@@ -57,6 +57,9 @@ var gathering: GatheringSystem
 var crafting: CraftingSystem
 ## World/Npcs (client: F talks to an NPC after loot, before nodes). Set by World.
 var npcs: NpcSystem
+## World/Interact (client: F uses a quest interactable after an NPC, before
+## nodes). Set by World.
+var interact: InteractSystem
 ## Set by World (server): crafting levels for the loot tier unlock (LootRules).
 var tradeskills: TradeskillSystem
 
@@ -184,6 +187,9 @@ func _process(_delta: float) -> void:
 	elif gathering and local and not local.state.is_equipping():
 		prompt = npcs.prompt_text(local) if npcs else ""
 		var color := NpcSystem.PROMPT_COLOR
+		if prompt.is_empty() and interact:
+			prompt = interact.prompt_text(local)
+			color = QuestSystem.QUEST_COLOR
 		if prompt.is_empty():
 			prompt = gathering.prompt_text(local)
 			color = GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
@@ -815,9 +821,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var station_id := crafting.target_station(local) if crafting else -1
 		var loot_near := not _drops_in_reach(local, _pickup_range).is_empty()
 		var npc_id := npcs.target_npc(local) if npcs else ""
-		match GatherNode.interact_choice(loot_near, node_id, station_id, not npc_id.is_empty()):
+		var object_id := interact.target_object(local) if interact else ""
+		match GatherNode.interact_choice(loot_near, node_id, station_id, not npc_id.is_empty(),
+				not object_id.is_empty()):
 			GatherNode.Interact.TALK:
 				npcs.request_talk(npc_id)
+			GatherNode.Interact.USE:
+				interact.request_interact(object_id)
 			GatherNode.Interact.GATHER:
 				gathering.request_gather(node_id)
 			GatherNode.Interact.CRAFT:

@@ -275,7 +275,12 @@ game/
                              QuestRules, one character's quests (accept, progress, steps,
                              complete, reward items all-or-none, to_dict/from_dict dropping
                              unknown ids). Pure, unit tested. quest_system.gd: World/Quests
-                             (see "Quests").
+                             (see "Quests"). quest_interactable.gd: QuestInteractable, one
+                             placed quest object (Interactables markers), its [rules]
+                             (`Settings`), `pick` (F, wanted ones only), `start_error`,
+                             `interruption`, `from_entries`; pure, unit tested
+                             (tests/test_interactables.gd). interact_system.gd: World/Interact
+                             (see "Quest interactables" under "Networking model").
   crafting/craft_progress.gd The Forge panel's progress maths, cancel rules, XP line text. Pure.
   npcs/npc_defs.gd           NpcDefs: NPC definitions (data/npcs.cfg: name, role, lines, tint),
                              talk range/tolerance/aim angle, validate(), a dialogue's Dictionary
@@ -511,7 +516,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
                      npcs (NPCs: talk range, tolerance, aim angle, view distance; each
-                     NPC's name, role, lines, tint),
+                     NPC's name, role, lines, tint), interactables (quest objects: range,
+                     tolerance, aim angle, default cast time, pose, verb, combat rule),
                      recall (Recall's cast time, cooldown, out-of-combat rule), towns (no PvP
                      in towns: pvp_in_towns, default safe radius), progression
                      (character/mastery level caps and XP curves, tree points per level),
@@ -1000,6 +1006,32 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   steps_done= reward_waits= active_now= dropped_ids= npc_accepts= turn_ins=` (server, no
   smoke check) and
   `SUMMARY client=N quests updates= active= completed= lines_seen=`.
+- **Quest interactables** (`World/Interact`, `InteractSystem`, both sides; Q5; rules
+  `QuestInteractable`, data/interactables.cfg; never in snapshots; no new `PlayerState`):
+  `Marker3D`s under `World/Map/Interactables` (`metadata/id` = what an `interact`
+  objective's target names, `metadata/name`, optional `verb` (default `[rules] verb`
+  "Use") and `cast_time` (s; default `[rules] cast_time` 3); snapped to the ground; each
+  id once per map). Ashvale: `plaza_brazier` ("Kneel at the great brazier", just south of
+  the plaza's TownBrazier, (0, 103.6)); the test map has the same id by the Test Yard
+  (12, 14), so one quest works on both. An object is usable, and its "[F] <verb> <name>"
+  prompt shows (quest colour), only while one of the player's quests has an open
+  interact objective for it (`QuestRules.open_targets("interact")`: the client reads
+  `QuestSystem.local`, the server its own rules). F's order: loot > NPC > interactable >
+  node > station (`GatherNode.interact_choice`'s `use_targeted`, `Interact.USE`).
+  Client → server reliable `_request_interact(id)`; the server checks
+  `QuestInteractable.start_error` (known, alive, `range` + `range_tolerance` by its own
+  positions, wanted now, not busy, `out_of_combat` (false)), then
+  `PlayerState.start_gather(ticks, [rules] animation ("recall": the kneel, seen by
+  everyone), yaw toward the object)` (the walk-only lock, a server event) and the
+  owner's busy bar "<verb> <name>" (`LootSystem.show_busy_bar`). Moving, jumping,
+  dodging, being hurt, staggered, moved or defeated cancels it
+  (`QuestInteractable.interruption`, every tick and once more at the end; notices via
+  `LootSystem.notify`). On `Player.equip_finished` → `finish_interact` →
+  `QuestSystem.on_interacted(peer, id)`. `--bot-interact` (with `--bot`): uses a wanted
+  interactable within `range` once (stands still meanwhile, `InteractSystem.bot_step`
+  from World's bot input); no quest in data/ uses one yet, so nothing in the smoke test
+  does. `SUMMARY interact requests= started= done= cancelled= refused= objects=`
+  (server, no check), `SUMMARY client=N interact sent= done=`.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +
   `drop_unknown_items`, logged) and rebuilds it through the normal paths:
@@ -1975,7 +2007,8 @@ charges are cross-class).
   `metadata/name`; level ground like a spawn point, same test; Ashvale's one is "Ashvale
   Hold" at the town spawn (0, 105), the test map's "the Test Yard" at (10, 12); spawn
   shrines aren't towns), `Npcs` (`metadata/npc`, ids are strings; see "NPCs" under
-  "Networking model"; decor keeps off them like other markers) and `Props` (houses,
+  "Networking model"; decor keeps off them like other markers), `Interactables` (`metadata/id`, quest
+  objects; see "Quest interactables") and `Props` (houses,
   palisade, MapProps).
 - **Regions** (F7, `data/regions.cfg`, `RegionRules`; "region", never "zone", in code:
   a zone is an area ability): rectangles per map id (`[region_<id>] map=`), each with a
@@ -2768,7 +2801,8 @@ miss the same fight, nor the first Husk fights; after its first craft **it pushe
 (a pushing heavy, else a knockback ability, else it swaps; `World._bot_dummy_input`)),
 `--bot-recall` (with `--bot`: right after joining, before anything else, it stands
 still and recalls to town once; `RecallSystem.bot_step`; the smoke test's restart
-phase), `--bot-reselect[=S]` (with `--bot`: S s (default 4) after joining it goes to
+phase), `--bot-interact` (with `--bot`: uses a quest interactable its quests want once
+it's within range, standing still; see "Quest interactables"), `--bot-reselect[=S]` (with `--bot`: S s (default 4) after joining it goes to
 Character select and plays the same character again; the smoke test's restart phase),
 `--bot-party` (with `--bot`: the lower peer id invites the nearest player, and the bot
 accepts any invite; it doesn't attack or use abilities (Wings included) until it's in a party, then

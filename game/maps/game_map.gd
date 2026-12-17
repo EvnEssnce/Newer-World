@@ -23,13 +23,16 @@ extends Node3D
 ##   refuses recalls. Spawn shrines are PlayerSpawns, not towns.
 ## - Npcs: the people players talk to (metadata/npc = a [npc_<id>] of
 ##   data/npcs.cfg; each faces its marker's -Z; NpcSystem). Each id once.
+## - Interactables: quest objects used with F (metadata/id = what quests'
+##   interact objectives name, metadata/name, optional verb and cast_time;
+##   InteractSystem). Each id once.
 ## - Props: houses, the palisade, smaller props (BlockoutBuilding, Palisade, MapProp).
 ## With a Terrain child, every marker in those groups and every direct child
 ## of Props is put on the ground when the map loads (their y in the scene
 ## doesn't matter; a prop with metadata/keep_y = true keeps its own).
 
 const DIR := "res://game/maps/"
-const MARKER_GROUPS: Array[String] = ["EnemySpawns", "GatherNodes", "Stations", "PlayerSpawns", "Towns", "Npcs"]
+const MARKER_GROUPS: Array[String] = ["EnemySpawns", "GatherNodes", "Stations", "PlayerSpawns", "Towns", "Npcs", "Interactables"]
 const PROPS := "Props"
 ## Meters of level ground a player spawn point needs around it.
 const SPAWN_CLEARANCE := 4.0

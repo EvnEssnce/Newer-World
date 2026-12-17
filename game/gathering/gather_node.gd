@@ -6,7 +6,7 @@ extends RefCounted
 ## unit tested (tests/test_gathering.gd).
 
 ## What F does (interact_choice).
-enum Interact { PICKUP, GATHER, CRAFT, TALK }
+enum Interact { PICKUP, GATHER, CRAFT, TALK, USE }
 
 ## Its index under World/Map/GatherNodes (what the network sends).
 var id := 0
@@ -54,15 +54,18 @@ func in_reach(from: Vector3, reach: float) -> bool:
 
 ## F: picks up your loot when some is in reach, else talks to the NPC it
 ## means (npc_targeted: one in range near the crosshair, Npc.pick), else
-## gathers the node it means (node_id >= 0), else opens the crafting station
+## uses the quest interactable it means (use_targeted: QuestInteractable.pick,
+## only ones the local quests want), else gathers the node it means (node_id >= 0), else opens the crafting station
 ## it means (station_id >= 0, CraftingStation.pick), else asks for a pickup
 ## (the server answers "nothing to pick up").
 static func interact_choice(loot_in_reach: bool, node_id: int, station_id: int = -1,
-		npc_targeted := false) -> Interact:
+		npc_targeted := false, use_targeted := false) -> Interact:
 	if loot_in_reach:
 		return Interact.PICKUP
 	if npc_targeted:
 		return Interact.TALK
+	if use_targeted:
+		return Interact.USE
 	if node_id >= 0:
 		return Interact.GATHER
 	if station_id >= 0:

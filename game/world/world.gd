@@ -312,6 +312,8 @@ var gathering: GatheringSystem
 var crafting: CraftingSystem
 ## World/Npcs: NPCs and dialogue (both sides; markers under World/Map/Npcs).
 var npcs: NpcSystem
+## World/Interact: quest interactables (both sides; markers under World/Map/Interactables).
+var interact: InteractSystem
 ## World/Recall: recall to the nearest town (both sides; markers under World/Map/Towns).
 var recall: RecallSystem
 ## World/Trade: trading items between two players (both sides).
@@ -499,6 +501,7 @@ func _ready() -> void:
 	_builds.progression = progression
 	progression.points_changed.connect(_builds.on_points_changed)
 	_add_quest_system()
+	_add_interact_system()
 	if multiplayer.is_server():
 		var snapshot_rate: int = Tuning.get_value("network", "server", "snapshot_rate")
 		_snapshot_interval = maxi(1, roundi(Engine.physics_ticks_per_second / float(snapshot_rate)))
@@ -915,6 +918,7 @@ func _client_ready() -> void:
 	player.equip_finished.connect(gathering.finish_gather)
 	player.equip_finished.connect(crafting.finish_craft)
 	player.equip_finished.connect(recall.finish_recall)
+	player.equip_finished.connect(interact.finish_interact)
 	# The character's save (build, bag, gear, tradeskills) through the normal
 	# rules; a new character's is its class default. Null without a database.
 	var save: CharacterSave = saves.load_character(character["id"]) if saves else null
@@ -3381,6 +3385,19 @@ func _add_quest_system() -> void:
 	loot.save_changed.connect(quests.on_bag_changed)
 
 
+## World/Interact must exist on the server and every client (RPCs by path).
+## A finished use counts toward the user's quests (QuestSystem.on_interacted).
+func _add_interact_system() -> void:
+	interact = InteractSystem.new()
+	interact.name = "Interact"
+	interact.players = _players
+	interact.loot = loot
+	interact.quests = quests
+	interact.markers = map.group_node("Interactables")
+	loot.interact = interact
+	add_child(interact)
+
+
 ## Server: World/Saves loads characters as they join and saves them (the
 ## database is AccountService's). Marked by every system whose state a save holds.
 func _add_save_service() -> void:
@@ -3626,6 +3643,11 @@ func _bot_input() -> Array:
 	if recalling != null:
 		_bot_last_phase = phase
 		return [recalling, 0, _local_player.get_camera_yaw()]
+	# --bot-interact: stands still while it uses a quest interactable in reach.
+	var using: Variant = interact.bot_step(_local_player)
+	if using != null:
+		_bot_last_phase = phase
+		return [using, 0, _local_player.get_camera_yaw()]
 	# --bot-reselect: stands still until it has been back to character select.
 	var accounts := get_node_or_null("../Accounts") as AccountService
 	if accounts and accounts.bot_holds_still():
@@ -4728,6 +4750,7 @@ func print_summary() -> void:
 		crafting.print_summary()
 		npcs.print_summary()
 		recall.print_summary()
+		interact.print_summary()
 		trade.print_summary()
 		saves.print_summary()
 		print("SUMMARY gear_combat gear_crits=%d armored_hits=%d armor_stopped=%d" % [
@@ -4759,6 +4782,7 @@ func print_summary() -> void:
 	crafting.print_client_summary()
 	npcs.print_client_summary()
 	recall.print_client_summary()
+	interact.print_client_summary()
 	trade.print_client_summary()
 	if _local_player:
 		print("SUMMARY client=%d snapshots=%d corrections=%d dodges=%d air_dodges=%d attacks=%d hits_landed=%d abilities=%d swaps=%d" % [
