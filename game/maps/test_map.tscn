@@ -241,3 +241,11 @@ metadata/name = "the Test Yard"
 [node name="Maera" type="Marker3D" parent="Npcs"]
 transform = Transform3D(0.852185, 0, 0.523241, 0, 1, 0, -0.523241, 0, 0.852185, -9.2, 0, 15)
 metadata/npc = "maera"
+
+[node name="Interactables" type="Node3D" parent="."]
+
+[node name="PlazaBrazier" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, 14)
+metadata/id = "plaza_brazier"
+metadata/name = "the Test Yard's brazier"
+metadata/verb = "Kneel at"

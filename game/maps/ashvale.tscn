@@ -2138,3 +2138,11 @@ metadata/npc = "corra"
 [node name="Oren" type="Marker3D" parent="Npcs"]
 transform = Transform3D(0.573462, 0, -0.819232, 0, 1, 0, 0.819232, 0, 0.573462, -110, 0, 8.5)
 metadata/npc = "oren"
+
+[node name="Interactables" type="Node3D" parent="."]
+
+[node name="PlazaBrazier" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 0, 0, 103.6)
+metadata/id = "plaza_brazier"
+metadata/name = "the great brazier"
+metadata/verb = "Kneel at"

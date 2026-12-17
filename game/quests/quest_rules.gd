@@ -311,6 +311,23 @@ func wants(kind: String) -> bool:
 	return false
 
 
+## The targets of every unfinished objective of `kind` in the active quests'
+## current steps (no repeats, accept order): which interactables a player may
+## use now (QuestInteractable.pick, InteractSystem).
+func open_targets(kind: String) -> PackedStringArray:
+	var targets := PackedStringArray()
+	for id in active:
+		var step := _current_step(id)
+		if step == null:
+			continue
+		for i in step.objectives.size():
+			var objective := step.objectives[i]
+			if objective.kind == kind and active[id].counts[i] < objective.count \
+					and not targets.has(objective.target):
+				targets.append(objective.target)
+	return targets
+
+
 ## Counts `gain(objective)` toward each active quest's current step (only
 ## quest `only` when given; a turn-in step only then); moves steps on.
 ## Returns what moved.
