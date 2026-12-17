@@ -269,6 +269,13 @@ game/
                              level) and one character's levels/XP. Pure, unit tested.
                              progression_system.gd: World/Progression (XP from kills and
                              gathers, owner updates and feed lines; see "Progression").
+  quests/quest_defs.gd       QuestDefs: data/quests.cfg (steps of objectives: kill/gather/craft/
+                             reach/talk/interact; requires, min_level, auto/giver/turn_in,
+                             rewards), validate() + validate_references(). quest_rules.gd:
+                             QuestRules, one character's quests (accept, progress, steps,
+                             complete, reward items all-or-none, to_dict/from_dict dropping
+                             unknown ids). Pure, unit tested. quest_system.gd: World/Quests
+                             (see "Quests").
   crafting/craft_progress.gd The Forge panel's progress maths, cancel rules, XP line text. Pure.
   crafting/recipe_defs.gd    Recipes (data/recipes.cfg) and station kinds (data/stations.cfg);
                              crafting_rules.gd: can-craft checks and an atomic apply (a bag copy
@@ -301,7 +308,7 @@ game/
                              after the first unsaved one; everyone every `interval` s). Pure,
                              unit tested. save_service.gd: World/Saves (server), see "Saving".
   persistence/character_save.gd  CharacterSave: a character's name, class and the to_dict() of its
-                             build, inventory, equipment and tradeskills; capture from live
+                             build, inventory, equipment, tradeskills, progression and quests; capture from live
                              objects, rebuild through the normal rules (`CharacterBuild.apply_saved`,
                              `Inventory.from_dict`), `drop_unknown_items`. Pure, unit tested.
   accounts/password_hash.gd  PasswordHash: PBKDF2-HMAC-SHA256, stored as one string
@@ -462,7 +469,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      (node kinds), tradeskills (skills, XP curve, gathering effects),
                      recipes (refining/crafting recipes, [salvage]), stations (station kinds),
                      testing (test-only switches: the in-game class change, tradeskill join_xp,
-                     full tree points),
+                     full tree points, the bot's quests),
+                     quests (quest rules and quests: steps, objectives, prerequisites, rewards),
                      accounts (name/password rules, max characters, hash iterations, login
                      limits and timeout),
                      name_filter (words names can't contain),
@@ -882,6 +890,34 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   K's Wings tab and the level-up line show it.
   `SUMMARY progression ... kills_credited= gathers= xp_granted= mastery_xp_granted=
   level_ups= mastery_level_ups= xp_lines=`.
+- **Quests** (`World/Quests`, `QuestSystem`, both sides; rules `QuestRules`, data
+  `data/quests.cfg`; never in snapshots or `PlayerState`): the server alone moves
+  objectives on, from what it already sees: kills (`World._damage_enemy` →
+  `on_enemy_killed`: everyone in `Enemy.damaged_by`, the kind and `Enemy.camp`), gathers
+  (`GatheringSystem.gathered` → `on_gathered`, units; target = node kind or skill),
+  crafts (`CraftingSystem.crafted(peer, recipe_id, made)` → `on_crafted`), reach (every
+  `[rules] reach_interval` s from the server position, only players with a reach
+  objective open), and two calls for NPCs/objects to make: **`on_talked(peer: int,
+  npc_id: String) -> bool`** and **`on_interacted(peer: int, target_id: String) ->
+  bool`** (true if a quest moved). Events count only toward the current step; a step
+  is done when all its objectives are; a `turn_in` NPC adds a last talk step. Server
+  `accept(peer, quest_id, npc = "") -> String` (refusal or ""; a non-`auto` quest needs
+  its `giver` as `npc`), `abandon(peer, quest_id)`. Completion is at once: XP and
+  mastery XP for the weapon out through `ProgressionSystem.grant` (level-ups, feed
+  lines), items (gear rolled at its rarity/GS clamped to its tier's band, or resource
+  stacks) into the bag all or none (`QuestRules.put_in_bag`, bag copy first); **no room
+  = the quest waits, ready**, one notice, and completes when the bag next changes
+  (`LootSystem.save_changed` → `on_bag_changed`). Client → server reliable
+  `_request_accept(quest_id)` (auto quests), `_request_abandon(quest_id)`; server →
+  owner `_receive_quests(QuestRules.to_dict())` (join, every change) and
+  `_receive_line(text, refused)` (feed: "Quest accepted: X", "X: Husks slain 2/3",
+  "Quest complete: X", refusals); client copy `local`. Saved: `CharacterSave.quests`
+  (schema 3 `quests` column, in the fingerprint), `save_changed` on every change;
+  unknown saved ids dropped and logged (`dropped_ids=`). `--bot` accepts
+  `data/testing.cfg [quests] bot_quests` after its first state. No quest log UI yet.
+  `SUMMARY quests accepted= objectives_advanced= completed= abandoned= refused=
+  steps_done= reward_waits= active_now= dropped_ids=` (server, no smoke check) and
+  `SUMMARY client=N quests updates= active= completed= lines_seen=`.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +
   `drop_unknown_items`, logged) and rebuilds it through the normal paths:
@@ -892,12 +928,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   refused_parts=`), `LootSystem.add_player(peer, save)` (bag capacity from data/; saved
   gear the class can't wear or weapon items off the loadout go back to the bag, past
   capacity if need be), full health with the gear, `TradeskillSystem.add_player(peer,
-  save)`; then `track`. Writes go through
+  save)`, `QuestSystem.add_player(peer, save)` (schema 3's `quests` column); then `track`. Writes go through
   `Persistence.save_characters` (one transaction) on the main thread, from
   `CharacterSave.capture` of the live objects: everyone every `[save] interval` s
   (data/saving.cfg), a character `after_change` s after its first unsaved change (the
   `save_changed(peer)` signals: `BuildService.send_build` without an error, every
-  `LootSystem._send_inventory`, every tradeskill or progression XP gain; `SaveSchedule` holds the
+  `LootSystem._send_inventory`, every tradeskill or progression XP gain, every quest
+  change; `SaveSchedule` holds the
   rules), on leaving the World (`Net.player_leaving`, emitted just before `player_left` so every
   system still has the peer's data; a disconnect or Character select) and at shutdown (`Main._save_before_quitting`:
   `--quit-after` or closing the window; a killed process loses at most `interval`).

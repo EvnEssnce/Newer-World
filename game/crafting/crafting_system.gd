@@ -41,6 +41,9 @@ extends Node
 ## as its circling starts (bot_trip: it skips fighting until it's done), opens
 ## the panel, crafts as many as it can and closes the panel.
 
+## Server: `peer` made `made` items of recipe `recipe_id` (World/Quests' craft objectives).
+signal crafted(peer: int, recipe_id: String, made: int)
+
 ## How a craft request ended (_receive_craft_ended).
 enum { RESULT_FINISHED, RESULT_CANCELLED, RESULT_REFUSED, RESULT_FAILED }
 
@@ -401,6 +404,7 @@ func _make(player: Player, recipe: RecipeDefs.Recipe, quantity: int) -> bool:
 	if recipe.output_kind == RecipeDefs.OUTPUT_GEAR and not gained.is_empty():
 		_receive_crafted_gear.rpc_id(peer, gained)  # the result card(s)
 	tradeskills.on_crafted(peer, recipe.tradeskill, recipe.xp * quantity)
+	crafted.emit(peer, recipe.id, made)
 	if _verbose:
 		print("[server] crafting: %d made %d %s" % [peer, made, recipe.output])
 	return true

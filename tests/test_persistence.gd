@@ -348,6 +348,52 @@ func test_a_schema_1_database_gains_progression() -> void:
 	_cleanup(p)
 
 
+func test_quests_round_trip_and_a_schema_2_database_gains_them() -> void:
+	var quest_defs := QuestDefs.new()
+	var quest := quest_defs.add_quest("cull", "Cull")
+	var step := QuestDefs.Step.new()
+	step.objectives.append(QuestDefs.objective_from_dict({"kind": "kill", "target": "husk", "count": 3}))
+	quest.steps.append(step)
+	quest_defs.add_quest("done", "Done").steps.append(step)
+	var p := _open()
+	# Rebuild the file as schema 2 had it, with a character stored then.
+	for sql in ["DROP TABLE characters;", "DROP TABLE accounts;"]:
+		assert_true(p._run(sql, []), p.last_error)
+	for i in 2:
+		for sql: String in Persistence.MIGRATIONS[i]:
+			assert_true(p._run(sql, []), p.last_error)
+	assert_true(p._run("PRAGMA user_version = 2;", []))
+	var account := p.create_account("ember", "hash")
+	assert_true(p._run("""INSERT INTO characters (account_id, name, class_id, progression,
+			created_at, saved_at) VALUES (?, 'Old', 'fighter', '{"level":3,"xp":0,"mastery":{}}', 0, 0);""",
+			[account]), p.last_error)
+	var id: int = p.list_characters(account)[0]["id"]
+	p = _reopen(p)
+	assert_eq(p.schema_version(), Persistence.MIGRATIONS.size())
+	var loaded := p.load_character(id)
+	assert_true(loaded != null, p.last_error)
+	if loaded:
+		assert_eq(loaded.progression["level"], 3, "old data kept")
+		assert_eq(loaded.quests, {})
+		var state := loaded.make_quests(quest_defs)
+		assert_eq(state.active.size(), 0, "no quests yet")
+		state.accept("cull", 1)
+		state.on_kill("husk")
+		state.completed.append("done")
+		var save := CharacterSave.capture("Old", null, null, null, null, null, state)
+		save.id = id
+		assert_true(p.save_character(save), p.last_error)
+		var again := p.load_character(id)
+		assert_eq(again.quests, state.to_dict())
+		assert_eq(again.make_quests(quest_defs).active["cull"].counts, PackedInt32Array([1]))
+		assert_eq(again.fingerprint(), save.fingerprint())
+		var gone := QuestDefs.new()
+		var dropped := PackedStringArray()
+		assert_eq(again.make_quests(gone, dropped).active.size(), 0)
+		assert_eq(dropped, PackedStringArray(["done", "cull"]), "unknown quests dropped")
+	_cleanup(p)
+
+
 func test_delete_character() -> void:
 	var p := _open()
 	var account := p.create_account("ember", "hash")

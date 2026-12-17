@@ -316,6 +316,8 @@ var recall: RecallSystem
 var trade: TradeSystem
 ## World/Progression: character level and weapon mastery (both sides; server holds them).
 var progression: ProgressionSystem
+## World/Quests: quests under way and done (both sides; server holds them).
+var quests: QuestSystem
 ## World/Saves (server only, else null): loading and saving characters.
 var saves: SaveService
 ## Projectiles (World/Projectiles, both sides).
@@ -493,6 +495,7 @@ func _ready() -> void:
 	tradeskills.xp_earned.connect(progression.on_tradeskill_xp)
 	_builds.progression = progression
 	progression.points_changed.connect(_builds.on_points_changed)
+	_add_quest_system()
 	if multiplayer.is_server():
 		var snapshot_rate: int = Tuning.get_value("network", "server", "snapshot_rate")
 		_snapshot_interval = maxi(1, roundi(Engine.physics_ticks_per_second / float(snapshot_rate)))
@@ -920,6 +923,7 @@ func _client_ready() -> void:
 	player.health = player.max_health()  # saved gear can raise it
 	player.state.stamina = player.state.max_stamina(player.params)  # and stamina
 	tradeskills.add_player(peer_id, save)
+	quests.add_player(peer_id, save)  # after the bag and levels: a ready quest's rewards
 	gathering.add_player(peer_id)
 	recall.send_cooldown(peer_id)  # a cooldown kept from an earlier visit: the HUD shows it
 	if saves:
@@ -2661,6 +2665,7 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 		_kills_by_kind[enemy.kind] = _kills_by_kind.get(enemy.kind, 0) + 1
 		loot.on_enemy_killed(enemy)
 		progression.on_enemy_killed(enemy)
+		quests.on_enemy_killed(enemy)
 		_kindling(enemy)
 	_send_hit(attacker_id, enemy.enemy_id, damage, HIT_DEFEATED if killed else alive_result)
 	return killed
@@ -3344,6 +3349,21 @@ func _add_trade_system() -> void:
 	loot.save_changed.connect(trade.on_bag_changed)
 
 
+## World/Quests must exist on the server and every client (RPCs by path). The
+## server counts kills (_damage_enemy), gathers and crafts toward objectives.
+func _add_quest_system() -> void:
+	quests = QuestSystem.new()
+	quests.name = "Quests"
+	quests.players = _players
+	quests.loot = loot
+	quests.progression = progression
+	add_child(quests)
+	gathering.gathered.connect(quests.on_gathered)
+	crafting.crafted.connect(quests.on_crafted)
+	# A quest waiting for bag room for its reward tries again when the bag changes.
+	loot.save_changed.connect(quests.on_bag_changed)
+
+
 ## Server: World/Saves loads characters as they join and saves them (the
 ## database is AccountService's). Marked by every system whose state a save holds.
 func _add_save_service() -> void:
@@ -3355,12 +3375,14 @@ func _add_save_service() -> void:
 	saves.loot = loot
 	saves.tradeskills = tradeskills
 	saves.progression = progression
+	saves.quests = quests
 	add_child(saves)
 	_builds.save_changed.connect(saves.mark_changed)
 	loot.save_changed.connect(saves.mark_changed)
 	trade.saved_hook = saves.save_now
 	tradeskills.save_changed.connect(saves.mark_changed)
 	progression.save_changed.connect(saves.mark_changed)
+	quests.save_changed.connect(saves.mark_changed)
 
 
 ## Server: writes everyone online to the database now (Main, at shutdown).
@@ -4684,6 +4706,7 @@ func print_summary() -> void:
 		loot.print_summary()
 		tradeskills.print_summary()
 		progression.print_summary()
+		quests.print_summary()
 		gathering.print_summary()
 		crafting.print_summary()
 		recall.print_summary()
@@ -4713,6 +4736,7 @@ func print_summary() -> void:
 	loot.print_client_summary()
 	tradeskills.print_client_summary()
 	progression.print_client_summary()
+	quests.print_client_summary()
 	gathering.print_client_summary()
 	crafting.print_client_summary()
 	recall.print_client_summary()

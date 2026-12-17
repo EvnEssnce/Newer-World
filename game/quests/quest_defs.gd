@@ -1,0 +1,296 @@
+class_name QuestDefs
+extends RefCounted
+## The quests (data/quests.cfg): each quest's steps, their objectives, the
+## quests it needs first, and its rewards; plus the rules ([rules] max_active,
+## the reach check's interval). Pure data; tests build one by hand
+## (add_quest, Step, Objective). validate() checks it (a unit test runs it on
+## the real file; references to other data files: validate_references).
+
+const QUEST_PREFIX := "quest_"
+const STEP_PREFIX := "step_"
+
+## Objective kinds. Each counts up to its `count`; a step is done when all of
+## its objectives are.
+const KILL := "kill"          ## target = enemy kind (data/enemy_<kind>.cfg); optional camp
+const GATHER := "gather"      ## target = node kind (data/gathering.cfg) or gathering skill; counts units
+const CRAFT := "craft"        ## target = recipe id (data/recipes.cfg); counts items made
+const REACH := "reach"        ## x, z, radius (m, horizontal); count is always 1
+const TALK := "talk"          ## target = NPC id (QuestSystem.on_talked)
+const INTERACT := "interact"  ## target = an interact target id (QuestSystem.on_interacted)
+const KINDS: PackedStringArray = [KILL, GATHER, CRAFT, REACH, TALK, INTERACT]
+
+
+class Objective:
+	extends RefCounted
+	var kind := ""
+	var target := ""
+	var count := 1
+	## KILL: only enemies of this camp (marker metadata/camp) count; "" = any.
+	var camp := ""
+	## REACH: the place's centre (x, z) and radius (m).
+	var x := 0.0
+	var z := 0.0
+	var radius := 0.0
+	## Shown in feed lines ("Husks slain 2/3"); "" = made from the kind and target.
+	var text := ""
+
+	func label() -> String:
+		if not text.is_empty():
+			return text
+		match kind:
+			REACH:
+				return "Reach (%d, %d)" % [roundi(x), roundi(z)]
+			_:
+				return "%s %s" % [kind.capitalize(), target]
+
+
+class Step:
+	extends RefCounted
+	var objectives: Array[Objective] = []
+
+
+## One item a quest gives: a gear item rolled at `rarity` and `gear_score`
+## (kept in its tier's band), or `count` of a resource.
+class RewardItem:
+	extends RefCounted
+	var item_id := ""
+	var rarity := "common"
+	var gear_score := 100
+	var count := 1
+
+
+class Quest:
+	extends RefCounted
+	var id := ""
+	var name := ""
+	var summary := ""
+	## Accepted on request (_request_accept), with no NPC giver needed.
+	var auto := true
+	## The NPC who offers it ("" = none yet) and the NPC it's handed in to
+	## ("" = it completes as its last step is done). A turn_in adds a last step:
+	## talk to that NPC.
+	var giver := ""
+	var turn_in := ""
+	## Quest ids to complete first.
+	var requires: PackedStringArray = []
+	## Character level needed to accept.
+	var min_level := 1
+	var steps: Array[Step] = []
+	## Rewards: character XP, mastery XP (for the weapon out when it completes),
+	## items.
+	var xp := 0
+	var mastery_xp := 0
+	var items: Array[RewardItem] = []
+
+	func step(index: int) -> Step:
+		return steps[index] if index >= 0 and index < steps.size() else null
+
+
+static var _current: QuestDefs
+static var _current_version := -1
+
+var quests: Dictionary[String, Quest] = {}
+## Data file order (the bot, listings).
+var order: PackedStringArray = []
+## Most quests one character can have under way at once.
+var max_active := 10
+## Seconds between the server's reach checks.
+var reach_interval := 0.25
+
+
+## The game's quests, loaded once (again when Tuning.version moves).
+static func current() -> QuestDefs:
+	if _current == null or _current_version != Tuning.version:
+		_current_version = Tuning.version
+		_current = from_tuning()
+		for problem in _current.validate():
+			push_error("quests.cfg: " + problem)
+	return _current
+
+
+static func from_tuning() -> QuestDefs:
+	var defs := QuestDefs.new()
+	if not Tuning.has_file("quests"):
+		return defs
+	defs.max_active = Tuning.get_value("quests", "rules", "max_active")
+	defs.reach_interval = Tuning.get_value("quests", "rules", "reach_interval")
+	for section in Tuning.get_sections("quests"):
+		if not section.begins_with(QUEST_PREFIX):
+			continue
+		var quest := defs.add_quest(section.trim_prefix(QUEST_PREFIX))
+		quest.name = Tuning.get_value("quests", section, "name")
+		quest.summary = Tuning.get_optional("quests", section, "summary", "")
+		quest.auto = Tuning.get_optional("quests", section, "auto", true)
+		quest.giver = Tuning.get_optional("quests", section, "giver", "")
+		quest.turn_in = Tuning.get_optional("quests", section, "turn_in", "")
+		quest.requires = PackedStringArray(Tuning.get_optional("quests", section, "requires", []))
+		quest.min_level = Tuning.get_optional("quests", section, "min_level", 1)
+		quest.xp = Tuning.get_optional("quests", section, "xp", 0)
+		quest.mastery_xp = Tuning.get_optional("quests", section, "mastery_xp", 0)
+		for entry: Variant in Tuning.get_optional("quests", section, "items", []):
+			quest.items.append(reward_from_dict(entry if entry is Dictionary else {}))
+		# step_1, step_2, ... in number order (a missing number ends the list).
+		var n := 1
+		while Tuning.has_value("quests", section, STEP_PREFIX + str(n)):
+			var step := Step.new()
+			for entry: Variant in Tuning.get_value("quests", section, STEP_PREFIX + str(n)):
+				step.objectives.append(objective_from_dict(entry if entry is Dictionary else {}))
+			quest.steps.append(step)
+			n += 1
+		defs.finish(quest)
+	return defs
+
+
+static func objective_from_dict(data: Dictionary) -> Objective:
+	var objective := Objective.new()
+	objective.kind = str(data.get("kind", ""))
+	objective.target = str(data.get("target", ""))
+	objective.count = int(data.get("count", 1))
+	objective.camp = str(data.get("camp", ""))
+	objective.x = float(data.get("x", 0.0))
+	objective.z = float(data.get("z", 0.0))
+	objective.radius = float(data.get("radius", 0.0))
+	objective.text = str(data.get("text", ""))
+	if objective.kind == REACH:
+		objective.count = 1
+	return objective
+
+
+static func reward_from_dict(data: Dictionary) -> RewardItem:
+	var reward := RewardItem.new()
+	reward.item_id = str(data.get("item", ""))
+	reward.rarity = str(data.get("rarity", "common"))
+	reward.gear_score = int(data.get("gear_score", 100))
+	reward.count = int(data.get("count", 1))
+	return reward
+
+
+## Adds a quest (data loading and tests). Call finish() once its steps are in.
+func add_quest(id: String, quest_name: String = "") -> Quest:
+	var quest := Quest.new()
+	quest.id = id
+	quest.name = quest_name if not quest_name.is_empty() else id
+	quests[id] = quest
+	order.append(id)
+	return quest
+
+
+## A quest with a turn_in NPC gets its last step: talk to that NPC.
+func finish(quest: Quest) -> void:
+	if quest.turn_in.is_empty():
+		return
+	var step := Step.new()
+	var talk := Objective.new()
+	talk.kind = TALK
+	talk.target = quest.turn_in
+	talk.text = "Return to %s" % quest.turn_in.capitalize()
+	step.objectives.append(talk)
+	quest.steps.append(step)
+
+
+func get_quest(id: String) -> Quest:
+	return quests.get(id)
+
+
+func has_quest(id: String) -> bool:
+	return quests.has(id)
+
+
+## What's wrong with the quests ([] if nothing): rules, kinds, counts, steps,
+## prerequisites (known, not itself, no cycles), rewards.
+func validate() -> PackedStringArray:
+	var problems := PackedStringArray()
+	if max_active < 1:
+		problems.append("[rules] max_active must be at least 1")
+	if reach_interval <= 0.0:
+		problems.append("[rules] reach_interval must be above 0")
+	for id in order:
+		var quest := quests[id]
+		var where := "[%s%s]" % [QUEST_PREFIX, id]
+		if quest.name.is_empty():
+			problems.append("%s has no name" % where)
+		if quest.steps.is_empty():
+			problems.append("%s has no steps" % where)
+		for i in quest.steps.size():
+			var step := quest.steps[i]
+			if step.objectives.is_empty():
+				problems.append("%s step %d has no objectives" % [where, i + 1])
+			for objective in step.objectives:
+				var problem := _objective_problem(objective)
+				if not problem.is_empty():
+					problems.append("%s step %d: %s" % [where, i + 1, problem])
+		for required in quest.requires:
+			if required == id:
+				problems.append("%s requires itself" % where)
+			elif not quests.has(required):
+				problems.append("%s requires unknown quest %s" % [where, required])
+		if quest.min_level < 1:
+			problems.append("%s min_level must be at least 1" % where)
+		if quest.xp < 0 or quest.mastery_xp < 0:
+			problems.append("%s rewards can't be negative" % where)
+		for reward in quest.items:
+			if reward.item_id.is_empty() or reward.count < 1:
+				problems.append("%s has an item reward with no item or a count below 1" % where)
+		if _in_cycle(id):
+			problems.append("%s is in a prerequisite cycle" % where)
+	return problems
+
+
+func _objective_problem(objective: Objective) -> String:
+	if not objective.kind in KINDS:
+		return "unknown objective kind \"%s\"" % objective.kind
+	if objective.count < 1:
+		return "%s count must be at least 1" % objective.kind
+	if objective.kind == REACH:
+		return "" if objective.radius > 0.0 else "reach radius must be above 0"
+	if objective.target.is_empty():
+		return "%s has no target" % objective.kind
+	return ""
+
+
+## Whether following `id`'s prerequisites leads back to it.
+func _in_cycle(id: String) -> bool:
+	var seen := {}
+	var queue: Array[String] = []
+	for required in quests[id].requires:
+		queue.append(required)
+	while not queue.is_empty():
+		var next: String = queue.pop_back()
+		if next == id:
+			return true
+		if seen.has(next) or not quests.has(next):
+			continue
+		seen[next] = true
+		for required in quests[next].requires:
+			queue.append(required)
+	return false
+
+
+## Problems with what the quests name in other data: item ids and rarities
+## (`items`), enemy kinds, gather node kinds or skills, recipe ids. Pass the
+## known ids; an empty list skips that check.
+func validate_references(items: ItemDatabase, enemy_kinds: PackedStringArray,
+		gather_targets: PackedStringArray, recipe_ids: PackedStringArray) -> PackedStringArray:
+	var problems := PackedStringArray()
+	for id in order:
+		var quest := quests[id]
+		for step in quest.steps:
+			for objective in step.objectives:
+				var known: PackedStringArray = []
+				match objective.kind:
+					KILL: known = enemy_kinds
+					GATHER: known = gather_targets
+					CRAFT: known = recipe_ids
+				if not known.is_empty() and not objective.target in known:
+					problems.append("[%s%s] %s target %s isn't known" % [QUEST_PREFIX, id,
+							objective.kind, objective.target])
+		if items == null:
+			continue
+		for reward in quest.items:
+			if not items.items.has(reward.item_id):
+				problems.append("[%s%s] reward item %s isn't in items.cfg" % [QUEST_PREFIX, id,
+						reward.item_id])
+			elif not items.items[reward.item_id].is_resource() and not items.rarities.has(reward.rarity):
+				problems.append("[%s%s] reward rarity %s isn't in loot.cfg" % [QUEST_PREFIX, id,
+						reward.rarity])
+	return problems

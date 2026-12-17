@@ -2,7 +2,7 @@ class_name CharacterSave
 extends RefCounted
 ## Everything a character keeps between sessions, as plain data: who it is
 ## (name, class, account) and the to_dict() of its build, inventory, equipment,
-## tradeskills and progression. Persistence stores and loads these; the server captures one
+## tradeskills, progression and quests. Persistence stores and loads these; the server captures one
 ## from a player's live objects and rebuilds the objects from one. No database
 ## here, so it's unit tested on its own (tests/test_persistence.gd).
 ##
@@ -27,11 +27,14 @@ var equipment: Dictionary = {}
 var tradeskills: Dictionary = {}
 ## Progression.to_dict(): character level and XP, mastery per weapon ({} = new).
 var progression: Dictionary = {}
+## QuestRules.to_dict(): quests under way (step, counters) and completed ids ({} = none).
+var quests: Dictionary = {}
 
 
 ## A save of a character's live objects (null ones are saved empty).
 static func capture(char_name: String, char_build: CharacterBuild, bag: Inventory,
-		gear: Equipment, skills: Tradeskills, levels: Progression = null) -> CharacterSave:
+		gear: Equipment, skills: Tradeskills, levels: Progression = null,
+		quest_state: QuestRules = null) -> CharacterSave:
 	var save := CharacterSave.new()
 	save.name = char_name
 	if char_build:
@@ -45,6 +48,8 @@ static func capture(char_name: String, char_build: CharacterBuild, bag: Inventor
 		save.tradeskills = skills.to_dict()
 	if levels:
 		save.progression = levels.to_dict()
+	if quest_state:
+		save.quests = quest_state.to_dict()
 	return save
 
 
@@ -71,12 +76,18 @@ func make_progression(defs: ProgressionDefs) -> Progression:
 	return Progression.from_dict(progression, defs)
 
 
+## The saved quests ({} = none); quest ids data/quests.cfg doesn't know any
+## more are dropped and added to `dropped` (the server logs them).
+func make_quests(defs: QuestDefs, dropped: PackedStringArray = PackedStringArray()) -> QuestRules:
+	return QuestRules.from_dict(quests, defs, dropped)
+
+
 ## A short hash of the save parts as they'd be stored (whole floats read
 ## back as ints, as Persistence.decode does), so a save and the same character
 ## captured again after loading match exactly. The server logs it on every
 ## save and load; the smoke test's restart check compares the two.
 func fingerprint() -> String:
-	var parts := [build, inventory, equipment, tradeskills, progression]
+	var parts := [build, inventory, equipment, tradeskills, progression, quests]
 	return Persistence.encode(Persistence.decode(Persistence.encode(parts))).md5_text().substr(0, 12)
 
 

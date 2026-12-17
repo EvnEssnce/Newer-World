@@ -6,8 +6,8 @@ extends Node
 ## prediction.
 ##
 ## When (data/saving.cfg, the rules in SaveSchedule): a change to the build,
-## bag, gear or tradeskills (the `save_changed` signals of World/Builds, Loot
-## and Tradeskills) marks the character; it's written `after_change` s after
+## bag, gear, tradeskills, progression or quests (the `save_changed` signals of
+## World/Builds, Loot, Tradeskills, Progression and Quests) marks the character; it's written `after_change` s after
 ## its first unsaved change. Everyone online is written together every
 ## `interval` s, when they leave (Net.player_leaving, before any system forgets
 ## them) and at shutdown (save_everyone, from Main).
@@ -24,6 +24,7 @@ var players: Node
 var loot: LootSystem
 var tradeskills: TradeskillSystem
 var progression: ProgressionSystem
+var quests: QuestSystem
 
 var schedule: SaveSchedule
 ## Seconds since this node started (the schedule's clock).
@@ -145,7 +146,8 @@ func capture(peer: int) -> CharacterSave:
 		return null
 	var save := CharacterSave.capture(joined.name, player.build, loot.bag_of(peer),
 			loot.equipment_of(peer), tradeskills.skills_of(peer),
-			progression.progression_of(peer) if progression else null)
+			progression.progression_of(peer) if progression else null,
+			quests.quests_of(peer) if quests else null)
 	save.id = joined.id
 	save.account_id = joined.account_id
 	return save

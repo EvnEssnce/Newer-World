@@ -1,0 +1,335 @@
+class_name QuestRules
+extends RefCounted
+## One character's quests (QuestDefs): the ones under way (each at a step,
+## with a counter per objective of that step) and the ids it has completed.
+## Pure logic, unit tested (tests/test_quest_rules.gd); the server owns the
+## real one per player (World/Quests) and saves it with the character
+## (CharacterSave.quests, to_dict/from_dict). Clients get a copy.
+##
+## Accepting checks the quest is known, not under way or done, the log has
+## room (max_active), the level and the prerequisites, and (a quest that isn't
+## `auto`) that its giver offers it. Events (kill, gather, craft, reach, talk,
+## interact) count toward the current step's matching objectives only, each
+## capped at its count; once every objective of a step is done the quest moves
+## to the next step (counters from 0), and past its last step it's `ready`.
+## complete() then moves it to completed and hands back the quest, whose
+## rewards the server grants (reward_items, put_in_bag).
+
+
+## One active quest: its step and that step's counters.
+class Active:
+	extends RefCounted
+	var step := 0
+	var counts: PackedInt32Array = []
+
+
+## One objective's counter moving (what the feed line shows).
+class Advance:
+	extends RefCounted
+	var quest_id := ""
+	## The step (0-based) and objective that moved.
+	var step := 0
+	var objective := 0
+	var count := 0
+	var needed := 0
+	var label := ""
+	## This advance finished its step; the quest moved on (or became ready).
+	var step_done := false
+	## Every step is done: ready to complete.
+	var quest_ready := false
+
+	## "Husks slain 2/3" ("Reach the shrine" when the count is 1 and done).
+	func line() -> String:
+		if needed <= 1:
+			return label + (": done" if count >= needed else "")
+		return "%s %d/%d" % [label, count, needed]
+
+
+var defs: QuestDefs
+## Quest id -> Active, in the order they were accepted.
+var active: Dictionary[String, Active] = {}
+var completed: PackedStringArray = []
+
+
+func _init(quest_defs: QuestDefs) -> void:
+	defs = quest_defs
+
+
+# --- Accepting and abandoning ---
+
+## "" if this character may take quest `id` now, else why not (shown to the
+## player). `level` = its character level; `npc` = the NPC offering it ("" =
+## a request with no NPC: only `auto` quests).
+func accept_error(id: String, level: int, npc: String = "") -> String:
+	var quest := defs.get_quest(id)
+	if quest == null:
+		return "There's no such quest."
+	if completed.has(id):
+		return "You've already completed %s." % quest.name
+	if active.has(id):
+		return "%s is already under way." % quest.name
+	if not quest.auto and (quest.giver.is_empty() or npc != quest.giver):
+		return "%s is offered by %s." % [quest.name,
+				quest.giver.capitalize() if not quest.giver.is_empty() else "someone else"]
+	if active.size() >= defs.max_active:
+		return "Your quest log is full (%d quests)." % defs.max_active
+	if level < quest.min_level:
+		return "%s needs level %d." % [quest.name, quest.min_level]
+	for required in quest.requires:
+		if not completed.has(required):
+			var other := defs.get_quest(required)
+			return "%s needs %s first." % [quest.name, other.name if other else required]
+	return ""
+
+
+## Takes quest `id` (accept_error first); returns the error, "" on success.
+func accept(id: String, level: int, npc: String = "") -> String:
+	var error := accept_error(id, level, npc)
+	if not error.is_empty():
+		return error
+	var entry := Active.new()
+	_start_step(defs.get_quest(id), entry, 0)
+	active[id] = entry
+	return ""
+
+
+## Drops an active quest (its progress is lost; it can be taken again).
+func abandon(id: String) -> bool:
+	return active.erase(id)
+
+
+func is_active(id: String) -> bool:
+	return active.has(id)
+
+
+func is_completed(id: String) -> bool:
+	return completed.has(id)
+
+
+## Every step of active quest `id` is done.
+func is_ready(id: String) -> bool:
+	var entry: Active = active.get(id)
+	var quest := defs.get_quest(id)
+	return entry != null and quest != null and entry.step >= quest.steps.size()
+
+
+## Active quests that are ready to complete, in accept order.
+func ready_ids() -> PackedStringArray:
+	var ids := PackedStringArray()
+	for id in active:
+		if is_ready(id):
+			ids.append(id)
+	return ids
+
+
+## Moves a ready quest to completed; returns it (its rewards are the
+## caller's to grant), or null if it isn't ready.
+func complete(id: String) -> QuestDefs.Quest:
+	if not is_ready(id):
+		return null
+	active.erase(id)
+	completed.append(id)
+	return defs.get_quest(id)
+
+
+# --- Progress events ---
+
+## An enemy of `kind` (from camp `camp`, "" = none) died with this character's
+## kill credit.
+func on_kill(kind: String, camp: String = "") -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return 1 if o.kind == QuestDefs.KILL and o.target == kind \
+				and (o.camp.is_empty() or o.camp == camp) else 0)
+
+
+## A gather of a `node_kind` node of `skill` yielded `amount` units.
+func on_gather(node_kind: String, skill: String, amount: int) -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return amount if o.kind == QuestDefs.GATHER and (o.target == node_kind or o.target == skill) else 0)
+
+
+## A craft of recipe `recipe_id` made `amount` items.
+func on_craft(recipe_id: String, amount: int) -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return amount if o.kind == QuestDefs.CRAFT and o.target == recipe_id else 0)
+
+
+## The character stands at (x, z): reach objectives whose circle holds it.
+func on_reach(x: float, z: float) -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return 1 if o.kind == QuestDefs.REACH \
+				and Vector2(x - o.x, z - o.z).length_squared() <= o.radius * o.radius else 0)
+
+
+func on_talk(npc_id: String) -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return 1 if o.kind == QuestDefs.TALK and o.target == npc_id else 0)
+
+
+func on_interact(target_id: String) -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return 1 if o.kind == QuestDefs.INTERACT and o.target == target_id else 0)
+
+
+## Whether any active quest's current step has an unfinished objective of
+## `kind` (the server skips the reach check without one).
+func wants(kind: String) -> bool:
+	for id in active:
+		var step := _current_step(id)
+		if step == null:
+			continue
+		for i in step.objectives.size():
+			if step.objectives[i].kind == kind and active[id].counts[i] < step.objectives[i].count:
+				return true
+	return false
+
+
+## Counts `gain(objective)` toward each active quest's current step; moves
+## steps on. Returns what moved.
+func _advance(gain: Callable) -> Array[Advance]:
+	var moved: Array[Advance] = []
+	for id in active:
+		var quest := defs.get_quest(id)
+		var entry := active[id]
+		var step := _current_step(id)
+		if step == null:
+			continue
+		var in_step: Array[Advance] = []
+		for i in step.objectives.size():
+			var objective := step.objectives[i]
+			if entry.counts[i] >= objective.count:
+				continue
+			var amount: int = gain.call(objective)
+			if amount <= 0:
+				continue
+			entry.counts[i] = mini(objective.count, entry.counts[i] + amount)
+			var advance := Advance.new()
+			advance.quest_id = id
+			advance.step = entry.step
+			advance.objective = i
+			advance.count = entry.counts[i]
+			advance.needed = objective.count
+			advance.label = objective.label()
+			in_step.append(advance)
+		if in_step.is_empty():
+			continue
+		if _step_done(step, entry):
+			_start_step(quest, entry, entry.step + 1)
+			in_step[-1].step_done = true
+			in_step[-1].quest_ready = entry.step >= quest.steps.size()
+		moved.append_array(in_step)
+	return moved
+
+
+func _current_step(id: String) -> QuestDefs.Step:
+	var quest := defs.get_quest(id)
+	return quest.step(active[id].step) if quest else null
+
+
+static func _step_done(step: QuestDefs.Step, entry: Active) -> bool:
+	for i in step.objectives.size():
+		if entry.counts[i] < step.objectives[i].count:
+			return false
+	return true
+
+
+func _start_step(quest: QuestDefs.Quest, entry: Active, index: int) -> void:
+	entry.step = mini(index, quest.steps.size())
+	entry.counts = PackedInt32Array()
+	var step := quest.step(entry.step)
+	if step:
+		entry.counts.resize(step.objectives.size())
+		entry.counts.fill(0)
+
+
+# --- Rewards ---
+
+## The items quest `quest` gives, made now: gear rolled (LootRoller.roll_item)
+## at its rarity and gear score kept in its tier's band; resources as stacks.
+## Unknown item ids are skipped.
+static func reward_items(quest: QuestDefs.Quest, db: ItemDatabase,
+		rng: RandomNumberGenerator) -> Array[Item]:
+	var made: Array[Item] = []
+	for reward in quest.items:
+		var def: ItemDatabase.ItemDef = db.items.get(reward.item_id)
+		if def == null:
+			continue
+		if def.is_resource():
+			made.append(Item.resource(def.id, reward.count))
+			continue
+		var rarity := reward.rarity if db.rarities.has(reward.rarity) else "common"
+		for i in reward.count:
+			made.append(LootRoller.roll_item(def, rarity, db.clamp_to_tier(reward.gear_score, def.tier),
+					db, rng))
+	return made
+
+
+## Puts every item in `bag`, or none: tried on a copy first. False (bag
+## unchanged) if they don't all fit.
+static func put_in_bag(items: Array[Item], bag: Inventory, db: ItemDatabase) -> bool:
+	var trial := bag.copy()
+	if not _add_all(items, trial, db):
+		return false
+	_add_all(items, bag, db)
+	return true
+
+
+static func _add_all(items: Array[Item], bag: Inventory, db: ItemDatabase) -> bool:
+	for item in items:
+		var def: ItemDatabase.ItemDef = db.items.get(item.item_id)
+		if def and def.is_resource():
+			if bag.add_stack(item.item_id, item.count, def.max_stack) > 0:
+				return false
+		elif not bag.add(item):  # a trial add sets a uid the real add replaces
+			return false
+	return true
+
+
+# --- Saving and sending ---
+
+## {"active": {id: {"step": n, "counts": [..]}}, "completed": [ids]}.
+func to_dict() -> Dictionary:
+	var running := {}
+	for id in active:
+		running[id] = {"step": active[id].step, "counts": Array(active[id].counts)}
+	return {"active": running, "completed": Array(completed)}
+
+
+## The state saved as to_dict. Quest ids `defs` doesn't know any more are
+## dropped and their ids added to `dropped` (the caller logs them); steps and
+## counters are fitted to the quest as it is now.
+static func from_dict(data: Dictionary, quest_defs: QuestDefs,
+		dropped: PackedStringArray = PackedStringArray()) -> QuestRules:
+	var rules := QuestRules.new(quest_defs)
+	var done: Variant = data.get("completed", [])
+	if done is Array:
+		for id: Variant in done:
+			if quest_defs.has_quest(str(id)):
+				if not rules.completed.has(str(id)):
+					rules.completed.append(str(id))
+			else:
+				dropped.append(str(id))
+	var running: Variant = data.get("active", {})
+	if running is Dictionary:
+		for key: Variant in running:
+			var id := str(key)
+			var quest := quest_defs.get_quest(id)
+			if quest == null:
+				dropped.append(id)
+				continue
+			if rules.completed.has(id):
+				continue
+			var saved: Variant = running[key]
+			var entry := Active.new()
+			var step_index := int(saved.get("step", 0)) if saved is Dictionary else 0
+			rules._start_step(quest, entry, clampi(step_index, 0, quest.steps.size()))
+			var counts: Variant = saved.get("counts", []) if saved is Dictionary else []
+			var step := quest.step(entry.step)
+			if step and counts is Array:
+				for i in mini(counts.size(), entry.counts.size()):
+					entry.counts[i] = clampi(int(counts[i]), 0, step.objectives[i].count)
+			# A step already done (its counts lowered in data since): move on.
+			while quest.step(entry.step) and _step_done(quest.step(entry.step), entry):
+				rules._start_step(quest, entry, entry.step + 1)
+			rules.active[id] = entry
+	return rules
