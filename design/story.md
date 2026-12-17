@@ -86,6 +86,69 @@ their **rebirth** working.
 | 4. The stopped seasons | Skyreach Crags, Stillwood, Saltglass Shore | Skyreach keeps the lore of first flight; Stillwood's **Stillkeeper**, Ashbane's lieutenant, holds the seasons still and rises once with a stolen core; Saltglass's Corethieves hunt Ember itself | How deep the bond goes: a core grows with its owner, and one torn from its owner fades. Ashbane's lieutenants show what borrowed rebirth costs |
 | 5. The Pyre Throne | Hollowsun Barrens, Feathergrave, Moltenreach, Eclipse Steppe, the Pyre Throne | Relight the sun rite at the Hollow Sun; rally the free tribes of the Eclipse Steppe; break the **Corewright**'s engine in Moltenreach; free the caged cores in Feathergrave; face **Ashbane**, who rises again and again until the stolen cores around his throne are broken | The truth of rebirth: a core can only rise with the cycle. Ashbane's endless rebirth is borrowed from everyone he took from, and freeing their cores is what finally lets him fall |
 
+## Pacing (proposal, 2026-12-17)
+
+Evan's pacing (2026-12-16): **five acts of about 1, 2, 3, 4 and 5 hours**, 15 hours in
+all. Act 1 is short, filler quests grow in the later acts, and act 5 has a twist in its
+middle. This section is a default for him to change; the quest-by-quest mapping is in
+`design/quests.md` "Main quests by act", and the open choices are listed there.
+
+**Assumptions.** Hours are for an average player on a first run, solo outside the party
+quests, deaths and walking included. "Main" is the main story chain; "side" is side,
+exploration, tradeskill, zone final, bounty and delivery quests; "free play" is
+gathering, crafting and camps with no quest. A main quest's 5 steps take longer each
+act, because zones get bigger (Ashvale is 0.8 km², a tier 5 zone about 1 km² and five
+of them), gathering counts and enemy fights grow, and act 5 brings party bosses. Minutes
+per main quest (default): **act 1 about 7, act 2 about 13, act 3 about 15, act 4 about
+18, act 5 about 19, the finale about 20 (its party quests about 25).**
+
+| Act | Hours | Zones (tier) | Main | Side | Free play | Main quests |
+|---|---|---|---|---|---|---|
+| 1. The last free town | 1 | Ashvale (1) | 37 min (62%) | 15 min (25%) | 8 min (13%) | 1.1-1.5 (5) |
+| 2. The thaw | 2 | Coldmarch, Sunfall Vale (2) | 64 min (53%) | 34 min (28%) | 22 min (18%) | 2.1-2.5 (5) |
+| 3. The ash skies | 3 | Drowsmere, Emberwaste (3) | 76 min (42%) | 62 min (34%) | 42 min (23%) | 3.1-3.5 (5) |
+| 4. The stopped seasons | 4 | Skyreach Crags, Stillwood, Saltglass Shore (4) | 88 min (37%) | 96 min (40%) | 56 min (23%) | 4.1-4.5 (5) |
+| 5. The Pyre Throne | 5 | Hollowsun Barrens, Feathergrave, Moltenreach, Eclipse Steppe, the Pyre Throne (5) | 196 min (65%) | 64 min (21%) | 40 min (13%) | 5.1-5.5 and F.1-F.5 (10) |
+| All | 15 | 13 zones | 461 min (51%) | 271 min (30%) | 168 min (19%) | 30 |
+
+- **Act 1** is nearly all main story: it is the tutorial (Ember, Rebirth, the Forge, the
+  first camp, the first boss). Side quests are the drafted ones; a player does one or
+  two.
+- **Acts 2 to 4** shift time from main to side and free play: more zones, more outposts,
+  and the tradeskill bands (20-45, 45-80, 80-130) need real gathering between quests.
+- **Act 5 holds the finale chain** (default): chain 5 is its first half, the finale its
+  second. So act 5's main share goes back up (10 main quests), and its side time dips
+  below act 4's. That is on purpose: side quests sit in the first half, across four
+  open zones; after the twist the story runs straight to the end. If Evan wants side
+  time to keep growing in act 5, the finale can sit after the five acts instead (the
+  choices in `design/quests.md`).
+
+**The act 5 twist (default): at the Grave of Plumes (5.5), about 2.75 hours into act 5.**
+The existing beat: the freed firehawks rise, Oren reads their names from the ledger,
+and Maera and Oren see that Ashbane's endless rebirth is borrowed, so it can be taken
+back. Today that reveal is built up piece by piece (5.1-5.4), so it lands as a
+confirmation more than a surprise. The proposal adds one new fact to the same beat:
+**the ledger's first page holds Ashbane's own name from before he took it, and he was
+the keeper of Ashvale's brazier before Maera, her teacher**, who left the Hold the
+winter his core first had to cool. It turns the act from a hunt into a reckoning (the
+finale's council, Maera's line in F.4 that she "knows what" a fire that never rests
+does), and it answers story.md's open "his name before he took it". The name itself
+stays Evan's. Alternatives are in `design/quests.md` "Choices for Evan".
+
+**What this means for levels and tradeskills** (the "Pacing check" in
+`design/progression.md`):
+- Ashvale's recommended levels are 1-15. Fifteen levels in act 1's hour is about 4
+  minutes a level, so act 1's quests (37 minutes) must give most of it; quest XP will
+  need tuning against the kill XP.
+- Coldmarch and Sunfall Vale are 15-30, and 30 is today's cap: the cap would arrive at
+  the end of act 2, 3 hours into 15. The cap (world.md decision 4, default "decide when
+  tier 3 is built", e.g. 60) should be chosen with this table; 60 gives acts 3-5 about
+  10 levels each.
+- Tradeskills: act 1's free play and First Iron reach about Mining/Smelting 10-15, and
+  act 2's first quests bring the gatherer to 20 (tier 2 nodes). Each later act's free
+  play is sized for its tradeskill band (25, 35, 50 and 70 levels), so act 5's 40
+  minutes won't reach 200: the last band is endgame, not story.
+
 ## Cast (defaults)
 
 - **Maera Dawnplume**, keeper of Ashvale's brazier: the player's first teacher of the

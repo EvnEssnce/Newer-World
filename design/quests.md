@@ -719,3 +719,107 @@ A proposal for Evan; the default is in bold.
 - **Crafting.** **Default: recipes stay gated by level only.** Evan's rule names both
   ("able to craft that type of gear"), so crafting stays the second way into a tier's
   gear, through materials and levels, not drops.
+
+## Main quests by act (proposal, 2026-12-17)
+
+Evan's pacing (2026-12-16): five acts of about 1, 2, 3, 4 and 5 hours, filler growing in
+the later acts, a twist in the middle of act 5. The acts' shares of main, side and free
+play and the minutes-per-quest assumption are in `design/story.md` "Pacing". This lines
+the 30 main quests up with the five acts. It changes no quest; merges and placements
+are proposals.
+
+**The finale chain (default): the second half of act 5.** Chain 5 (5.1-5.5) is act 5's
+first half, the finale (F.1-F.5) its second, and the twist falls at the seam, in 5.5
+"The Grave of Plumes" (story.md "Pacing"). Act 5 then has 10 main quests.
+
+**Zone final quests merge into their act's main quests** (as the notes at the top
+already suggest): "The Ash on the Ridge" into 1.5, "The Thaw" into 2.5. The same is
+proposed for 3.5 (Emberwaste's final, the Matriarch) and 4.5 (Stillwood's final, the
+Stillkeeper, which already unlocks tier 5 loot). They count as main quests below.
+
+### The 30 main quests
+
+Minutes are estimates for an average first run.
+
+| Act | Quest | Zone | Min | Notes |
+|---|---|---|---|---|
+| 1 | 1.1 The Waking Core | Ashvale | 5 | in town |
+| 1 | 1.2 Ember and Ash | Ashvale | 6 | |
+| 1 | 1.3 The Husks at the West Gate | Ashvale | 8 | first camp |
+| 1 | 1.4 Fall and Rise | Ashvale | 6 | first Rebirth |
+| 1 | 1.5 The Cold Clasp (+ The Ash on the Ridge) | Ashvale | 12 | Old Cinderhide; tier 2 loot |
+| 2 | 2.1 The Last Signal | Coldmarch | 12 | |
+| 2 | 2.2 Shards of the Ward | Coldmarch | 12 | |
+| 2 | 2.3 The Pull at Frostfang | Coldmarch | 10 | |
+| 2 | 2.4 The Stopped Harvest | Sunfall Vale | 14 | |
+| 2 | 2.5 What the Winter Hides (+ The Thaw) | Coldmarch | 16 | Rime Warden; tier 3 loot |
+| 3 | 3.1 The Reed Road | Drowsmere | 14 | |
+| 3 | 3.2 What the Wisps Remember | Drowsmere | 14 | |
+| 3 | 3.3 Fire Under the Water | Drowsmere | 15 | |
+| 3 | 3.4 The Flooded Ledger | Drowsmere to Emberwaste | 15 | |
+| 3 | 3.5 The Ashwing Matriarch | Emberwaste | 18 | Emberwaste's final; tier 4 loot |
+| 4 | 4.1 The Roost of First Feathers | Skyreach Crags | 17 | |
+| 4 | 4.2 The Lamp on the Glass | Saltglass Shore | 18 | |
+| 4 | 4.3 Where the Leaves Hang | Stillwood | 17 | |
+| 4 | 4.4 A Light Going Dark | Stillwood | 14 | a run to Hushwater |
+| 4 | 4.5 The Season That Would Not Turn | Stillwood | 22 | Stillwood's final; tier 5 loot |
+| 5 | 5.1 The Dimmed Sun | Hollowsun Barrens | 18 | |
+| 5 | 5.2 Riders of the Half Sun | Eclipse Steppe | 20 | |
+| 5 | 5.3 The Great Bellows | Moltenreach | 22 | the Corewright |
+| 5 | 5.4 Cages of the Grave | Feathergrave | 18 | |
+| 5 | 5.5 The Grave of Plumes | Feathergrave | 18 | **the twist**; middle of act 5 |
+| 5 | F.1 The Council at the Grave | Feathergrave | 18 | forms the party |
+| 5 | F.2 The Iron Causeway | the Pyre Throne | 25 | party |
+| 5 | F.3 Four Vessels | the Pyre Throne | 25 | party |
+| 5 | F.4 No Ashes Left | the Pyre Throne | 20 | Ashbane's last phase |
+| 5 | F.5 Greet the Sun | Hollowsun Barrens | 12 | the ending |
+
+### Per act
+
+"Side target" is what an average player plays (story.md "Pacing"). Offer about 1.5
+times that, since players skip some. "Needed" is what the act lacks beyond the drafted
+quests to reach that offer. Filler minutes: bounty (a camp or a named enemy) about 6,
+delivery about 8, gathering about 10, exploration about 12, tradeskill about 15, zone
+final about 18.
+
+| Act | Hours | Main quests | Main min | Side target (offer) | Drafted side quests | Needed |
+|---|---|---|---|---|---|---|
+| 1 | 1 | 5 | 37 | 15 (23) | The Lantern for Bram, Follow the Red Stag, First Iron (~34) | none |
+| 2 | 2 | 5 | 64 | 34 (50) | The Sundial's Long Shadow, Iron Under Ice, Bark That Won't Burn (~41) | ~1-3: Sunfall Vale's zone final (if both tier 2 zones keep one, world.md decision 9), 2 camp bounties (one per zone) |
+| 3 | 3 | 5 | 76 | 62 (93) | Lights over the Mere (~15) | ~7: Drowsmere's zone final, a tier 3 tradeskill quest (Cinderglass or Embercedar), an exploration quest at the Cinder Spire, 2 bounties (Gloomwisps, Harriers), a delivery between Reedhollow and Cinderfall Camp, an Ashbloom gathering quest |
+| 4 | 4 | 5 | 88 | 96 (144) | Where the First Wings Opened, The Storm-Tempered Edge (~38) | ~9: zone finals for Skyreach Crags and Saltglass Shore, 2 tier 4 tradeskill quests (Stillbough, Saltreed), 3 bounties (Forgebound, Corethieves, Sentinels), an exploration quest (the Stopped Clock-Tree or the glass dunes), a delivery across the three outposts |
+| 5 | 5 | 10 | 196 | 64 (96) | The Shrine of Unbound Plumes (~20) | ~8: a tier 5 tradeskill quest (Ashenyew or Plumegrass), 2 exploration quests (the Hollowsun Barrens, Moltenreach), 3 bounties, a Duskfold gathering quest, a delivery; all open before the twist |
+| All | 15 | 30 | 461 | 271 (406) | 9 drafted (~148) | ~25-27 |
+
+So about 25 more side quests, almost all in acts 3-5. Follow the Red Stag needs new
+systems (Emberharts, Skinning), so act 1 shouldn't count on it.
+
+### Choices for Evan (pacing)
+
+1. **Where does the finale chain sit?** (a) The second half of act 5, after chain 5
+   (default; act 5 has 10 main quests and less side time than act 4). (b) After the
+   five acts, as an epilogue of about 2 hours outside the 15 (act 5 is chain 5 plus
+   about 3.5 hours of side and free play; the twist then falls at 5.3). (c) Regroup the
+   30 quests so the acts hold 4, 5, 6, 7 and 8 (would move chain borders; more rewriting).
+2. **Which beat is the act 5 twist?** (a) 5.5 "The Grave of Plumes" with a new reveal:
+   the ledger's first page names Ashbane as Maera's teacher, Ashvale's brazier-keeper
+   before her (default). (b) 5.5 as written: his rebirth is borrowed and can be lost (no
+   new fact). (c) 5.3 "The Great Bellows": the pipe is marked for the Pyre Throne (fits
+   option 1b).
+3. **If the twist is Ashbane's past, what was his name before he took "Ashbane", and is
+   "Maera's teacher" right?** Or another tie (an Ashvale elder, Oren's mentor, nobody
+   the player has met).
+4. **Are the minutes per main quest right?** Default: act 1 about 7, act 2 about 13,
+   act 3 about 15, act 4 about 18, act 5 about 19 (the finale's party quests about 25).
+   Shorter quests leave more room for side quests; longer ones need fewer.
+5. **What share of each act is the main story?** Default: 62%, 53%, 42%, 37%, 65% (act
+   5 with the finale); side 25-40%, free play 13-23%. Or a flat share per act.
+6. **Do the zone final quests merge into the act's last main quest** (1.5, 2.5, 3.5,
+   4.5, default) or stay separate quests beside them?
+7. **Does every zone get a zone final quest**, or only one per tier (the one the main
+   story runs through)? Default: one per zone in tiers 2-4 (4 more to write: Sunfall Vale, Drowsmere, Skyreach Crags, Saltglass Shore), none
+   needed in tier 5.
+8. **Raise the character level cap with this pacing?** Ashvale 1-15 in one hour is
+   about 4 minutes a level, and the cap of 30 arrives at the end of act 2 (3 of 15
+   hours). Default: decide the cap with tier 3 (world.md decision 4), e.g. 60 (acts 3-5
+   about 10 levels each).
