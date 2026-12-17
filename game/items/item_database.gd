@@ -15,7 +15,7 @@ const PRIMARY_STATS: PackedStringArray = ["weapon_power", "wing_power", "armor"]
 ## (crossed swords), ranged weapons (a bow), the armor slots, Wing
 ## Enhancements, then materials.
 const ICONS: PackedStringArray = ["melee", "ranged", "head", "chest", "legs", "wings",
-		"ore", "ingot", "log", "plank", "fiber", "cloth"]
+		"ore", "ingot", "log", "plank", "fiber", "cloth", "thorn", "brand", "clasp"]
 const TABLE_PREFIX := "table_"
 
 
@@ -55,6 +55,12 @@ class ItemDef:
 	## items.cfg `affix_weights`: affix id -> relative weight when rolling
 	## affixes (missing = 1.0): an item family's stat lean.
 	var affix_weights: Dictionary = {}
+	## items.cfg `quest` (resources only): a quest item. It stacks like a
+	## resource, but can't be traded, salvaged or used in recipes, can't be
+	## discarded while a quest not yet completed names it, always fits in the
+	## bag (past its capacity if need be), and leaves when its quest is
+	## abandoned (QuestSystem).
+	var quest := false
 
 	## What a family swaps it for across tiers (ItemDatabase.tier_item): the
 	## weapon type, the Wing Enhancement's class, else the slot (armor).
@@ -218,6 +224,7 @@ static func from_tuning() -> ItemDatabase:
 		item.icon = Tuning.get_optional("items", id, "icon", "")
 		item.tier = Tuning.get_optional("items", id, "tier", 1)
 		item.affix_weights = Tuning.get_optional("items", id, "affix_weights", {})
+		item.quest = Tuning.get_optional("items", id, "quest", false)
 		var icon_color: Variant = Tuning.get_optional("items", id, "icon_color", Color(0, 0, 0, 0))
 		if icon_color is Color:
 			item.icon_color = icon_color
@@ -341,6 +348,8 @@ func validate() -> PackedStringArray:
 			problems.append("resource '%s' needs an icon" % item.id)
 		if item.tier < 1 or item.tier > tier_count():
 			problems.append("item '%s' has tier %d (loot.cfg [tiers] has 1..%d)" % [item.id, item.tier, tier_count()])
+		if item.quest and not item.is_resource():
+			problems.append("item '%s': only resources can be quest items (quest=true)" % item.id)
 		if item.icon_color.a > 0.0 and not item.is_resource():
 			problems.append("item '%s': only resources take an icon_color" % item.id)
 		if item.is_resource():

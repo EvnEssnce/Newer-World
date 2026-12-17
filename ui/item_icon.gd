@@ -173,6 +173,25 @@ static func draw_glyph(ci: CanvasItem, icon: String, glyph: Color, back: Color) 
 				ci.draw_circle(Vector2(fold.position.x, fold.position.y + 2.5), 2.5,
 						glyph.darkened(0.15))  # the folded edge
 				ci.draw_line(fold.position, fold.position + Vector2(fold.size.x, 0), dark, 0.8)
+		"thorn":  # a curved briar spike with side barbs
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(5, 21), Vector2(9, 21),
+					Vector2(14, 12), Vector2(20, 3), Vector2(11, 11)]), glyph)
+			for barb: Array in [[Vector2(10, 15), Vector2(6, 12)], [Vector2(13, 11), Vector2(17, 13)]]:
+				ci.draw_line(barb[0], barb[1], glyph, 1.4)
+			ci.draw_line(Vector2(9, 19), Vector2(15, 10), dark, 0.8)
+		"brand":  # a torch: a wrapped stick and its flame
+			ci.draw_line(Vector2(7, 22), Vector2(13, 11), glyph.darkened(0.2), 2.6)
+			ci.draw_line(Vector2(10, 16), Vector2(13, 17.5), dark, 0.8)  # binding
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(11, 12), Vector2(10, 7),
+					Vector2(14, 1.5), Vector2(14.5, 5.5), Vector2(18, 4), Vector2(17.5, 10),
+					Vector2(14.5, 13)]), glyph.lightened(0.3))
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(13, 11), Vector2(13.5, 7.5),
+					Vector2(15.5, 6), Vector2(16, 10)]), dark)
+		"clasp":  # a feather-shaped clasp: a ring and a vane
+			ci.draw_circle(Vector2(8, 16), 5.0, glyph, false, 2.0)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(11, 13), Vector2(15, 6),
+					Vector2(21, 2), Vector2(19, 9), Vector2(13, 15)]), glyph)
+			ci.draw_line(Vector2(12, 14), Vector2(20, 3), dark, 0.8)  # the quill
 		_:  # unknown: a question mark
 			ci.draw_string(ThemeDB.fallback_font, Vector2(7, 19), "?", HORIZONTAL_ALIGNMENT_LEFT,
 					-1, 18, glyph)

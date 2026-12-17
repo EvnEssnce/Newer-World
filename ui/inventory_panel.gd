@@ -494,7 +494,9 @@ func _item_card(item: Item) -> Control:
 	buttons.add_theme_constant_override(&"separation", 4)
 	line.add_child(buttons)
 	var refusal := "" if resource else _refusal(item, def)
-	if resource:
+	if resource and def.quest:
+		detail.append(_bb("Quest item", QuestSystem.QUEST_COLOR))
+	elif resource:
 		detail.append(_bb("Resource · stacks to %d" % def.max_stack, HINT_COLOR))
 	elif def and refusal.is_empty():
 		var compare := _comparison(item, def)
@@ -558,7 +560,8 @@ func _item_tooltip(item: Item) -> PackedStringArray:
 	var def: ItemDatabase.ItemDef = _db.items.get(item.item_id)
 	if def and def.is_resource():
 		return PackedStringArray([item.display_name(_db),
-				"Resource  ·  %s   ×%d" % [item.tier_text(_db), item.count]])
+				"%s  ·  %s   ×%d" % ["Quest item" if def.quest else "Resource",
+						item.tier_text(_db), item.count]])
 	var lines := PackedStringArray([item.display_name(_db),
 			"%s   Gear score %d" % [item.kind_text(_db), item.gear_score]])
 	lines.append_array(item.stat_lines(_db))

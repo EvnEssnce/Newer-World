@@ -24,9 +24,10 @@ func free_slots() -> int:
 	return maxi(0, capacity - items.size())
 
 
-## Adds the item and gives it a new uid. False (and unchanged) when full.
-func add(item: Item) -> bool:
-	if is_full():
+## Adds the item and gives it a new uid. False (and unchanged) when full,
+## unless `past_capacity` (quest items always fit; the bag is just full then).
+func add(item: Item, past_capacity := false) -> bool:
+	if is_full() and not past_capacity:
 		return false
 	item.uid = _next_uid
 	_next_uid += 1
@@ -62,8 +63,11 @@ func room_for(item_id: String, max_stack: int) -> int:
 
 ## Adds `amount` of resource `item_id`: tops up its existing stacks first (in
 ## order), then fills new slots (each a new uid). Returns how many didn't fit
-## (0 = all of it); those are simply not added.
-func add_stack(item_id: String, amount: int, max_stack: int) -> int:
+## (0 = all of it); those are simply not added. `past_capacity` opens new
+## slots past the capacity (quest items: always 0 left).
+func add_stack(item_id: String, amount: int, max_stack: int, past_capacity := false) -> int:
+	if max_stack < 1:
+		return amount
 	var left := amount
 	for item in items:
 		if left <= 0:
@@ -72,9 +76,9 @@ func add_stack(item_id: String, amount: int, max_stack: int) -> int:
 			var moved := mini(left, max_stack - item.count)
 			item.count += moved
 			left -= moved
-	while left > 0 and not is_full():
+	while left > 0 and (past_capacity or not is_full()):
 		var moved := mini(left, max_stack)
-		add(Item.resource(item_id, moved))
+		add(Item.resource(item_id, moved), true)
 		left -= moved
 	return left
 

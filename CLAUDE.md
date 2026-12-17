@@ -270,7 +270,8 @@ game/
                              progression_system.gd: World/Progression (XP from kills and
                              gathers, owner updates and feed lines; see "Progression").
   quests/quest_defs.gd       QuestDefs: data/quests.cfg (steps of objectives: kill/gather/craft/
-                             reach/talk/interact; requires, min_level, auto/giver/turn_in,
+                             reach/talk/interact/ember/rebirth/quest_drop/deliver, step
+                             gives, consume; requires, min_level, auto/giver/turn_in,
                              rewards), validate() + validate_references(). quest_rules.gd:
                              QuestRules, one character's quests (accept, progress, steps,
                              complete, reward items all-or-none, to_dict/from_dict dropping
@@ -997,9 +998,28 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   log (J, `QuestLogPanel`) and the tracker (`QuestTracker`), both from `local`, redrawn on
   the `local_changed` signal (emitted in `_receive_quests`); see the ui/ layout.
   `SUMMARY quests accepted= objectives_advanced= completed= abandoned= refused=
-  steps_done= reward_waits= active_now= dropped_ids= npc_accepts= turn_ins=` (server, no
-  smoke check) and
+  steps_done= reward_waits= active_now= dropped_ids= npc_accepts= turn_ins= quest_drops=
+  deliveries= items_given= items_taken= rebirths=` (server, no smoke check) and
   `SUMMARY client=N quests updates= active= completed= lines_seen=`.
+  **Act 1 kinds and quest items** (Q5): `ember` (`at_least` N, or `settle_to` N: out of
+  combat, `combat_ticks` 0, within `[rules] ember_tolerance`; checked on the reach timer,
+  `QuestRules.on_ember`), `rebirth` (`World._rebirth` → `on_rebirth(peer)`),
+  `quest_drop` (target/camp like kill, `item`, `chance`: each kill-credited holder of an
+  open one rolls it in `on_enemy_killed` (server RNG, `QuestRules.quest_drops`), one item
+  into the bag; progress = how many the bag holds, `on_items`, rechecked on every bag
+  change and new step; put it after a rebirth step to gate it), `deliver` (target NPC,
+  `item`, `count`: `on_talked` hands over held items, `QuestRules.on_deliver`), a step's
+  `step_N_give` (items as it's done) and a quest's `consume` (taken at completion, one
+  bag copy with the rewards; a `turn_in` hand-in is refused without them,
+  `consume_error`). **Quest items** = items.cfg resources with `quest=true`
+  (`ItemDef.quest`; `ember_thorn`, `brazier_brand`, `cold_feather_clasp`, glyphs
+  thorn/brand/clasp in `ItemIcon`): stack, always fit (`Inventory.add_stack(...,
+  past_capacity)`), refused by trades (`TradeRules.QUEST_ITEM`), salvage and recipes
+  (`RecipeDefs.validate`), hidden from the Forge's resource list, can't be discarded
+  while a quest not completed names them (`QuestRules.keeps_item` via
+  `LootSystem.keeps_quest_item`), taken from the bag on abandoning
+  (`items_left_behind`: unless another active quest names them). Tests:
+  tests/test_quest_objectives.gd, tests/test_quest_system_items.gd.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +
   `drop_unknown_items`, logged) and rebuilds it through the normal paths:

@@ -92,6 +92,8 @@ static func _error(item: Item, db: ItemDatabase, defs: RecipeDefs) -> String:
 	var def: ItemDatabase.ItemDef = db.items.get(item.item_id)
 	if def == null:
 		return "Unknown item."
+	if def.quest:
+		return "Quest items can't be salvaged."
 	if def.is_resource():
 		return "Only gear can be salvaged."
 	if yield_of(item, db, defs).is_empty():

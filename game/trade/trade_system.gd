@@ -197,7 +197,7 @@ func _request_offer(uid: int, count: int) -> void:
 	var peer := _sender()
 	if peer == 0:
 		return
-	var result := rules.set_offer(peer, uid, count, loot.bag_of(peer))
+	var result := rules.set_offer(peer, uid, count, loot.bag_of(peer), ItemDatabase.current())
 	if result != TradeRules.DONE:
 		loot.notify(peer, TradeRules.MESSAGES[result])
 	_push_views()
@@ -590,12 +590,12 @@ func _show_preview(local: Player) -> void:
 	_panel.show_view(view)
 
 
-## Bot: the first resource stack in its bag, or null.
+## Bot: the first resource stack in its bag (not a quest item), or null.
 func _bot_resource() -> Item:
 	var db := ItemDatabase.current()
 	for item in loot.inventory:
 		var def: ItemDatabase.ItemDef = db.items.get(item.item_id)
-		if def and def.is_resource():
+		if def and def.is_resource() and not def.quest:
 			return item
 	return null
 

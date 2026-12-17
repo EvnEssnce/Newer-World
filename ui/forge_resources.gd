@@ -32,7 +32,7 @@ static func rows(bag: Inventory, db: ItemDatabase, refined_ids: Dictionary) -> A
 		if seen.has(item.item_id):
 			continue
 		var def: ItemDatabase.ItemDef = db.items.get(item.item_id)
-		if def == null or not def.is_resource():
+		if def == null or not def.is_resource() or def.quest:
 			continue
 		seen[item.item_id] = true
 		result.append({"id": item.item_id, "name": def.name, "count": bag.count_of(item.item_id),

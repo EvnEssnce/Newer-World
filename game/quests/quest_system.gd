@@ -7,11 +7,19 @@ extends Node
 ## server moves objectives on, from what it already sees: kills
 ## (on_enemy_killed, from World._damage_enemy: everyone in Enemy.damaged_by),
 ## gathers (on_gathered, World/Gathering's `gathered`), crafts (on_crafted,
-## World/Crafting's `crafted`), reaching a place (checked every
-## [rules] reach_interval s from the player's server position, only for
-## players with a reach objective open), talking to an NPC (on_talked) and
+## World/Crafting's `crafted`), reaching a place and the Ember level (checked
+## every [rules] reach_interval s from the player's server position and
+## PlayerState, only for players with such an objective open), talking to an
+## NPC (on_talked; it also hands over deliver objectives' items) and
 ## interacting with something (on_interacted); NPCs and interactables call
-## those two. A quest whose last step is done completes at once: its XP and
+## those two. A Rebirth (World._rebirth → on_rebirth). Quest items: a kill
+## rolls each open quest_drop objective's chance (server RNG) for its item,
+## a finished step gives its `give` items, both into the bag past its capacity
+## if need be (quest items always fit); quest_drop progress is how many the
+## bag holds (rechecked as the bag changes). Abandoning takes the quest's
+## quest items back out; a quest's `consume` items are taken as it completes
+## (a turn_in NPC refuses the hand-in without them). LootSystem asks
+## keeps_item before a discard. A quest whose last step is done completes at once: its XP and
 ## mastery XP (the weapon out) through World/Progression's grant, its items
 ## into the bag (all or none). With no room for the items it waits, ready,
 ## and completes as soon as the bag changes and they fit (a notice says so).
@@ -70,6 +78,14 @@ var _reward_waits := 0
 var _dropped_ids := 0
 var _npc_accepts := 0
 var _turn_ins := 0
+var _quest_drops := 0
+var _deliveries := 0
+var _items_given := 0
+var _items_taken := 0
+var _rebirths := 0
+## Server: set while this system changes a bag itself (its save_changed call
+## back is skipped; the caller rechecks quest items after).
+var _bag_busy := false
 
 # Client
 ## The local player's quests, as the server last sent them.
@@ -142,6 +158,14 @@ func hand_in(peer: int, quest_id: String, npc: String) -> String:
 	var rules: QuestRules = _rules.get(peer)
 	if rules == null:
 		return "No player."
+	var bag := loot.bag_of(peer) if loot else null
+	if rules.is_at_turn_in(quest_id, npc):
+		var held: Callable = bag.count_of if bag else _none_held
+		var missing := rules.consume_error(quest_id, held, ItemDatabase.current())
+		if not missing.is_empty():
+			_refused += 1
+			_line(peer, missing, true)
+			return missing
 	var moved := rules.turn_in(quest_id, npc)
 	if moved.is_empty():
 		_refused += 1
@@ -151,6 +175,10 @@ func hand_in(peer: int, quest_id: String, npc: String) -> String:
 	_turn_ins += 1
 	_apply(peer, moved)
 	return ""
+
+
+func _none_held(_item_id: String) -> int:
+	return 0
 
 
 ## Server: NpcSystem.options_hook: what `npc_id` offers `peer` now.
@@ -171,10 +199,25 @@ func _on_npc_option(peer: int, npc_id: String, option_id: String) -> void:
 ## Server: `peer` drops quest `quest_id` (its progress is lost).
 func abandon(peer: int, quest_id: String) -> bool:
 	var rules: QuestRules = _rules.get(peer)
-	if rules == null or not rules.abandon(quest_id):
+	if rules == null or not rules.is_active(quest_id):
 		_refused += 1
 		_line(peer, "That quest isn't under way.", true)
 		return false
+	# Its quest items leave with it (unless another active quest names them).
+	var bag := loot.bag_of(peer) if loot else null
+	var left_behind := rules.items_left_behind(quest_id, ItemDatabase.current())
+	rules.abandon(quest_id)
+	if bag:
+		var taken := 0
+		for item_id in left_behind:
+			var held := bag.count_of(item_id)
+			if held > 0 and bag.remove_count(item_id, held):
+				taken += held
+		if taken > 0:
+			_items_taken += taken
+			_bag_busy = true
+			loot.bag_changed(peer, [])
+			_bag_busy = false
 	_abandoned += 1
 	if _waiting.has(peer):
 		var at := _waiting[peer].find(quest_id)
@@ -185,13 +228,30 @@ func abandon(peer: int, quest_id: String) -> bool:
 	return true
 
 
-## An enemy died: everyone with kill credit (Enemy.damaged_by) counts it. Server.
+## An enemy died: everyone with kill credit (Enemy.damaged_by) counts it and
+## rolls its open quest drops. Server.
 func on_enemy_killed(enemy: Enemy) -> void:
 	if _is_client:
 		return
 	for peer: int in enemy.damaged_by:
-		if _rules.has(peer):
-			_apply(peer, _rules[peer].on_kill(enemy.kind, enemy.camp))
+		if not _rules.has(peer):
+			continue
+		var dropped: Dictionary = {}
+		for drop in _rules[peer].quest_drops(enemy.kind, enemy.camp):
+			if _rng.randf() < float(drop["chance"]):
+				dropped[drop["item"]] = 1
+		if not dropped.is_empty():
+			_quest_drops += dropped.size()
+			_give(peer, dropped)
+		_apply(peer, _rules[peer].on_kill(enemy.kind, enemy.camp))
+		_check_items(peer)
+
+
+## Server: `peer` rose from a Rebirth (World._rebirth).
+func on_rebirth(peer: int) -> void:
+	if not _is_client and _rules.has(peer):
+		if _apply(peer, _rules[peer].on_rebirth()):
+			_rebirths += 1
 
 
 ## World/Gathering's `gathered`: `amount` units from a `node_kind` node of `skill`. Server.
@@ -207,11 +267,28 @@ func on_crafted(peer: int, recipe_id: String, made: int) -> void:
 
 
 ## Server: `peer` talked to NPC `npc_id` (the NPC code calls this once per
-## conversation). Returns whether it moved any quest on.
+## conversation): deliveries to it whose items the bag holds are handed over
+## (taken from the bag), then talk objectives. Returns whether it moved any
+## quest on.
 func on_talked(peer: int, npc_id: String) -> bool:
 	if _is_client or not _rules.has(peer):
 		return false
-	return _apply(peer, _rules[peer].on_talk(npc_id))
+	var bag := loot.bag_of(peer) if loot else null
+	var delivered := false
+	if bag:
+		var take := {}
+		var moved := _rules[peer].on_deliver(npc_id, bag.count_of, take)
+		if not take.is_empty():
+			for item_id: String in take:
+				bag.remove_count(item_id, int(take[item_id]))
+				_items_taken += int(take[item_id])
+			_deliveries += moved.size()
+			_bag_busy = true
+			loot.bag_changed(peer, [])
+			_bag_busy = false
+		delivered = _apply(peer, moved)
+	var talked := _apply(peer, _rules[peer].on_talk(npc_id))
+	return delivered or talked
 
 
 ## Server: `peer` interacted with `target_id` (a quest object, a body, a
@@ -225,8 +302,52 @@ func on_interacted(peer: int, target_id: String) -> bool:
 ## World/Loot's `save_changed` (the bag or gear changed): quests waiting for
 ## room try again. Server.
 func on_bag_changed(peer: int) -> void:
-	if not _is_client and _waiting.has(peer) and not _waiting[peer].is_empty():
+	if _is_client or _bag_busy:
+		return
+	if _waiting.has(peer) and not _waiting[peer].is_empty():
 		_complete_ready(peer)
+	_check_items(peer)
+
+
+## Server: whether quest item `item_id` must stay in `peer`'s bag (a quest it
+## hasn't completed names it): LootSystem refuses discarding it.
+func keeps_item(peer: int, item_id: String) -> bool:
+	var rules: QuestRules = _rules.get(peer)
+	return rules != null and rules.keeps_item(item_id)
+
+
+## Puts `items` (item id -> count) in `peer`'s bag: quest items always fit
+## (past the capacity), anything else as far as room goes (a notice for the
+## rest). Feed lines for what went in.
+func _give(peer: int, items: Dictionary) -> void:
+	var bag := loot.bag_of(peer) if loot else null
+	if bag == null:
+		return
+	var db := ItemDatabase.current()
+	var gained := []
+	for item_id: String in items:
+		var def: ItemDatabase.ItemDef = db.items.get(item_id)
+		if def == null:
+			continue
+		var count := int(items[item_id])
+		var left := bag.add_stack(item_id, count, def.max_stack, def.quest)
+		if count - left > 0:
+			gained.append(Item.resource(item_id, count - left).to_dict())
+			_items_given += count - left
+		if left > 0:
+			loot.notify(peer, "Inventory full: %d %s left behind." % [left, def.name])
+	if not gained.is_empty():
+		_bag_busy = true
+		loot.bag_changed(peer, gained)
+		_bag_busy = false
+
+
+## quest_drop objectives catch up with what the bag holds.
+func _check_items(peer: int) -> void:
+	var rules: QuestRules = _rules.get(peer)
+	var bag := loot.bag_of(peer) if loot else null
+	if rules and bag and rules.wants(QuestDefs.QUEST_DROP):
+		_apply(peer, rules.on_items(bag.count_of))
 
 
 func _physics_process(delta: float) -> void:
@@ -239,6 +360,15 @@ func _physics_process(delta: float) -> void:
 	for peer: int in _rules:
 		if _rules[peer].wants(QuestDefs.REACH):
 			_check_reach(peer)
+		if _rules.has(peer) and _rules[peer].wants(QuestDefs.EMBER):
+			_check_ember(peer)
+
+
+func _check_ember(peer: int) -> void:
+	var player := players.get_node_or_null(str(peer)) as Player if players else null
+	if player == null or player.state.dead:
+		return
+	_apply(peer, _rules[peer].on_ember(player.state.ember, player.state.combat_ticks))
 
 
 func _check_reach(peer: int) -> void:
@@ -252,13 +382,21 @@ func _check_reach(peer: int) -> void:
 func _apply(peer: int, moved: Array[QuestRules.Advance]) -> bool:
 	if moved.is_empty():
 		return false
+	var gives := {}
 	for advance in moved:
 		_objectives_advanced += 1
+		_line(peer, "%s: %s" % [defs.get_quest(advance.quest_id).name, advance.line()])
 		if advance.step_done:
 			_steps_done += 1
-		_line(peer, "%s: %s" % [defs.get_quest(advance.quest_id).name, advance.line()])
+			var step := defs.get_quest(advance.quest_id).step(advance.step)
+			if step:
+				for given in step.give:
+					gives[given.item_id] = int(gives.get(given.item_id, 0)) + given.count
 	_changed(peer)
+	if not gives.is_empty():
+		_give(peer, gives)
 	_complete_ready(peer)
+	_check_items(peer)  # a new step may already be held (quest_drop)
 	return true
 
 
@@ -276,8 +414,15 @@ func _complete_ready(peer: int) -> void:
 		var quest := defs.get_quest(id)
 		var bag := loot.bag_of(peer) if loot else null
 		var items := QuestRules.reward_items(quest, ItemDatabase.current(), _rng)
-		if not items.is_empty() and (bag == null or not QuestRules.put_in_bag(items, bag,
-				ItemDatabase.current())):
+		# Its consume items come out first (only what's held: a turn_in NPC
+		# already refused a hand-in without them).
+		var take := QuestRules.consume_of(quest)
+		for item_id: String in take.keys():
+			take[item_id] = mini(int(take[item_id]), bag.count_of(item_id) if bag else 0)
+			if take[item_id] <= 0:
+				take.erase(item_id)
+		if (not items.is_empty() or not take.is_empty()) and (bag == null
+				or not QuestRules.put_in_bag(items, bag, ItemDatabase.current(), take)):
 			var waiting: PackedStringArray = _waiting.get(peer, PackedStringArray())
 			if not waiting.has(id):
 				waiting.append(id)
@@ -292,9 +437,11 @@ func _complete_ready(peer: int) -> void:
 				_waiting[peer].remove_at(at)
 		rules.complete(id)
 		_completed += 1
+		for item_id: String in take:
+			_items_taken += int(take[item_id])
 		_changed(peer)
 		_line(peer, "Quest complete: %s" % quest.name)
-		if not items.is_empty():
+		if not items.is_empty() or not take.is_empty():
 			var gained := []
 			for item in items:
 				gained.append(item.to_dict())
@@ -370,9 +517,10 @@ func print_summary() -> void:
 	var active := 0
 	for rules in _rules.values():
 		active += rules.active.size()
-	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d" % [
+	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d quest_drops=%d deliveries=%d items_given=%d items_taken=%d rebirths=%d" % [
 			_accepted, _objectives_advanced, _completed, _abandoned, _refused, _steps_done,
-			_reward_waits, active, _dropped_ids, _npc_accepts, _turn_ins])
+			_reward_waits, active, _dropped_ids, _npc_accepts, _turn_ins, _quest_drops,
+			_deliveries, _items_given, _items_taken, _rebirths])
 
 
 # --- Client ---

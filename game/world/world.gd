@@ -3004,6 +3004,7 @@ func _rebirth(player: Player) -> void:
 	_rebirths += 1
 	print("[server] peer %d rose again (rebirth)" % player.peer_id)
 	_rebirth_burst(player)
+	quests.on_rebirth(player.peer_id)
 
 
 ## Meters above or below the risen player a Rebirth burst still reaches.
@@ -3379,6 +3380,8 @@ func _add_quest_system() -> void:
 	crafting.crafted.connect(quests.on_crafted)
 	# A quest waiting for bag room for its reward tries again when the bag changes.
 	loot.save_changed.connect(quests.on_bag_changed)
+	# Quest items a quest still names can't be discarded.
+	loot.keeps_quest_item = quests.keeps_item
 
 
 ## Server: World/Saves loads characters as they join and saves them (the

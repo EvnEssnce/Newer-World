@@ -8,6 +8,8 @@ extends RefCounted
 
 const QUEST_PREFIX := "quest_"
 const STEP_PREFIX := "step_"
+## step_N_give: the items that step gives as it's done.
+const GIVE_SUFFIX := "_give"
 
 ## Objective kinds. Each counts up to its `count`; a step is done when all of
 ## its objectives are.
@@ -17,7 +19,19 @@ const CRAFT := "craft"        ## target = recipe id (data/recipes.cfg); counts i
 const REACH := "reach"        ## x, z, radius (m, horizontal); count is always 1
 const TALK := "talk"          ## target = NPC id (QuestSystem.on_talked)
 const INTERACT := "interact"  ## target = an interact target id (QuestSystem.on_interacted)
-const KINDS: PackedStringArray = [KILL, GATHER, CRAFT, REACH, TALK, INTERACT]
+## at_least: Ember at or above N; settle_to: out of combat with Ember within
+## [rules] ember_tolerance of N. Count is always 1.
+const EMBER := "ember"
+const REBIRTH := "rebirth"    ## rising from a Rebirth (QuestSystem.on_rebirth); counts Rebirths
+## target = enemy kind (optional camp): each kill rolls `chance` for one `item`
+## into the bag; progress = how many of `item` the bag holds.
+const QUEST_DROP := "quest_drop"
+## target = NPC id: talking to it while holding `count` of `item` hands them over.
+const DELIVER := "deliver"
+const KINDS: PackedStringArray = [KILL, GATHER, CRAFT, REACH, TALK, INTERACT, EMBER, REBIRTH,
+		QUEST_DROP, DELIVER]
+## Kinds whose count is always 1.
+const SINGLE_KINDS: PackedStringArray = [REACH, EMBER]
 
 
 class Objective:
@@ -31,6 +45,14 @@ class Objective:
 	var x := 0.0
 	var z := 0.0
 	var radius := 0.0
+	## EMBER: done at or above `at_least`, or out of combat within the
+	## tolerance of `settle_to` (one of them set; -1 = unused).
+	var at_least := -1.0
+	var settle_to := -1.0
+	## QUEST_DROP / DELIVER: the item (items.cfg id) dropped or handed over.
+	var item := ""
+	## QUEST_DROP: the chance (0..1) per kill that it drops.
+	var chance := 1.0
 	## Shown in feed lines ("Husks slain 2/3"); "" = made from the kind and target.
 	var text := ""
 
@@ -40,13 +62,32 @@ class Objective:
 		match kind:
 			REACH:
 				return "Reach (%d, %d)" % [roundi(x), roundi(z)]
+			EMBER:
+				return "Ember at %d" % roundi(at_least) if at_least >= 0.0 \
+						else "Ember settled to %d out of combat" % roundi(settle_to)
+			REBIRTH:
+				return "Rise in a Rebirth"
+			QUEST_DROP:
+				return "%s taken" % item.capitalize()
+			DELIVER:
+				return "Bring %s to %s" % [item.capitalize(), target.capitalize()]
 			_:
 				return "%s %s" % [kind.capitalize(), target]
+
+
+## Some of a stackable item (quest items, resources): a step's `give`, a
+## quest's `consume`.
+class ItemCount:
+	extends RefCounted
+	var item_id := ""
+	var count := 1
 
 
 class Step:
 	extends RefCounted
 	var objectives: Array[Objective] = []
+	## Items put in the bag as this step is done (quests.cfg step_N_give).
+	var give: Array[ItemCount] = []
 	## The last step a `turn_in` NPC adds (finish()): it moves on only when the
 	## player hands the quest in through that NPC's dialogue (QuestRules.turn_in),
 	## not on a plain talk.
@@ -89,9 +130,26 @@ class Quest:
 	var xp := 0
 	var mastery_xp := 0
 	var items: Array[RewardItem] = []
+	## Items the bag must hold to complete it, taken as it completes (a hand-in).
+	var consume: Array[ItemCount] = []
 
 	func step(index: int) -> Step:
 		return steps[index] if index >= 0 and index < steps.size() else null
+
+	## Every item id it names (drops, deliveries, gives, consume), once each.
+	func item_ids() -> PackedStringArray:
+		var ids := PackedStringArray()
+		var add := func(id: String) -> void:
+			if not id.is_empty() and not ids.has(id):
+				ids.append(id)
+		for step in steps:
+			for objective in step.objectives:
+				add.call(objective.item)
+			for given in step.give:
+				add.call(given.item_id)
+		for taken in consume:
+			add.call(taken.item_id)
+		return ids
 
 
 static var _current: QuestDefs
@@ -104,6 +162,8 @@ var order: PackedStringArray = []
 var max_active := 10
 ## Seconds between the server's reach checks.
 var reach_interval := 0.25
+## How close Ember must be to a settle_to objective's value (Ember points).
+var ember_tolerance := 1.0
 
 
 ## The game's quests, loaded once (again when Tuning.version moves).
@@ -122,6 +182,7 @@ static func from_tuning() -> QuestDefs:
 		return defs
 	defs.max_active = Tuning.get_value("quests", "rules", "max_active")
 	defs.reach_interval = Tuning.get_value("quests", "rules", "reach_interval")
+	defs.ember_tolerance = Tuning.get_optional("quests", "rules", "ember_tolerance", 1.0)
 	for section in Tuning.get_sections("quests"):
 		if not section.begins_with(QUEST_PREFIX):
 			continue
@@ -139,12 +200,17 @@ static func from_tuning() -> QuestDefs:
 		quest.mastery_xp = Tuning.get_optional("quests", section, "mastery_xp", 0)
 		for entry: Variant in Tuning.get_optional("quests", section, "items", []):
 			quest.items.append(reward_from_dict(entry if entry is Dictionary else {}))
+		for entry: Variant in Tuning.get_optional("quests", section, "consume", []):
+			quest.consume.append(item_count_from_dict(entry if entry is Dictionary else {}))
 		# step_1, step_2, ... in number order (a missing number ends the list).
 		var n := 1
 		while Tuning.has_value("quests", section, STEP_PREFIX + str(n)):
 			var step := Step.new()
 			for entry: Variant in Tuning.get_value("quests", section, STEP_PREFIX + str(n)):
 				step.objectives.append(objective_from_dict(entry if entry is Dictionary else {}))
+			for entry: Variant in Tuning.get_optional("quests", section,
+					STEP_PREFIX + str(n) + GIVE_SUFFIX, []):
+				step.give.append(item_count_from_dict(entry if entry is Dictionary else {}))
 			quest.steps.append(step)
 			n += 1
 		defs.finish(quest)
@@ -160,10 +226,21 @@ static func objective_from_dict(data: Dictionary) -> Objective:
 	objective.x = float(data.get("x", 0.0))
 	objective.z = float(data.get("z", 0.0))
 	objective.radius = float(data.get("radius", 0.0))
+	objective.at_least = float(data.get("at_least", -1.0))
+	objective.settle_to = float(data.get("settle_to", -1.0))
+	objective.item = str(data.get("item", ""))
+	objective.chance = float(data.get("chance", 1.0))
 	objective.text = str(data.get("text", ""))
-	if objective.kind == REACH:
+	if objective.kind in SINGLE_KINDS:
 		objective.count = 1
 	return objective
+
+
+static func item_count_from_dict(data: Dictionary) -> ItemCount:
+	var entry := ItemCount.new()
+	entry.item_id = str(data.get("item", ""))
+	entry.count = int(data.get("count", 1))
+	return entry
 
 
 static func reward_from_dict(data: Dictionary) -> RewardItem:
@@ -215,6 +292,8 @@ func validate() -> PackedStringArray:
 		problems.append("[rules] max_active must be at least 1")
 	if reach_interval <= 0.0:
 		problems.append("[rules] reach_interval must be above 0")
+	if ember_tolerance < 0.0:
+		problems.append("[rules] ember_tolerance can't be negative")
 	for id in order:
 		var quest := quests[id]
 		var where := "[%s%s]" % [QUEST_PREFIX, id]
@@ -230,6 +309,12 @@ func validate() -> PackedStringArray:
 				var problem := _objective_problem(objective)
 				if not problem.is_empty():
 					problems.append("%s step %d: %s" % [where, i + 1, problem])
+			for given in step.give:
+				if given.item_id.is_empty() or given.count < 1:
+					problems.append("%s step %d gives no item or a count below 1" % [where, i + 1])
+		for taken in quest.consume:
+			if taken.item_id.is_empty() or taken.count < 1:
+				problems.append("%s consumes no item or a count below 1" % where)
 		for required in quest.requires:
 			if required == id:
 				problems.append("%s requires itself" % where)
@@ -256,6 +341,16 @@ func _objective_problem(objective: Objective) -> String:
 		return "%s count must be at least 1" % objective.kind
 	if objective.kind == REACH:
 		return "" if objective.radius > 0.0 else "reach radius must be above 0"
+	if objective.kind == EMBER:
+		if (objective.at_least >= 0.0) == (objective.settle_to >= 0.0):
+			return "ember needs one of at_least or settle_to"
+		return ""
+	if objective.kind == REBIRTH:
+		return ""
+	if objective.kind in [QUEST_DROP, DELIVER] and objective.item.is_empty():
+		return "%s has no item" % objective.kind
+	if objective.kind == QUEST_DROP and (objective.chance <= 0.0 or objective.chance > 1.0):
+		return "quest_drop chance must be above 0 and at most 1"
 	if objective.target.is_empty():
 		return "%s has no target" % objective.kind
 	return ""
@@ -291,7 +386,7 @@ func validate_references(items: ItemDatabase, enemy_kinds: PackedStringArray,
 			for objective in step.objectives:
 				var known: PackedStringArray = []
 				match objective.kind:
-					KILL: known = enemy_kinds
+					KILL, QUEST_DROP: known = enemy_kinds
 					GATHER: known = gather_targets
 					CRAFT: known = recipe_ids
 				if not known.is_empty() and not objective.target in known:
@@ -299,6 +394,14 @@ func validate_references(items: ItemDatabase, enemy_kinds: PackedStringArray,
 							objective.kind, objective.target])
 		if items == null:
 			continue
+		# Dropped, given, delivered and consumed items must be stackable
+		# (resources or quest items).
+		for item_id in quest.item_ids():
+			if not items.items.has(item_id):
+				problems.append("[%s%s] names item %s, not in items.cfg" % [QUEST_PREFIX, id, item_id])
+			elif not items.items[item_id].is_resource():
+				problems.append("[%s%s] item %s must be a resource or quest item (stackable)" % [
+						QUEST_PREFIX, id, item_id])
 		for reward in quest.items:
 			if not items.items.has(reward.item_id):
 				problems.append("[%s%s] reward item %s isn't in items.cfg" % [QUEST_PREFIX, id,
@@ -318,7 +421,7 @@ func validate_npcs(npc_ids: PackedStringArray) -> PackedStringArray:
 		var named: Array[String] = [quest.giver, quest.turn_in]
 		for step in quest.steps:
 			for objective in step.objectives:
-				if objective.kind == TALK:
+				if objective.kind == TALK or objective.kind == DELIVER:
 					named.append(objective.target)
 		for npc in named:
 			if not npc.is_empty() and not npc in npc_ids:

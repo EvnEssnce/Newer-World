@@ -59,6 +59,9 @@ var crafting: CraftingSystem
 var npcs: NpcSystem
 ## Set by World (server): crafting levels for the loot tier unlock (LootRules).
 var tradeskills: TradeskillSystem
+## Server: (peer, item_id) -> bool, true while a quest still names that quest
+## item (QuestSystem.keeps_item): discarding it is refused. Set by World.
+var keeps_quest_item: Callable
 
 var _is_client := false
 var _db: ItemDatabase
@@ -324,6 +327,11 @@ func _request_pickup() -> void:
 func _request_discard(uid: int) -> void:
 	var peer := _sender()
 	if peer == 0:
+		return
+	var held := _inventories[peer].get_item(uid)
+	var def: ItemDatabase.ItemDef = _db.items.get(held.item_id) if held else null
+	if def and def.quest and keeps_quest_item.is_valid() and keeps_quest_item.call(peer, def.id):
+		_receive_notice.rpc_id(peer, "%s is a quest item: it leaves with its quest." % def.name)
 		return
 	var item := _inventories[peer].remove(uid)
 	if item == null:

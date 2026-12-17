@@ -227,6 +227,8 @@ func validate(db: ItemDatabase, skills: TradeskillDefs) -> PackedStringArray:
 				problems.append("%s: unknown input '%s'" % [where, item_id])
 			elif not db.items[item_id].is_resource():
 				problems.append("%s: input '%s' isn't a resource" % [where, item_id])
+			elif db.items[item_id].quest:
+				problems.append("%s: input '%s' is a quest item" % [where, item_id])
 			if recipe.inputs[item_id] < 1:
 				problems.append("%s: input '%s' needs a count of at least 1" % [where, item_id])
 			if item_id == recipe.output:
@@ -237,6 +239,8 @@ func validate(db: ItemDatabase, skills: TradeskillDefs) -> PackedStringArray:
 		if out == null:
 			problems.append("%s: unknown output '%s'" % [where, recipe.output])
 		elif recipe.output_kind == OUTPUT_ITEM:
+			if out.quest:
+				problems.append("%s: output '%s' is a quest item" % [where, recipe.output])
 			if not out.is_resource():
 				problems.append("%s: an \"item\" output must be a resource ('%s' isn't)" % [where, recipe.output])
 			if recipe.output_count < 1:

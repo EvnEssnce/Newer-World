@@ -47,6 +47,8 @@ const STALE := 11
 const MISSING := 12
 ## swap only: the receiving bag has no room.
 const NO_ROOM := 13
+## A quest item (items.cfg quest=true) can't be offered.
+const QUEST_ITEM := 14
 ## Short explanations of each result, shown to the player who asked.
 const MESSAGES := {
 	DONE: "Done.",
@@ -63,6 +65,7 @@ const MESSAGES := {
 	STALE: "The offer changed: check it again before confirming.",
 	MISSING: "An offered item is no longer in its bag.",
 	NO_ROOM: "Not enough room in the bag.",
+	QUEST_ITEM: "Quest items can't be traded.",
 }
 
 
@@ -254,8 +257,9 @@ func expire_requests(now: int) -> Array[Array]:
 # --- Offers and confirming ---
 
 ## Puts `count` of bag item `uid` in `peer`'s offer (replacing what was offered
-## of it), or takes it out with count 0. `bag` is the peer's bag.
-func set_offer(peer: int, uid: int, count: int, bag: Inventory) -> int:
+## of it), or takes it out with count 0. `bag` is the peer's bag; with `db`,
+## quest items are refused (QUEST_ITEM).
+func set_offer(peer: int, uid: int, count: int, bag: Inventory, db: ItemDatabase = null) -> int:
 	var trade := trade_of(peer)
 	if trade == null:
 		return NOT_TRADING
@@ -269,6 +273,8 @@ func set_offer(peer: int, uid: int, count: int, bag: Inventory) -> int:
 	var item := bag.get_item(uid) if bag else null
 	if item == null:
 		return NO_ITEM
+	if db and db.items.has(item.item_id) and db.items[item.item_id].quest:
+		return QUEST_ITEM
 	if count < 0 or count > item.count:
 		return BAD_COUNT
 	if not offer.has(uid) and offer.size() >= max_offer_slots:

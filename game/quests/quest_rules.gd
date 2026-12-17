@@ -9,7 +9,8 @@ extends RefCounted
 ## Accepting checks the quest is known, not under way or done, the log has
 ## room (max_active), the level and the prerequisites, and (a quest that isn't
 ## `auto`) that its giver offers it. Events (kill, gather, craft, reach, talk,
-## interact) count toward the current step's matching objectives only, each
+## interact, Ember, Rebirth, items held, deliveries) count toward the current
+## step's matching objectives only, each
 ## capped at its count; once every objective of a step is done the quest moves
 ## to the next step (counters from 0), and past its last step it's `ready`.
 ## complete() then moves it to completed and hands back the quest, whose
@@ -191,6 +192,112 @@ func on_interact(target_id: String) -> Array[Advance]:
 		return 1 if o.kind == QuestDefs.INTERACT and o.target == target_id else 0)
 
 
+## The character's Ember is `ember` and `combat_ticks` (PlayerState) is its
+## in-combat timer: at_least objectives at or above theirs, and settle_to ones
+## out of combat (0) within defs.ember_tolerance of theirs, are done.
+func on_ember(ember: float, combat_ticks: int) -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		if o.kind != QuestDefs.EMBER:
+			return 0
+		if o.at_least >= 0.0:
+			return 1 if ember >= o.at_least else 0
+		return 1 if combat_ticks <= 0 and absf(ember - o.settle_to) <= defs.ember_tolerance else 0)
+
+
+## The character rose from a Rebirth.
+func on_rebirth() -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return 1 if o.kind == QuestDefs.REBIRTH else 0)
+
+
+## The bag holds `held.call(item_id)` of each item: quest_drop objectives count
+## up to what's held (never down).
+func on_items(held: Callable) -> Array[Advance]:
+	return _advance_to(func(o: QuestDefs.Objective) -> int:
+		return int(held.call(o.item)) if o.kind == QuestDefs.QUEST_DROP else -1)
+
+
+## What a kill of `kind` (camp `camp`) may drop for this character: one
+## {"item", "chance", "quest"} per unfinished quest_drop objective of a
+## current step that matches (the server rolls each, one item per success).
+## An item already dropping for another objective isn't listed twice.
+func quest_drops(kind: String, camp: String = "") -> Array[Dictionary]:
+	var drops: Array[Dictionary] = []
+	var listed := {}
+	for id in active:
+		var step := _current_step(id)
+		if step == null or step.turn_in:
+			continue
+		for i in step.objectives.size():
+			var o := step.objectives[i]
+			if o.kind != QuestDefs.QUEST_DROP or active[id].counts[i] >= o.count:
+				continue
+			if o.target != kind or not (o.camp.is_empty() or o.camp == camp) or listed.has(o.item):
+				continue
+			listed[o.item] = true
+			drops.append({"item": o.item, "chance": o.chance, "quest": id})
+	return drops
+
+
+## Talking to `npc_id` while the bag holds `held.call(item_id)` of each item:
+## every deliver objective to that NPC whose items are all held is done. What
+## it hands over is added to `take` (item id -> count; the caller takes it out
+## of the bag). Two deliveries of one item need the sum held.
+func on_deliver(npc_id: String, held: Callable, take: Dictionary) -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		if o.kind != QuestDefs.DELIVER or o.target != npc_id:
+			return 0
+		var spoken_for: int = take.get(o.item, 0)
+		if int(held.call(o.item)) - spoken_for < o.count:
+			return 0
+		take[o.item] = spoken_for + o.count
+		return o.count)
+
+
+## "" if the bag holds everything quest `id` consumes (`held.call(item_id)`),
+## else what's missing ("Needs 3 Ember-thorn.", names from `db` when given).
+func consume_error(id: String, held: Callable, db: ItemDatabase = null) -> String:
+	var quest := defs.get_quest(id)
+	if quest == null:
+		return ""
+	for taken in quest.consume:
+		if int(held.call(taken.item_id)) < taken.count:
+			var def: ItemDatabase.ItemDef = db.items.get(taken.item_id) if db else null
+			return "%s needs %d %s." % [quest.name, taken.count,
+					def.name if def else taken.item_id.capitalize()]
+	return ""
+
+
+## Whether quest item `item_id` must stay in the bag: a quest this character
+## hasn't completed names it (it can't be discarded; abandoning that quest
+## takes it).
+func keeps_item(item_id: String) -> bool:
+	for id in defs.order:
+		if not completed.has(id) and defs.quests[id].item_ids().has(item_id):
+			return true
+	return false
+
+
+## The items abandoning quest `id` takes from the bag: the quest items
+## (`db`) it names that no other active quest names.
+func items_left_behind(id: String, db: ItemDatabase) -> PackedStringArray:
+	var quest := defs.get_quest(id)
+	var ids := PackedStringArray()
+	if quest == null:
+		return ids
+	for item_id in quest.item_ids():
+		var def: ItemDatabase.ItemDef = db.items.get(item_id) if db else null
+		if def == null or not def.quest:
+			continue
+		var shared := false
+		for other in active:
+			if other != id and defs.get_quest(other) and defs.get_quest(other).item_ids().has(item_id):
+				shared = true
+		if not shared:
+			ids.append(item_id)
+	return ids
+
+
 ## Whether any active quest's current step has an unfinished objective of
 ## `kind` (the server skips the reach check without one).
 func wants(kind: String) -> bool:
@@ -208,6 +315,16 @@ func wants(kind: String) -> bool:
 ## quest `only` when given; a turn-in step only then); moves steps on.
 ## Returns what moved.
 func _advance(gain: Callable, only: String = "") -> Array[Advance]:
+	return _move(gain, false, only)
+
+
+## Like _advance, but `level(objective)` is the count to bring an objective
+## up to (-1 = not this one); counts never go down.
+func _advance_to(level: Callable) -> Array[Advance]:
+	return _move(level, true, "")
+
+
+func _move(gain: Callable, absolute: bool, only: String) -> Array[Advance]:
 	var moved: Array[Advance] = []
 	for id in active:
 		if not only.is_empty() and id != only:
@@ -223,6 +340,8 @@ func _advance(gain: Callable, only: String = "") -> Array[Advance]:
 			if entry.counts[i] >= objective.count:
 				continue
 			var amount: int = gain.call(objective)
+			if absolute:
+				amount -= entry.counts[i]
 			if amount <= 0:
 				continue
 			entry.counts[i] = mini(objective.count, entry.counts[i] + amount)
@@ -348,12 +467,31 @@ static func reward_items(quest: QuestDefs.Quest, db: ItemDatabase,
 
 
 ## Puts every item in `bag`, or none: tried on a copy first. False (bag
-## unchanged) if they don't all fit.
-static func put_in_bag(items: Array[Item], bag: Inventory, db: ItemDatabase) -> bool:
+## unchanged) if they don't all fit. `take` (item id -> count) comes out of
+## the bag first (a quest's consume), so its slots count as room; it must be
+## held (false otherwise).
+static func put_in_bag(items: Array[Item], bag: Inventory, db: ItemDatabase,
+		take: Dictionary = {}) -> bool:
 	var trial := bag.copy()
-	if not _add_all(items, trial, db):
+	if not _take_all(take, trial) or not _add_all(items, trial, db):
 		return false
+	_take_all(take, bag)
 	_add_all(items, bag, db)
+	return true
+
+
+## A quest's consume as {item id: count}.
+static func consume_of(quest: QuestDefs.Quest) -> Dictionary:
+	var take := {}
+	for taken in quest.consume:
+		take[taken.item_id] = int(take.get(taken.item_id, 0)) + taken.count
+	return take
+
+
+static func _take_all(take: Dictionary, bag: Inventory) -> bool:
+	for item_id: String in take:
+		if not bag.remove_count(item_id, int(take[item_id])):
+			return false
 	return true
 
 
@@ -361,7 +499,7 @@ static func _add_all(items: Array[Item], bag: Inventory, db: ItemDatabase) -> bo
 	for item in items:
 		var def: ItemDatabase.ItemDef = db.items.get(item.item_id)
 		if def and def.is_resource():
-			if bag.add_stack(item.item_id, item.count, def.max_stack) > 0:
+			if bag.add_stack(item.item_id, item.count, def.max_stack, def.quest) > 0:
 				return false
 		elif not bag.add(item):  # a trial add sets a uid the real add replaces
 			return false
