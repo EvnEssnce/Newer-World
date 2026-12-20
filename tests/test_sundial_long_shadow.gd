@@ -56,14 +56,14 @@ func test_the_walkthrough() -> void:
 	assert_true(rules.complete("sundial_long_shadow") != null)
 
 
-func test_the_reward_is_a_rare_tier_2_piece() -> void:
+func test_the_reward_is_a_rare_tier_2_class_weapon_and_harvesting_xp() -> void:
 	var quest := QuestDefs.from_tuning().get_quest("sundial_long_shadow")
 	assert_eq(quest.items.size(), 1)
-	var def: ItemDatabase.ItemDef = ItemDatabase.current().items.get(quest.items[0].item_id)
-	assert_true(def != null and not def.is_resource())
-	assert_eq(def.tier, 2)
+	assert_true(quest.items[0].class_weapon, "the reward is a class weapon")
+	assert_eq(quest.items[0].tier, 2)
 	assert_eq(quest.items[0].rarity, "rare")
 	assert_eq(quest.items[0].gear_score, 240)
+	assert_eq(int(quest.skill_xp.get("harvesting", 0)), 300)
 
 
 func test_quest_gated_recipes() -> void:
