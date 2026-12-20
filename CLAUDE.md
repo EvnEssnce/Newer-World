@@ -813,7 +813,11 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   cast (Maera Dawnplume (−3, 101) by the plaza brazier, Tovin Coalhand (6.4, 93.2) beside
   the Forge, Sergeant Corra Flintwing (−29, 110) inside the west gate, Archivist Oren
   Quillsong (−110, 8.5) at the west shrine; Hesta Furrowell (29, 100) inside the east
-  gate, side quest "The Lantern for Bram"; `tests/test_npcs.gd` keeps them on level open
+  gate, side quest "The Lantern for Bram"; Act 2's (`tests/test_act_2_quests.gd`): at
+  Coldmarch Watch Captain Sela Rimebright (−50, −290), Hollis Brightbrand (−45, −289.5) at
+  the signal fire (the Watch brazier) and Oren again (`oren_north`, (−40, −281)); at
+  Lanternford Tamsin Fordwell (274.5, −270) by the ford's lanterns and Elder Wyn Haybright
+  (246, −303); `tests/test_npcs.gd` keeps them on level open
   ground, clear of spawn rings, nodes, the Forge, props, the palisade, water and decor);
   the test map's Maera at (−9.2, 15) beside its Forge.
 - **Recall** (`World/Recall`, `RecallSystem`, both sides; towns are `Marker3D`s under
@@ -973,7 +977,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `SUMMARY progression ... kills_credited= gathers= xp_granted= mastery_xp_granted=
   level_ups= mastery_level_ups= xp_lines=`.
 - **Quests** (`World/Quests`, `QuestSystem`, both sides; rules `QuestRules`, data
-  `data/quests.cfg`; never in snapshots or `PlayerState`): the server alone moves
+  `data/quests.cfg`; never in snapshots or `PlayerState`. Content: Act 1 1.1-1.5, Ashvale's
+  final The Ash on the Ridge, Act 2 `last_signal` (2.1, Oren → Sela; pass camp, Hollis,
+  10 Frostbark delivered), `shards_of_the_ward` (2.2, Sela → Oren north; 4 Gloamwardens,
+  `ward_shard` ×4, one handed back by `step_2_give` for 2.3), `stopped_harvest` (2.4,
+  Tamsin; Sunfall Fields Husks, `ember_sheaf` ×4, the sundial calendar, Wyn), the side
+  quests): the server alone moves
   objectives on, from what it already sees: kills (`World._damage_enemy` →
   `on_enemy_killed`: everyone in `Enemy.damaged_by`, the kind and `Enemy.camp`), gathers
   (`GatheringSystem.gathered` → `on_gathered`, units; target = node kind or skill),
@@ -1064,6 +1073,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   interactable within `range` once (stands still meanwhile, `InteractSystem.bot_step`
   from World's bot input); Act 1's quests use `plaza_brazier` (1.1) and
   `fallen_husk_west` ("Kneel beside a fallen Husk", (−48, 70) at the west Husks, 1.3);
+  Act 2's 2.4 `sundial_calendar` ("Read the calendar on the Harvest Sundial", (255, −387),
+  south of its plinth);
   the smoke test's bot quests don't, so nothing in it does. `SUMMARY interact requests= started= done= cancelled= refused= objects=`
   (server, no check), `SUMMARY client=N interact sent= done=`.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
@@ -2427,7 +2438,8 @@ charges are cross-class).
   ColdmarchWatch r 24; 3 houses; the Forge `WatchForge` at (−36, −295)); camps (marker
   `metadata/gear_score`, harder north): Husks ×3 Frostgate (−165, −262, GS 200) with a Gloamwarden,
   Thornlings ×3 by the pass (50, −295, 205) and Rimewood (−250, −315, 215, with a Gloamwarden), Seers ×3
-  at the Hoarstone circle (−150, −395, 235, 4 stones) and ×2 at the Divide ruins (40,
+  at the Hoarstone circle (−150, −395, 235, 4 stones; + a Gloamwarden, `HoarstoneWarden`,
+  the last EnemySpawns marker, for quest 2.2) and ×2 at the Divide ruins (40,
   −455, 250), Husks ×3 north (−130, −505, 260), a Cragmaw on North Knoll (−60, −475,
   275) and ×2 in Rime Hollow (−250, −520, 295): 22 enemies (43 on the map); 18 tier 2
   nodes (6 each of gloomsteel, frostbark, silkreed; frostbark draws forests like wood,
