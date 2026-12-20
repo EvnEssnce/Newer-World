@@ -209,7 +209,8 @@ game/
                              and every part's tint (telegraph, hit flash, dead) (client); one per kind in enemy/looks/<kind>_look.gd (husk, dummy,
                              thorn, seer, crag, warden, cinderhide: the Cragmaw's look ×1.4, scorched
                              with ember seams; rime_warden: the Cragmaw's look ×1.55, frosted, ice
-                             spikes, a cold core in its chest), Husk's if missing.
+                             spikes, a cold core in its chest; hart: the Emberhart, a red deer
+                             with ember-tipped antlers that rears and kicks), Husk's if missing.
   enemy/boss_shield.gd       BossShield: a boss's [shield] (warder_kind, status, break_text): warded
                              while a warder of its camp lives, broken for the rest of a fight once
                              they all fall, re-armed when it is IDLE. Pure, tested (test_boss_shield.gd).
@@ -224,7 +225,8 @@ game/
                              → World → ZoneSystem.server_spawn (owner = the
                              enemy id; `ZoneSystem.reaches`: an enemy's "ally" zone reaches enemies,
                              "hostile" players). Pure, unit tested (tests/test_enemy_casts.gd).
-  enemy/enemy_brain.gd       Enemy AI state machine (camp alerts, keep distance). Pure logic, unit tested.
+  enemy/enemy_brain.gd       Enemy AI state machine (camp alerts, keep distance, flee: see
+                             "Enemies"). Pure logic, unit tested (tests/test_enemy_flee.gd too).
   enemy/threat_table.gd      Threat per player, target choice, taunts. Pure logic, unit tested.
   enemy/enemy_params.gd      Enemy tuning from data/enemy_<kind>.cfg; validate() (a test runs it on
                              every kind).
@@ -272,7 +274,10 @@ game/
                              yields into the bag; client node looks (gather_node_visual.gd; the ore
                              rock, pine, stump and rubble are MeshBuilder models with stone/bark/
                              leaves slots, gather_node_meshes.gd: GatherNodeMeshes, unit tested,
-                             on ModelTextures' material, the pine's swaying), prompt.
+                             on ModelTextures' material, the pine's swaying), prompt; skinning
+                             bodies (skinning.gd: Skinning, an enemy kind's [skinning] as
+                             GatherNodeParams, a body's skinners, refusals, F pick; pure, unit
+                             tested, tests/test_skinning.gd; see "Gathering").
   tradeskills/tradeskill_defs.gd, tradeskills.gd  Skill defs (data/tradeskills.cfg) and one
                              player's levels/XP, gather speed and bonus yield; `node_xp` per node
                              kind = the tier's XP multiplier. Pure, unit tested.
@@ -519,6 +524,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      enemy_thorn, enemy_seer, enemy_crag, enemy_warden (the camp kinds, design/enemies.md),
                      enemy_cinderhide (Old Cinderhide, Ashvale's boss: [phase_1] calls Thornlings),
                      enemy_rime_warden (the Rime Warden, Coldmarch's boss: [shield], frost rings),
+                     enemy_hart (the Emberhart: flees, [skinning]),
                      scaling (enemy health/damage/XP growth per gear score),
                      weapon_<id> (broadsword, spear, dual_axes; Juggernaut: halberd,
                      greataxe, war_hammer; Assassin: dual_talons, throwing_knives;
@@ -765,7 +771,26 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `_receive_skills(dict)` and `_receive_level_up(skill, from, to)`; no client requests;
   `add_xp(peer, skill, xp)` for crafting; every gain also sends the owner
   `_receive_xp(skill, xp)`, a "+25 Mining XP" feed line. Saved with the character (`join_xp` only for a
-  character with no saved tradeskills).
+  character with no saved tradeskills; a save from before a skill was added loads it
+  at level 1). **Skinning** (the "Follow the Red Stag" item): a gathering tradeskill
+  whose "nodes" are bodies: an enemy kind with `[skinning]` in its file (item, amount,
+  time, reach, skill, level, animation; `Skinning.params_for` reads it as
+  GatherNodeParams, action "Skin"; only the Emberhart, `enemy_hart.cfg`) leaves a body
+  (`World._damage_enemy` → `GatheringSystem.on_enemy_killed`, rewards-giving kills only)
+  that each player in `Enemy.damaged_by` may skin once while it lies there (until its
+  respawn: 45 s): server → each `_receive_skinnable(enemy_id, true)`, `false` once
+  skinned or gone (`_prune_bodies`); client → server `_request_skin(enemy_id)` (F after
+  nodes, before stations: `GatherNode.interact_choice`'s `body_targeted`,
+  `Interact.SKIN`; prompt "[F] Skin Emberhart", `GatheringSystem.target_body`). The
+  server checks `Skinning.start_error` (credit and not yet skinned, alive, not busy,
+  reach + `[gather] range_tolerance`, level, bag room), then the same lock, busy bar
+  ("Skinning Emberhart"), cancels (`Skinning.interruption`), time multiplier, bonus
+  yield and `gathered(peer, skill, enemy kind, amount)` as a node (`_active` holds the
+  negative enemy id), so Skinning XP (`node_xp` by enemy kind), character XP and quest
+  `gather` objectives (target "skinning") follow. No tool item (the design's Skinning
+  Knife isn't built). Tanning (refining): `cured_leather` (3 Emberhart Hide) at the
+  Forge. `SUMMARY gathering ... skins= skin_started= skin_refused= hides= bodies=`,
+  `SUMMARY client=N gathering ... skin_requests=` (no checks; the test map has no harts).
   **Crafting** (`World/Crafting`, `CraftingSystem`; stations are `Marker3D`s under
   `World/Map/Stations`: on the test map one Forge at (-7, 0, 17), ~31 m from the Husk
   homes, out of their leash + reach; stateless): client →
@@ -1061,6 +1086,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   steps_done= reward_waits= active_now= dropped_ids= npc_accepts= turn_ins= quest_drops=
   deliveries= items_given= items_taken= rebirths= loot_unlocks= skill_xp=` (server, no smoke check) and
   `SUMMARY client=N quests updates= active= completed= lines_seen=`.
+  **Follow the Red Stag** (`red_stag`, Tovin's side quest after The Waking Core;
+  tests/test_red_stag.gd): talk (taking it), reach the Emberhart meadow (−72, 150),
+  kill 3 `hart` + skin 3 (one step, so skins between kills count), craft 1
+  `cured_leather`, hand in to Tovin (consumes 1): 300 XP, `skill_xp` 200 Skinning
+  (with its 0.6× character XP, like every tradeskill gain), 3 Cured Leather, and the
+  Strapped Padded recipes: a recipe's `requires_quest` (recipes.cfg, validated against
+  quests.cfg) = `CraftingRules.learned_error` (pure) refuses it on the server
+  (`CraftingSystem._craft_error`, `completed_quests(peer)`) and greys it in the Forge
+  panel ("Learned in the quest Follow the Red Stag.") until that quest is completed;
+  the bot skips such recipes.
   **Act 1 kinds and quest items** (Q5): `ember` (`at_least` N, or `settle_to` N: out of
   combat, `combat_ticks` 0, within `[rules] ember_tolerance`; checked on the reach timer,
   `QuestRules.on_ember`), `rebirth` (`World._rebirth` → `on_rebirth(peer)`),
@@ -2058,6 +2093,19 @@ charges are cross-class).
   attack cooldown runs, an enemy nearer its target than that backs straight away,
   facing it (`EnemyBrain._back_away`): the Thornling's hit-and-run, the Seer's spacing.
   Past it a melee kind walks back in, so it circles the edge until its next swing.
+- **Flee** (`[ai] flee_range` m > 0, with `flee_speed`, `flee_radius`, `corner_range`,
+  `corner_time`/`corner_progress`, `calm_range`; optional, the Emberhart only): where
+  another kind would chase, it switches to `EnemyBrain.Mode.FLEE` (appended last: the
+  snapshot's `mode` 5; the maps draw it as not fighting) and runs straight away (no
+  path) from the nearest player it has threat on until cornered (`is_cornered`: that
+  player within `corner_range`, `flee_radius` from home, or less than
+  `corner_progress` m gained over `corner_time`: a slope, a wall, a root), then
+  `cornered` = it chases and kicks like any kind until it's home again; every threat
+  past `calm_range`: RETURN (threat wiped). Camp alerts scatter the herd together.
+  `SUMMARY enemy_kinds ... flees= cornered=` (no check). The herd: Ashvale
+  `Emberhart1-4` (camp `emberhart_meadow`, ~(−72, 150), south-west meadows between
+  Willow Pond and the south hills; GS 120 from the region), markers after the Rime
+  Warden's.
 - **Enemy projectiles**: an `[attack]` with `projectile` (and `shape="none"`): on its
   release tick `Enemy.projectile_released` → `World._on_enemy_projectile` →
   `ProjectileSystem.server_fire_enemy`, aimed at where the target stands as enemies
@@ -2543,7 +2591,8 @@ charges are cross-class).
   (−115, 5), north (25, −85), east (120, 45); Husks ×3 at (−55, 72) and (55, 66) (GS
   120); Thornlings ×3 west (−105, 51, GS 140) and east (95, 8, GS 145); Cinder Seers ×3
   in a stone circle (−75, −48, GS 150) and ×2 at ruins (123, −72, GS 155); Cragmaws ×1 on
-  the north ridge (12, −130, GS 180) and ×2 in a hollow (−116, −121, GS 185); 21 enemies (+ Bram's Husk, GS 130, at the east Husk camp: 63 on the map);
+  the north ridge (12, −130, GS 180) and ×2 in a hollow (−116, −121, GS 185); 21 enemies (+ Bram's Husk, GS 130, at the east Husk camp, and 4 Emberharts in the
+  south-west meadows: 67 on the map);
   40 gather nodes (10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
   and on hills; session 69 added the last 9; then 3 each of tier 2 gloomsteel,
   frostbark and silkreed near the Cragmaw camps, z -100..-148, F3); 4 waters (session 76): Mirror Lake

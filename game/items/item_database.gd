@@ -15,7 +15,7 @@ const PRIMARY_STATS: PackedStringArray = ["weapon_power", "wing_power", "armor"]
 ## (crossed swords), ranged weapons (a bow), the armor slots, Wing
 ## Enhancements, then materials.
 const ICONS: PackedStringArray = ["melee", "ranged", "head", "chest", "legs", "wings",
-		"ore", "ingot", "log", "plank", "fiber", "cloth", "thorn", "brand", "clasp", "letter"]
+		"ore", "ingot", "log", "plank", "fiber", "cloth", "hide", "leather", "thorn", "brand", "clasp", "letter"]
 const TABLE_PREFIX := "table_"
 
 

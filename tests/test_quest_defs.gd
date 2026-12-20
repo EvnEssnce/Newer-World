@@ -102,6 +102,8 @@ func test_the_real_quests_file() -> void:
 	for kind in GatherNodeParams.all_kinds():
 		gather_targets.append(kind.id)
 		gather_targets.append(kind.tradeskill)
+	gather_targets.append_array(TradeskillDefs.from_tuning().ids_in("gathering"))
+	gather_targets.append_array(Skinning.skinnable_kinds())
 	var recipe_ids := PackedStringArray(RecipeDefs.from_tuning().recipes.keys())
 	assert_eq(defs.validate_references(ItemDatabase.from_tuning(), enemy_kinds, gather_targets,
 			recipe_ids), PackedStringArray())

@@ -24,6 +24,16 @@ extends Node
 ## Levels: a node kind's `level` (data/gathering.cfg) is the gathering skill
 ## level it needs; the server refuses below it ("Needs Mining 40."). A --bot gathers once per cycle while circling (bot_move).
 ##
+## Skinning (Skinning, pure rules): a dead enemy whose kind has [skinning] in
+## its enemy file is a body every player with kill credit may skin once with F
+## (on_enemy_killed, from World._damage_enemy): server -> each of them
+## _receive_skinnable(enemy id, true), and false once they skinned it or it's
+## gone (respawned); client -> server _request_skin(enemy id). The same lock,
+## busy bar, cancels, bonus yield, time multiplier and `gathered` signal as a
+## node (node kind = the enemy kind, skill = its [skinning] skill), so XP,
+## character XP and quest gathers follow. In _active an enemy id (negative)
+## stands where a node id (>= 0) would.
+##
 ## Tradeskill hooks (server; set by whoever builds tradeskills):
 ##   signal gathered(peer_id, skill_id, node_kind, amount) after each gather.
 ##   time_multiplier_hook: Callable(peer_id: int, skill_id: String) -> float,
@@ -62,6 +72,8 @@ var loot: LootSystem
 var tradeskills: TradeskillSystem
 ## World/Map/GatherNodes (the level's markers). Set by World.
 var markers: Node
+## World/Enemies (the bodies to skin). Set by World.
+var enemies: Node
 ## See the header.
 var time_multiplier_hook: Callable
 var yield_bonus_hook: Callable
@@ -70,6 +82,8 @@ var nodes: Array[GatherNode] = []
 var _is_client := false
 ## Kind id -> reach (m), for GatherNode.pick.
 var _reach_of := {}
+## Skinnable enemy kind -> reach (m), for Skinning.pick.
+var _skin_reach_of := {}
 # Server
 var _tick := 0
 var _rng := RandomNumberGenerator.new()
@@ -83,10 +97,20 @@ var _cancelled := 0
 var _refused := 0
 var _depleted := 0
 var _respawned := 0
+## Skinnable bodies by enemy id, and the skinning counters (SUMMARY gathering).
+var _bodies: Dictionary[int, Skinning.Body] = {}
+var _skins := 0
+var _skin_started := 0
+var _skin_refused := 0
+var _hides := 0
+var _bodies_made := 0
 # Client
 var _visuals: Array[GatherNodeVisual] = []
 var _requests := 0
 var _updates_seen := 0
+## Client: enemy ids of the bodies the server says we may skin.
+var _skinnable: Dictionary[int, bool] = {}
+var _skin_requests := 0
 var _bot := false
 var _bot_cycle := -1
 var _bot_node := -1
@@ -107,7 +131,7 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		_rng.randomize()
 		_verbose = LaunchArgs.has_flag("verbose")
-		Net.player_left.connect(func(peer: int) -> void: _active.erase(peer))
+		Net.player_left.connect(_on_peer_left)
 	else:
 		_is_client = true
 		_bot = LaunchArgs.has_flag("bot")
@@ -121,6 +145,12 @@ func _ready() -> void:
 			_visuals.append(visual)
 
 
+func _on_peer_left(peer: int) -> void:
+	_active.erase(peer)
+	for body: Skinning.Body in _bodies.values():
+		body.allowed.erase(peer)
+
+
 func _build_nodes() -> void:
 	var db := ItemDatabase.current()
 	var skills := TradeskillDefs.current()
@@ -128,6 +158,11 @@ func _build_nodes() -> void:
 		_reach_of[p.id] = p.reach
 		for problem in p.validate(db, skills):
 			push_error("Gathering data: " + problem)
+	for kind in Skinning.skinnable_kinds():
+		var p := Skinning.params_for(kind)
+		_skin_reach_of[kind] = p.reach
+		for problem in p.validate(db, skills):
+			push_error("Skinning data (enemy_%s.cfg [skinning]): %s" % [kind, problem])
 	if markers == null:
 		return
 	for marker in markers.get_children():
@@ -170,6 +205,7 @@ func _physics_process(_delta: float) -> void:
 		if node.step(_tick, GatherNodeParams.get_kind(node.kind)):
 			_respawned += 1
 			_broadcast_state(node)
+	_prune_bodies()
 	for peer: int in _active.keys():
 		var player := players.get_node_or_null(str(peer)) as Player
 		if player == null:
@@ -252,6 +288,14 @@ func _gather_error(player: Player, node_id: int) -> String:
 
 ## "" while the gather can go on, else why it stopped.
 func _interruption(player: Player, active: Array) -> String:
+	if active[0] < 0:
+		var body: Skinning.Body = _bodies.get(active[0])
+		var kind_params := Skinning.params_for(body.kind) if body else null
+		if kind_params == null:
+			return "Skinning interrupted: the body is gone."
+		return Skinning.interruption(body, kind_params, player.global_position,
+				GatherNodeParams.range_tolerance(), player.state.dead,
+				player.state.is_equipping() and player.state.can_act(), player.health < active[1])
 	var node := nodes[active[0]]
 	var params := GatherNodeParams.get_kind(node.kind)
 	if player.state.dead or not player.state.is_equipping() or not player.state.can_act():
@@ -270,6 +314,9 @@ func _interruption(player: Player, active: Array) -> String:
 func finish_gather(player: Player) -> void:
 	var peer := player.peer_id
 	if not _active.has(peer):
+		return
+	if _active[peer][0] < 0:
+		_finish_skin(player, _active[peer][0])
 		return
 	var node := nodes[_active[peer][0]]
 	_active.erase(peer)
@@ -314,8 +361,102 @@ func _broadcast_state(node: GatherNode) -> void:
 
 
 func print_summary() -> void:
-	print("SUMMARY gathering gathers=%d resources=%d started=%d cancelled=%d refused=%d depleted=%d respawned=%d nodes=%d" % [
-			_gathers, _resources, _started, _cancelled, _refused, _depleted, _respawned, nodes.size()])
+	print("SUMMARY gathering gathers=%d resources=%d started=%d cancelled=%d refused=%d depleted=%d respawned=%d nodes=%d skins=%d skin_started=%d skin_refused=%d hides=%d bodies=%d" % [
+			_gathers, _resources, _started, _cancelled, _refused, _depleted, _respawned, nodes.size(),
+			_skins, _skin_started, _skin_refused, _hides, _bodies_made])
+
+
+# --- Skinning (server) ---
+
+## World._damage_enemy: `enemy` died (with rewards). If its kind can be
+## skinned, its body is kept for everyone with kill credit, and they're told.
+func on_enemy_killed(enemy: Enemy) -> void:
+	if _is_client:
+		return
+	var params := Skinning.params_for(enemy.kind)
+	var body := Skinning.body_for(enemy.enemy_id, enemy.kind, enemy.global_position,
+			enemy.damaged_by.keys(), params)
+	if body == null:
+		return
+	_bodies[enemy.enemy_id] = body
+	_bodies_made += 1
+	for peer: int in body.allowed:
+		_tell_skinnable(peer, enemy.enemy_id, true)
+
+
+## Bodies whose enemy came back (or went away) can't be skinned any more.
+func _prune_bodies() -> void:
+	if _bodies.is_empty():
+		return
+	for id: int in _bodies.keys():
+		var enemy := enemies.get_node_or_null(str(id)) as Enemy if enemies else null
+		if enemy != null and enemy.dead and not _bodies[id].allowed.is_empty():
+			continue
+		for peer: int in _bodies[id].allowed:
+			_tell_skinnable(peer, id, false)
+		_bodies.erase(id)
+
+
+func _tell_skinnable(peer: int, enemy_id: int, yes: bool) -> void:
+	if peer in multiplayer.get_peers():
+		_receive_skinnable.rpc_id(peer, enemy_id, yes)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_skin(enemy_id: int) -> void:
+	if _is_client:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var player := players.get_node_or_null(str(peer)) as Player
+	if player == null:
+		return
+	var body: Skinning.Body = _bodies.get(enemy_id)
+	var params := Skinning.params_for(body.kind) if body else null
+	var error := Skinning.start_error(body, params, peer, player.global_position,
+			GatherNodeParams.range_tolerance(), player.state.dead,
+			_active.has(peer) or player.state.is_equipping(),
+			_server_level(peer, params.tradeskill) if params else 0,
+			TradeskillDefs.current().display_name(params.tradeskill) if params else "",
+			loot.resource_room(peer, params.resource) if params else 0)
+	if error.is_empty():
+		var ticks := params.ticks_for(_time_multiplier(peer, params.tradeskill))
+		var to_body := Vector2(body.position.x - player.global_position.x,
+				body.position.z - player.global_position.z)
+		var face := PlayerState.yaw_for_direction(to_body) if to_body.length() > 0.01 else NAN
+		if player.state.start_gather(ticks, params.gather_anim(), face):
+			_active[peer] = [enemy_id, player.health]
+			_skin_started += 1
+			loot.show_busy_bar(peer, "Skinning %s" % params.name, ticks)
+		else:
+			error = "Finish what you're doing first."
+	if not error.is_empty():
+		_skin_refused += 1
+		loot.notify(peer, error)
+		if _verbose:
+			print("[server] gathering: %d refused skinning %d (%s)" % [peer, enemy_id, error])
+
+
+## The skinning lock ran out: the item into the bag, the body skinned for
+## this player, `gathered` (node kind = the enemy kind).
+func _finish_skin(player: Player, enemy_id: int) -> void:
+	var peer := player.peer_id
+	_active.erase(peer)
+	var body: Skinning.Body = _bodies.get(enemy_id)
+	var params := Skinning.params_for(body.kind) if body else null
+	if params == null or not body.can_skin(peer):
+		loot.notify(peer, "There's nothing left to skin.")
+		return
+	var amount := params.roll_yield(_rng, _yield_bonus(peer, params.tradeskill))
+	var added := loot.give_resources(peer, params.resource, amount)
+	if added <= 0:
+		return  # bag full: it can be skinned again
+	body.take(peer)
+	_tell_skinnable(peer, enemy_id, false)
+	_skins += 1
+	_hides += added
+	if _verbose:
+		print("[server] gathering: %d skinned %d %s from enemy %d" % [peer, added, params.resource, enemy_id])
+	gathered.emit(peer, params.tradeskill, body.kind, added)
 
 
 # --- Client ---
@@ -339,6 +480,34 @@ func _set_available(node_id: int, available: bool) -> void:
 		_visuals[node_id].set_available(available)
 
 
+@rpc("authority", "call_remote", "reliable")
+func _receive_skinnable(enemy_id: int, yes: bool) -> void:
+	if yes:
+		_skinnable[enemy_id] = true
+	else:
+		_skinnable.erase(enemy_id)
+
+
+## Client: the body F would skin for `local` (one the server said we may
+## skin, drawn dead, in reach, nearest the crosshair): its enemy id, or 0.
+func target_body(local: Player) -> int:
+	if local == null or local.state.dead or _skinnable.is_empty() or enemies == null:
+		return 0
+	var bodies: Array[Skinning.Body] = []
+	for id: int in _skinnable:
+		var enemy := enemies.get_node_or_null(str(id)) as Enemy
+		if enemy != null and enemy.dead:
+			var body := Skinning.Body.new(id, enemy.kind, enemy.global_position)
+			bodies.append(body)
+	var ray := local.aim_ray()
+	return Skinning.pick(bodies, _skin_reach_of, local.global_position, ray.origin, ray.direction)
+
+
+func request_skin(enemy_id: int) -> void:
+	_skin_requests += 1
+	_request_skin.rpc_id(1, enemy_id)
+
+
 ## Client: the node F would gather for `local` (in reach, nearest the
 ## crosshair), or -1.
 func target_node(local: Player) -> int:
@@ -353,7 +522,15 @@ func target_node(local: Player) -> int:
 func prompt_text(local: Player) -> String:
 	var node_id := target_node(local)
 	if node_id < 0:
-		return ""
+		var body_id := target_body(local)
+		var enemy := enemies.get_node_or_null(str(body_id)) as Enemy if body_id != 0 else null
+		var skin := Skinning.params_for(enemy.kind) if enemy else null
+		if skin == null:
+			return ""
+		if not skin.can_gather(local_level(skin.tradeskill)):
+			return "%s: needs %s %d" % [skin.name,
+					TradeskillDefs.current().display_name(skin.tradeskill), skin.level]
+		return "[%s] %s %s" % [InputActions.key_label(&"pickup"), skin.action, skin.name]
 	var params := GatherNodeParams.get_kind(nodes[node_id].kind)
 	if not params.can_gather(local_level(params.tradeskill)):
 		return "%s: needs %s %d" % [params.name,
@@ -517,5 +694,5 @@ func print_client_summary() -> void:
 		var def: ItemDatabase.ItemDef = ItemDatabase.current().items.get(item.item_id)
 		if def and def.is_resource():
 			resources += item.count
-	print("SUMMARY client=%d gathering requests=%d node_updates=%d resources_in_bag=%d" % [
-			multiplayer.get_unique_id(), _requests, _updates_seen, resources])
+	print("SUMMARY client=%d gathering requests=%d node_updates=%d resources_in_bag=%d skin_requests=%d" % [
+			multiplayer.get_unique_id(), _requests, _updates_seen, resources, _skin_requests])

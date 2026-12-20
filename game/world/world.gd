@@ -2711,6 +2711,7 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 			loot.on_enemy_killed(enemy)
 			progression.on_enemy_killed(enemy)
 			quests.on_enemy_killed(enemy)
+			gathering.on_enemy_killed(enemy)
 		_kindling(enemy)
 		if enemy.boss_id != 0:
 			enemy.despawn_at_tick = _tick + _add_corpse_ticks(enemy)
@@ -3617,6 +3618,7 @@ func _add_gathering_system() -> void:
 	gathering.loot = loot
 	gathering.tradeskills = tradeskills
 	gathering.markers = map.group_node("GatherNodes")
+	gathering.enemies = _enemies
 	loot.gathering = gathering
 	add_child(gathering)
 
@@ -3678,9 +3680,10 @@ func _add_quest_system() -> void:
 	quests.tradeskills = tradeskills
 	quests.npcs = npcs
 	add_child(quests)
+	# Recipes a quest teaches (requires_quest) check its completion.
+	crafting.quests = quests
 	gathering.gathered.connect(quests.on_gathered)
 	crafting.crafted.connect(quests.on_crafted)
-	crafting.quests = quests
 	# A quest waiting for bag room for its reward tries again when the bag changes.
 	loot.save_changed.connect(quests.on_bag_changed)
 	# Quest items a quest still names can't be discarded.
@@ -5040,13 +5043,18 @@ func print_summary() -> void:
 				_taunts, _heal_threat])
 		var spawned: Dictionary[String, int] = {}
 		var fall_resets := 0
+		var flees := 0
+		var corners := 0
 		for enemy: Enemy in _enemies.get_children():
 			spawned[enemy.kind] = spawned.get(enemy.kind, 0) + 1
 			fall_resets += enemy.fall_resets
-		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d boss_phases=%d boss_adds=%d boss_adds_removed=%d boss_shield_blocked=%d boss_shields_broken=%d" % [
+			flees += enemy.brain.flees
+			corners += enemy.brain.corners
+		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d boss_phases=%d boss_adds=%d boss_adds_removed=%d boss_shield_blocked=%d boss_shields_broken=%d flees=%d cornered=%d" % [
 				_kind_counts(spawned), _kind_counts(_kills_by_kind), _camp_alerts,
 				_projectiles.enemy_summary(), fall_resets, _enemy_zone_casts, _boss_phases_fired,
-				_boss_adds_spawned, _boss_adds_removed, _boss_shield_blocked, _boss_shields_broken])
+				_boss_adds_spawned, _boss_adds_removed, _boss_shield_blocked, _boss_shields_broken,
+				flees, corners])
 		print("SUMMARY loot_carry applied=%d removed=%d" % [_carry_applied, _carry_removed])
 		enemy_navigation.print_summary()
 		print("SUMMARY party formed=%d parties=%d pvp_hits=%d ally_hits_ignored=%d shield_wall_covers=%d town_pvp_refused=%d" % [

@@ -38,6 +38,21 @@ var keep_distance := 0.0
 var retreat_speed := 0.0
 ## A projectile attack aims at this height above its target's feet (m).
 var aim_height := 1.0
+## Flee ([ai] flee_*, corner_*, calm_range; EnemyBrain FLEE): a player it has
+## threat on nearer than flee_range (m) makes it run instead of fight. 0 = never.
+var flee_range := 0.0
+## Running speed while fleeing (m/s).
+var flee_speed := 0.0
+## It never flees farther than this from its camp (m): there it's cornered.
+var flee_radius := 0.0
+## A threat this near while it flees corners it (m).
+var corner_range := 0.0
+## Fleeing, it's cornered when it gained less than corner_progress m over
+## corner_ticks (stuck against a wall or a hill).
+var corner_ticks := 60
+var corner_progress := 0.0
+## Every threat farther than this (m): it stops fleeing and walks home.
+var calm_range := 0.0
 
 # Navigation ([navigation]; see EnemyPath). Kinds without the section walk straight.
 ## Walks around obstacles on the navigation mesh (EnemyNavigation).
@@ -118,6 +133,14 @@ static func from_tuning(file: String) -> EnemyParams:
 	p.keep_distance = maxf(0.0, Tuning.get_optional(file, "ai", "keep_distance", 0.0))
 	p.retreat_speed = Tuning.get_optional(file, "ai", "retreat_speed", p.move_speed)
 	p.aim_height = Tuning.get_optional(file, "ai", "aim_height", 1.0)
+	p.flee_range = maxf(0.0, Tuning.get_optional(file, "ai", "flee_range", 0.0))
+	if p.flee_range > 0.0:
+		p.flee_speed = Tuning.get_value(file, "ai", "flee_speed")
+		p.flee_radius = Tuning.get_value(file, "ai", "flee_radius")
+		p.corner_range = Tuning.get_value(file, "ai", "corner_range")
+		p.corner_ticks = maxi(1, roundi(Tuning.get_value(file, "ai", "corner_time") * tps))
+		p.corner_progress = Tuning.get_value(file, "ai", "corner_progress")
+		p.calm_range = Tuning.get_value(file, "ai", "calm_range")
 	p.paths = Tuning.get_optional(file, "navigation", "enabled", false) and not p.stationary
 	if p.paths:
 		p.repath_ticks = maxi(1, roundi(Tuning.get_value(file, "navigation", "repath_interval") * tps))
@@ -209,4 +232,11 @@ func validate(db: ItemDatabase) -> PackedStringArray:
 			problems.append("move_speed and return_speed must be above 0")
 		if keep_distance > 0.0 and retreat_speed <= 0.0:
 			problems.append("keep_distance needs a retreat_speed above 0")
+		if flee_range > 0.0:
+			if flee_speed <= 0.0:
+				problems.append("flee_range needs a flee_speed above 0")
+			if flee_radius <= 0.0 or flee_radius >= leash_range:
+				problems.append("flee_radius must be above 0 and below leash_range")
+			if calm_range < flee_range:
+				problems.append("calm_range must be at least flee_range")
 	return problems
