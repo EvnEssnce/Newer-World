@@ -59,12 +59,13 @@ var _wing_progress := 0.0
 ## finish after; null = none).
 var _wing_helper: Script
 var _pose_fix: RefCounted
-## Astra's wing effect helper (wing_fx.gd: its shader on the Wings surface),
-## the tier it shows (0 = off) and whether a fade has it put away for now.
+## Astra's wing effect helper (wing_fx.gd: its shader on the Wings surface)
+## and the tier it shows (0 = off).
 var _wing_fx_script: Script
 var _wing_fx: RefCounted
 var wing_tier := 0
-var _wing_fx_paused := false
+## Astra's crest (`crest_helper`: a mesh on the head bone, the female's), or null.
+var _crest: MeshInstance3D
 ## Helper scripts by path, loaded once.
 static var _helpers: Dictionary[String, Script] = {}
 ## Whether the body stands on the floor this frame (Player sets it: on the
@@ -314,6 +315,10 @@ func _ready() -> void:
 		if pose_helper != null:
 			_pose_fix = pose_helper.new(skeleton,
 					Tuning.get_optional("graphics", section, "female", false) == true)
+		var crest_helper := _helper(section, "crest_helper")
+		if crest_helper != null:
+			var holder: Node3D = crest_helper.attach(skeleton)
+			_crest = holder.get_child(0) as MeshInstance3D
 
 
 ## The script at the section's `key` (a path; "" = none), loaded once.
@@ -438,8 +443,6 @@ func set_wing_tier(rank: int) -> bool:
 	if wing_tier == 0 or _wing_fx_script == null or _wings.is_empty():
 		_put_away_wing_fx()
 		return false
-	if _wing_fx_paused:
-		return true  # comes back when the fade ends (show_look)
 	if _wing_fx == null:
 		var fx: RefCounted = _wing_fx_script.new()
 		if not fx.attach(_wings[0], wing_tier, _far):
@@ -497,6 +500,8 @@ func set_materials(body: Material, joints: Material, own := true) -> void:
 		return
 	for mesh in _surfaces:
 		mesh.material_override = joints if mesh.name.contains("Joints") else body
+	if _crest != null:
+		_crest.material_override = body
 
 
 ## Whether this body shows the model's own materials (set_materials).
@@ -515,15 +520,11 @@ func own_materials() -> Array[BaseMaterial3D]:
 ## surfaces to alpha blending), and `sheen` (metallic, roughness) in place of
 ## each surface's own (NO_SHEEN = its own: hyper armor's shine passes one).
 ## Nothing with the code's flat materials (Player._show sets those).
-func show_look(tint: Color, sheen := NO_SHEEN) -> void:
-	# The wing effect's shader doesn't fade: the plain feathers stand in while
-	# the body is see-through, and it comes back once the body is solid.
-	if wing_tier > 0 and (tint.a < 1.0) != _wing_fx_paused:
-		_wing_fx_paused = tint.a < 1.0
-		if _wing_fx_paused:
-			_put_away_wing_fx()
-		else:
-			set_wing_tier(wing_tier)
+func show_look(tint: Color, sheen := NO_SHEEN, flash := 0.0) -> void:
+	# The wing effect's shader takes the same fade (dithered) and tint, and
+	# `flash` (1 = a hit) blends it toward the flash colour.
+	if _wing_fx != null:
+		_wing_fx.set_visuals(tint.a, Color(tint.r, tint.g, tint.b), flash)
 	for i in _own.size():
 		var m := _own[i]
 		m.albedo_color = tinted(_own_albedo[i], tint)
@@ -559,6 +560,15 @@ func _copy_own_materials() -> void:
 			_own_albedo.append(made.albedo_color)
 			_own_sheen.append(Vector2(made.metallic, made.roughness))
 			_own_modes.append(made.transparency)
+	if _crest != null:
+		# The crest's own material (vertex colours), tinted and faded with the body.
+		var made := _crest.material_override as BaseMaterial3D
+		var copy := made.duplicate() as BaseMaterial3D
+		_crest.material_override = copy
+		_own.append(copy)
+		_own_albedo.append(made.albedo_color)
+		_own_sheen.append(Vector2(made.metallic, made.roughness))
+		_own_modes.append(made.transparency)
 
 
 ## Shows one frame of `pick`, crossfading `blend` seconds into a new clip, and

@@ -1,7 +1,7 @@
 extends RefCounted
-## One helper per Fighter. Call attach after V3 wing setup, detach before reuse.
+## One helper per Fighter. Call attach after V4 wing setup, detach before reuse.
 const EFFECT = preload("fighter_wings.gdshader")
-const ITEM_TIERS = { "cinder_plumes": 1, "gloaming_plumes": 2, "kindled_plumes": 3 }
+const ITEM_TIERS = { "cinder_plumes": 1, "gloaming_plumes": 2, "kindled_plumes": 3, "sunforged_plumes": 4, "ascendant_plumes": 5 }
 var _wing: MeshInstance3D
 var _fx: ShaderMaterial
 var _previous: Material
@@ -75,3 +75,11 @@ func detach() -> void:
     _source = null
     _fx = null
 
+
+## Feed the final combined view/veil opacity once. Tint is sRGB. White is neutral.
+func set_visuals(alpha: float, tint: Color = Color.WHITE, flash: float = 0.0) -> void:
+    if _fx == null:
+        return
+    _fx.set_shader_parameter("body_alpha",clampf(alpha,0.0,1.0))
+    _fx.set_shader_parameter("body_tint",Color(tint,1.0))
+    _fx.set_shader_parameter("hit_flash",clampf(flash,0.0,1.0))

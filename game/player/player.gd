@@ -1215,7 +1215,8 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	_joint_material.roughness = _material.roughness
 	# A model with its own materials: the same colour tints its textures.
 	_character.show_look(_material.albedo_color,
-			Vector2(ARMOR_METALLIC, ARMOR_ROUGHNESS) if armored else CharacterModel.NO_SHEEN)
+			Vector2(ARMOR_METALLIC, ARMOR_ROUGHNESS) if armored else CharacterModel.NO_SHEEN,
+			1.0 if not view.dead and Time.get_ticks_msec() < _hit_flash_until else 0.0)
 	_name_label.visible = not is_local and not veiled
 	fade_label(_name_label, view_fade.alpha() if view_fade else 1.0)
 	# Weapons, wings and the gathering tool share their materials with other

@@ -30,7 +30,9 @@ func test_fighters_keep_their_textures_and_wings() -> void:
 		assert_almost(body._model.position.y, 0.0, 0.0001, key + ": no y_offset")
 		body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
 		assert_true(body.shows_own_materials(), key + ": its own materials")
-		assert_eq(body.own_materials().size(), 9, key + ": 8 body surfaces and the wings'")
+		var crest := 1 if key == "fighter_female" else 0
+		assert_eq(body.own_materials().size(), 9 + crest, key + ": 8 body surfaces, the wings' and the female's crest")
+		assert_eq(body._crest != null, crest == 1, key + ": the crest on the female only")
 		assert_true(body.has_wings(), key)
 		assert_eq(body._wings.size(), 1, key + ": the separate wing mesh")
 		var wing: MeshInstance3D = body._wings[0]
@@ -122,7 +124,7 @@ func test_pose_helper_keeps_feet_on_the_floor() -> void:
 
 
 ## Astra's Wing FX: its shader on the Wings surface at a tier, kept across the
-## far-model swap (distant mode there), put away during a fade and back after,
+## far-model swap (distant mode there), faded, tinted and flashed with the body,
 ## a worn Wing Enhancement picks its tier, 0 gives the feathers' own back.
 func test_wing_effect_tiers() -> void:
 	var body := _built("fighter_male")
@@ -143,10 +145,14 @@ func test_wing_effect_tiers() -> void:
 	assert_false(fx.get_shader_parameter("distant"))
 	assert_true(body.set_wing_tier(5))
 	assert_eq(fx.get_shader_parameter("tier"), 5)
-	body.show_look(Color(1, 1, 1, 0.5))
-	assert_true(wings.get_surface_override_material(0) == own, "a fade: the plain feathers")
+	body.show_look(Color(1, 0.2, 0.2, 0.5), CharacterModel.NO_SHEEN, 1.0)
+	assert_true(wings.get_surface_override_material(0) == fx, "a fade keeps the effect")
+	assert_almost(float(fx.get_shader_parameter("body_alpha")), 0.5, 0.001, "faded with the body")
+	assert_almost(float(fx.get_shader_parameter("hit_flash")), 1.0, 0.001, "the hit flash")
+	assert_true((fx.get_shader_parameter("body_tint") as Color).is_equal_approx(Color(1, 0.2, 0.2)), "tinted")
 	body.show_look(Color.WHITE)
-	assert_true(wings.get_surface_override_material(0) is ShaderMaterial, "back once solid")
+	assert_almost(float(fx.get_shader_parameter("body_alpha")), 1.0, 0.001)
+	assert_almost(float(fx.get_shader_parameter("hit_flash")), 0.0, 0.001)
 	assert_true(body.show_wing_enhancement("gloaming_plumes"))
 	assert_eq((wings.get_surface_override_material(0) as ShaderMaterial).get_shader_parameter("tier"), 2)
 	assert_false(body.show_wing_enhancement(""))

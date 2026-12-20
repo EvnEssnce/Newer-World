@@ -11,7 +11,16 @@ uniform bool animate = true;
 uniform bool distant = false;
 uniform vec3 flame : source_color = vec3(0.12,0.52,1.0);
 
+uniform float body_alpha : hint_range(0.0,1.0) = 1.0;
+uniform vec4 body_tint : source_color = vec4(1.0);
+uniform float hit_flash : hint_range(0.0,1.0) = 0.0;
+
 void fragment() {
+    // Same coverage mask across every feather. Hidden pixels cannot emit.
+    if (body_alpha < 1.0) {
+        float threshold = fract(52.9829189*fract(dot(floor(FRAGCOORD.xy),vec2(0.06711056,0.00583715))));
+        if (threshold >= body_alpha) { discard; }
+    }
     vec3 tint = COLOR.rgb;
     vec3 base = texture(plume, UV).rgb * tint;
     // Distinguish actual metal, silver coverts and dark flight feathers by the
@@ -56,10 +65,10 @@ void fragment() {
         float fire = max(tip*0.65,edge*inner)*outer;
         glow += (flame+vec3(0.08,0.17,0.2))*(0.14+hot*(0.94+1.32*wave))*fire;
     }
-    ALBEDO = base;
+    ALBEDO = mix(base*body_tint.rgb,body_tint.rgb,0.75*hit_flash);
     NORMAL_MAP = texture(plume_normal,UV).rgb;
     NORMAL_MAP_DEPTH = 0.68;
     METALLIC = mix(0.24,0.75,polish);
     ROUGHNESS = mix(0.57,0.32,polish);
-    EMISSION = glow*intensity;
+    EMISSION = mix(glow*intensity*body_tint.rgb,body_tint.rgb*1.25,hit_flash);
 }

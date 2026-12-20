@@ -1445,8 +1445,14 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (`assets/characters/wing_fx/`: `fighter_enhancement.gd` + its shader, `[body_*]
   wing_fx`): `set_wing_tier(0-5)` puts the shader on the Wings surface (0 = the
   feathers' own copy back), `refresh(far)` after each LOD swap, `set_progress` from
-  `show_wings`, put away while `show_look` fades the body (its shader doesn't fade or
-  take the hit tint). Tiers 1-3 = Cinder/Gloaming/Kindled Plumes: LootSystem's
+  `show_wings`. Wing FX v2 (same day) replaced the helper and shader: `show_look`
+  passes the body's alpha, tint and hit flash to `set_visuals`, so the effect stays on
+  through fades and hits. Pose fix v4.1: Astra's `fighter_pose.gd` takes the wing
+  roots' rest place and angle relative to the chest (they turned off the back in
+  `attack_light`'s spin before); the fifth `finish` argument is ignored. Crest (female
+  only, `[body_fighter_female] crest_helper` = `fighter_v4/crest.gd`): a head
+  attachment kept at every distance; its material joins `_own` (tinted and faded with
+  the body) or takes `set_materials`' override. Tiers 1-3 = Cinder/Gloaming/Kindled Plumes: LootSystem's
   `_receive_inventory` calls `Player.show_wing_enhancement` for the local player only
   (other clients don't get worn Wing Enhancements yet); `--wing-fx=N` shows tier N
   on every Fighter (4 and 5 are Astra's concepts, no item).
