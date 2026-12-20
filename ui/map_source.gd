@@ -96,6 +96,14 @@ func npc_mark(i: int) -> String:
 	return _world.npcs.mark_for(npcs[i][2]) if _world and _world.npcs else ""
 
 
+## The sense points (x, z) of this client's open quest objectives
+## (QuestRules.sense_points on its own quest copy; none before it arrives).
+func sense_points() -> PackedVector2Array:
+	if _world == null or _world.quests == null or _world.quests.local == null:
+		return PackedVector2Array()
+	return _world.quests.local.sense_points()
+
+
 ## Whether any NPC shows a quest mark (the full map's legend lists "Quest").
 func any_npc_mark() -> bool:
 	for i in npcs.size():

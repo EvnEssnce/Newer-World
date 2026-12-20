@@ -270,8 +270,24 @@ func _draw() -> void:
 		you_at = centre + MinimapMath.clamp_to_frame(at.call(me) - centre, inner - PIN_INSET, square)
 	MapIcons.draw_you(self, you_at, MinimapMath.heading(local.state.yaw, yaw), YOU_SIZE)
 	_draw_rim(centre, radius, yaw, square)
+	_draw_sense(centre, radius + 1.0, me, local.get_camera_yaw(), yaw, square)
 	if panned:
 		_draw_recentre_mark(MinimapMath.recentre_mark(centre, radius + 1.0, square))
+
+
+## A sense arc on the rim toward each sense point of an open quest objective
+## (SenseMath): warmer as the camera (`look_yaw`) faces it and as you (`me`)
+## near it. `map_yaw` = the minimap's own turn.
+func _draw_sense(centre: Vector2, half: float, me: Vector2, look_yaw: float, map_yaw: float,
+		square: bool) -> void:
+	var points := _source.sense_points()
+	if points.is_empty():
+		return
+	var style := SenseMath.current()
+	var time := Time.get_ticks_msec() / 1000.0
+	for point in points:
+		SenseMath.draw_arc(self, centre, half, MinimapMath.to_map(point, me, map_yaw, 1.0),
+				SenseMath.warmth(me, look_yaw, point, style), style, square, time)
 
 
 ## The re-centre mark (while dragged off you): a small dark disc on the rim

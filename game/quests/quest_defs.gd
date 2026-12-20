@@ -18,7 +18,9 @@ const GATHER := "gather"      ## target = node kind (data/gathering.cfg) or gath
 ## target = recipe id (data/recipes.cfg), or "" with `slot` (+ optional `tier`):
 ## any recipe whose output item has that items.cfg slot (and tier); counts items made.
 const CRAFT := "craft"
-const REACH := "reach"        ## x, z, radius (m, horizontal); count is always 1
+## x, z, radius (m, horizontal); count is always 1. Optional `item`: only
+## counts while the bag holds one (not taken).
+const REACH := "reach"
 const TALK := "talk"          ## target = NPC id (QuestSystem.on_talked)
 const INTERACT := "interact"  ## target = an interact target id (QuestSystem.on_interacted)
 ## at_least: Ember at or above N; settle_to: out of combat with Ember within
@@ -66,6 +68,12 @@ class Objective:
 	var item := ""
 	## QUEST_DROP: the chance (0..1) per kill that it drops.
 	var chance := 1.0
+	## Any kind (optional "sense"): points (x, z) the client's minimap shows a
+	## sense arc toward while this objective is open in a current step
+	## (QuestRules.sense_points, SenseMath). Drawing only; the server ignores it.
+	var sense: PackedVector2Array = []
+	## A "sense" entry that isn't {"x": .., "z": ..} (validate() reports it).
+	var sense_bad := false
 	## Shown in feed lines ("Husks slain 2/3"); "" = made from the kind and target.
 	var text := ""
 
@@ -253,6 +261,13 @@ static func objective_from_dict(data: Dictionary) -> Objective:
 	objective.item = str(data.get("item", ""))
 	objective.chance = float(data.get("chance", 1.0))
 	objective.text = str(data.get("text", ""))
+	var sense: Variant = data.get("sense", [])
+	for entry: Variant in (sense if sense is Array else [sense]):
+		if entry is Dictionary and entry.has("x") and entry.has("z") \
+				and typeof(entry["x"]) in [TYPE_INT, TYPE_FLOAT] and typeof(entry["z"]) in [TYPE_INT, TYPE_FLOAT]:
+			objective.sense.append(Vector2(float(entry["x"]), float(entry["z"])))
+		else:
+			objective.sense_bad = true
 	if objective.kind in SINGLE_KINDS:
 		objective.count = 1
 	return objective
@@ -363,6 +378,8 @@ func _objective_problem(objective: Objective) -> String:
 		return "unknown objective kind \"%s\"" % objective.kind
 	if objective.count < 1:
 		return "%s count must be at least 1" % objective.kind
+	if objective.sense_bad:
+		return "%s sense must be {\"x\": X, \"z\": Z} or a list of them" % objective.kind
 	if objective.kind == REACH:
 		return "" if objective.radius > 0.0 else "reach radius must be above 0"
 	if objective.kind == EMBER:
