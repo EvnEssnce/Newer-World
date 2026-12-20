@@ -65,6 +65,13 @@ class ItemDef:
 	## (data/status_effects.cfg) the server keeps on whoever has it in the bag
 	## (CarriedStatus: the Frozen Heartcore's Heavy Cold); "" = none.
 	var carry_status := ""
+	## items.cfg `lost_on_death` / `lost_on_recall` (resources only): the
+	## server takes every stack of it from the bag as its holder is defeated /
+	## arrives by Recall (LostItems: the Harvest Flame goes out), with the feed
+	## line `lost_text` ("" = "<name> was lost.").
+	var lost_on_death := false
+	var lost_on_recall := false
+	var lost_text := ""
 
 	## What a family swaps it for across tiers (ItemDatabase.tier_item): the
 	## weapon type, the Wing Enhancement's class, else the slot (armor).
@@ -244,6 +251,9 @@ static func from_tuning() -> ItemDatabase:
 		item.affix_weights = Tuning.get_optional("items", id, "affix_weights", {})
 		item.quest = Tuning.get_optional("items", id, "quest", false)
 		item.carry_status = str(Tuning.get_optional("items", id, "carry_status", ""))
+		item.lost_on_death = bool(Tuning.get_optional("items", id, "lost_on_death", false))
+		item.lost_on_recall = bool(Tuning.get_optional("items", id, "lost_on_recall", false))
+		item.lost_text = str(Tuning.get_optional("items", id, "lost_text", ""))
 		var icon_color: Variant = Tuning.get_optional("items", id, "icon_color", Color(0, 0, 0, 0))
 		if icon_color is Color:
 			item.icon_color = icon_color
@@ -374,6 +384,8 @@ func validate() -> PackedStringArray:
 				problems.append("item '%s': only resources can have a carry_status" % item.id)
 			elif StatusDefs.current().index_of(item.carry_status) < 0:
 				problems.append("item '%s': unknown carry_status '%s'" % [item.id, item.carry_status])
+		if (item.lost_on_death or item.lost_on_recall) and not item.is_resource():
+			problems.append("item '%s': only resources can be lost_on_death/lost_on_recall" % item.id)
 		if item.icon_color.a > 0.0 and not item.is_resource():
 			problems.append("item '%s': only resources take an icon_color" % item.id)
 		if item.is_resource():

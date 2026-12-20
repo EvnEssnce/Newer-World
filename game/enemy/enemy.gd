@@ -76,6 +76,10 @@ var boss_id := 0
 ## Server: for an add, the tick it leaves on its own (-1 = never), and once dead
 ## the tick its body is removed.
 var despawn_at_tick := -1
+## Server: a defend event's wave enemy (World.spawn_event_enemy): never
+## respawns; its body is removed `corpse_ticks` after it falls (despawn_at_tick).
+var temporary := false
+var corpse_ticks := 180
 ## Server: for an add, whether it gives its kind's loot, XP and quest credit.
 var gives_rewards := true
 ## Server: a boss's shield (params.shield, BossShield: broken this fight or

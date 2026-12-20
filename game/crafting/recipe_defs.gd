@@ -38,6 +38,10 @@ class Recipe:
 	var output_kind := OUTPUT_ITEM
 	var output := ""
 	var output_count := 1
+	## recipes.cfg `quest` (optional): a quest id (data/quests.cfg); the recipe
+	## is only listed and craftable while that quest is under way
+	## (CraftingRules.quest_error). Its output may then be a quest item.
+	var quest := ""
 
 	## Ticks a batch of `quantity` takes.
 	func ticks_for(quantity: int) -> int:
@@ -123,6 +127,7 @@ static func from_tuning() -> RecipeDefs:
 		recipe.output_kind = Tuning.get_optional("recipes", section, "output_kind", OUTPUT_ITEM)
 		recipe.output = Tuning.get_value("recipes", section, "output")
 		recipe.output_count = Tuning.get_optional("recipes", section, "output_count", 1)
+		recipe.quest = str(Tuning.get_optional("recipes", section, "quest", ""))
 	if Tuning.get_sections("recipes").has("salvage"):
 		defs.salvage_fraction = Tuning.get_value("recipes", "salvage", "return_fraction")
 		defs.salvage_min_main = Tuning.get_value("recipes", "salvage", "min_main")
@@ -239,8 +244,8 @@ func validate(db: ItemDatabase, skills: TradeskillDefs) -> PackedStringArray:
 		if out == null:
 			problems.append("%s: unknown output '%s'" % [where, recipe.output])
 		elif recipe.output_kind == OUTPUT_ITEM:
-			if out.quest:
-				problems.append("%s: output '%s' is a quest item" % [where, recipe.output])
+			if out.quest and recipe.quest.is_empty():
+				problems.append("%s: output '%s' is a quest item (only a recipe with a `quest` may make one)" % [where, recipe.output])
 			if not out.is_resource():
 				problems.append("%s: an \"item\" output must be a resource ('%s' isn't)" % [where, recipe.output])
 			if recipe.output_count < 1:

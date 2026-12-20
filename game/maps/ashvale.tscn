@@ -2280,3 +2280,18 @@ metadata/id = "frostfang_ring"
 metadata/name = "the Frostfang Stones"
 metadata/verb = "Lay the heartcore in"
 metadata/_note = "Quest The Thaw: the Frozen Heartcore is laid in the ring of the three Frostfang Stones."
+
+[node name="LanternfordFlame" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -311.6)
+metadata/id = "lanternford_flame"
+metadata/name = "Lanternford's brazier"
+metadata/verb = "Light a Harvest Flame at"
+metadata/cast_time = 2.0
+metadata/_note = "Side quest The Sundial's Long Shadow: a source (interactables.cfg [source_lanternford_flame]) on the brazier's north side, toward the Sundial road."
+
+[node name="SundialFoot" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 255, 0, -396)
+metadata/id = "sundial_foot"
+metadata/name = "the foot of the Harvest Sundial"
+metadata/verb = "Lay the harvest offering at"
+metadata/_note = "Side quest The Sundial's Long Shadow: the sheaf and flame are laid on the dial's north side (the calendar is on its south face); the rite's defence (quests.cfg [defend_harvest_rite]) is held round it."

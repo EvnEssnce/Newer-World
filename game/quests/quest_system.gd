@@ -88,9 +88,13 @@ var _loot_unlocks := 0
 ## back is skipped; the caller rechecks quest items after).
 var _bag_busy := false
 
+var _defends_won := 0
 # Client
 ## The local player's quests, as the server last sent them.
 var local: QuestRules
+## Client: defend event id -> the tracker's text for it while it runs
+## ("52 s to hold"; DefendSystem keeps it), shown after its objective.
+var defend_status: Dictionary = {}
 var _updates_received := 0
 var _lines_seen := 0
 var _bot_asked := false
@@ -330,6 +334,31 @@ func on_interacted(peer: int, target_id: String) -> bool:
 	return _apply(peer, moved)
 
 
+## Server: defend event `event_id` (DefendEvent) was won with `peer` holding
+## its spot: its defend objectives are done. Returns whether a quest moved.
+func on_defended(peer: int, event_id: String) -> bool:
+	if _is_client or not _rules.has(peer):
+		return false
+	if _apply(peer, _rules[peer].on_defended(event_id)):
+		_defends_won += 1
+		return true
+	return false
+
+
+## Server: whether `peer`'s quests have defend event `event_id`'s objective
+## open in a current step (a defender of it).
+func defends(peer: int, event_id: String) -> bool:
+	var rules: QuestRules = _rules.get(peer)
+	return rules != null and rules.open_targets(QuestDefs.DEFEND).has(event_id)
+
+
+## Server: puts `items` (item id -> count) in `peer`'s bag with feed lines
+## (quest items always fit): a source object's item (InteractSystem).
+func give_items(peer: int, items: Dictionary) -> void:
+	_give(peer, items)
+	_check_items(peer)
+
+
 ## World/Loot's `save_changed` (the bag or gear changed): quests waiting for
 ## room try again. Server.
 func on_bag_changed(peer: int) -> void:
@@ -555,10 +584,10 @@ func print_summary() -> void:
 	var active := 0
 	for rules in _rules.values():
 		active += rules.active.size()
-	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d quest_drops=%d deliveries=%d items_given=%d items_taken=%d rebirths=%d loot_unlocks=%d" % [
+	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d quest_drops=%d deliveries=%d items_given=%d items_taken=%d rebirths=%d loot_unlocks=%d defends_won=%d" % [
 			_accepted, _objectives_advanced, _completed, _abandoned, _refused, _steps_done,
 			_reward_waits, active, _dropped_ids, _npc_accepts, _turn_ins, _quest_drops,
-			_deliveries, _items_given, _items_taken, _rebirths, _loot_unlocks])
+			_deliveries, _items_given, _items_taken, _rebirths, _loot_unlocks, _defends_won])
 
 
 # --- Client ---
@@ -570,6 +599,25 @@ func npc_mark(npc_id: String) -> String:
 		return NpcDefs.MARK_NONE
 	var progress := progression.local if progression else null
 	return local.npc_mark(npc_id, progress.level() if progress else Progression.START_LEVEL)
+
+
+## Client: the quest tracker's extra text per objective line
+## (QuestLogView.counter_key -> text): a running defend event's time left.
+func tracker_suffixes() -> Dictionary:
+	var out := {}
+	if local == null or defend_status.is_empty():
+		return out
+	for id in local.active:
+		var quest := defs.get_quest(id)
+		var entry: QuestRules.Active = local.active[id]
+		var step := quest.step(entry.step) if quest else null
+		if step == null:
+			continue
+		for i in step.objectives.size():
+			var objective := step.objectives[i]
+			if objective.kind == QuestDefs.DEFEND and defend_status.has(objective.target):
+				out[QuestLogView.counter_key(id, entry.step, i)] = str(defend_status[objective.target])
+	return out
 
 
 ## Client: asks the server to take an auto quest.

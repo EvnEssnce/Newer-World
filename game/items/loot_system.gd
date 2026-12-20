@@ -105,6 +105,9 @@ var _discards := 0
 ## Gear items salvaged (SalvageRules), and requests refused.
 var _salvaged := 0
 var _salvage_refused := 0
+## Server: items taken by LostItems (lose_items), by cause.
+var _lost_on_death := 0
+var _lost_on_recall := 0
 ## Rarity id -> items dropped of it.
 var _dropped_by_rarity: Dictionary[String, int] = {}
 # Client
@@ -552,6 +555,29 @@ func bag_changed(peer: int, gained: Array) -> void:
 		_receive_picked.rpc_id(peer, gained)
 
 
+## Server: `peer` was defeated (LostItems.DEATH) or arrived by Recall
+## (LostItems.RECALL): the items that don't survive it (items.cfg
+## lost_on_death / lost_on_recall) leave the bag, a feed line each. Returns
+## how many items went.
+func lose_items(peer: int, cause: String) -> int:
+	var bag: Inventory = _inventories.get(peer)
+	if bag == null:
+		return 0
+	var taken := LostItems.taken(LostItems.held_in(bag), _db, cause)
+	var count := 0
+	for item_id: String in taken:
+		if bag.remove_count(item_id, int(taken[item_id])):
+			count += int(taken[item_id])
+			notify(peer, LostItems.line(item_id, _db))
+	if count > 0:
+		if cause == LostItems.DEATH:
+			_lost_on_death += count
+		else:
+			_lost_on_recall += count
+		_send_inventory(peer)
+	return count
+
+
 ## Server: a line in `peer`'s loot feed.
 func notify(peer: int, text: String) -> void:
 	if _has_player(peer):
@@ -713,6 +739,7 @@ func print_summary() -> void:
 			_full_refusals, _discards, ",".join(rarities), _spots_moved, _spots_fallback,
 			_salvaged, _salvage_refused])
 	print("SUMMARY gear equips=%d unequips=%d" % [_equips, _unequips])
+	print("SUMMARY loot_lost death=%d recall=%d" % [_lost_on_death, _lost_on_recall])
 
 
 # --- Client ---

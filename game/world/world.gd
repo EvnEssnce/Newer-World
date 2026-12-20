@@ -329,6 +329,8 @@ var crafting: CraftingSystem
 var npcs: NpcSystem
 ## World/Interact: quest interactables (both sides; markers under World/Map/Interactables).
 var interact: InteractSystem
+## World/Defend: "defend a spot" quest events (both sides).
+var defend: DefendSystem
 ## World/Recall: recall to the nearest town (both sides; markers under World/Map/Towns).
 var recall: RecallSystem
 ## World/Trade: trading items between two players (both sides).
@@ -517,6 +519,7 @@ func _ready() -> void:
 	progression.points_changed.connect(_builds.on_points_changed)
 	_add_quest_system()
 	_add_interact_system()
+	_add_defend_system()
 	if multiplayer.is_server():
 		var snapshot_rate: int = Tuning.get_value("network", "server", "snapshot_rate")
 		_snapshot_interval = maxi(1, roundi(Engine.physics_ticks_per_second / float(snapshot_rate)))
@@ -647,8 +650,8 @@ func _server_tick(delta: float) -> void:
 	_enemy_view = _enemy_targets()
 	for enemy: Enemy in _enemies.get_children():
 		if enemy.dead:
-			if enemy.boss_id != 0:
-				continue  # an add never respawns (_step_boss_adds removes it)
+			if enemy.boss_id != 0 or enemy.temporary:
+				continue  # an add or event enemy never respawns (removed instead)
 			if _tick >= enemy.respawn_at_tick:
 				enemy.respawn()
 				if _verbose:
@@ -661,6 +664,7 @@ func _server_tick(delta: float) -> void:
 		if enemy.brain.take_pulled() and not enemy.dead:
 			_alert_camp(enemy)
 	_step_boss_adds()
+	_step_temporary_enemies()
 	_step_boss_shields()
 	if _tick % _carry_check_ticks == 0:
 		_step_carried_statuses()
@@ -2681,6 +2685,8 @@ func _print_juggernaut_summary() -> void:
 func _kill_player(target: Player) -> void:
 	target.state.kill()
 	_deaths += 1
+	# What a death puts out (items.cfg lost_on_death: the Harvest Flame).
+	loot.lose_items(target.peer_id, LostItems.DEATH)
 	if target.state.start_rebirth(target.params, _rebirth_discount(target) + _ember_ward(target)):
 		target.respawn_at_tick = -1
 		_rebirths_started += 1
@@ -2708,6 +2714,8 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 		_kindling(enemy)
 		if enemy.boss_id != 0:
 			enemy.despawn_at_tick = _tick + _add_corpse_ticks(enemy)
+		elif enemy.temporary:
+			enemy.despawn_at_tick = _tick + enemy.corpse_ticks
 	elif not enemy.params.phases.is_empty():
 		for phase in enemy.phases.step(enemy.params.phases, enemy.health / enemy.params.max_health):
 			_call_adds(enemy, phase)
@@ -2856,6 +2864,14 @@ func _spawn_enemies() -> void:
 ## without one takes its region's default_gear_score (data/regions.cfg), except
 ## a stationary kind (the training dummy); else -1 for its kind's own.
 func placed_gear_score(enemy_id: int) -> int:
+	if DefendEvent.is_event_id(enemy_id):
+		# A defend event's wave enemy: its spot and wave name it, on every machine.
+		var spot := DefendEvent.spot_of(enemy_id)
+		if interact == null or spot < 0 or spot >= interact.objects.size():
+			return -1
+		var event := DefendEvent.def_at(QuestDefs.current().defends, interact.objects[spot].id)
+		var wave := DefendEvent.wave_of(enemy_id)
+		return event.waves[wave].gear_score if event and wave < event.waves.size() else -1
 	if BossPhases.is_add_id(enemy_id):
 		# An add: its boss's phase names it (BossPhases.add_id), on every machine.
 		var boss_index := -BossPhases.boss_of(enemy_id) - 1
@@ -3064,6 +3080,54 @@ func _step_carried_statuses() -> void:
 				CarriedStatus.REMOVE:
 					if player.state.remove_status(index):
 						_carry_removed += 1
+
+
+## Server: a defend event's wave enemy (DefendSystem): `kind` at `gear_score`
+## (-1 = its own), appearing `offset` (x, z) from the event's spot `anchor`
+## (pulled in where a wall is between), whose home is the spot itself (so its
+## leash keeps it on the defence); never respawns (temporary), its body leaves
+## `corpse_ticks` after it falls; `rewards` false = no loot, XP or quest
+## credit. Alerted on `targets` (peer ids; the first is its target).
+func spawn_event_enemy(enemy_id: int, kind: String, gear_score: int, anchor: Vector3,
+		offset: Vector2, rewards: bool, corpse_ticks: int, targets: Array[int]) -> Enemy:
+	var old := _enemies.get_node_or_null(str(enemy_id)) as Enemy
+	if old:
+		remove_event_enemy(old)
+	var enemy: Enemy = ENEMY_SCENE.instantiate()
+	enemy.enemy_id = enemy_id
+	enemy.name = str(enemy_id)
+	enemy.kind = kind
+	enemy.temporary = true
+	enemy.corpse_ticks = corpse_ticks
+	enemy.gives_rewards = rewards
+	enemy.placed_gear_score = gear_score
+	var spot := _add_spot(anchor, offset)
+	enemy.home = anchor
+	enemy.position = spot
+	enemy.navigation = enemy_navigation
+	enemy.attack_stepped.connect(_on_enemy_attack_stepped)
+	enemy.projectile_released.connect(_on_enemy_projectile)
+	enemy.zone_cast.connect(_on_enemy_zone_cast)
+	_enemies.add_child(enemy)
+	if not targets.is_empty():
+		enemy.brain.alert(targets[0], enemy.params)
+		for peer in targets.slice(1):
+			enemy.brain.add_threat(peer, maxf(enemy.params.threat_proximity, 0.001), enemy.params)
+	return enemy
+
+
+## Server: takes a defend event's enemy out of the world.
+func remove_event_enemy(enemy: Enemy) -> void:
+	_enemies.remove_child(enemy)
+	_histories.erase(enemy.enemy_id)
+	enemy.queue_free()
+
+
+## Server, every tick: a fallen event enemy's body leaves after its corpse time.
+func _step_temporary_enemies() -> void:
+	for enemy: Enemy in _enemies.get_children():
+		if enemy.temporary and enemy.dead and _tick >= enemy.despawn_at_tick:
+			remove_event_enemy(enemy)
 
 
 func _remove_add(add: Enemy) -> void:
@@ -3615,6 +3679,7 @@ func _add_quest_system() -> void:
 	add_child(quests)
 	gathering.gathered.connect(quests.on_gathered)
 	crafting.crafted.connect(quests.on_crafted)
+	crafting.quests = quests
 	# A quest waiting for bag room for its reward tries again when the bag changes.
 	loot.save_changed.connect(quests.on_bag_changed)
 	# Quest items a quest still names can't be discarded.
@@ -3634,6 +3699,20 @@ func _add_interact_system() -> void:
 	interact.markers = map.group_node("Interactables")
 	loot.interact = interact
 	add_child(interact)
+
+
+## World/Defend must exist on the server and every client (RPCs by path).
+## A finished use at a defend event's spot starts it (InteractSystem).
+func _add_defend_system() -> void:
+	defend = DefendSystem.new()
+	defend.name = "Defend"
+	defend.players = _players
+	defend.quests = quests
+	defend.loot = loot
+	defend.interact = interact
+	defend.world = self
+	interact.defend = defend
+	add_child(defend)
 
 
 ## Server: World/Saves loads characters as they join and saves them (the
@@ -4992,6 +5071,7 @@ func print_summary() -> void:
 		npcs.print_summary()
 		recall.print_summary()
 		interact.print_summary()
+		defend.print_summary()
 		trade.print_summary()
 		saves.print_summary()
 		print("SUMMARY gear_combat gear_crits=%d armored_hits=%d armor_stopped=%d" % [
@@ -5024,6 +5104,7 @@ func print_summary() -> void:
 	npcs.print_client_summary()
 	recall.print_client_summary()
 	interact.print_client_summary()
+	defend.print_client_summary()
 	trade.print_client_summary()
 	if _local_player:
 		print("SUMMARY client=%d snapshots=%d corrections=%d dodges=%d air_dodges=%d attacks=%d hits_landed=%d abilities=%d swaps=%d" % [

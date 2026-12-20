@@ -78,6 +78,8 @@ const MOVED_TEXT := "Crafting cancelled: you moved."
 var players: Node3D
 var loot: LootSystem
 var tradeskills: TradeskillSystem
+## World/Quests (recipes with a `quest`), or null. Set by World once it exists.
+var quests: QuestSystem
 ## World/Map/Stations (the level's markers). Set by World.
 var markers: Node
 
@@ -335,6 +337,13 @@ func _craft_error(player: Player, station_id: int, recipe_id: String, quantity: 
 	var recipe := defs.get_recipe(recipe_id)
 	if recipe == null or recipe.station != station.kind:
 		return "The %s can't make that." % kind.name
+	if not recipe.quest.is_empty():
+		var rules := quests.quests_of(player.peer_id) if quests else null
+		var quest := rules.defs.get_quest(recipe.quest) if rules else null
+		var error := CraftingRules.quest_error(recipe, rules != null and rules.is_active(recipe.quest),
+				quest.name if quest else "")
+		if not error.is_empty():
+			return error
 	if player.state.dead:
 		return "You can't craft while defeated."
 	if _active.has(player.peer_id) or player.state.is_equipping():
@@ -569,7 +578,7 @@ func open_panel(station_id: int) -> void:
 	_panel_opens += 1
 	_panel_timer = PANEL_REFRESH
 	var kind := defs.get_station(stations[station_id].kind)
-	_panel.open(kind, defs.recipes_for(kind.id))
+	_panel.open(kind, CraftingRules.listed(defs.recipes_for(kind.id), _local_quest_active))
 
 
 func close_panel() -> void:
@@ -602,6 +611,12 @@ func local_bag() -> Inventory:
 	var bag := Inventory.new(loot.capacity)
 	bag.items = loot.inventory
 	return bag
+
+
+## Client: whether quest `quest_id` is under way for the local player
+## (recipes with a `quest` are only listed then).
+func _local_quest_active(quest_id: String) -> bool:
+	return quests != null and quests.local != null and quests.local.is_active(quest_id)
 
 
 ## Client: the local player's level in a skill (1 before the server sends any).
@@ -746,7 +761,7 @@ func _bot_pick(local: Player) -> void:
 					station.position.z - local.global_position.z).length()
 			if distance >= best:
 				continue
-			for recipe in defs.recipes_for(station.kind):
+			for recipe in CraftingRules.listed(defs.recipes_for(station.kind), _local_quest_active):
 				if (recipe.output_kind == RecipeDefs.OUTPUT_GEAR) != gear:
 					continue
 				if CraftingRules.check(recipe, 1, bag, local_level(recipe.tradeskill), _db, defs.max_batch).is_empty():
