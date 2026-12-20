@@ -48,11 +48,23 @@ var body := ""
 ## own_materials; the default body's: [character] own_materials).
 var _keeps_own := false
 ## A body with wings of its own (its section's wings): each mesh with a
-## "Flight" blend shape (Astra's v1: Wing_Left and Wing_Right; v2: the whole
-## body, Firehawk) and its Flight and Arc shape indices (show_wings).
+## "Flight" blend shape (Astra's v3: the "Wings" mesh beside the body,
+## Firehawk) and its Flight and Arc shape indices (show_wings).
 var _wings: Array[MeshInstance3D] = []
 var _wing_shapes: Array[Vector2i] = []
 var _wing_progress := 0.0
+## The section's wing_helper (Astra's fighter_wings.gd: collect, prepare,
+## pose; null = the game's own posing) and pose_helper instance (Astra's
+## fighter_pose.gd, one per body: restore before the clips pose the skeleton,
+## finish after; null = none).
+var _wing_helper: Script
+var _pose_fix: RefCounted
+## Helper scripts by path, loaded once.
+static var _helpers: Dictionary[String, Script] = {}
+## Whether the body stands on the floor this frame (Player sets it: on the
+## floor and alive): with a pose_helper, a grounded clip's feet are turned and
+## lifted so they don't sink below the floor (contact_clip).
+var contact := true
 ## A body with a distance model (its section's lod1_model): each mesh it
 ## swaps, as [MeshInstance3D, near mesh, far mesh], and whether the far one shows.
 var _lod_parts: Array = []
@@ -287,17 +299,49 @@ func _ready() -> void:
 	_player.seek(0.0, true)
 	clip = PlayerAnimation.IDLE
 	if not section.is_empty() and Tuning.get_optional("graphics", section, "wings", false) == true:
+		_wing_helper = _helper(section, "wing_helper")
 		_collect_wings()
 	if not section.is_empty():
 		_collect_lod(section)
+		var pose_helper := _helper(section, "pose_helper")
+		if pose_helper != null:
+			_pose_fix = pose_helper.new(skeleton,
+					Tuning.get_optional("graphics", section, "female", false) == true)
+
+
+## The script at the section's `key` (a path; "" = none), loaded once.
+static func _helper(section: String, key: String) -> Script:
+	var path := str(Tuning.get_optional("graphics", section, key, ""))
+	if path.is_empty():
+		return null
+	if not _helpers.has(path):
+		var script: Script = load(path) as Script if ResourceLoader.exists(path) else null
+		if script == null:
+			push_error("CharacterModel: can't load %s ([%s] %s)" % [path, section, key])
+		_helpers[path] = script
+	return _helpers[path]
+
+
+## Whether a clip stands on its feet (the pose_helper may lift them to the
+## floor): not a roll, jump, vault, dive, leap, death, kneel or crouched gather.
+static func contact_clip(clip_name: String) -> bool:
+	return clip_name not in [PlayerAnimation.ROLL, PlayerAnimation.JUMP,
+			PlayerAnimation.JUMP_RUNNING, PlayerAnimation.DEATH, PlayerAnimation.VAULT,
+			PlayerAnimation.DIVE_STRIKE, PlayerAnimation.LEAP, PlayerAnimation.KNEEL_DOWN,
+			PlayerAnimation.KNEEL_UP, PlayerAnimation.RECALL_DOWN, PlayerAnimation.RECALL_LOOP,
+			PlayerAnimation.RECALL_UP, PlayerAnimation.GATHER_PICK]
 
 
 func _collect_wings() -> void:
-	for wing: MeshInstance3D in _surfaces:
-		if wing.mesh == null or wing.find_blend_shape_by_name("Flight") < 0:
-			continue
-		wing.extra_cull_margin = 2.5  # spread, the wings reach past the folded bounds
-		_wings.append(wing)
+	if _wing_helper != null:
+		# Finds "Wings", turns its vertex tint on, widens its cull margin.
+		_wings.assign(_wing_helper.collect(skeleton))
+	else:
+		for wing: MeshInstance3D in _surfaces:
+			if wing.mesh != null and wing.find_blend_shape_by_name("Flight") >= 0:
+				wing.extra_cull_margin = 2.5  # spread, they reach past the folded bounds
+				_wings.append(wing)
+	for wing in _wings:
 		_wing_shapes.append(Vector2i(wing.find_blend_shape_by_name("Flight"),
 				wing.find_blend_shape_by_name("Arc")))
 	show_wings(0.0, true)
@@ -318,6 +362,9 @@ func _collect_lod(section: String) -> void:
 		else:
 			var far_root := scene.instantiate()
 			for far: MeshInstance3D in far_root.find_children("*", "MeshInstance3D", true, false):
+				if _wing_helper != null and far.mesh != null \
+						and far.find_blend_shape_by_name("Flight") >= 0:
+					_wing_helper.prepare(far.mesh)  # its vertex tint, as the near one's
 				by_name[far.name] = far.mesh
 			far_root.free()
 		_lod_meshes[path] = by_name
@@ -377,8 +424,11 @@ func has_wings() -> bool:
 ## bulges at halfway. Run it backwards to fold them.
 func show_wings(progress: float, force := false) -> void:
 	if not force and progress == _wing_progress:
-		return  # unchanged (in v2 the wings are the whole body's mesh: skip the sets)
+		return  # unchanged: skip the sets
 	_wing_progress = progress
+	if _wing_helper != null:
+		_wing_helper.pose(_wings, clampf(progress, 0.0, 1.0))
+		return
 	var t := smoothstep(0.0, 1.0, clampf(progress, 0.0, 1.0))
 	for i in _wings.size():
 		var shapes := _wing_shapes[i]
@@ -462,6 +512,8 @@ func _copy_own_materials() -> void:
 func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void:
 	if _player == null:
 		return
+	if _pose_fix != null:
+		_pose_fix.restore()  # last frame's fix off before anything reads or poses
 	if not _lod_parts.is_empty() and is_inside_tree():
 		var camera := get_viewport().get_camera_3d()
 		if camera:
@@ -501,6 +553,10 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
 	straighten_spear_guard(timing)
 	_blend_from_held(delta, timing.restart_blend)
+	if _pose_fix != null:
+		# After the final pose: wing roots follow the back, feet meet the floor
+		# (the skeleton's y 0, the body's feet).
+		_pose_fix.finish(_wing_progress, contact and contact_clip(pick.clip) and pick.pitch == 0.0, 0.0)
 
 
 ## A swing that starts over on the clip just shown (PlayerAnimation.

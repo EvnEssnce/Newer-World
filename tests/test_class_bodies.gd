@@ -26,13 +26,19 @@ func test_a_class_without_a_body_draws_the_y_bot() -> void:
 func test_fighters_keep_their_textures_and_wings() -> void:
 	for key in ["fighter_male", "fighter_female"]:
 		var body := _built(key)
-		assert_eq(body.skeleton.get_bone_count(), 63, key + ": Astra's v2 skeleton (with Ground)")
-		assert_almost(body._model.position.y, 0.0, 0.0001, key + ": v2 needs no y_offset")
+		assert_eq(body.skeleton.get_bone_count(), 63, key + ": Astra's skeleton (with Ground)")
+		assert_almost(body._model.position.y, 0.0, 0.0001, key + ": no y_offset")
 		body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
 		assert_true(body.shows_own_materials(), key + ": its own materials")
-		assert_eq(body.own_materials().size(), 18, key + ": one copy per surface")
+		assert_eq(body.own_materials().size(), 9, key + ": 8 body surfaces and the wings'")
 		assert_true(body.has_wings(), key)
+		assert_eq(body._wings.size(), 1, key + ": v3's separate wing mesh")
 		var wing: MeshInstance3D = body._wings[0]
+		assert_eq(str(wing.name), "Wings")
+		assert_eq(body.skeleton.get_node("Firehawk").mesh.get_blend_shape_count(), 0,
+				key + ": the body has no shapes")
+		assert_true((wing.get_active_material(0) as BaseMaterial3D).vertex_color_use_as_albedo,
+				key + ": the wings' vertex tint on (prepare)")
 		var shapes: Vector2i = body._wing_shapes[0]
 		body.show_wings(1.0)
 		assert_almost(wing.get_blend_shape_value(shapes.x), 1.0, 0.001, "spread")
@@ -50,8 +56,15 @@ func test_lod_swaps_with_hysteresis() -> void:
 	var body := _built("fighter_female")
 	body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
 	assert_true(body.has_lod())
-	var mesh: MeshInstance3D = body._lod_parts[0][0]
+	var names: Array[String] = []
+	for part: Array in body._lod_parts:
+		names.append(str(part[0].name))
+	names.sort()
+	assert_eq(names, ["Firehawk", "Wings"] as Array[String], "body and wings swap together")
+	var mesh: MeshInstance3D = body.skeleton.get_node("Firehawk")
+	var wings: MeshInstance3D = body._wings[0]
 	var near: Mesh = mesh.mesh
+	var near_wings: Mesh = wings.mesh
 	var tinted := body.own_materials()[0]
 	body.show_wings(0.5)
 	body.update_lod(Vector3(0, 0, 16.0))  # inside the band: stays near
@@ -61,13 +74,60 @@ func test_lod_swaps_with_hysteresis() -> void:
 	assert_true(mesh.mesh != near, "the LOD1 mesh")
 	assert_true(mesh.mesh.get_faces().size() < near.get_faces().size(), "fewer triangles")
 	assert_true(mesh.get_surface_override_material(0) == tinted, "this body's materials kept")
-	assert_almost(mesh.get_blend_shape_value(body._wing_shapes[0].y), 1.0, 0.001, "wings kept")
+	assert_true(wings.mesh != near_wings, "the LOD1 wings")
+	assert_true((wings.mesh.surface_get_material(0) as BaseMaterial3D).vertex_color_use_as_albedo,
+			"the far wings prepared too")
+	assert_almost(wings.get_blend_shape_value(body._wing_shapes[0].y), 1.0, 0.001, "spread kept")
 	body.update_lod(Vector3(0, 0, 14.0))  # inside the band: stays far
 	assert_true(body.shows_far_model())
 	body.update_lod(Vector3(0, 0, 13.0))
 	assert_false(body.shows_far_model())
 	assert_true(mesh.mesh == near)
+	assert_true(wings.mesh == near_wings)
 	body.free()
+
+
+## Astra's pose helper: on a grounded clip no foot point ends below the floor
+## (it was up to 9 cm below on walk, run and the light attack), and restore
+## puts the clip's own pose back.
+func test_pose_helper_keeps_feet_on_the_floor() -> void:
+	for key in ["fighter_male", "fighter_female"]:
+		var body := CharacterModel.new()
+		body.body = key
+		# In the tree: the clips pose the skeleton only there.
+		(Engine.get_main_loop() as SceneTree).root.add_child(body)
+		assert_true(body._pose_fix != null, key)
+		var fix: RefCounted = body._pose_fix
+		var lowest := INF
+		var before := INF
+		var restored := true
+		var foot := body.skeleton.find_bone("mixamorig_LeftFoot")
+		for clip in [PlayerAnimation.WALK, PlayerAnimation.RUN, PlayerAnimation.LIGHT]:
+			body._player.play(clip)
+			var length := body._player.current_animation_length
+			for k in 61:
+				fix.restore()
+				body._player.seek(length * k / 60.0, true)
+				before = minf(before, minf(fix.lowest(0).y, fix.lowest(1).y))
+				var pose := body.skeleton.get_bone_pose(foot)
+				fix.finish(0.0, true, 0.0)
+				lowest = minf(lowest, minf(fix.lowest(0).y, fix.lowest(1).y))
+				fix.restore()
+				restored = restored and body.skeleton.get_bone_pose(foot).is_equal_approx(pose)
+		assert_true(before < -0.03, key + ": the clips alone sink the talons (%.3f)" % before)
+		assert_true(lowest > -0.002, key + ": lowest foot point %.4f m" % lowest)
+		assert_true(restored, key + ": restore gives the clip's pose back")
+		body.get_parent().remove_child(body)
+		body.free()
+
+
+func test_contact_clips() -> void:
+	for clip in [PlayerAnimation.IDLE, PlayerAnimation.WALK, PlayerAnimation.RUN,
+			PlayerAnimation.LIGHT, PlayerAnimation.BLOCK, PlayerAnimation.GATHER_MINE]:
+		assert_true(CharacterModel.contact_clip(clip), clip)
+	for clip in [PlayerAnimation.ROLL, PlayerAnimation.JUMP, PlayerAnimation.DEATH,
+			PlayerAnimation.RECALL_LOOP, PlayerAnimation.DIVE_STRIKE]:
+		assert_false(CharacterModel.contact_clip(clip), clip)
 
 
 ## Every clip's tracks find a bone on both Fighters, and every bone stays

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://x1v012h02o7t"
-path="res://.godot/imported/Fighter_Female_LOD1.glb-f697ba2298dfc3f4dca50382e75d2456.scn"
+uid="uid://d3xa5nrsej640"
+path="res://.godot/imported/Iron_Shield.glb-3b5aedecf97764702e91229fe9e67ad3.scn"
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Fighter_Female_LOD1.glb"
-dest_files=["res://.godot/imported/Fighter_Female_LOD1.glb-f697ba2298dfc3f4dca50382e75d2456.scn"]
+source_file="res://assets/characters/fighter_v3/Iron_Shield.glb"
+dest_files=["res://.godot/imported/Iron_Shield.glb-3b5aedecf97764702e91229fe9e67ad3.scn"]
 
 [params]
 

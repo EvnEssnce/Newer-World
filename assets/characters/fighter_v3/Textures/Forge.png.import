@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2d6dp3k241qy"
-path="res://.godot/imported/Forge.png-a5425e765ed628f13523e6966cc9c8e2.ctex"
+uid="uid://mnq471h5o2mc"
+path="res://.godot/imported/Forge.png-29dda21c042519ae9169a42290143f47.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Textures/Forge.png"
-dest_files=["res://.godot/imported/Forge.png-a5425e765ed628f13523e6966cc9c8e2.ctex"]
+source_file="res://assets/characters/fighter_v3/Textures/Forge.png"
+dest_files=["res://.godot/imported/Forge.png-29dda21c042519ae9169a42290143f47.ctex"]
 
 [params]
 

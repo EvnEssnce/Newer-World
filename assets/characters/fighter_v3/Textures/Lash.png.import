@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dlttgx8o5i35h"
-path="res://.godot/imported/PlumeNormal.png-2692cbcc4b7cbd5b38f44c0a92229c7c.ctex"
+uid="uid://dm3i8crpnukh4"
+path="res://.godot/imported/Lash.png-6cd8f282eeb8e029330a40e9b135b830.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Textures/PlumeNormal.png"
-dest_files=["res://.godot/imported/PlumeNormal.png-2692cbcc4b7cbd5b38f44c0a92229c7c.ctex"]
+source_file="res://assets/characters/fighter_v3/Textures/Lash.png"
+dest_files=["res://.godot/imported/Lash.png-6cd8f282eeb8e029330a40e9b135b830.ctex"]
 
 [params]
 

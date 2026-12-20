@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ccbg015bdyg2w"
-path="res://.godot/imported/BrowFemale.png-a0171412d7a7af95a3d0b7bf4d9bb927.ctex"
+uid="uid://djqg3bwi5harb"
+path="res://.godot/imported/SkinMale.png-c9fffd54bc2918c4695f803729e09965.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Textures/BrowFemale.png"
-dest_files=["res://.godot/imported/BrowFemale.png-a0171412d7a7af95a3d0b7bf4d9bb927.ctex"]
+source_file="res://assets/characters/fighter_v3/Textures/SkinMale.png"
+dest_files=["res://.godot/imported/SkinMale.png-c9fffd54bc2918c4695f803729e09965.ctex"]
 
 [params]
 

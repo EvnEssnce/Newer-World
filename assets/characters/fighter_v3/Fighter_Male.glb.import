@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cfta4lu7wlhsu"
-path="res://.godot/imported/Fighter_Male.glb-881b40f7084472bd0afe3131dc3db32f.scn"
+uid="uid://cbu0f0yt2dpv8"
+path="res://.godot/imported/Fighter_Male.glb-3a0d645000d12cc64f4b08c7f60fde5b.scn"
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Fighter_Male.glb"
-dest_files=["res://.godot/imported/Fighter_Male.glb-881b40f7084472bd0afe3131dc3db32f.scn"]
+source_file="res://assets/characters/fighter_v3/Fighter_Male.glb"
+dest_files=["res://.godot/imported/Fighter_Male.glb-3a0d645000d12cc64f4b08c7f60fde5b.scn"]
 
 [params]
 

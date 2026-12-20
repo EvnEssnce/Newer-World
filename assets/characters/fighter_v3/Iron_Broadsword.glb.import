@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://5fdxqfk2yidc"
-path="res://.godot/imported/Fighter_Male_LOD1.glb-a2e6e32424a062126c823cf9406ad678.scn"
+uid="uid://befjw5ucao4n"
+path="res://.godot/imported/Iron_Broadsword.glb-3842d69916479933fe8fb2bbbe6b28bf.scn"
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Fighter_Male_LOD1.glb"
-dest_files=["res://.godot/imported/Fighter_Male_LOD1.glb-a2e6e32424a062126c823cf9406ad678.scn"]
+source_file="res://assets/characters/fighter_v3/Iron_Broadsword.glb"
+dest_files=["res://.godot/imported/Iron_Broadsword.glb-3842d69916479933fe8fb2bbbe6b28bf.scn"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2gkqtpg6hljf"
-path="res://.godot/imported/SkinMale.png-7d50ac6f09b89faa86807976908ff40a.ctex"
+uid="uid://da3l77gafl6d5"
+path="res://.godot/imported/PlumeNormal.png-3f5974773762d3e8328ccd990f8792e5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Textures/SkinMale.png"
-dest_files=["res://.godot/imported/SkinMale.png-7d50ac6f09b89faa86807976908ff40a.ctex"]
+source_file="res://assets/characters/fighter_v3/Textures/PlumeNormal.png"
+dest_files=["res://.godot/imported/PlumeNormal.png-3f5974773762d3e8328ccd990f8792e5.ctex"]
 
 [params]
 

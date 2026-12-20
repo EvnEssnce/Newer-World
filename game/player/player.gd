@@ -1249,6 +1249,7 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	if not pick.standing_up:
 		_stand_anim = 0  # over, or cut short (moving, blocking, an attack...)
 	_attack_on_move = pick.attack_on_move
+	_character.contact = view.on_floor and not view.dead
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing, _drawn_gathering),
 			timing.upper_blend)
 	_drawn_gathering = pick.gathering

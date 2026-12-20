@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwauvrcdn2jbk"
-path="res://.godot/imported/Loom.png-385e1ccfcfde18e6d759fd8f13ac1c68.ctex"
+uid="uid://db1ueogkddour"
+path="res://.godot/imported/BrowFemale.png-ca80f8c5f50e84a140e06ce8219a262f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Textures/Loom.png"
-dest_files=["res://.godot/imported/Loom.png-385e1ccfcfde18e6d759fd8f13ac1c68.ctex"]
+source_file="res://assets/characters/fighter_v3/Textures/BrowFemale.png"
+dest_files=["res://.godot/imported/BrowFemale.png-ca80f8c5f50e84a140e06ce8219a262f.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2srd8ba3tpxa"
-path="res://.godot/imported/Iris.png-a6a404e931922092f4eb15d85004cac9.ctex"
+uid="uid://cmp420a7mrtc1"
+path="res://.godot/imported/Iris.png-dff31780f9944320937808246b4db15b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Textures/Iris.png"
-dest_files=["res://.godot/imported/Iris.png-a6a404e931922092f4eb15d85004cac9.ctex"]
+source_file="res://assets/characters/fighter_v3/Textures/Iris.png"
+dest_files=["res://.godot/imported/Iris.png-dff31780f9944320937808246b4db15b.ctex"]
 
 [params]
 

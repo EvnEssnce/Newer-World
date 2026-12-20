@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dadlnieocjoql"
-path="res://.godot/imported/Silk.png-839ce0e3fdd0b8b44f86c59f7feec153.ctex"
+uid="uid://ce72nerm5wvr2"
+path="res://.godot/imported/Plume.png-666a410754a6b38b004b7de8edde7bd5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Textures/Silk.png"
-dest_files=["res://.godot/imported/Silk.png-839ce0e3fdd0b8b44f86c59f7feec153.ctex"]
+source_file="res://assets/characters/fighter_v3/Textures/Plume.png"
+dest_files=["res://.godot/imported/Plume.png-666a410754a6b38b004b7de8edde7bd5.ctex"]
 
 [params]
 

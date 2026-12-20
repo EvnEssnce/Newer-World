@@ -1427,6 +1427,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   material order and shapes), `lod_distance`, `lod_hysteresis`; `update_lod(eye)` swaps
   each mesh's `mesh` keeping its override materials and wing weights, called from
   `show_pick` with the camera position.
+  Handoff v3 (same day): `assets/characters/fighter_v3/`, the body `Firehawk` (8
+  surfaces, no shapes) and a separate `Wings` mesh (Flight/Arc), both under Skeleton3D
+  and both swapped by the LOD. `wing_helper` (Astra's `fighter_wings.gd`: collect,
+  prepare = vertex tint on, also on the far wings when cached, pose) and `pose_helper`
+  (`fighter_pose.gd`, one per body, `female` picks its points from
+  `contact_points.json`, which must stay beside it and is in the export filter):
+  `show_pick` calls `restore()` first (before any pose is read or held) and
+  `finish(wing progress, grounded, 0.0)` last; grounded = `CharacterModel.contact`
+  (Player: on the floor and alive) and `contact_clip(clip)` (not rolls, jumps, vault,
+  dives, leap, death, kneels, herb picking) and no dive pitch.
 - **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
   `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the
   path doesn't load) and `own_materials`. False (default): `set_materials` paints

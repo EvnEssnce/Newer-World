@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8qohlewixwf"
-path="res://.godot/imported/SkinFemale.png-58c0e41a99a038197e1509a14e42d16a.ctex"
+uid="uid://c6sixtuihad2e"
+path="res://.godot/imported/Loom.png-3b3adda8153f701b02ef1d06ec8a62d0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fighter_v2/Textures/SkinFemale.png"
-dest_files=["res://.godot/imported/SkinFemale.png-58c0e41a99a038197e1509a14e42d16a.ctex"]
+source_file="res://assets/characters/fighter_v3/Textures/Loom.png"
+dest_files=["res://.godot/imported/Loom.png-3b3adda8153f701b02ef1d06ec8a62d0.ctex"]
 
 [params]
 
