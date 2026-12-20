@@ -131,7 +131,8 @@ func test_real_recipe_data_is_consistent() -> void:
 	assert_true(real.get_recipe("rustvein_ingot").inputs.has("rustvein_ore"))
 
 
-const REFINED := [["rustvein_ingot", "pine_plank", "thistle_linen"],
+## Tier 1 also has Cured Leather (Tanning, from skinned Emberhart Hide).
+const REFINED := [["rustvein_ingot", "pine_plank", "thistle_linen", "cured_leather"],
 		["gloomsteel_ingot", "frostbark_plank", "silkreed_weave"],
 		["cinderglass_ingot", "embercedar_plank", "ashbloom_silk"]]
 

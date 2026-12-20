@@ -310,11 +310,13 @@ func respawn() -> void:
 	velocity = Vector3.ZERO
 	force.stop()
 	damaged_by.clear()
-	var switches := brain.target_switches
+	var old := brain
 	casts = EnemyCasts.new()
 	phases.reset()
 	brain = EnemyBrain.new()
-	brain.target_switches = switches
+	brain.target_switches = old.target_switches
+	brain.flees = old.flees
+	brain.corners = old.corners
 	brain.wander_point = home
 	_give_path()
 	respawn_at_tick = -1

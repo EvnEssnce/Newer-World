@@ -842,14 +842,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		var loot_near := not _drops_in_reach(local, _pickup_range).is_empty()
 		var npc_id := npcs.target_npc(local) if npcs else ""
 		var object_id := interact.target_object(local) if interact else ""
+		var body_id := gathering.target_body(local) if gathering and node_id < 0 else 0
 		match GatherNode.interact_choice(loot_near, node_id, station_id, not npc_id.is_empty(),
-				not object_id.is_empty()):
+				not object_id.is_empty(), body_id != 0):
 			GatherNode.Interact.TALK:
 				npcs.request_talk(npc_id)
 			GatherNode.Interact.USE:
 				interact.request_interact(object_id)
 			GatherNode.Interact.GATHER:
 				gathering.request_gather(node_id)
+			GatherNode.Interact.SKIN:
+				gathering.request_skin(body_id)
 			GatherNode.Interact.CRAFT:
 				crafting.open_panel(station_id)
 			_:

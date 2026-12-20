@@ -39,6 +39,16 @@ static func check(recipe: RecipeDefs.Recipe, quantity: int, bag: Inventory, leve
 	return ""
 
 
+## "" if the crafter may use `recipe` as far as quests go: it teaches no
+## quest's recipe (requires_quest ""), or `completed` (their completed quest
+## ids) has it; else what the crafting panel and refusal say.
+static func quest_error(recipe: RecipeDefs.Recipe, completed: PackedStringArray) -> String:
+	if recipe == null or recipe.requires_quest.is_empty() or completed.has(recipe.requires_quest):
+		return ""
+	var quest := QuestDefs.current().get_quest(recipe.requires_quest)
+	return "Learned in the quest %s." % (quest.name if quest else recipe.requires_quest)
+
+
 ## Crafts `quantity` of `recipe` in `bag`: takes the inputs and adds the output
 ## (stacks, or for gear one rolled piece per craft, which needs `rng` and
 ## `skills`). "" when done; otherwise why not, and the bag is unchanged. What

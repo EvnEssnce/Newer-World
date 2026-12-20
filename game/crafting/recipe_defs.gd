@@ -38,6 +38,9 @@ class Recipe:
 	var output_kind := OUTPUT_ITEM
 	var output := ""
 	var output_count := 1
+	## A quest id (data/quests.cfg) the crafter must have completed: a recipe
+	## the quest teaches (CraftingRules.quest_error). "" = anyone.
+	var requires_quest := ""
 
 	## Ticks a batch of `quantity` takes.
 	func ticks_for(quantity: int) -> int:
@@ -123,6 +126,7 @@ static func from_tuning() -> RecipeDefs:
 		recipe.output_kind = Tuning.get_optional("recipes", section, "output_kind", OUTPUT_ITEM)
 		recipe.output = Tuning.get_value("recipes", section, "output")
 		recipe.output_count = Tuning.get_optional("recipes", section, "output_count", 1)
+		recipe.requires_quest = Tuning.get_optional("recipes", section, "requires_quest", "")
 	if Tuning.get_sections("recipes").has("salvage"):
 		defs.salvage_fraction = Tuning.get_value("recipes", "salvage", "return_fraction")
 		defs.salvage_min_main = Tuning.get_value("recipes", "salvage", "min_main")
@@ -222,6 +226,8 @@ func validate(db: ItemDatabase, skills: TradeskillDefs) -> PackedStringArray:
 			problems.append("%s: craft_time must be above 0 and xp >= 0" % where)
 		if recipe.inputs.is_empty():
 			problems.append("%s has no inputs" % where)
+		if not recipe.requires_quest.is_empty() and not QuestDefs.current().has_quest(recipe.requires_quest):
+			problems.append("%s: requires_quest '%s' isn't in quests.cfg" % [where, recipe.requires_quest])
 		for item_id in recipe.inputs:
 			if not db.items.has(item_id):
 				problems.append("%s: unknown input '%s'" % [where, item_id])

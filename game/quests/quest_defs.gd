@@ -158,6 +158,9 @@ class Quest:
 	## Completing it opens loot of tiers up to this for the character (a
 	## zone's final quest; LootRules.quest_tier); 0 = none.
 	var unlocks_loot_tier := 0
+	## Tradeskill XP when it completes: skill id -> XP points (no character
+	## XP on top: `xp` is the quest's).
+	var tradeskill_xp: Dictionary[String, int] = {}
 
 	func step(index: int) -> Step:
 		return steps[index] if index >= 0 and index < steps.size() else null
@@ -225,6 +228,12 @@ static func from_tuning() -> QuestDefs:
 		quest.xp = Tuning.get_optional("quests", section, "xp", 0)
 		quest.mastery_xp = Tuning.get_optional("quests", section, "mastery_xp", 0)
 		quest.unlocks_loot_tier = Tuning.get_optional("quests", section, "unlocks_loot_tier", 0)
+		var skill_xp: Variant = Tuning.get_optional("quests", section, "tradeskill_xp", {})
+		if skill_xp is Dictionary:
+			for skill: Variant in skill_xp:
+				quest.tradeskill_xp[str(skill)] = int(skill_xp[skill]) if skill_xp[skill] is int or skill_xp[skill] is float else -1
+		else:
+			quest.tradeskill_xp["?"] = -1
 		for entry: Variant in Tuning.get_optional("quests", section, "items", []):
 			quest.items.append(reward_from_dict(entry if entry is Dictionary else {}))
 		for entry: Variant in Tuning.get_optional("quests", section, "consume", []):
@@ -365,6 +374,9 @@ func validate() -> PackedStringArray:
 			problems.append("%s unlocks_loot_tier can't be negative" % where)
 		if quest.xp < 0 or quest.mastery_xp < 0:
 			problems.append("%s rewards can't be negative" % where)
+		for skill in quest.tradeskill_xp:
+			if quest.tradeskill_xp[skill] < 1:
+				problems.append("%s tradeskill_xp needs skill id -> XP of at least 1" % where)
 		for reward in quest.items:
 			if reward.item_id.is_empty() or reward.count < 1:
 				problems.append("%s has an item reward with no item or a count below 1" % where)

@@ -206,6 +206,8 @@ static func reward_lines(quest: QuestDefs.Quest, db: ItemDatabase) -> PackedStri
 		lines.append("%d XP" % quest.xp)
 	if quest.mastery_xp > 0:
 		lines.append("%d mastery XP (the weapon you hold)" % quest.mastery_xp)
+	for skill: String in quest.tradeskill_xp:
+		lines.append("%d %s XP" % [quest.tradeskill_xp[skill], TradeskillDefs.current().display_name(skill)])
 	for reward in quest.items:
 		lines.append(reward_text(reward, db))
 	return lines

@@ -173,6 +173,18 @@ static func draw_glyph(ci: CanvasItem, icon: String, glyph: Color, back: Color) 
 				ci.draw_circle(Vector2(fold.position.x, fold.position.y + 2.5), 2.5,
 						glyph.darkened(0.15))  # the folded edge
 				ci.draw_line(fold.position, fold.position + Vector2(fold.size.x, 0), dark, 0.8)
+		"hide":  # a stretched pelt: a body with four leg flaps and a neck
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(12, 2), Vector2(14, 5),
+					Vector2(19, 4), Vector2(17, 9), Vector2(18, 15), Vector2(21, 20),
+					Vector2(15, 19), Vector2(12, 22), Vector2(9, 19), Vector2(3, 20),
+					Vector2(6, 15), Vector2(7, 9), Vector2(5, 4), Vector2(10, 5)]), glyph)
+			ci.draw_line(Vector2(12, 6), Vector2(12, 19), dark, 0.8)  # the spine
+		"leather":  # a rolled hide tied with a strap
+			ci.draw_rect(Rect2(3, 8, 18, 8), glyph)
+			ci.draw_circle(Vector2(20, 12), 4.0, glyph.lightened(0.2))
+			ci.draw_arc(Vector2(20, 12), 2.2, 0.0, TAU, 12, dark, 0.8)  # the roll's end
+			ci.draw_line(Vector2(10, 7), Vector2(10, 17), dark, 1.6)  # the strap
+			ci.draw_line(Vector2(3, 16), Vector2(1, 19), glyph, 1.2)  # the loose end
 		"thorn":  # a curved briar spike with side barbs
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(5, 21), Vector2(9, 21),
 					Vector2(14, 12), Vector2(20, 3), Vector2(11, 11)]), glyph)

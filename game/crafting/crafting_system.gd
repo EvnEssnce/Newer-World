@@ -78,6 +78,10 @@ const MOVED_TEXT := "Crafting cancelled: you moved."
 var players: Node3D
 var loot: LootSystem
 var tradeskills: TradeskillSystem
+## World/Quests: completed quests for recipes a quest teaches (requires_quest;
+## the server's copy of each player, a client's `local`). Set by World; unset =
+## none completed.
+var quests: QuestSystem
 ## World/Map/Stations (the level's markers). Set by World.
 var markers: Node
 
@@ -341,6 +345,9 @@ func _craft_error(player: Player, station_id: int, recipe_id: String, quantity: 
 		return "Finish what you're doing first."
 	if not station.in_reach(player.global_position, kind.reach + defs.range_tolerance):
 		return "Too far from the %s." % kind.name
+	var learned := CraftingRules.quest_error(recipe, completed_quests(player.peer_id))
+	if not learned.is_empty():
+		return learned
 	var bag := loot.bag_of(player.peer_id)
 	if bag == null:
 		return "No inventory yet."
@@ -598,6 +605,15 @@ func crafting() -> bool:
 
 
 ## Client: the local bag as an Inventory (CraftingRules reads it; never changed).
+## Completed quest ids: the server's for `peer`, or (peer 0, a client) the
+## local player's as last sent. Empty without World/Quests.
+func completed_quests(peer: int = 0) -> PackedStringArray:
+	if quests == null:
+		return PackedStringArray()
+	var rules := quests.local if peer == 0 else quests.quests_of(peer)
+	return rules.completed if rules else PackedStringArray()
+
+
 func local_bag() -> Inventory:
 	var bag := Inventory.new(loot.capacity)
 	bag.items = loot.inventory
@@ -749,7 +765,8 @@ func _bot_pick(local: Player) -> void:
 			for recipe in defs.recipes_for(station.kind):
 				if (recipe.output_kind == RecipeDefs.OUTPUT_GEAR) != gear:
 					continue
-				if CraftingRules.check(recipe, 1, bag, local_level(recipe.tradeskill), _db, defs.max_batch).is_empty():
+				if CraftingRules.check(recipe, 1, bag, local_level(recipe.tradeskill), _db, defs.max_batch).is_empty() \
+						and CraftingRules.quest_error(recipe, completed_quests()).is_empty():
 					best = distance
 					_bot_station = station.id
 					_bot_recipe = recipe.id

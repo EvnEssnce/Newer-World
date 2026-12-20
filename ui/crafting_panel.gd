@@ -521,8 +521,9 @@ func refresh() -> void:
 		var row := _rows[recipe_id]
 		var recipe: RecipeDefs.Recipe = row["recipe"]
 		var level := _system.local_level(recipe.tradeskill)
-		var locked := level < recipe.level
-		var quantity := _quantity(row)
+		var learned := CraftingRules.quest_error(recipe, _system.completed_quests())
+		var locked := level < recipe.level or not learned.is_empty()
+		var quantity := _quantity(row) if learned.is_empty() else 0
 		var shown := maxi(1, quantity)
 		(row["root"] as Control).modulate.a = LOCKED_ALPHA if locked else 1.0
 		var made := CraftingRules.made(recipe, shown)
@@ -537,10 +538,15 @@ func refresh() -> void:
 		if row["odds"] != null:
 			_show_odds(row["odds"], skills, level, recipe.gear_tier(db), db)
 		var error := CraftingRules.check(recipe, shown, bag, level, db, _system.defs.max_batch, skills)
+		if not learned.is_empty():
+			error = learned
 		if quantity == 0 and error.is_empty():
 			error = "Nothing to craft."
 		var status: Label = row["status"]
-		if locked:
+		if not learned.is_empty():
+			status.text = learned
+			status.add_theme_color_override(&"font_color", SHORT_COLOR)
+		elif locked:
 			status.text = "Requires %s %d (you have %d)" % [skills.display_name(recipe.tradeskill), recipe.level, level]
 			status.add_theme_color_override(&"font_color", SHORT_COLOR)
 		elif not error.is_empty() and not error.begins_with("Not enough"):

@@ -23,8 +23,16 @@ extends RefCounted
 ## then alerts the rest of its camp (`alert`), so a camp fights together.
 ## keep_distance > 0 (hit-and-run kinds, casters): while its attack cooldown
 ## runs it backs away from a target nearer than that, facing it.
+##
+## Flee (flee_range > 0: the Emberhart): instead of chasing, it runs straight
+## away from the nearest player it has threat on (FLEE) until it's cornered:
+## that player came within corner_range, it reached flee_radius from its camp,
+## or it gained less than corner_progress m in corner_ticks (a wall, a hill,
+## a root). Cornered, it fights like any other kind (chase and swing) until it
+## walks home. Every threat past calm_range: it calms down and walks home.
 
-enum Mode { IDLE, CHASE, ATTACK, STAGGERED, RETURN }
+## FLEE is last so older values keep their numbers (snapshots send the mode).
+enum Mode { IDLE, CHASE, ATTACK, STAGGERED, RETURN, FLEE }
 
 var mode := Mode.IDLE
 ## Peer id of the player being chased or attacked; 0 for none.
@@ -56,6 +64,15 @@ var pulled := false
 ## Walks around obstacles (EnemyPath) when set; null = straight at the goal
 ## (tests, the training dummy, kinds with [navigation] enabled=false).
 var path: EnemyPath = null
+## A flee kind (params.flee_range > 0) that was cornered fights instead of
+## running, until it's back home (IDLE).
+var cornered := false
+## Times it started fleeing and times it was cornered (the server summary).
+var flees := 0
+var corners := 0
+## Fleeing: where it stood corner_ticks ago (the stuck check) and ticks since.
+var _flee_mark := Vector3.ZERO
+var _flee_mark_ticks := 0
 
 
 ## Advances one tick and returns the desired horizontal velocity (x, z).
@@ -86,6 +103,8 @@ func step(pos: Vector3, home: Vector3, targets: Dictionary, params: EnemyParams,
 			return Vector2.ZERO
 		Mode.RETURN:
 			return _return(pos, home, params, delta)
+		Mode.FLEE:
+			return _flee(pos, home, targets, params, delta)
 	return Vector2.ZERO
 
 
@@ -227,6 +246,9 @@ func _chase(pos: Vector3, home: Vector3, targets: Dictionary, params: EnemyParam
 		target_id = 0
 		threat.clear()
 		return _return(pos, home, params, delta)
+	if params.flee_range > 0.0 and not cornered:
+		_start_flee(pos)
+		return _flee(pos, home, targets, params, delta)
 	var to := _flat(targets[target_id] - pos)
 	if cooldown_ticks > 0 and to.length() < params.keep_distance:
 		return _back_away(to, params, delta)
@@ -280,11 +302,65 @@ func _return(pos: Vector3, home: Vector3, params: EnemyParams, delta: float) -> 
 	if to.length() < 0.5:
 		mode = Mode.IDLE
 		arrived_home = true
+		cornered = false
 		wander_point = pos
 		wander_wait = 0
 		threat.clear()
 		return Vector2.ZERO
 	return _walk(_route(pos, home), params.return_speed, params, delta)
+
+
+func _start_flee(pos: Vector3) -> void:
+	mode = Mode.FLEE
+	flees += 1
+	_flee_mark = pos
+	_flee_mark_ticks = 0
+
+
+## Runs straight away from the nearest player it has threat on, at flee_speed,
+## until cornered (then CHASE: it fights) or every threat is past calm_range
+## (then RETURN: it walks home and forgets them).
+func _flee(pos: Vector3, home: Vector3, targets: Dictionary, params: EnemyParams,
+		delta: float) -> Vector2:
+	var nearest := 0
+	var nearest_distance := INF
+	for id: int in targets:
+		if not threat.has(id):
+			continue
+		var distance := _flat(targets[id] - pos).length()
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = id
+	if nearest == 0 or nearest_distance > params.calm_range:
+		mode = Mode.RETURN
+		target_id = 0
+		threat.clear()
+		return _return(pos, home, params, delta)
+	_flee_mark_ticks += 1
+	var stuck := false
+	if _flee_mark_ticks >= params.corner_ticks:
+		stuck = _flat(pos - _flee_mark).length() < params.corner_progress
+		_flee_mark = pos
+		_flee_mark_ticks = 0
+	if is_cornered(nearest_distance, _flat(pos - home).length(), stuck, params):
+		cornered = true
+		corners += 1
+		mode = Mode.CHASE
+		_set_target(nearest)
+		return _chase(pos, home, targets, params, delta)
+	var away := _flat(pos - targets[nearest])
+	if away.is_zero_approx():
+		away = Vector2(sin(yaw), cos(yaw))  # on top of it: straight back
+	_turn_toward(away, params, delta)
+	return away.normalized() * params.flee_speed
+
+
+## A fleeing enemy turns to fight: its nearest threat is within corner_range
+## (caught), it's flee_radius or more from its camp (it won't run farther), or
+## it's `stuck` (gained less than corner_progress m over corner_ticks).
+static func is_cornered(threat_distance: float, from_home: float, stuck: bool,
+		params: EnemyParams) -> bool:
+	return threat_distance <= params.corner_range or from_home >= params.flee_radius or stuck
 
 
 ## The flat vector to walk along toward goal: around obstacles with a path,

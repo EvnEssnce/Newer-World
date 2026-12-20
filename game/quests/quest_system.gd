@@ -55,6 +55,8 @@ signal local_changed
 var players: Node
 var loot: LootSystem
 var progression: ProgressionSystem
+## World/Tradeskills: a quest's tradeskill_xp reward. Set by World.
+var tradeskills: TradeskillSystem
 ## World/Npcs (both sides), or null. Set by World before it's added.
 var npcs: NpcSystem
 
@@ -490,6 +492,9 @@ func _complete_ready(peer: int) -> void:
 			if quest.mastery_xp > 0 and not weapon.is_empty():
 				mastery[weapon] = quest.mastery_xp
 			progression.grant(peer, quest.xp, mastery)
+		if tradeskills:
+			for skill: String in quest.tradeskill_xp:
+				tradeskills.add_xp(peer, skill, quest.tradeskill_xp[skill], true)
 	_completing = false
 
 
