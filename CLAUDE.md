@@ -255,6 +255,9 @@ game/
                              Pure, unit tested.
   items/equipment.gd         Equipped gear: equip slots, class locks, weapon items following the
                              loadout, stat totals (Equipment.Stats). Pure logic, unit tested.
+  items/lost_items.gd        LostItems: items.cfg lost_on_death/lost_on_recall (what a death
+                             or Recall takes from the bag, the feed line; pure,
+                             tests/test_lost_items.gd); LootSystem.lose_items applies it.
   items/ground_loot.gd       Personal drops on the ground: owner, reach, expiry, partial
                              pickups. Pure logic, unit tested. drop_spot.gd: DropSpot,
                              a drop's candidate spots and the first free one (pure, tested).
@@ -281,7 +284,7 @@ game/
                              progression_system.gd: World/Progression (XP from kills and
                              gathers, owner updates and feed lines; see "Progression").
   quests/quest_defs.gd       QuestDefs: data/quests.cfg (steps of objectives: kill/gather/craft/
-                             reach/talk/interact/ember/rebirth/quest_drop/deliver, step
+                             reach/talk/interact/ember/rebirth/quest_drop/deliver/defend, step
                              gives, consume; requires, min_level, requires_skills
                              (tradeskill levels), auto/giver/turn_in, rewards (skill_xp,
                              a class_weapon item: the tier item of the weapon held); kill/quest_drop `marker` = one named enemy's
@@ -298,6 +301,10 @@ game/
                              `interruption`, `from_entries`; pure, unit tested
                              (tests/test_interactables.gd). interact_system.gd: World/Interact
                              (see "Quest interactables" under "Networking model").
+                             defend_event.gd: DefendEvent, a "defend a spot" event
+                             ([defend_<id>] in quests.cfg: waves, clock, won/failed, wave
+                             enemy ids; pure, tests/test_defend_event.gd); defend_system.gd:
+                             World/Defend (see "Defend events" under "Quests").
   crafting/craft_progress.gd The Forge panel's progress maths, cancel rules, XP line text. Pure.
   npcs/npc_defs.gd           NpcDefs: NPC definitions (data/npcs.cfg: name, role, lines, tint),
                              talk range/tolerance/aim angle, validate(), a dialogue's Dictionary
@@ -1103,6 +1110,40 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   Hollis, hand in to Sela: 3000 XP, 800 mastery, Epic Ringmail Hauberk GS 290,
   `unlocks_loot_tier=3`. Not built: the relit fire turning gold and the running ford.
   Tests: tests/test_the_thaw.gd (a walkthrough, tier 3 drops only after it, placement).
+  **Defend events** (`World/Defend`, `DefendSystem`; rules `DefendEvent`; quests.cfg
+  `[defend_<id>]`: `at` (an interactable id), `duration`, `radius`, `leave_grace`,
+  `spawn_distance`, `waves` [{at, kind, count, gear_score}], `rewards`, `corpse_time`,
+  feed texts): a `defend` objective (target = the event id) opens it; a finished use of
+  its `at` interactable starts it (`InteractSystem.finish_interact` → `try_start`; one
+  per spot; everyone with the objective open standing inside defends it). Each tick
+  (server): defenders inside the radius, living and defeated → `DefendEvent.step`:
+  waves due (`World.spawn_event_enemy`: an ordinary `Enemy`, `temporary` (never
+  respawns; body removed `corpse_time` after it falls, `_step_temporary_enemies`), home =
+  the spot, alerted on the defenders inside, id `DefendEvent.enemy_id` = -(1000000 +
+  interactable index × 1000 + wave × 100 + slot), so `placed_gear_score` reads the wave's
+  GS on every machine; no loot/XP/quest credit unless `rewards`); won when the time runs
+  out (every defender inside, alive or not, gets `QuestSystem.on_defended`), failed after
+  `leave_grace` s with no living defender inside, or at once when the defenders inside
+  are all down; then the living wave enemies leave. A failed one stays open: use the
+  spot again. Owner RPCs `_receive_defend(event, spot, text)` ("52 s to hold" / "return
+  within 3 s!", on change) and `_receive_defend_ended` → `QuestSystem.defend_status` →
+  the tracker line (`tracker_suffixes`). `SUMMARY defend started= won= failed_left=
+  failed_fell= wave_enemies= removed= running_now=`, `SUMMARY quests ... defends_won=`,
+  `SUMMARY client=N defend updates= running=`. Checked by hand on the test map with
+  `--tune` (a bot that dies: failed_fell; a short one: won, 0 corrections).
+  **Lost items** (items.cfg `lost_on_death`/`lost_on_recall`/`lost_text`, resources):
+  `World._kill_player` (a Rebirth too) and `RecallSystem.finish_recall` call
+  `LootSystem.lose_items` (`LostItems`), a feed line each; `SUMMARY loot_lost death= recall=`.
+  **Quest-gated recipes**: recipes.cfg `quest` (a quest id): listed and craftable only
+  while it's under way (`CraftingRules.listed`/`quest_error`; CraftingSystem `quests`),
+  and only such a recipe may output a quest item (`RecipeDefs.validate`).
+  **The Sundial's Long Shadow** (`sundial_long_shadow`, Elder Wyn, turn-in Wyn): reach
+  the Sundial, 5 Sunfall Fields + 3 Millrace Husks, 10 Silkreed gathered + a Harvest
+  Sheaf woven (`recipe_harvest_sheaf`, spinning 1, quest-gated), lay the sheaf and the
+  Harvest Flame (from `lanternford_flame`; lost on death/Recall) at `sundial_foot`, hold
+  `harvest_rite` (60 s, radius 12, Seers GS 250: 2 at 0 s, 2 at 25 s, 1 at 45 s): 1200
+  XP, a Rare Wayfarer Hood GS 240 (stand-in). Not built: 300 Harvesting XP, the class
+  weapon reward, the dial's brazier as a spawn shrine. tests/test_sundial_long_shadow.gd.
 - **Quest interactables** (`World/Interact`, `InteractSystem`, both sides; Q5; rules
   `QuestInteractable`, data/interactables.cfg; never in snapshots; no new `PlayerState`):
   `Marker3D`s under `World/Map/Interactables` (`metadata/id` = what an `interact`
@@ -1132,7 +1173,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   south of its plinth);
   `seer_cart` ("Search the Seers' cart", (44, −449) at Coldmarch's Divide ruins, a
   crate and a barrel `MapProp` beside it for now, 2.3);
-  the smoke test's bot quests don't, so nothing in it does. `SUMMARY interact requests= started= done= cancelled= refused= objects=`
+  `lanternford_flame` (Lanternford's brazier, (240, −311.6)) and `sundial_foot`
+  ((255, −396), the Sundial's north side) for "The Sundial's Long Shadow";
+  the smoke test's bot quests don't, so nothing in it does. **Which ones a player may
+  use** is `QuestRules.wanted_interactables(sources, held, running)`: open interact
+  targets, **sources** (interactables.cfg `[source_<object id>] item`/`text`,
+  `Settings.sources`: usable while an open objective names the item and the bag holds
+  none; a use puts one in the bag through `QuestSystem.give_items`) and the spot of an
+  open defend objective's event while none runs there (both sides: the server's
+  `InteractSystem.server_wanted`, the client's `wanted_ids`). `SUMMARY interact requests= started= done= cancelled= refused= objects= items_given=`
   (server, no check), `SUMMARY client=N interact sent= done=`.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +

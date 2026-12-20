@@ -38,6 +38,9 @@ var loot: LootSystem
 var quests: QuestSystem
 ## World/Map/Interactables (the level's markers), or null. Set by World.
 var markers: Node
+## World/Defend (defend events: a finished use at an event's spot starts it),
+## or null. Set by World.
+var defend: DefendSystem
 
 var settings: QuestInteractable.Settings
 var objects: Array[QuestInteractable] = []
@@ -53,6 +56,8 @@ var _started := 0
 var _done := 0
 var _cancelled := 0
 var _refused := 0
+## Items source objects handed out ([source_<id>]).
+var _items_given := 0
 # Client
 var _sent := 0
 ## Client: uses that ran to the end (the bot's lock seen start and run out).
@@ -109,6 +114,15 @@ func get_object(object_id: String) -> QuestInteractable:
 	return _by_id.get(object_id)
 
 
+## The index of `object_id` in `objects` (the same on every machine: defend
+## event enemy ids carry it), or -1.
+func index_of(object_id: String) -> int:
+	for i in objects.size():
+		if objects[i].id == object_id:
+			return i
+	return -1
+
+
 # --- Server ---
 
 func _physics_process(_delta: float) -> void:
@@ -135,8 +149,7 @@ func _request_interact(object_id: String) -> void:
 		return
 	_requests += 1
 	var object := get_object(object_id)
-	var rules := quests.quests_of(peer) if quests else null
-	var wanted := rules != null and rules.open_targets(QuestDefs.INTERACT).has(object_id)
+	var wanted := server_wanted(peer).has(object_id)
 	var error := QuestInteractable.start_error(object, player.state, player.global_position,
 			wanted, _active.has(peer), _tuned())
 	if error.is_empty():
@@ -184,14 +197,38 @@ func finish_interact(player: Player) -> void:
 		return
 	_active.erase(peer)
 	_done += 1
+	var object_id := str(active[0])
+	# A source object hands out its item first (still wanted: none held).
+	if quests and settings.sources.has(object_id) and server_wanted(peer).has(object_id):
+		var item := str(settings.sources[object_id])
+		quests.give_items(peer, {item: 1})
+		_items_given += 1
+		var text := str(settings.source_texts.get(object_id, ""))
+		if not text.is_empty():
+			loot.notify(peer, text)
 	if quests:
-		quests.on_interacted(peer, str(active[0]))
-	print("[server] interact: %d used '%s'" % [peer, active[0]])
+		quests.on_interacted(peer, object_id)
+	# A defend event's spot: the event starts (its objective may have just opened).
+	if defend:
+		defend.try_start(peer, object_id)
+	print("[server] interact: %d used '%s'" % [peer, object_id])
+
+
+## Server: the interactable ids `peer` may use now (QuestRules.wanted_interactables:
+## open interact targets, sources of items its quests want, defend spots with
+## no event running).
+func server_wanted(peer: int) -> PackedStringArray:
+	var rules := quests.quests_of(peer) if quests else null
+	if rules == null:
+		return PackedStringArray()
+	var bag := loot.bag_of(peer) if loot else null
+	return rules.wanted_interactables(_tuned().sources, bag.count_of if bag else Callable(),
+			defend.running_spots() if defend else PackedStringArray())
 
 
 func print_summary() -> void:
-	print("SUMMARY interact requests=%d started=%d done=%d cancelled=%d refused=%d objects=%d" % [
-			_requests, _started, _done, _cancelled, _refused, objects.size()])
+	print("SUMMARY interact requests=%d started=%d done=%d cancelled=%d refused=%d objects=%d items_given=%d" % [
+			_requests, _started, _done, _cancelled, _refused, objects.size(), _items_given])
 
 
 # --- Client ---
@@ -200,7 +237,18 @@ func print_summary() -> void:
 func wanted_ids() -> PackedStringArray:
 	if quests == null or quests.local == null:
 		return PackedStringArray()
-	return quests.local.open_targets(QuestDefs.INTERACT)
+	return quests.local.wanted_interactables(_tuned().sources, _local_held,
+			defend.local_running_spots() if defend else PackedStringArray())
+
+
+## Client: how many of `item_id` the local bag holds (as last sent).
+func _local_held(item_id: String) -> int:
+	var count := 0
+	if loot:
+		for item: Item in loot.inventory:
+			if item and item.item_id == item_id:
+				count += maxi(1, item.count)
+	return count
 
 
 ## Client: the interactable F would use for `local` (wanted, in range, near

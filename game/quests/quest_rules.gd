@@ -255,6 +255,13 @@ func on_interact(target_id: String, held: Callable = Callable(), take: Dictionar
 		return 1)
 
 
+## Defend event `event_id` (DefendEvent) was won with this character holding
+## its spot: its defend objectives are done.
+func on_defended(event_id: String) -> Array[Advance]:
+	return _advance(func(o: QuestDefs.Objective) -> int:
+		return 1 if o.kind == QuestDefs.DEFEND and o.target == event_id else 0)
+
+
 ## The character's Ember is `ember` and `combat_ticks` (PlayerState) is its
 ## in-combat timer: at_least objectives at or above theirs, and settle_to ones
 ## out of combat (0) within defs.ember_tolerance of theirs, are done.
@@ -389,6 +396,46 @@ func open_targets(kind: String) -> PackedStringArray:
 					and not targets.has(objective.target):
 				targets.append(objective.target)
 	return targets
+
+
+## The items (no repeats) unfinished objectives of the active quests' current
+## steps name (not a turn-in step): what a source object may hand out.
+func open_items() -> PackedStringArray:
+	var items := PackedStringArray()
+	for id in active:
+		var step := _current_step(id)
+		if step == null or step.turn_in:
+			continue
+		for i in step.objectives.size():
+			var objective := step.objectives[i]
+			if not objective.item.is_empty() and active[id].counts[i] < objective.count \
+					and not items.has(objective.item):
+				items.append(objective.item)
+	return items
+
+
+## Which quest interactables (ids) this character may use now (F's prompt on
+## a client, the server's check): every open interact target; a source object
+## (`sources`: object id -> the item it hands out, data/interactables.cfg
+## [source_<id>]) while an open objective names its item and the bag
+## (`held.call(item_id)`) holds none (light the flame again after it went
+## out); and the spot of each open defend objective's event while no event
+## runs there (`running`: spot ids).
+func wanted_interactables(sources: Dictionary = {}, held: Callable = Callable(),
+		running: PackedStringArray = PackedStringArray()) -> PackedStringArray:
+	var ids := open_targets(QuestDefs.INTERACT)
+	if not sources.is_empty():
+		var named := open_items()
+		for object_id: String in sources:
+			var item := str(sources[object_id])
+			if named.has(item) and not ids.has(object_id) \
+					and (not held.is_valid() or int(held.call(item)) < 1):
+				ids.append(object_id)
+	for event_id in open_targets(QuestDefs.DEFEND):
+		var defend: DefendEvent.Def = defs.defends.get(event_id)
+		if defend and not running.has(defend.at) and not ids.has(defend.at):
+			ids.append(defend.at)
+	return ids
 
 
 ## The sense points (x, z) of every unfinished objective with a `sense` in the

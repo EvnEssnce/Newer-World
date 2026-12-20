@@ -82,6 +82,24 @@ static func roll_gear(recipe: RecipeDefs.Recipe, level: int, db: ItemDatabase,
 	return item
 
 
+## "" if `recipe` may be crafted as far as quests go: it names no quest, or
+## that quest is under way (`quest_active`); else why not (`quest_name` names it).
+static func quest_error(recipe: RecipeDefs.Recipe, quest_active: bool, quest_name: String = "") -> String:
+	if recipe == null or recipe.quest.is_empty() or quest_active:
+		return ""
+	return "Only while %s is under way." % (quest_name if not quest_name.is_empty() else recipe.quest)
+
+
+## The recipes of `recipes` a player may see now: those naming no quest, or a
+## quest `is_active.call(quest_id)` says is under way.
+static func listed(recipes: Array[RecipeDefs.Recipe], is_active: Callable) -> Array[RecipeDefs.Recipe]:
+	var out: Array[RecipeDefs.Recipe] = []
+	for recipe in recipes:
+		if recipe.quest.is_empty() or (is_active.is_valid() and is_active.call(recipe.quest)):
+			out.append(recipe)
+	return out
+
+
 ## How many of `recipe` one request could craft now (0 = none), at most `max_batch`.
 static func max_quantity(recipe: RecipeDefs.Recipe, bag: Inventory, level: int,
 		db: ItemDatabase, max_batch: int) -> int:
@@ -118,7 +136,7 @@ static func _make(recipe: RecipeDefs.Recipe, quantity: int, bag: Inventory, db: 
 		return false
 	if recipe.output_kind == RecipeDefs.OUTPUT_GEAR:
 		return not def.is_resource() and bag.free_slots() >= quantity
-	return bag.add_stack(recipe.output, made(recipe, quantity), def.max_stack) == 0
+	return bag.add_stack(recipe.output, made(recipe, quantity), def.max_stack, def.quest) == 0
 
 
 static func _take_inputs(recipe: RecipeDefs.Recipe, quantity: int, bag: Inventory) -> bool:

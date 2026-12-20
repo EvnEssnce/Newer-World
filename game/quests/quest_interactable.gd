@@ -10,6 +10,9 @@ extends RefCounted
 ## one under way (`interruption`). Pure logic, unit tested
 ## (tests/test_interactables.gd). InteractSystem runs it.
 
+## data/interactables.cfg sections [source_<object id>]: what a use hands out.
+const SOURCE_PREFIX := "source_"
+
 ## Meters above the marker the crosshair test aims at (about a brazier's bowl).
 const AIM_HEIGHT := 0.8
 
@@ -38,6 +41,11 @@ class Settings:
 	var animation := "recall"
 	var verb := "Use"
 	var out_of_combat := false
+	## Source objects ([source_<object id>] sections): object id -> the item a
+	## use hands out (QuestRules.wanted_interactables: only while an open
+	## objective names it and the bag holds none), and the feed line as it does.
+	var sources: Dictionary = {}
+	var source_texts: Dictionary = {}
 
 	static func from_tuning() -> Settings:
 		var s := Settings.new()
@@ -50,6 +58,11 @@ class Settings:
 		s.animation = str(Tuning.get_value("interactables", "rules", "animation"))
 		s.verb = str(Tuning.get_value("interactables", "rules", "verb"))
 		s.out_of_combat = bool(Tuning.get_value("interactables", "rules", "out_of_combat"))
+		for section in Tuning.get_sections("interactables"):
+			if section.begins_with(SOURCE_PREFIX):
+				var object_id := section.trim_prefix(SOURCE_PREFIX)
+				s.sources[object_id] = str(Tuning.get_value("interactables", section, "item"))
+				s.source_texts[object_id] = str(Tuning.get_optional("interactables", section, "text", ""))
 		return s
 
 	## What's wrong with these values ([] = fine).
@@ -67,6 +80,9 @@ class Settings:
 			problems.append("animation '%s' isn't a gathering animation" % animation)
 		if verb.strip_edges().is_empty():
 			problems.append("verb is empty")
+		for object_id: String in sources:
+			if str(sources[object_id]).is_empty():
+				problems.append("[%s%s] has no item" % [SOURCE_PREFIX, object_id])
 		return problems
 
 

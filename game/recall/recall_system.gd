@@ -225,6 +225,8 @@ func finish_recall(player: Player) -> void:
 	_ready_at[_cooldown_key(peer)] = Engine.get_physics_frames() + _cooldown_ticks
 	send_cooldown(peer)
 	_done += 1
+	# What a Recall puts out (items.cfg lost_on_recall: the Harvest Flame).
+	loot.lose_items(peer, LostItems.RECALL)
 	loot.notify(peer, "You recalled to %s." % town_names[town])
 	_receive_recall_ended.rpc_id(peer, RESULT_DONE, town)
 	print("[server] recall: %d arrived at %s" % [peer, town_names[town]])

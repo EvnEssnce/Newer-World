@@ -109,6 +109,12 @@ func _update() -> void:
 	var fit := floori((gap.y - gap.x - extra) / line_height)
 	if fit < lines.size():
 		lines = QuestLogView.tracker_lines(_quests.local, ids, mini(_max_lines, fit))
+	# A running defend event's time left follows its objective.
+	var suffixes := _quests.tracker_suffixes()
+	if not suffixes.is_empty():
+		for line in lines:
+			if suffixes.has(line.get("key", "")):
+				line["text"] = "%s: %s" % [line["text"], suffixes[line["key"]]]
 	var show := not lines.is_empty() and not MapPanel.open_in(get_tree())
 	offset_top = gap.x
 	var signature := str(lines)

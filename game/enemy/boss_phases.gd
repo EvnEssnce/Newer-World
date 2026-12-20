@@ -118,7 +118,7 @@ static func add_id(boss_id: int, phase: int, slot: int) -> int:
 
 
 static func is_add_id(enemy_id: int) -> bool:
-	return enemy_id <= -ADD_ID_BASE
+	return enemy_id <= -ADD_ID_BASE and not DefendEvent.is_event_id(enemy_id)
 
 
 ## The boss id (a marker id) an add id belongs to, or 0 for a non-add.

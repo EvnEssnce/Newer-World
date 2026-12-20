@@ -32,10 +32,13 @@ const REBIRTH := "rebirth"    ## rising from a Rebirth (QuestSystem.on_rebirth);
 const QUEST_DROP := "quest_drop"
 ## target = NPC id: talking to it while holding `count` of `item` hands them over.
 const DELIVER := "deliver"
+## target = a [defend_<id>] event (DefendEvent): done by holding its spot
+## until its time runs out (QuestSystem.on_defended). Count is always 1.
+const DEFEND := "defend"
 const KINDS: PackedStringArray = [KILL, GATHER, CRAFT, REACH, TALK, INTERACT, EMBER, REBIRTH,
-		QUEST_DROP, DELIVER]
+		QUEST_DROP, DELIVER, DEFEND]
 ## Kinds whose count is always 1.
-const SINGLE_KINDS: PackedStringArray = [REACH, EMBER]
+const SINGLE_KINDS: PackedStringArray = [REACH, EMBER, DEFEND]
 ## The items.cfg slots a craft objective's `slot` may name.
 const CRAFT_SLOTS: PackedStringArray = ["weapon", "head", "chest", "legs", "wings", "resource"]
 
@@ -202,6 +205,8 @@ var max_active := 10
 var reach_interval := 0.25
 ## How close Ember must be to a settle_to objective's value (Ember points).
 var ember_tolerance := 1.0
+## The defend events ([defend_<id>] sections, DefendEvent.Def) by id.
+var defends: Dictionary[String, DefendEvent.Def] = {}
 
 
 ## The game's quests, loaded once (again when Tuning.version moves).
@@ -221,6 +226,7 @@ static func from_tuning() -> QuestDefs:
 	defs.max_active = Tuning.get_value("quests", "rules", "max_active")
 	defs.reach_interval = Tuning.get_value("quests", "rules", "reach_interval")
 	defs.ember_tolerance = Tuning.get_optional("quests", "rules", "ember_tolerance", 1.0)
+	defs.defends = DefendEvent.from_tuning("quests", float(Engine.physics_ticks_per_second))
 	for section in Tuning.get_sections("quests"):
 		if not section.begins_with(QUEST_PREFIX):
 			continue
@@ -359,6 +365,13 @@ func validate() -> PackedStringArray:
 		problems.append("[rules] reach_interval must be above 0")
 	if ember_tolerance < 0.0:
 		problems.append("[rules] ember_tolerance can't be negative")
+	var spots := {}
+	for defend: DefendEvent.Def in defends.values():
+		problems.append_array(DefendEvent.problems(defend))
+		if spots.has(defend.at):
+			problems.append("[%s%s] starts at '%s' like [%s%s]" % [DefendEvent.SECTION_PREFIX,
+					defend.id, defend.at, DefendEvent.SECTION_PREFIX, spots[defend.at]])
+		spots[defend.at] = defend.id
 	for id in order:
 		var quest := quests[id]
 		var where := "[%s%s]" % [QUEST_PREFIX, id]
@@ -425,6 +438,9 @@ func _objective_problem(objective: Objective) -> String:
 		return ""
 	if objective.kind == REBIRTH:
 		return ""
+	if objective.kind == DEFEND:
+		return "" if defends.has(objective.target) \
+				else "defend target '%s' isn't a [%s<id>] section" % [objective.target, DefendEvent.SECTION_PREFIX]
 	if objective.kind in [QUEST_DROP, DELIVER] and objective.item.is_empty():
 		return "%s has no item" % objective.kind
 	if objective.kind == QUEST_DROP and (objective.chance <= 0.0 or objective.chance > 1.0):
@@ -473,6 +489,11 @@ func validate_references(items: ItemDatabase, enemy_kinds: PackedStringArray,
 					KILL, QUEST_DROP: known = enemy_kinds
 					GATHER: known = gather_targets
 					CRAFT: known = recipe_ids
+				if objective.kind == DEFEND and defends.has(objective.target):
+					for wave in defends[objective.target].waves:
+						if not enemy_kinds.is_empty() and not wave.kind in enemy_kinds:
+							problems.append("[%s%s] defend wave kind %s isn't known" % [
+									QUEST_PREFIX, id, wave.kind])
 				if not known.is_empty() and not objective.target in known \
 						and not (objective.kind == CRAFT and objective.target.is_empty()):
 					problems.append("[%s%s] %s target %s isn't known" % [QUEST_PREFIX, id,
