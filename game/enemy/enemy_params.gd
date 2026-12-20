@@ -67,6 +67,8 @@ var casts: Array[EnemyCasts.Cast] = []
 ## A boss's phases: adds it calls at fractions of its health ([phase_<n>]
 ## sections; BossPhases). Empty for ordinary kinds.
 var phases: Array[BossPhases.Phase] = []
+## A boss's shield tied to living adds ([shield] section; BossShield), or null.
+var shield: BossShield.Def = null
 ## Loot table id (data/loot.cfg [table_<id>]) its killers roll, or "" for none.
 var loot_table := ""
 ## Character XP each player who damaged it gets when it dies ([progression]).
@@ -132,6 +134,7 @@ static func from_tuning(file: String) -> EnemyParams:
 	p.attack = AttackParams.from_tuning(file, "attack", tps)
 	p.casts = EnemyCasts.from_tuning(file, tps)
 	p.phases = BossPhases.from_tuning(file, tps)
+	p.shield = BossShield.from_tuning(file)
 	p.loot_table = Tuning.get_optional(file, "loot", "table", "")
 	p.kill_xp = maxi(0, Tuning.get_optional(file, "progression", "kill_xp", 0))
 	p.mastery_xp = maxi(0, Tuning.get_optional(file, "progression", "mastery_xp", 0))
@@ -196,6 +199,9 @@ func validate(db: ItemDatabase) -> PackedStringArray:
 	problems.append_array(EnemyCasts.problems(casts))
 	problems.append_array(BossPhases.problems(phases, func(k: String) -> bool:
 		return Tuning.has_file("enemy_" + k)))
+	problems.append_array(BossShield.problems(shield,
+			func(k: String) -> bool: return Tuning.has_file("enemy_" + k),
+			func(id: String) -> bool: return StatusDefs.current().index_of(id) >= 0))
 	if not stationary:
 		if aggro_range > leash_range:
 			problems.append("aggro_range is beyond leash_range")

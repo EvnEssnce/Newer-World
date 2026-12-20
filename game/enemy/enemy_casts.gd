@@ -1,6 +1,7 @@
 class_name EnemyCasts
 extends RefCounted
-## An enemy's zone casts: areas it puts down at its feet while it fights
+## An enemy's zone casts: areas it puts down at its feet (or its target's:
+## `at`) while it fights
 ## (data/enemy_<kind>.cfg [cast_<id>] sections; data/zones.cfg for the zone
 ## kinds). The Gloamwarden's campmate ward and frost pulse (design/enemies.md).
 ## The definitions live in EnemyParams.casts; this object is one enemy's
@@ -10,6 +11,11 @@ extends RefCounted
 const WHEN_IN_COMBAT := "in_combat"
 ## Cast it only when its target is within `range` m (horizontally).
 const WHEN_TARGET_NEAR := "target_near"
+## Placed at its own feet (the default).
+const AT_SELF := "self"
+## Placed at its target's feet as enemies see it (a decoy counts): the Rime
+## Warden's frost rings, a telegraphed circle to step out of.
+const AT_TARGET := "target"
 
 
 ## One [cast_<id>] section.
@@ -25,6 +31,8 @@ class Cast:
 	var cooldown_ticks := 60
 	## Ticks from the start of a fight to the first cast.
 	var first_ticks := 0
+	## Where it lands: AT_SELF or AT_TARGET.
+	var at := AT_SELF
 
 
 ## Ticks until each cast is ready (index = the cast's).
@@ -45,6 +53,7 @@ static func from_tuning(file: String, tps: float) -> Array[Cast]:
 		cast.reach = maxf(0.0, Tuning.get_optional(file, section, "range", 0.0))
 		cast.cooldown_ticks = maxi(1, roundi(float(Tuning.get_value(file, section, "cooldown")) * tps))
 		cast.first_ticks = maxi(0, roundi(float(Tuning.get_optional(file, section, "first_after", 0.0)) * tps))
+		cast.at = str(Tuning.get_optional(file, section, "at", AT_SELF))
 		result.append(cast)
 	return result
 
@@ -59,6 +68,8 @@ static func problems(casts: Array[Cast]) -> PackedStringArray:
 			result.append("cast_%s: when must be \"%s\" or \"%s\"" % [cast.id, WHEN_IN_COMBAT, WHEN_TARGET_NEAR])
 		elif cast.when == WHEN_TARGET_NEAR and cast.reach <= 0.0:
 			result.append("cast_%s: target_near needs a range above 0" % cast.id)
+		if cast.at != AT_SELF and cast.at != AT_TARGET:
+			result.append("cast_%s: at must be \"%s\" or \"%s\"" % [cast.id, AT_SELF, AT_TARGET])
 	return result
 
 
@@ -98,3 +109,12 @@ func step(casts: Array[Cast], in_combat: bool, able: bool, target_distance: floa
 ## Ticks until cast i is ready (tests, debugging).
 func ticks_left(i: int) -> int:
 	return _left[i] if i < _left.size() else 0
+
+
+## Where a cast of `zone_kind` lands (the first of `casts` placing it):
+## AT_TARGET, or AT_SELF when none places it at the target.
+static func placement(casts: Array[Cast], zone_kind: String) -> String:
+	for cast in casts:
+		if cast.zone == zone_kind:
+			return cast.at
+	return AT_SELF

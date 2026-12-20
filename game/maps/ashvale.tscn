@@ -235,6 +235,13 @@ metadata/radius = 11.0
 metadata/blend = 10.0
 metadata/ground = "dirt"
 
+[node name="RimeWardenShelf" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -293, 0, -514)
+metadata/radius = 12.0
+metadata/blend = 9.0
+metadata/ground = "stone"
+metadata/_note = "The Rime Warden's shelf west of Rime Hollow (quest The Thaw)."
+
 [node name="LanternfordYard" type="Marker3D" parent="Terrain/Flats"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
 metadata/_note = "Sunfall Vale (F9): the outpost Lanternford."
@@ -1784,6 +1791,27 @@ metadata/kind = "cinderhide"
 metadata/camp = "cinderhide_crown"
 metadata/gear_score = 195
 
+[node name="RimeWarden" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -296, 0, -514)
+metadata/kind = "rime_warden"
+metadata/camp = "rime_warden"
+metadata/gear_score = 299
+metadata/_note = "Coldmarch's boss (quest The Thaw), on its shelf west of Rime Hollow, ~40 m from the hollow's Cragmaws; shielded while its camp's Gloamwardens live."
+
+[node name="RimeWardenWarden1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -288, 0, -507)
+metadata/kind = "warden"
+metadata/camp = "rime_warden"
+metadata/gear_score = 290
+metadata/_note = "One of the Rime Warden's two warders (its shield holds while one lives)."
+
+[node name="RimeWardenWarden2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -288, 0, -521)
+metadata/kind = "warden"
+metadata/camp = "rime_warden"
+metadata/gear_score = 290
+metadata/_note = "One of the Rime Warden's two warders (its shield holds while one lives)."
+
 [node name="GatherNodes" type="Node3D" parent="."]
 
 [node name="Fiber1" type="Marker3D" parent="GatherNodes"]
@@ -2163,6 +2191,21 @@ transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107
 metadata/npc = "hesta"
 metadata/_note = "Side quest The Lantern for Bram: inside the east gate, looking out toward the east Husk camp."
 
+[node name="Sela" type="Marker3D" parent="Npcs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -50, 0, -290)
+metadata/npc = "sela"
+metadata/_note = "Act 2: Coldmarch Watch's captain, south-west of the signal fire."
+
+[node name="Hollis" type="Marker3D" parent="Npcs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -45, 0, -289.5)
+metadata/npc = "hollis"
+metadata/_note = "Act 2: the signal-keeper, at the Watch's brazier (the signal fire)."
+
+[node name="OrenNorth" type="Marker3D" parent="Npcs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, -281)
+metadata/npc = "oren_north"
+metadata/_note = "Act 2: Oren after he follows the player north, at Coldmarch Watch."
+
 [node name="Interactables" type="Node3D" parent="."]
 
 [node name="PlazaBrazier" type="Marker3D" parent="Interactables"]
@@ -2184,3 +2227,10 @@ metadata/id = "lantern_brazier"
 metadata/name = "the great brazier"
 metadata/verb = "Light Bram's Lantern at"
 metadata/_note = "Side quest The Lantern for Bram: the same spot as PlazaBrazier (only one is wanted at a time)."
+
+[node name="FrostfangRing" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 5.5, 0, -334.5)
+metadata/id = "frostfang_ring"
+metadata/name = "the Frostfang Stones"
+metadata/verb = "Lay the heartcore in"
+metadata/_note = "Quest The Thaw: the Frozen Heartcore is laid in the ring of the three Frostfang Stones."

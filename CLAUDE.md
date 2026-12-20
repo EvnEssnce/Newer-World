@@ -208,14 +208,20 @@ game/
   enemy/enemy_look.gd        EnemyLook: a kind's placeholder model built in code, its swing pose
                              and every part's tint (telegraph, hit flash, dead) (client); one per kind in enemy/looks/<kind>_look.gd (husk, dummy,
                              thorn, seer, crag, warden, cinderhide: the Cragmaw's look ×1.4, scorched
-                             with ember seams), Husk's if missing.
+                             with ember seams; rime_warden: the Cragmaw's look ×1.55, frosted, ice
+                             spikes, a cold core in its chest), Husk's if missing.
+  enemy/boss_shield.gd       BossShield: a boss's [shield] (warder_kind, status, break_text): warded
+                             while a warder of its camp lives, broken for the rest of a fight once
+                             they all fall, re-armed when it is IDLE. Pure, tested (test_boss_shield.gd).
   enemy/boss_phases.gd       BossPhases: a boss's [phase_<n>] sections (at_health, add_kind/count/
                              radius/gear_score/lifetime/corpse_time/rewards, text), which fire at
                              what health (once each, `reset` re-arms), the adds' ids (`add_id`,
                              `boss_of`, `phase_of`), their circle. Pure, tested (test_boss_phases.gd).
   enemy/enemy_casts.gd       EnemyCasts: an enemy's zone casts ([cast_<id>] in its file: zone, when
                              "in_combat"/"target_near", range, cooldown, first_after); one enemy's
-                             timers. Enemy.zone_cast → World → ZoneSystem.server_spawn (owner = the
+                             timers; `at` "self"/"target" (`placement`: the Rime Warden's frost
+                             rings land at its target's feet, `World._enemy_view`). Enemy.zone_cast
+                             → World → ZoneSystem.server_spawn (owner = the
                              enemy id; `ZoneSystem.reaches`: an enemy's "ally" zone reaches enemies,
                              "hostile" players). Pure, unit tested (tests/test_enemy_casts.gd).
   enemy/enemy_brain.gd       Enemy AI state machine (camp alerts, keep distance). Pure logic, unit tested.
@@ -503,6 +509,7 @@ ui/                  connect_menu (client start screens: address, login/create a
 data/                Tuning files: network, movement, combat, camera, enemy_husk, enemy_dummy,
                      enemy_thorn, enemy_seer, enemy_crag, enemy_warden (the camp kinds, design/enemies.md),
                      enemy_cinderhide (Old Cinderhide, Ashvale's boss: [phase_1] calls Thornlings),
+                     enemy_rime_warden (the Rime Warden, Coldmarch's boss: [shield], frost rings),
                      scaling (enemy health/damage/XP growth per gear score),
                      weapon_<id> (broadsword, spear, dual_axes; Juggernaut: halberd,
                      greataxe, war_hammer; Assassin: dual_talons, throwing_knives;
@@ -1039,6 +1046,21 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `LootSystem.keeps_quest_item`), taken from the bag on abandoning
   (`items_left_behind`: unless another active quest names them). Tests:
   tests/test_quest_objectives.gd, tests/test_quest_system_items.gd.
+  **Carried statuses** (Q6, The Thaw): items.cfg `carry_status` (resources; validated)
+  = a status the server keeps on whoever has the item in the bag: every loot.cfg
+  `[carried] check_interval` s `World._step_carried_statuses` applies it (full time),
+  refreshes it once under half is left, removes it once the item leaves the bag
+  (`CarriedStatus.action`, pure, tests/test_carried_status.gd); each a server event
+  (`PlayerState.apply_status`/`remove_status`), so prediction stays exact. The Frozen
+  Heartcore's Heavy Cold (×0.75 walking). `SUMMARY loot_carry applied= removed=`.
+  **The Thaw** (`the_thaw`, Act 2's 2.5 merged with Coldmarch's zone final quest, Sela at
+  Coldmarch Watch; requires `stopped_harvest` after the Act 2 merge): Oren at the signal
+  fire, reach Rime Hollow, kill the 2 Gloamwardens of camp `rime_warden`, kill the Rime
+  Warden (its `frozen_heartcore`, quest_drop 1.0), lay it in `frostfang_ring` (the
+  Frostfang Stones, (5.5, −334.5); the step gives a `thawed_coal`), deliver the coal to
+  Hollis, hand in to Sela: 3000 XP, 800 mastery, Epic Ringmail Hauberk GS 290,
+  `unlocks_loot_tier=3`. Not built: the relit fire turning gold and the running ford.
+  Tests: tests/test_the_thaw.gd (a walkthrough, tier 3 drops only after it, placement).
 - **Quest interactables** (`World/Interact`, `InteractSystem`, both sides; Q5; rules
   `QuestInteractable`, data/interactables.cfg; never in snapshots; no new `PlayerState`):
   `Marker3D`s under `World/Map/Interactables` (`metadata/id` = what an `interact`
@@ -1992,6 +2014,26 @@ charges are cross-class).
   slam, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
   its own flat (`CinderhideCrown`) at (4, −152), ~23 m from the ridge Cragmaw, the last
   `EnemySpawns` marker of `ashvale.tscn`.
+- **Boss shield tied to living adds** (`BossShield`, an enemy file's `[shield]`; server):
+  `World._step_boss_shields` (every tick after the enemies) counts the living enemies of
+  `warder_kind` in the boss's camp; `BossShield.step` → `Enemy.warded`: warded while one
+  lives; once all fall while it fights (not IDLE) it stays broken that fight even as they
+  respawn; IDLE again (walked home after a leash, respawned) re-arms it. While warded,
+  `strike_enemy` and `_damage_enemy` hand every hit, damage over time, zone pulse or
+  burst to `_shielded_hit`: no damage, stagger, statuses or push, no kill credit; the
+  attacker gains threat as if it landed; result `HIT_SHIELDED` ("Shielded"). Clients see
+  it as the server-kept status `status` (`rime_shield`: a buff with force/stagger/cc
+  immunity and a `marker_color` ring; refreshed at half its time, removed as it breaks,
+  so the ring pops), nothing new in snapshots. `break_text` goes to everyone on its
+  threat table. `SUMMARY enemy_kinds ... boss_shield_blocked= boss_shields_broken=`
+  (no check). **The Rime Warden** (`rime_warden`, GS 299, 10000 health, a 120° 4.6 m
+  guard-breaking slam, frost rings at its target's feet every 6 s (`[cast_ring]`,
+  `zone_rime_ring`: a 1.3 s "meteor" warning, 180 damage + Chilled) and a 5.5 m frost nova
+  when crowded (`[cast_nova]`), `table_rime_warden` always 2 items, 900 XP) stands on its
+  shelf (flat `RimeWardenShelf`) at (−296, −514) west of Rime Hollow, ~42 m from the
+  hollow's two Cragmaws (more than its leash + their aggro), shielded by two Gloamwardens
+  (`RimeWardenWarden1/2`, GS 290, camp `rime_warden`): the last three `EnemySpawns`
+  markers of `ashvale.tscn`.
 - Optional `[ai] always_aware` (true on the training dummy): the enemy is never
   "unaware" for backstabs, so only rear-arc hits backstab it
   (`EnemyBrain.is_unaware_of`, used by `World._is_backstab`).
@@ -2429,7 +2471,9 @@ charges are cross-class).
   Thornlings ×3 by the pass (50, −295, 205) and Rimewood (−250, −315, 215, with a Gloamwarden), Seers ×3
   at the Hoarstone circle (−150, −395, 235, 4 stones) and ×2 at the Divide ruins (40,
   −455, 250), Husks ×3 north (−130, −505, 260), a Cragmaw on North Knoll (−60, −475,
-  275) and ×2 in Rime Hollow (−250, −520, 295): 22 enemies (43 on the map); 18 tier 2
+  275) and ×2 in Rime Hollow (−250, −520, 295), and the boss, the Rime Warden (−296, −514,
+  299) with 2 Gloamwardens (290) on its shelf west of the hollow (see "Enemies"): 25
+  enemies (later markers than Sunfall's); 18 tier 2
   nodes (6 each of gloomsteel, frostbark, silkreed; frostbark draws forests like wood,
   `MapDecor.FOREST_KINDS`); waters Rimewater (−110, −335, r 13) and Frostmere (−210,
   −455, r 16); the landmark, the Frostfang Stones (3 standing stones 11/8.5/6.5 m) on
