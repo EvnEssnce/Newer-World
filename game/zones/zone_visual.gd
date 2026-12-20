@@ -100,7 +100,8 @@ func setup(p: ZoneParams, yaw: float, size := Vector2.ZERO) -> void:
 			add_child(_decoy_body)
 			var joints := _material(0.55, true)
 			joints.albedo_color = Color(_params.color.darkened(Player.JOINT_DARKEN), 0.55)
-			_decoy_body.set_materials(_material(0.55, true), joints)
+			# Its glow even on a model with its own textures (own = false).
+			_decoy_body.set_materials(_material(0.55, true), joints, false)
 			_countdown = Label3D.new()
 			_countdown.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			_countdown.no_depth_test = true

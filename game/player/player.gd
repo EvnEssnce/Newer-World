@@ -403,9 +403,16 @@ func _ready() -> void:
 	_character.position = Vector3.DOWN * BODY_HEIGHT / 2.0  # feet on the ground
 	_roll_pivot.add_child(_character)
 	_character.set_materials(_material, _joint_material)
+	if _character.shows_own_materials():
+		# The model's own textures: the code's colours tint them (multiplied,
+		# CharacterModel.show_look), so the resting colour is white.
+		_base_color = Color.WHITE
+		_material.albedo_color = _base_color
 	# A view fade or the veil turns these to alpha and back: their shaders in
 	# both modes are kept for the run, or each fade rebuilt them (a hitch).
-	FadePrewarm.keep("player", [_material, _joint_material])
+	var faded: Array = [_material, _joint_material]
+	faded.append_array(_character.own_materials())
+	FadePrewarm.keep("player", faded)
 	_hitbox_material = StandardMaterial3D.new()
 	_hitbox_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_hitbox_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1170,6 +1177,9 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 			_material.albedo_color.a)
 	_joint_material.metallic = _material.metallic
 	_joint_material.roughness = _material.roughness
+	# A model with its own materials: the same colour tints its textures.
+	_character.show_look(_material.albedo_color,
+			Vector2(ARMOR_METALLIC, ARMOR_ROUGHNESS) if armored else CharacterModel.NO_SHEEN)
 	_name_label.visible = not is_local and not veiled
 	fade_label(_name_label, view_fade.alpha() if view_fade else 1.0)
 	# Weapons, wings and the gathering tool share their materials with other

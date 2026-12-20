@@ -10,7 +10,11 @@ extends Node3D
 ## the same library. A model with another rig would need Godot's BoneMap /
 ## SkeletonProfileHumanoid retarget on import (not set up yet).
 
+## The placeholder body, drawn when data/graphics.cfg [character] model is
+## missing or doesn't load.
 const MODEL_PATH := "res://assets/characters/y_bot/y_bot.fbx"
+## show_look's sheen meaning "each surface's own metallic and roughness".
+const NO_SHEEN := Vector2(-1.0, -1.0)
 const CLIP_DIR := "res://assets/animations/mixamo/"
 ## The animation in each Mixamo FBX.
 const MIXAMO_TAKE := "mixamo_com"
@@ -25,11 +29,21 @@ const UPPER_ROOT := "mixamorig_Spine1"
 
 static var _library: AnimationLibrary
 static var _scene: PackedScene
+## Whether bodies keep the model's own materials (data/graphics.cfg [character]
+## own_materials), read with the model in preload_assets.
+static var _own_materials := false
 
 var skeleton: Skeleton3D
 var _model: Node3D
 var _player: AnimationPlayer
 var _surfaces: Array[MeshInstance3D] = []
+## With the model's own materials (keeps_own_materials): this body's copy of
+## each surface's material (its tints and fade are this body's alone) and that
+## material's own albedo, metallic, roughness and transparency.
+var _own: Array[BaseMaterial3D] = []
+var _own_albedo: Array[Color] = []
+var _own_sheen: Array[Vector2] = []
+var _own_modes: Array[BaseMaterial3D.Transparency] = []
 ## The clip showing (the last pick's).
 var clip := ""
 var _last_usec := 0
@@ -105,8 +119,23 @@ var _guard_weight := 0.0
 ## World starts, before any player spawns).
 static func preload_assets() -> void:
 	if _scene == null:
-		_scene = load(MODEL_PATH) as PackedScene
+		var path = Tuning.get_value("graphics", "character", "model")
+		var own = Tuning.get_value("graphics", "character", "own_materials")
+		if path is String and ResourceLoader.exists(path):
+			_scene = load(path) as PackedScene
+		if _scene == null:
+			if path != null and path != MODEL_PATH:
+				push_error("CharacterModel: can't load %s; drawing the Y Bot" % path)
+			_scene = load(MODEL_PATH) as PackedScene
+		_own_materials = own == true
 	library()
+
+
+## Whether bodies are drawn with the model's own materials (an artist's
+## model, data/graphics.cfg [character] own_materials) instead of the code's
+## flat colours (the Y Bot's own are Mixamo's plain grey and dark joints).
+static func keeps_own_materials() -> bool:
+	return _own_materials
 
 
 ## Every clip in one library, built once from the FBX files; also fills
@@ -156,9 +185,10 @@ func _ready() -> void:
 	_model.rotation.y = PI  # Mixamo characters face +Z; the game's front is -Z
 	add_child(_model)
 	skeleton = _model.find_child("Skeleton3D") as Skeleton3D
-	for child in skeleton.get_children():
-		if child is MeshInstance3D:
-			_surfaces.append(child)
+	# Every mesh of the model, wherever its importer put it (an FBX puts them
+	# under the skeleton, a .glb may nest them).
+	for child in _model.find_children("*", "MeshInstance3D", true, false):
+		_surfaces.append(child as MeshInstance3D)
 	_player = _model.find_child("AnimationPlayer") as AnimationPlayer
 	for library_name in _player.get_animation_library_list():
 		_player.remove_animation_library(library_name)
@@ -192,10 +222,70 @@ func _ready() -> void:
 
 
 ## Materials for the body (`body`) and its joints (`joints`): the player's
-## colour, flashes and fade (Player._show).
-func set_materials(body: Material, joints: Material) -> void:
+## colour, flashes and fade (Player._show). With the model's own materials
+## (keeps_own_materials) and `own` true, these are ignored: the body keeps its
+## textures, in copies of its own materials that show_look tints and fades.
+## `own` false always paints `body`/`joints` (the Ember Double's glow).
+func set_materials(body: Material, joints: Material, own := true) -> void:
+	if own and _own_materials:
+		_copy_own_materials()
+		return
 	for mesh in _surfaces:
 		mesh.material_override = joints if mesh.name.contains("Joints") else body
+
+
+## Whether this body shows the model's own materials (set_materials).
+func shows_own_materials() -> bool:
+	return not _own.is_empty()
+
+
+## This body's copies of the model's materials (FadePrewarm keeps their
+## shaders in both fade modes).
+func own_materials() -> Array[BaseMaterial3D]:
+	return _own
+
+
+## With the model's own materials: each surface's own colour multiplied by
+## `tint` (white = as made; its alpha below 1 fades the body, turning opaque
+## surfaces to alpha blending), and `sheen` (metallic, roughness) in place of
+## each surface's own (NO_SHEEN = its own: hyper armor's shine passes one).
+## Nothing with the code's flat materials (Player._show sets those).
+func show_look(tint: Color, sheen := NO_SHEEN) -> void:
+	for i in _own.size():
+		var m := _own[i]
+		m.albedo_color = tinted(_own_albedo[i], tint)
+		var mode := EnemyLook.faded_transparency(_own_modes[i], tint.a)
+		if m.transparency != mode:  # a set queues a shader update, even the same
+			m.transparency = mode
+		var own_sheen := _own_sheen[i]
+		m.metallic = sheen.x if sheen.x >= 0.0 else own_sheen.x
+		m.roughness = sheen.y if sheen.y >= 0.0 else own_sheen.y
+
+
+## A surface's own colour `own` under `tint`: each channel, alpha included,
+## multiplied (white leaves it as made). Pure.
+static func tinted(own: Color, tint: Color) -> Color:
+	return Color(own.r * tint.r, own.g * tint.g, own.b * tint.b, own.a * tint.a)
+
+
+## Gives each surface its own copy of the model's material (the imported ones
+## are shared by every body), once. A surface whose material isn't a
+## StandardMaterial3D/ORMMaterial3D (a custom shader) keeps it, untinted.
+func _copy_own_materials() -> void:
+	if not _own.is_empty():
+		return
+	for mesh in _surfaces:
+		mesh.material_override = null
+		for surface in mesh.get_surface_override_material_count():
+			var made := mesh.get_active_material(surface) as BaseMaterial3D
+			if made == null:
+				continue
+			var copy := made.duplicate() as BaseMaterial3D
+			mesh.set_surface_override_material(surface, copy)
+			_own.append(copy)
+			_own_albedo.append(made.albedo_color)
+			_own_sheen.append(Vector2(made.metallic, made.roughness))
+			_own_modes.append(made.transparency)
 
 
 ## Shows one frame of `pick`, crossfading `blend` seconds into a new clip, and

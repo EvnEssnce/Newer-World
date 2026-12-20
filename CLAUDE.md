@@ -1404,6 +1404,20 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   from the clip FBXs (`CharacterModel.library()`: each file's `mixamo_com` take; the
   one-shot clips' hips pinned horizontally, `_pin_hips`, since Mixamo's attacks step
   2.6 m and its death falls 1.2 m back) and runs it in manual callback mode.
+- **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
+  `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the
+  path doesn't load) and `own_materials`. False (default): `set_materials` paints
+  every mesh with `material_override` (the player's flat colour, NPC tints). True (an
+  artist's textured model, e.g. Astra's .glb): each body copies each surface's own
+  `BaseMaterial3D` into a surface override (`_copy_own_materials`, per body: the
+  imported ones are shared), and `Player._show` calls `show_look(tint, sheen)` every
+  frame: the hit/parry/invulnerable/armour/death colours multiply the textures
+  (`CharacterModel.tinted`; `_base_color` becomes white), the fade/veil alpha turns
+  opaque surfaces to alpha blending (`EnemyLook.faded_transparency`; the copies are
+  in `FadePrewarm.keep("player", ...)`), and hyper armour's metallic/roughness
+  replace each surface's own. NPCs show the textures untinted; the Ember Double
+  passes `own=false` and keeps its glow. Meshes are found anywhere under the model
+  (a .glb may nest them). `tests/test_character_look.gd`.
 - **Which clip:** `Player._animate_body` → `PlayerAnimation.pick` from the drawn state
   (predicted for the local player, interpolated for others; ground speed from velocity
   or the two snapshots), in this order: death (seeked; a Rebirth plays it backwards as
