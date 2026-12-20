@@ -9,7 +9,7 @@ extends CanvasLayer
 
 signal connect_requested(address: String)
 signal login_requested(account_name: String, password: String, create: bool)
-signal create_requested(character_name: String, class_id: String)
+signal create_requested(character_name: String, class_id: String, body: String)
 signal play_requested(character_id: int)
 ## Delete a character (after the second click on Delete).
 signal delete_requested(character_id: int)
@@ -54,6 +54,8 @@ var _busy := false
 var _success_text := ""
 var _character_name: LineEdit
 var _class_picker: OptionButton
+## Male or female (AccountService.BODIES, in order).
+var _body_picker: OptionButton
 var _class_ids := PackedStringArray()
 var _character_ids: Array[int] = []
 var _character_count := 0
@@ -123,7 +125,9 @@ func show_characters(account_name: String, characters: Array, status: String = "
 	for entry: Dictionary in characters:
 		var class_def := ClassDef.for_id(str(entry["class_id"]))
 		var class_name_text := class_def.display_name if class_def else str(entry["class_id"])
-		_characters.add_item("%s   %s" % [entry["name"], class_name_text])
+		var body := str(entry.get("body", ""))
+		_characters.add_item("%s   %s%s" % [entry["name"], class_name_text,
+				"   " + body.capitalize() if not body.is_empty() else ""])
 		_character_ids.append(int(entry["id"]))
 		_character_names.append(str(entry["name"]))
 		_rename_ready_at.append(now + int(entry.get("rename_in", 0)))
@@ -251,10 +255,16 @@ func _build_create_page() -> void:
 	page.add_child(_label("Class"))
 	_class_picker = OptionButton.new()
 	page.add_child(_class_picker)
+	page.add_child(_label("Body"))
+	_body_picker = OptionButton.new()
+	for body in AccountService.BODIES:
+		_body_picker.add_item(body.capitalize())
+	_body_picker.select(maxi(0, AccountService.BODIES.find(LaunchArgs.get_value("body", "male"))))
+	page.add_child(_body_picker)
 	var create := _button("Create", _request_create)
 	var back := _button("Back", _back_to_characters)
 	page.add_child(_row([create, back]))
-	_controls["create"] = [_character_name, _class_picker, create, back]
+	_controls["create"] = [_character_name, _class_picker, _body_picker, create, back]
 
 
 ## Class names come from the tuning (the server's), so fill the picker on show.
@@ -342,7 +352,8 @@ func _request_create() -> void:
 		return
 	_success_text = "Character made."
 	set_status("Making %s..." % character_name, true)
-	create_requested.emit(character_name, _class_ids[_class_picker.selected])
+	create_requested.emit(character_name, _class_ids[_class_picker.selected],
+			AccountService.BODIES[maxi(0, _body_picker.selected)])
 
 
 ## First click: asks again on the button. Second click on the same character:
