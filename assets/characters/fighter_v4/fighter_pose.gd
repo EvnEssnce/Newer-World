@@ -51,7 +51,11 @@ func lowest(side: int) -> Vector3:
 func finish(progress: float, grounded: bool, floor_y := 0.0, windup := 0.0) -> void:
  var amount := smoothstep(0.0,1.0,progress)
  var chest := rig.get_bone_parent(roots[0])
- var chest_up := (rig.get_bone_global_pose(chest).basis*rig.get_bone_global_rest(chest).basis.inverse()).y
+ # Newer World fix (2026-12-20): the wing roots' rest place and angle are taken
+ # relative to the chest, so they turn with it when the torso spins (v4 held
+ # them at the skeleton's rest angle: 130 degrees off the back in attack_light).
+ var chest_turn := rig.get_bone_global_pose(chest).basis*rig.get_bone_global_rest(chest).basis.inverse()
+ var chest_up := chest_turn.y
  var upright := smoothstep(.62,.94,chest_up.y)
  var balance := lerpf(.80*upright*(1.0-windup),1.0,amount)
  if balance > 0.0:
@@ -60,9 +64,9 @@ func finish(progress: float, grounded: bool, floor_y := 0.0, windup := 0.0) -> v
   for b in roots:
    before[b] = rig.get_bone_pose(b)
    var parent := rig.get_bone_global_pose(rig.get_bone_parent(b))
-   var anchor := center + Vector3(0,0,-.092*upright) + rig.get_bone_global_rest(b).origin-rest_center
+   var anchor := center + chest_turn*(Vector3(0,0,-.092*upright) + rig.get_bone_global_rest(b).origin-rest_center)
    rig.set_bone_pose_position(b,rig.get_bone_pose_position(b).lerp(parent.affine_inverse()*anchor,balance))
-   var target := parent.basis.inverse()*rig.get_bone_global_rest(b).basis
+   var target := parent.basis.inverse()*chest_turn*rig.get_bone_global_rest(b).basis
    var q := rig.get_bone_pose_rotation(b)
    rig.set_bone_pose_rotation(b,q.slerp(target.orthonormalized().get_rotation_quaternion(),balance))
  # Preserve the authored twist of the back while raising the hilt angle.
