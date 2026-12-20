@@ -32,6 +32,25 @@ static var _scene: PackedScene
 ## Whether bodies keep the model's own materials (data/graphics.cfg [character]
 ## own_materials), read with the model in preload_assets.
 static var _own_materials := false
+## Class bodies (data/graphics.cfg [body_<class>_<sex>] model), by path, loaded
+## once (preload_assets); null = it didn't load (that body draws the default).
+static var _scenes: Dictionary[String, PackedScene] = {}
+## Weapon models loaded with the bodies (held here, they stay cached).
+static var _kept: Array[Resource] = []
+
+## Which body this is: a key like "fighter_female" naming a data/graphics.cfg
+## [body_<key>] section (an artist's model for that class and sex). "", a key
+## with no section, a model that doesn't load, or [character] class_bodies
+## false draw the default body ([character] model: the Y Bot). Set before the
+## body enters the tree.
+var body := ""
+## Whether this body keeps its model's own materials (its section's
+## own_materials; the default body's: [character] own_materials).
+var _keeps_own := false
+## A body with wings of its own (its section's wings): the Wing_Left and
+## Wing_Right meshes and each one's Flight and Arc blend shapes (show_wings).
+var _wings: Array[MeshInstance3D] = []
+var _wing_shapes: Array[Vector2i] = []
 
 var skeleton: Skeleton3D
 var _model: Node3D
@@ -128,7 +147,34 @@ static func preload_assets() -> void:
 				push_error("CharacterModel: can't load %s; drawing the Y Bot" % path)
 			_scene = load(MODEL_PATH) as PackedScene
 		_own_materials = own == true
+		for section in Tuning.get_sections("graphics"):
+			if section.begins_with("body_") and body_section(section.trim_prefix("body_")) == section:
+				_body_scene(section)
+		for key in ["sword_model", "shield_model"]:  # Player._swap_weapon_model's
+			var weapon := str(Tuning.get_optional("graphics", "character", key, ""))
+			if ResourceLoader.exists(weapon):
+				_kept.append(load(weapon))
 	library()
+
+
+## The data/graphics.cfg section of body `key` ("body_" + key), or "" for the
+## default body (no key, no such section, or [character] class_bodies off).
+static func body_section(key: String) -> String:
+	if key.is_empty() or Tuning.get_optional("graphics", "character", "class_bodies", false) != true:
+		return ""
+	var section := "body_" + key
+	return section if Tuning.has_value("graphics", section, "model") else ""
+
+
+## The model of a body section, loaded once; null if it doesn't load.
+static func _body_scene(section: String) -> PackedScene:
+	var path := str(Tuning.get_value("graphics", section, "model"))
+	if not _scenes.has(path):
+		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+		if scene == null:
+			push_error("CharacterModel: can't load %s ([%s]); drawing the default body" % [path, section])
+		_scenes[path] = scene
+	return _scenes[path]
 
 
 ## Whether bodies are drawn with the model's own materials (an artist's
@@ -181,8 +227,19 @@ static func _pin_hips(anim: Animation, cap: bool, centred := false) -> void:
 
 func _ready() -> void:
 	preload_assets()
-	_model = _scene.instantiate() as Node3D
+	var section := body_section(body)
+	var scene: PackedScene = _body_scene(section) if not section.is_empty() else null
+	if scene == null:
+		section = ""
+		scene = _scene
+	_keeps_own = _own_materials if section.is_empty() \
+			else Tuning.get_optional("graphics", section, "own_materials", true) == true
+	_model = scene.instantiate() as Node3D
 	_model.rotation.y = PI  # Mixamo characters face +Z; the game's front is -Z
+	if not section.is_empty():
+		# Drawing only: lifts or sinks the body to its feet (the clips' hips are
+		# placed for the Y Bot's legs).
+		_model.position.y = float(Tuning.get_optional("graphics", section, "y_offset", 0.0))
 	add_child(_model)
 	skeleton = _model.find_child("Skeleton3D") as Skeleton3D
 	# Every mesh of the model, wherever its importer put it (an FBX puts them
@@ -219,6 +276,38 @@ func _ready() -> void:
 	_player.play(PlayerAnimation.IDLE)
 	_player.seek(0.0, true)
 	clip = PlayerAnimation.IDLE
+	if not section.is_empty() and Tuning.get_optional("graphics", section, "wings", false) == true:
+		_collect_wings()
+
+
+func _collect_wings() -> void:
+	for wing_name in ["Wing_Left", "Wing_Right"]:
+		var wing := _model.find_child(wing_name, true, false) as MeshInstance3D
+		if wing == null:
+			continue
+		wing.extra_cull_margin = 2.5  # spread, the wings reach past the folded bounds
+		_wings.append(wing)
+		_wing_shapes.append(Vector2i(wing.find_blend_shape_by_name("Flight"),
+				wing.find_blend_shape_by_name("Arc")))
+	show_wings(0.0)
+
+
+## Whether this body has wings of its own (Player hides the code-built ones).
+func has_wings() -> bool:
+	return not _wings.is_empty()
+
+
+## The body's own wings, 0 = folded (always showing) to 1 = spread: Astra's
+## driver (fighter_wings.gd): Flight follows the eased progress and Arc
+## bulges at halfway. Run it backwards to fold them.
+func show_wings(progress: float) -> void:
+	var t := smoothstep(0.0, 1.0, clampf(progress, 0.0, 1.0))
+	for i in _wings.size():
+		var shapes := _wing_shapes[i]
+		if shapes.x >= 0:
+			_wings[i].set_blend_shape_value(shapes.x, t)
+		if shapes.y >= 0:
+			_wings[i].set_blend_shape_value(shapes.y, 4.0 * t * (1.0 - t))
 
 
 ## Materials for the body (`body`) and its joints (`joints`): the player's
@@ -227,7 +316,7 @@ func _ready() -> void:
 ## textures, in copies of its own materials that show_look tints and fades.
 ## `own` false always paints `body`/`joints` (the Ember Double's glow).
 func set_materials(body: Material, joints: Material, own := true) -> void:
-	if own and _own_materials:
+	if own and _keeps_own:
 		_copy_own_materials()
 		return
 	for mesh in _surfaces:

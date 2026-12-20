@@ -1,0 +1,77 @@
+extends TestCase
+## Class bodies (data/graphics.cfg [body_<class>_<sex>]: Astra's Fighters,
+## 2026-12-20): which model a body key draws, the Y Bot as fallback, the
+## shared Mixamo clips on each body, and the wings' blend shapes.
+
+
+func test_body_key() -> void:
+	assert_eq(AccountService.body_key("fighter", "female"), "fighter_female")
+	assert_eq(AccountService.body_key("fighter", ""), "fighter_male", "made before the choice")
+	assert_eq(AccountService.body_key("mage", "other"), "mage_male", "anything else: male")
+
+
+func test_sections() -> void:
+	assert_eq(CharacterModel.body_section(""), "", "no key: the default body")
+	assert_eq(CharacterModel.body_section("mage_male"), "", "no model for the class yet")
+	assert_eq(CharacterModel.body_section("fighter_female"), "body_fighter_female")
+
+
+func test_a_class_without_a_body_draws_the_y_bot() -> void:
+	var body := _built("mage_female")
+	assert_eq(body.skeleton.get_bone_count(), 65, "the Y Bot's skeleton")
+	assert_false(body.has_wings())
+	body.free()
+
+
+func test_fighters_keep_their_textures_and_wings() -> void:
+	for key in ["fighter_male", "fighter_female"]:
+		var body := _built(key)
+		assert_eq(body.skeleton.get_bone_count(), 62, key + ": Astra's skeleton")
+		assert_almost(body._model.position.y, -0.018, 0.0001, key + ": y_offset")
+		body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
+		assert_true(body.shows_own_materials(), key + ": its own materials")
+		assert_eq(body.own_materials().size(), 43, key + ": one copy per surface")
+		assert_true(body.has_wings(), key)
+		body.show_wings(1.0)
+		for wing: MeshInstance3D in body._wings:
+			assert_almost(wing.get_blend_shape_value(body._wing_shapes[0].x), 1.0, 0.001, "spread")
+			assert_almost(wing.get_blend_shape_value(body._wing_shapes[0].y), 0.0, 0.001)
+		body.show_wings(0.5)
+		assert_almost(body._wings[0].get_blend_shape_value(body._wing_shapes[0].y), 1.0, 0.001,
+				"the arc peaks halfway")
+		body.show_wings(0.0)
+		assert_almost(body._wings[1].get_blend_shape_value(body._wing_shapes[1].x), 0.0, 0.001,
+				"folded")
+		body.free()
+
+
+## Every clip's tracks find a bone on both Fighters, and every bone stays
+## finite at 11 points through every clip.
+func test_every_clip_plays_on_both_fighters() -> void:
+	var library := CharacterModel.library()
+	for key in ["fighter_male", "fighter_female"]:
+		var body := _built(key)
+		var bad := 0
+		for clip in library.get_animation_list():
+			var anim := library.get_animation(clip)
+			for track in anim.get_track_count():
+				var path := anim.track_get_path(track)
+				if str(path.get_concatenated_names()) != "Skeleton3D" \
+						or body.skeleton.find_bone(path.get_subname(0)) < 0:
+					bad += 1
+			body._player.play(clip)
+			for k in 11:
+				body._player.seek(anim.length * k / 10.0, true)
+				for bone in body.skeleton.get_bone_count():
+					if not body.skeleton.get_bone_global_pose(bone).is_finite():
+						bad += 1
+		assert_eq(library.get_animation_list().size(), 38)
+		assert_eq(bad, 0, key + ": unresolved tracks or broken poses")
+		body.free()
+
+
+func _built(key: String) -> CharacterModel:
+	var body := CharacterModel.new()
+	body.body = key
+	body._ready()  # builds the model without a scene tree
+	return body

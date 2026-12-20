@@ -50,6 +50,11 @@ const MIGRATIONS := [
 	[
 		"ALTER TABLE characters ADD COLUMN quests TEXT NOT NULL DEFAULT '{}';",
 	],
+	# 5: the character's body ("male" or "female"; "" = made before there was
+	# a choice, drawn as male).
+	[
+		"ALTER TABLE characters ADD COLUMN body TEXT NOT NULL DEFAULT '';",
+	],
 ]
 
 ## Why the last call failed ("" after a success).
@@ -137,22 +142,22 @@ func create_character(account_id: int, save: CharacterSave) -> int:
 		return _failed_id("The name %s is taken." % save.name)
 	var now := _now()
 	if not _run("""INSERT INTO characters (account_id, name, class_id, build, inventory,
-			equipment, tradeskills, progression, quests, created_at, saved_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);""",
+			equipment, tradeskills, progression, quests, body, created_at, saved_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);""",
 			[account_id, save.name, save.class_id, encode(save.build), encode(save.inventory),
 			encode(save.equipment), encode(save.tradeskills), encode(save.progression),
-			encode(save.quests), now, now]):
+			encode(save.quests), save.body, now, now]):
 		return 0
 	save.id = _db.last_insert_rowid
 	save.account_id = account_id
 	return _ok_id(save.id)
 
 
-## An account's characters, oldest first: [{id, name, class_id, renamed_at}]
+## An account's characters, oldest first: [{id, name, class_id, renamed_at, body}]
 ## (renamed_at: unix seconds of the last rename that started the cooldown, 0 = never).
 func list_characters(account_id: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	for row in _select("""SELECT id, name, class_id, renamed_at FROM characters
+	for row in _select("""SELECT id, name, class_id, renamed_at, body FROM characters
 			WHERE account_id = ? ORDER BY id;""",
 			[account_id]):
 		result.append(_plain(row))

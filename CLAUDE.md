@@ -1404,6 +1404,22 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   from the clip FBXs (`CharacterModel.library()`: each file's `mixamo_com` take; the
   one-shot clips' hips pinned horizontally, `_pin_hips`, since Mixamo's attacks step
   2.6 m and its death falls 1.2 m back) and runs it in manual callback mode.
+- **Class bodies** (2026-12-20, Astra's Fighter handoff v1): `CharacterModel.body` (a key
+  `<class>_<male|female>`, set before it enters the tree) picks `data/graphics.cfg
+  [body_<key>]` (`model`, `own_materials`, `y_offset` drawing-only lift, `wings`) when
+  `[character] class_bodies` is true; anything else draws `[character] model` (the Y Bot:
+  NPCs, the Ember Double, classes without a body). Models are loaded once per path in
+  `preload_assets`. The character's body ("male"/"female", schema 5 `characters.body`,
+  "" = before the choice = male) is picked on Create (`--body=` for bots); the server
+  sends each playing peer's key with its name (`AccountService.bodies`, `body_of`,
+  `body_key`), and `World._spawn_client_player` sets `Player.body`. The key is taken
+  when entering the world (a class change keeps the old body until the next login).
+  A body with `wings`: `Wing_Left`/`Wing_Right` meshes with "Flight" and "Arc" blend
+  shapes, `show_wings(progress)` (Astra's driver: Flight = smoothstep, Arc = 4t(1-t));
+  `Player._show_phoenix` drives them from its wing angle (0 = folded, always showing)
+  and hides the code's box wings. `[character] sword_model`/`shield_model` replace the
+  SwordPivot/ShieldPivot boxes with a model at the pivot's origin (its grip point).
+  Tests: `test_class_bodies.gd` (every clip's tracks resolve on both Fighters).
 - **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
   `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the
   path doesn't load) and `own_materials`. False (default): `set_materials` paints

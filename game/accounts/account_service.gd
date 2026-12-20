@@ -47,6 +47,8 @@ extends Node
 ## a playing peer leaving sends the rest _receive_name_removed(peer). Sent
 ## before _receive_play, so a client has them before its World exists. Not in
 ## snapshots. Nameplates and the party HUD draw player_name(node, peer).
+## Each name comes with the player's body key (`bodies`, body_of: its class
+## and "male"/"female", e.g. "fighter_female"), which picks the model drawn.
 ##
 ## --bot clients log in without typing (start_bot): account --account= (default
 ## bot_<peer id>), password "botpassword", the account's character named
@@ -72,6 +74,7 @@ signal left_world(error: String, characters: Array)
 const BOT_PASSWORD := "botpassword"
 const LOGIN_FAILED := "Wrong account name or password."
 const LOGIN_TIMED_OUT := "Disconnected: took too long to log in."
+const BODIES: Array[String] = ["male", "female"]
 
 ## Server: one peer's progress through login.
 class Session:
@@ -81,11 +84,15 @@ class Session:
 	var character_id := 0
 	var character_name := ""
 	var class_id := ""
+	## The body key of the character playing (body_key).
+	var body := ""
 	## A password hash is running for this peer (further requests are ignored).
 	var busy := false
 
 ## Both sides: the character names of the peers playing (see the top).
 var names := PlayerNames.new()
+## Both sides: peer → body key (body_key) of the peers playing, sent with names.
+var bodies: Dictionary[int, String] = {}
 
 ## Server: the database (opened by server_open).
 var persistence: Persistence
@@ -181,6 +188,7 @@ func _on_peer_left(peer: int) -> void:
 ## Server: a player left the world (a disconnect or character select): the
 ## others forget its name.
 func _on_player_left(peer: int) -> void:
+	bodies.erase(peer)
 	if names.forget(peer):
 		for other in names.peers():
 			if Net.is_peer_connected(other):
@@ -391,7 +399,7 @@ func _refuse_login(peer: int, error: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_create_character(character_name: String, class_id: String) -> void:
+func _request_create_character(character_name: String, class_id: String, body: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var peer := multiplayer.get_remote_sender_id()
@@ -412,6 +420,7 @@ func _request_create_character(character_name: String, class_id: String) -> void
 		# else; World/Saves loads and saves it from then on.
 		var save := CharacterSave.capture(character_name, CharacterBuild.create_default(class_def),
 				null, null, null)
+		save.body = body if body in BODIES else BODIES[0]
 		if persistence.create_character(session.account_id, save) == 0:
 			error = persistence.last_error
 		else:
@@ -500,6 +509,7 @@ func _request_play(character_id: int) -> void:
 			session.character_id = character_id
 			session.character_name = entry["name"]
 			session.class_id = entry["class_id"]
+			session.body = body_key(entry["class_id"], str(entry.get("body", "")))
 			_plays += 1
 			_login_deadlines.erase(peer)
 			_send_names(peer, session.character_name)
@@ -512,10 +522,23 @@ func _request_play(character_id: int) -> void:
 ## Server: the new player gets everyone's name, everyone else gets its.
 func _send_names(peer: int, character_name: String) -> void:
 	names.put(peer, character_name)
+	var session: Session = _sessions.get(peer)
+	bodies[peer] = session.body if session else ""
 	for other in names.peers():
 		if other != peer and Net.is_peer_connected(other):
-			_receive_name.rpc_id(other, peer, character_name)
-	_receive_names.rpc_id(peer, names.to_dict())
+			_receive_name.rpc_id(other, peer, character_name, bodies[peer])
+	_receive_names.rpc_id(peer, names.to_dict(), bodies.duplicate())
+
+
+## A character's body key: its class and body ("male" or "female"; anything
+## else is "male"), e.g. "fighter_female" (CharacterModel.body). Pure.
+static func body_key(class_id: String, body: String) -> String:
+	return "%s_%s" % [class_id, body if body in BODIES else BODIES[0]]
+
+
+## Both sides: the body key a peer plays with, "" if unknown (the default body).
+func body_of(peer: int) -> String:
+	return bodies.get(peer, "")
 
 
 ## Client → server: leave the world for the character list, staying logged in
@@ -557,7 +580,8 @@ func _characters(session: Session) -> Array:
 	var result := []
 	for entry in persistence.list_characters(session.account_id):
 		result.append({"id": entry["id"], "name": entry["name"], "class_id": entry["class_id"],
-				"rename_in": rules.rename_wait(int(entry["renamed_at"]), now)})
+				"rename_in": rules.rename_wait(int(entry["renamed_at"]), now),
+				"body": entry.get("body", "")})
 	return result
 
 
@@ -572,8 +596,9 @@ func login(account_name: String, password: String, create: bool) -> void:
 	_request_login.rpc_id(1, account_name, password, create)
 
 
-func create_character(character_name: String, class_id: String) -> void:
-	_request_create_character.rpc_id(1, character_name, class_id)
+## body: "male" or "female" (BODIES).
+func create_character(character_name: String, class_id: String, body := "male") -> void:
+	_request_create_character.rpc_id(1, character_name, class_id, body)
 
 
 func play(character_id: int) -> void:
@@ -650,19 +675,24 @@ func _receive_disconnect_reason(text: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_names(entries: Dictionary) -> void:
+func _receive_names(entries: Dictionary, body_entries: Dictionary) -> void:
+	for peer: Variant in body_entries:
+		if peer is int and body_entries[peer] is String:
+			bodies[peer] = body_entries[peer]
 	for peer in names.put_all(entries):
 		name_changed.emit(peer)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_name(peer: int, character_name: String) -> void:
+func _receive_name(peer: int, character_name: String, body: String) -> void:
+	bodies[peer] = body
 	if names.put(peer, character_name):
 		name_changed.emit(peer)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_name_removed(peer: int) -> void:
+	bodies.erase(peer)
 	if names.forget(peer):
 		name_changed.emit(peer)
 
@@ -706,7 +736,7 @@ func _bot_choose(characters: Array) -> void:
 	var class_id := LaunchArgs.get_value("class", ClassDef.DEFAULT_CLASS)
 	if ClassDef.for_id(class_id) == null:
 		class_id = ClassDef.DEFAULT_CLASS
-	create_character(_bot_character, class_id)
+	create_character(_bot_character, class_id, LaunchArgs.get_value("body", BODIES[0]))
 
 
 ## A letters-only character name for a bot: "Bot" + the peer id's digits as

@@ -249,7 +249,7 @@ func test_character_round_trip() -> void:
 	assert_true(id > 0, p.last_error)
 	assert_eq(save.id, id)
 	assert_eq(p.list_characters(account), [{"id": id, "name": "Ash", "class_id": "fighter",
-			"renamed_at": 0}], "never renamed")
+			"renamed_at": 0, "body": ""}], "never renamed")
 
 	var loaded := p.load_character(id)
 	assert_eq(loaded.name, "Ash")

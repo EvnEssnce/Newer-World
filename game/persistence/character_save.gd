@@ -17,6 +17,8 @@ var id := 0
 var account_id := 0
 var name := ""
 var class_id := ""
+## "male" or "female" (which body it's drawn with); "" = before the choice.
+var body := ""
 ## CharacterBuild.to_dict(): weapons, allocations, slots, Wing tree and slots.
 var build: Dictionary = {}
 ## Inventory.to_dict(): items (with uids and stack counts) and the next uid.

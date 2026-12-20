@@ -4860,12 +4860,16 @@ func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
 	player.peer_id = peer_id
 	player.is_local = local
 	player.position = pos
+	var accounts := get_node_or_null("../Accounts") as AccountService
+	if accounts:
+		player.body = accounts.body_of(peer_id)
 	_players.add_child(player)
 	if local:
 		_local_player = player
 		player.projectile_released.connect(_projectiles.client_fire)
 	else:
-		print("[client %d] sees peer %d" % [multiplayer.get_unique_id(), peer_id])
+		print("[client %d] sees peer %d (body %s)" % [multiplayer.get_unique_id(), peer_id,
+				player.body if not player.body.is_empty() else "default"])
 	return player
 
 

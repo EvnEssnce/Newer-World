@@ -138,6 +138,9 @@ static var verbose := LaunchArgs.has_flag("verbose")
 
 var peer_id := 0
 var is_local := false
+## Client: which body to draw (CharacterModel.body, e.g. "fighter_female";
+## AccountService.body_of), set before the player enters the tree.
+var body := ""
 var state := PlayerState.new()
 var params := PlayerParams.current()
 ## Server-authoritative; clients copy it from snapshots.
@@ -400,6 +403,7 @@ func _ready() -> void:
 	_material.albedo_color = _base_color
 	_joint_material = StandardMaterial3D.new()
 	_character = CharacterModel.new()
+	_character.body = body
 	_character.position = Vector3.DOWN * BODY_HEIGHT / 2.0  # feet on the ground
 	_roll_pivot.add_child(_character)
 	_character.set_materials(_material, _joint_material)
@@ -420,6 +424,8 @@ func _ready() -> void:
 	_box_mesh = _hitbox_debug.mesh as BoxMesh
 	_radial_mesh = CylinderMesh.new()
 	_build_phoenix_visuals()
+	_swap_weapon_model(_sword_pivot, "sword_model")
+	_swap_weapon_model(_shield_pivot, "shield_model")
 	_build_halberd_greataxe()
 	_build_hammer_model()
 	_build_assassin_models()
@@ -436,6 +442,24 @@ func _ready() -> void:
 	_update_label()
 	if is_local:
 		_setup_camera()
+
+
+## Client: data/graphics.cfg [character] `key` (a model, e.g. Astra's Iron
+## Broadsword) in place of the pivot's placeholder box, at the pivot's origin
+## (the model's grip point; the pivot already holds the hand's grip). "" or a
+## model that doesn't load keeps the box.
+func _swap_weapon_model(pivot: Node3D, key: String) -> void:
+	var path := str(Tuning.get_optional("graphics", "character", key, ""))
+	if path.is_empty():
+		return
+	var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene == null:
+		push_error("Player: can't load %s ([character] %s); keeping the placeholder" % [path, key])
+		return
+	for child in pivot.get_children():
+		if child is MeshInstance3D:
+			child.queue_free()
+	pivot.add_child(scene.instantiate())
 
 
 ## Client, after the weapon models are built: every carried weapon goes into a
@@ -1936,9 +1960,14 @@ func _show_phoenix(view: PlayerState, attack: AttackParams, attack_tick: float) 
 	elif flap >= 0.0 and flap < 1.0:
 		wings_out = true
 		wing_angle = lerpf(WING_FOLDED, WING_SPREAD, sin(flap * PI))
+	# A body with wings of its own (Astra's Fighter) always shows them, folded
+	# at rest and spread as the code's would be; the code's stay hidden.
+	var own_wings := _character.has_wings()
+	if own_wings:
+		_character.show_wings(inverse_lerp(WING_FOLDED, WING_SPREAD, wing_angle) if wings_out else 0.0)
 	for i in _wing_pivots.size():
 		var side := -1.0 if i == 0 else 1.0
-		_wing_pivots[i].visible = wings_out
+		_wing_pivots[i].visible = wings_out and not own_wings
 		_wing_pivots[i].rotation = Vector3(0.0, -0.3 * side, wing_angle * side)
 	if rebirth >= 0.0:
 		_was_rebirthing = true
