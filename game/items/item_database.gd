@@ -61,6 +61,10 @@ class ItemDef:
 	## bag (past its capacity if need be), and leaves when its quest is
 	## abandoned (QuestSystem).
 	var quest := false
+	## items.cfg `carry_status` (resources, optional): a status
+	## (data/status_effects.cfg) the server keeps on whoever has it in the bag
+	## (CarriedStatus: the Frozen Heartcore's Heavy Cold); "" = none.
+	var carry_status := ""
 
 	## What a family swaps it for across tiers (ItemDatabase.tier_item): the
 	## weapon type, the Wing Enhancement's class, else the slot (armor).
@@ -168,6 +172,20 @@ static func current() -> ItemDatabase:
 	return _current
 
 
+## Item id -> its carry_status, for every item that has one (CarriedStatus).
+## Built once per database (a new one comes with new tuning).
+func carry_statuses() -> Dictionary:
+	if _carry == null:
+		_carry = {}
+		for item: ItemDef in items.values():
+			if not item.carry_status.is_empty():
+				_carry[item.id] = item.carry_status
+	return _carry
+
+
+var _carry: Variant = null
+
+
 static func from_tuning() -> ItemDatabase:
 	var db := ItemDatabase.new()
 	db.gear = GearScore.current()
@@ -225,6 +243,7 @@ static func from_tuning() -> ItemDatabase:
 		item.tier = Tuning.get_optional("items", id, "tier", 1)
 		item.affix_weights = Tuning.get_optional("items", id, "affix_weights", {})
 		item.quest = Tuning.get_optional("items", id, "quest", false)
+		item.carry_status = str(Tuning.get_optional("items", id, "carry_status", ""))
 		var icon_color: Variant = Tuning.get_optional("items", id, "icon_color", Color(0, 0, 0, 0))
 		if icon_color is Color:
 			item.icon_color = icon_color
@@ -350,6 +369,11 @@ func validate() -> PackedStringArray:
 			problems.append("item '%s' has tier %d (loot.cfg [tiers] has 1..%d)" % [item.id, item.tier, tier_count()])
 		if item.quest and not item.is_resource():
 			problems.append("item '%s': only resources can be quest items (quest=true)" % item.id)
+		if not item.carry_status.is_empty():
+			if not item.is_resource():
+				problems.append("item '%s': only resources can have a carry_status" % item.id)
+			elif StatusDefs.current().index_of(item.carry_status) < 0:
+				problems.append("item '%s': unknown carry_status '%s'" % [item.id, item.carry_status])
 		if item.icon_color.a > 0.0 and not item.is_resource():
 			problems.append("item '%s': only resources take an icon_color" % item.id)
 		if item.is_resource():

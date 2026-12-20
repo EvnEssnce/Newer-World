@@ -31,8 +31,11 @@ const HIT_ABSORBED := 9
 ## A damaging hit whose stagger or knockback the target's hyper armor refused
 ## (Juggernaut heavies; only on the wire, like HIT_CRITICAL).
 const HIT_UNSHAKEN := 10
+## A hit on a boss its shield took (BossShield: a warder still lives): no
+## damage, stagger, push or status.
+const HIT_SHIELDED := 11
 const HIT_NAMES := ["hit", "evaded", "defeated", "blocked", "guard broken", "parried",
-		"status damage", "healed", "critical", "absorbed", "unshaken"]
+		"status damage", "healed", "critical", "absorbed", "unshaken", "shielded"]
 
 const PLAYER_SCENE := preload("res://game/player/player.tscn")
 const ENEMY_SCENE := preload("res://game/enemy/enemy.tscn")
@@ -159,6 +162,14 @@ var _enemy_zone_casts := 0
 var _boss_phases_fired := 0
 var _boss_adds_spawned := 0
 var _boss_adds_removed := 0
+## Hits a boss's shield took (BossShield) and shields broken (SUMMARY enemy_kinds).
+var _boss_shield_blocked := 0
+var _boss_shields_broken := 0
+## Server: carried-item statuses applied or refreshed, and removed
+## (CarriedStatus; SUMMARY loot_carry). Ticks between checks (loot.cfg [carried]).
+var _carry_applied := 0
+var _carry_removed := 0
+var _carry_check_ticks := 15
 ## Where each living player stands as enemies see it (_enemy_targets), this tick.
 var _enemy_view: Dictionary = {}
 ## Enemy swings that connected with a player (including blocked ones).
@@ -509,6 +520,8 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		var snapshot_rate: int = Tuning.get_value("network", "server", "snapshot_rate")
 		_snapshot_interval = maxi(1, roundi(Engine.physics_ticks_per_second / float(snapshot_rate)))
+		_carry_check_ticks = maxi(1, roundi(Engine.physics_ticks_per_second
+				* float(Tuning.get_value("loot", "carried", "check_interval"))))
 		_interest = Interest.new(Tuning.get_value("network", "interest", "enter_radius"),
 				Tuning.get_value("network", "interest", "exit_radius"),
 				Tuning.get_value("network", "interest", "event_margin"))
@@ -648,6 +661,9 @@ func _server_tick(delta: float) -> void:
 		if enemy.brain.take_pulled() and not enemy.dead:
 			_alert_camp(enemy)
 	_step_boss_adds()
+	_step_boss_shields()
+	if _tick % _carry_check_ticks == 0:
+		_step_carried_statuses()
 	for player: Player in _players.get_children():
 		_hold_the_line(player)
 	_projectiles.server_step(delta)
@@ -1083,6 +1099,9 @@ func _beam_of(attacker: Player, attack: AttackParams) -> PackedVector3Array:
 func strike_enemy(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 		attack: AttackParams, enemy: Enemy, damage_scale: float, on_hit: Callable,
 		execute := Vector2.ZERO) -> bool:
+	if enemy.warded:
+		_shielded_hit(enemy, attacker_id, attack.damage * damage_scale)
+		return false
 	var was_staggered := enemy.brain.mode == EnemyBrain.Mode.STAGGERED
 	var backstab := _is_backstab(attacker_id, attacker_pos, enemy)
 	var crit := _crit_multiplier(attacker_id, attack, was_staggered, backstab)
@@ -2674,6 +2693,9 @@ func _kill_player(target: Player) -> void:
 ## alive_result, or HIT_DEFEATED if it died. Returns true if it died.
 func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id: int,
 		alive_result: int) -> bool:
+	if enemy.warded and damage > 0.0:
+		_shielded_hit(enemy, attacker_id, damage)
+		return false
 	var killed := enemy.take_hit(damage, stagger_ticks, attacker_id, _credited_weapon(attacker_id))
 	if killed:
 		enemy.respawn_at_tick = _tick + enemy.params.respawn_ticks
@@ -2963,6 +2985,87 @@ func _step_boss_adds() -> void:
 			_remove_add(add)
 
 
+## Server, every tick: each boss with a [shield] (BossShield) is warded while
+## a warder of its camp lives (unless the shield broke this fight); the
+## server keeps its shield status on it meanwhile (clients draw it from
+## snapshots: the status line and its marker ring) and takes it off as the
+## shield breaks, with the break's feed line to the players fighting it.
+func _step_boss_shields() -> void:
+	for boss: Enemy in _enemies.get_children():
+		var def := boss.params.shield
+		if def == null:
+			continue
+		if boss.dead:
+			boss.warded = false
+			continue
+		var alive := 0
+		for other: Enemy in _enemies.get_children():
+			if other != boss and not other.dead and other.kind == def.warder_kind \
+					and other.camp == boss.camp and not boss.camp.is_empty():
+				alive += 1
+		var idle := boss.brain.mode == EnemyBrain.Mode.IDLE
+		var was := boss.warded
+		boss.warded = boss.shield.step(alive, idle)
+		var index := boss.status_defs.index_of(def.status)
+		if boss.warded:
+			# Kept on with a long time left; refreshed when half has run.
+			var full := boss.status_defs.get_def(index).duration_ticks
+			if boss.statuses.ticks_left(index) * 2 < full:
+				boss.statuses.apply(boss.status_defs, index, 1, full, 0)
+		elif boss.statuses.has(index):
+			boss.statuses.remove(index)
+		if BossShield.just_broke(was, boss.warded, idle):
+			_boss_shields_broken += 1
+			if not def.break_text.is_empty():
+				for peer: int in boss.brain.threat.threat.keys():
+					if _player_by_id(peer):
+						loot.notify(peer, def.break_text)
+			if _verbose:
+				print("[server] enemy %d's shield broke" % boss.enemy_id)
+
+
+## Server: a hit (or damage over time, a zone pulse...) on a warded boss: its
+## shield takes all of it. The attacker still gains threat as if it landed, so
+## the boss turns on whoever strikes it.
+func _shielded_hit(enemy: Enemy, attacker_id: int, damage: float) -> void:
+	_boss_shield_blocked += 1
+	if attacker_id > 0:
+		enemy.brain.add_threat(attacker_id, damage * enemy.params.threat_per_damage, enemy.params)
+	_send_hit(attacker_id, enemy.enemy_id, 0.0, HIT_SHIELDED)
+
+
+## Server, every loot.cfg [carried] check_interval: a player whose bag holds an
+## item with an items.cfg carry_status (the Frozen Heartcore's Heavy Cold) has
+## that status kept on (applied with its full time, refreshed when half has
+## run: a server event, so prediction takes it); once the item leaves the bag
+## the status comes off. Rules in CarriedStatus.
+func _step_carried_statuses() -> void:
+	var carry := ItemDatabase.current().carry_statuses()
+	if carry.is_empty():
+		return
+	var carried := CarriedStatus.carried_status_ids(carry)
+	for player: Player in _players.get_children():
+		var bag := loot.bag_of(player.peer_id)
+		var ids := PackedStringArray()
+		if bag:
+			for item in bag.items:
+				ids.append(item.item_id)
+		var wanted := CarriedStatus.wanted(ids, carry)
+		for status_id in carried:
+			var index := player.params.statuses.index_of(status_id)
+			if index < 0:
+				continue
+			var def := player.params.statuses.get_def(index)
+			match CarriedStatus.action(wanted.has(status_id), player.state.statuses.has(index),
+					player.state.statuses.ticks_left(index), def.duration_ticks, player.state.dead):
+				CarriedStatus.APPLY:
+					if player.state.apply_status(player.params, index, 1, def.duration_ticks):
+						_carry_applied += 1
+				CarriedStatus.REMOVE:
+					if player.state.remove_status(index):
+						_carry_removed += 1
+
+
 func _remove_add(add: Enemy) -> void:
 	_enemies.remove_child(add)
 	_histories.erase(add.enemy_id)
@@ -2988,7 +3091,11 @@ func _on_enemy_projectile(enemy: Enemy) -> void:
 ## its feet, owned by the enemy (ZoneSystem: an enemy's "ally" zone reaches
 ## enemies, its "hostile" one players).
 func _on_enemy_zone_cast(enemy: Enemy, zone_kind: String) -> void:
-	if zones.server_spawn(zone_kind, enemy.enemy_id, enemy.global_position, enemy.brain.yaw) != null:
+	var at := enemy.global_position
+	if EnemyCasts.placement(enemy.params.casts, zone_kind) == EnemyCasts.AT_TARGET \
+			and _enemy_view.has(enemy.brain.target_id):
+		at = _enemy_view[enemy.brain.target_id]
+	if zones.server_spawn(zone_kind, enemy.enemy_id, at, enemy.brain.yaw) != null:
 		_enemy_zone_casts += 1
 
 
@@ -4856,10 +4963,11 @@ func print_summary() -> void:
 		for enemy: Enemy in _enemies.get_children():
 			spawned[enemy.kind] = spawned.get(enemy.kind, 0) + 1
 			fall_resets += enemy.fall_resets
-		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d boss_phases=%d boss_adds=%d boss_adds_removed=%d" % [
+		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d boss_phases=%d boss_adds=%d boss_adds_removed=%d boss_shield_blocked=%d boss_shields_broken=%d" % [
 				_kind_counts(spawned), _kind_counts(_kills_by_kind), _camp_alerts,
 				_projectiles.enemy_summary(), fall_resets, _enemy_zone_casts, _boss_phases_fired,
-				_boss_adds_spawned, _boss_adds_removed])
+				_boss_adds_spawned, _boss_adds_removed, _boss_shield_blocked, _boss_shields_broken])
+		print("SUMMARY loot_carry applied=%d removed=%d" % [_carry_applied, _carry_removed])
 		enemy_navigation.print_summary()
 		print("SUMMARY party formed=%d parties=%d pvp_hits=%d ally_hits_ignored=%d shield_wall_covers=%d town_pvp_refused=%d" % [
 				party.rules.formed_count, party.rules.party_count(), _pvp_hits, _ally_hits_ignored,

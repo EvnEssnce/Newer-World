@@ -78,6 +78,11 @@ var boss_id := 0
 var despawn_at_tick := -1
 ## Server: for an add, whether it gives its kind's loot, XP and quest credit.
 var gives_rewards := true
+## Server: a boss's shield (params.shield, BossShield: broken this fight or
+## not), and whether it is warded now (World._step_boss_shields): a warded
+## enemy takes no damage (World._shielded_hit).
+var shield := BossShield.new()
+var warded := false
 ## Server: the player whose knockback is moving it and who has the Tempest
 ## Wings capstone (a wall hit stuns), or 0.
 var wall_stun_source := 0
