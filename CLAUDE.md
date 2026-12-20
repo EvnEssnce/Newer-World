@@ -282,8 +282,9 @@ game/
                              gathers, owner updates and feed lines; see "Progression").
   quests/quest_defs.gd       QuestDefs: data/quests.cfg (steps of objectives: kill/gather/craft/
                              reach/talk/interact/ember/rebirth/quest_drop/deliver, step
-                             gives, consume; requires, min_level, auto/giver/turn_in,
-                             rewards; kill/quest_drop `marker` = one named enemy's
+                             gives, consume; requires, min_level, requires_skills
+                             (tradeskill levels), auto/giver/turn_in, rewards (skill_xp,
+                             a class_weapon item: the tier item of the weapon held); kill/quest_drop `marker` = one named enemy's
                              EnemySpawns marker, craft by output `slot`/`tier` with no
                              target; taking a quest in its giver's dialogue counts its
                              own talk objective to that NPC, `on_accepted_from`),
@@ -1033,9 +1034,25 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `data/testing.cfg [quests] bot_quests` after its first state. Client UI: the quest
   log (J, `QuestLogPanel`) and the tracker (`QuestTracker`), both from `local`, redrawn on
   the `local_changed` signal (emitted in `_receive_quests`); see the ui/ layout.
+  **Tradeskill gates and rewards** (Iron Under Ice): a quest's `requires_skills`
+  ({skill: level}) is checked in `accept_error` through `QuestRules.skill_level`
+  (a Callable; the server's = `TradeskillSystem.level`, a client's = its `local`
+  copy, set by QuestSystem; unset = 0), so the giver shows no offer or "!" until
+  it's met; `skill_xp` ({skill: XP}) is granted on completion through
+  `TradeskillSystem.grant_xp` (feed line, level-ups, and `xp_earned`, so character
+  XP too); an `items` entry `{"class_weapon": true, "tier": N, "rarity", "gear_score"}`
+  is the first items.cfg weapon of that tier for the weapon out at completion
+  (`QuestRules.class_weapon_item`; `reward_items(..., weapon_type)`). Quests:
+  `iron_under_ice` (Tovin → Sela, Mining 20: `tovins_letter`, Frostgate's Gloamwarden
+  + 3 Husks, 12 Gloomsteel Ore, 4 ingots consumed at the hand-in) and
+  `bark_that_wont_burn` (Tovin → Hollis, Logging 20: `tovins_note`, Rimewood's
+  Gloamwarden + 3 Thornlings, 12 Frostbark, 4 planks); both 900 XP, 600/400 skill
+  XP, a Rare tier 2 class weapon GS 215, min_level 15. First Iron, The Last Signal
+  and The Stopped Harvest got their design's skill_xp. `validate_skills` checks the
+  skill ids. Tests: tests/test_quest_skill_rewards.gd, tests/test_iron_under_ice.gd.
   `SUMMARY quests accepted= objectives_advanced= completed= abandoned= refused=
   steps_done= reward_waits= active_now= dropped_ids= npc_accepts= turn_ins= quest_drops=
-  deliveries= items_given= items_taken= rebirths=` (server, no smoke check) and
+  deliveries= items_given= items_taken= rebirths= loot_unlocks= skill_xp=` (server, no smoke check) and
   `SUMMARY client=N quests updates= active= completed= lines_seen=`.
   **Act 1 kinds and quest items** (Q5): `ember` (`at_least` N, or `settle_to` N: out of
   combat, `combat_ticks` 0, within `[rules] ember_tolerance`; checked on the reach timer,
@@ -1049,7 +1066,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   bag copy with the rewards; a `turn_in` hand-in is refused without them,
   `consume_error`). **Quest items** = items.cfg resources with `quest=true`
   (`ItemDef.quest`; `ember_thorn`, `brazier_brand`, `cold_feather_clasp`, glyphs
-  thorn/brand/clasp in `ItemIcon`): stack, always fit (`Inventory.add_stack(...,
+  thorn/brand/clasp/letter in `ItemIcon`): stack, always fit (`Inventory.add_stack(...,
   past_capacity)`), refused by trades (`TradeRules.QUEST_ITEM`), salvage and recipes
   (`RecipeDefs.validate`), hidden from the Forge's resource list, can't be discarded
   while a quest not completed names them (`QuestRules.keeps_item` via

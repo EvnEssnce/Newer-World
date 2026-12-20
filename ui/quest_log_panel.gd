@@ -349,13 +349,16 @@ func _objective_row(text: String, done: bool) -> Control:
 
 func _reward_icon(reward: QuestDefs.RewardItem) -> Control:
 	var db := ItemDatabase.current()
-	var def: ItemDatabase.ItemDef = db.items.get(reward.item_id)
+	# A class weapon: drawn as the tier's Broadsword-line weapon (crossed swords).
+	var item_id := QuestRules.class_weapon_item(db, "broadsword", reward.tier) \
+			if reward.class_weapon else reward.item_id
+	var def: ItemDatabase.ItemDef = db.items.get(item_id)
 	var item: Item
 	if def != null and def.is_resource():
-		item = Item.resource(reward.item_id, reward.count)
+		item = Item.resource(item_id, reward.count)
 	else:
 		item = Item.new()
-		item.item_id = reward.item_id
+		item.item_id = item_id
 		item.rarity = reward.rarity
 	return ItemIcon.for_item(item, db, ICON_SIZE)
 

@@ -56,6 +56,10 @@ var completed: PackedStringArray = []
 ## "kept_loot_tiers" key; a save without it is an older one).
 var kept_loot_tiers: Dictionary = {}
 var loot_tiers_settled := false
+## The character's level in a tradeskill: Callable(skill id) -> int, for
+## quests' requires_skills (the server: TradeskillSystem.level; a client:
+## its local copy). Unset = 0 in every skill (such quests are refused).
+var skill_level: Callable = Callable()
 
 
 func _init(quest_defs: QuestDefs) -> void:
@@ -82,11 +86,19 @@ func accept_error(id: String, level: int, npc: String = "") -> String:
 		return "Your quest log is full (%d quests)." % defs.max_active
 	if level < quest.min_level:
 		return "%s needs level %d." % [quest.name, quest.min_level]
+	for skill in quest.requires_skills:
+		if level_in(skill) < quest.requires_skills[skill]:
+			return "%s needs %s %d." % [quest.name, skill.capitalize(), quest.requires_skills[skill]]
 	for required in quest.requires:
 		if not completed.has(required):
 			var other := defs.get_quest(required)
 			return "%s needs %s first." % [quest.name, other.name if other else required]
 	return ""
+
+
+## This character's level in tradeskill `skill` (skill_level; 0 when unset).
+func level_in(skill: String) -> int:
+	return int(skill_level.call(skill)) if skill_level.is_valid() else 0
 
 
 ## Takes quest `id` (accept_error first); returns the error, "" on success.
@@ -534,12 +546,15 @@ static func _reply(text: String) -> PackedStringArray:
 
 ## The items quest `quest` gives, made now: gear rolled (LootRoller.roll_item)
 ## at its rarity and gear score kept in its tier's band; resources as stacks.
-## Unknown item ids are skipped.
+## A class_weapon reward is the tier item of `weapon_type` (the weapon the
+## player holds; class_weapon_item). Unknown item ids (or no weapon) are skipped.
 static func reward_items(quest: QuestDefs.Quest, db: ItemDatabase,
-		rng: RandomNumberGenerator) -> Array[Item]:
+		rng: RandomNumberGenerator, weapon_type: String = "") -> Array[Item]:
 	var made: Array[Item] = []
 	for reward in quest.items:
-		var def: ItemDatabase.ItemDef = db.items.get(reward.item_id)
+		var item_id := class_weapon_item(db, weapon_type, reward.tier) if reward.class_weapon \
+				else reward.item_id
+		var def: ItemDatabase.ItemDef = db.items.get(item_id)
 		if def == null:
 			continue
 		if def.is_resource():
@@ -590,6 +605,16 @@ static func _add_all(items: Array[Item], bag: Inventory, db: ItemDatabase) -> bo
 		elif not bag.add(item):  # a trial add sets a uid the real add replaces
 			return false
 	return true
+
+
+## The item a class_weapon reward of `tier` gives for `weapon_type` (a
+## weapon file id, the weapon the player holds): the first items.cfg weapon of
+## that type and tier (data file order); "" if none.
+static func class_weapon_item(db: ItemDatabase, weapon_type: String, tier: int) -> String:
+	if weapon_type.is_empty():
+		return ""
+	var ids := db.items_in_line("weapon:" + weapon_type, tier)
+	return ids[0] if not ids.is_empty() else ""
 
 
 # --- Saving and sending ---

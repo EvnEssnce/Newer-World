@@ -118,13 +118,19 @@ class Step:
 
 
 ## One item a quest gives: a gear item rolled at `rarity` and `gear_score`
-## (kept in its tier's band), or `count` of a resource.
+## (kept in its tier's band), or `count` of a resource. A `class_weapon`
+## reward names no item: it is the `tier` item of the weapon the player holds
+## as the quest completes (QuestRules.class_weapon_item: a weapon of their
+## class, since only those can be out).
 class RewardItem:
 	extends RefCounted
 	var item_id := ""
 	var rarity := "common"
 	var gear_score := 100
 	var count := 1
+	var class_weapon := false
+	## class_weapon: the item tier (items.cfg tier) of the weapon given.
+	var tier := 0
 
 
 class Quest:
@@ -147,12 +153,18 @@ class Quest:
 	var requires: PackedStringArray = []
 	## Character level needed to accept.
 	var min_level := 1
+	## Tradeskill levels needed to accept: skill id -> level
+	## (QuestRules.skill_level answers them; the giver shows no offer until met).
+	var requires_skills: Dictionary[String, int] = {}
 	var steps: Array[Step] = []
 	## Rewards: character XP, mastery XP (for the weapon out when it completes),
 	## items.
 	var xp := 0
 	var mastery_xp := 0
 	var items: Array[RewardItem] = []
+	## Tradeskill XP when it completes: skill id -> XP (each gain gives
+	## character XP too, like every tradeskill gain: TradeskillSystem.grant_xp).
+	var skill_xp: Dictionary[String, int] = {}
 	## Items the bag must hold to complete it, taken as it completes (a hand-in).
 	var consume: Array[ItemCount] = []
 	## Completing it opens loot of tiers up to this for the character (a
@@ -225,6 +237,9 @@ static func from_tuning() -> QuestDefs:
 		quest.xp = Tuning.get_optional("quests", section, "xp", 0)
 		quest.mastery_xp = Tuning.get_optional("quests", section, "mastery_xp", 0)
 		quest.unlocks_loot_tier = Tuning.get_optional("quests", section, "unlocks_loot_tier", 0)
+		quest.requires_skills = skill_levels_from(Tuning.get_optional("quests", section,
+				"requires_skills", {}))
+		quest.skill_xp = skill_levels_from(Tuning.get_optional("quests", section, "skill_xp", {}))
 		for entry: Variant in Tuning.get_optional("quests", section, "items", []):
 			quest.items.append(reward_from_dict(entry if entry is Dictionary else {}))
 		for entry: Variant in Tuning.get_optional("quests", section, "consume", []):
@@ -286,7 +301,20 @@ static func reward_from_dict(data: Dictionary) -> RewardItem:
 	reward.rarity = str(data.get("rarity", "common"))
 	reward.gear_score = int(data.get("gear_score", 100))
 	reward.count = int(data.get("count", 1))
+	reward.class_weapon = bool(data.get("class_weapon", false))
+	reward.tier = int(data.get("tier", 0))
 	return reward
+
+
+## {skill id: number} from a quests.cfg Dictionary (requires_skills,
+## skill_xp); a value that isn't a number is kept as -1 (validate() reports it).
+static func skill_levels_from(data: Variant) -> Dictionary[String, int]:
+	var out: Dictionary[String, int] = {}
+	if data is Dictionary:
+		for key: Variant in data:
+			var value: Variant = data[key]
+			out[str(key)] = int(value) if typeof(value) in [TYPE_INT, TYPE_FLOAT] else -1
+	return out
 
 
 ## Adds a quest (data loading and tests). Call finish() once its steps are in.
@@ -366,8 +394,17 @@ func validate() -> PackedStringArray:
 		if quest.xp < 0 or quest.mastery_xp < 0:
 			problems.append("%s rewards can't be negative" % where)
 		for reward in quest.items:
-			if reward.item_id.is_empty() or reward.count < 1:
+			if reward.class_weapon:
+				if not reward.item_id.is_empty() or reward.tier < 1 or reward.count < 1:
+					problems.append("%s class_weapon reward needs a tier of 1 or more, a count of 1 or more and no item" % where)
+			elif reward.item_id.is_empty() or reward.count < 1:
 				problems.append("%s has an item reward with no item or a count below 1" % where)
+		for skill in quest.requires_skills:
+			if quest.requires_skills[skill] < 1:
+				problems.append("%s requires_skills %s must be a level of 1 or more" % [where, skill])
+		for skill in quest.skill_xp:
+			if quest.skill_xp[skill] < 0:
+				problems.append("%s skill_xp %s must be 0 or more" % [where, skill])
 		if _in_cycle(id):
 			problems.append("%s is in a prerequisite cycle" % where)
 	return problems
@@ -451,12 +488,36 @@ func validate_references(items: ItemDatabase, enemy_kinds: PackedStringArray,
 				problems.append("[%s%s] item %s must be a resource or quest item (stackable)" % [
 						QUEST_PREFIX, id, item_id])
 		for reward in quest.items:
+			if reward.class_weapon:
+				if not items.rarities.has(reward.rarity):
+					problems.append("[%s%s] reward rarity %s isn't in loot.cfg" % [QUEST_PREFIX, id,
+							reward.rarity])
+				# Every tier 1 weapon line must have an item at that tier.
+				for def: ItemDatabase.ItemDef in items.items.values():
+					if def.tier == 1 and not def.weapon_type.is_empty() \
+							and items.items_in_line(def.line(), reward.tier).is_empty():
+						problems.append("[%s%s] class_weapon: no tier %d %s in items.cfg" % [
+								QUEST_PREFIX, id, reward.tier, def.weapon_type])
+				continue
 			if not items.items.has(reward.item_id):
 				problems.append("[%s%s] reward item %s isn't in items.cfg" % [QUEST_PREFIX, id,
 						reward.item_id])
 			elif not items.items[reward.item_id].is_resource() and not items.rarities.has(reward.rarity):
 				problems.append("[%s%s] reward rarity %s isn't in loot.cfg" % [QUEST_PREFIX, id,
 						reward.rarity])
+	return problems
+
+
+## Problems with the tradeskill ids the quests name (requires_skills,
+## skill_xp) against `skill_ids` (data/tradeskills.cfg).
+func validate_skills(skill_ids: PackedStringArray) -> PackedStringArray:
+	var problems := PackedStringArray()
+	for id in order:
+		var quest := quests[id]
+		for skill in quest.requires_skills.keys() + quest.skill_xp.keys():
+			if not skill in skill_ids:
+				problems.append("[%s%s] names tradeskill %s, not in tradeskills.cfg" % [
+						QUEST_PREFIX, id, skill])
 	return problems
 
 

@@ -206,12 +206,20 @@ static func reward_lines(quest: QuestDefs.Quest, db: ItemDatabase) -> PackedStri
 		lines.append("%d XP" % quest.xp)
 	if quest.mastery_xp > 0:
 		lines.append("%d mastery XP (the weapon you hold)" % quest.mastery_xp)
+	for skill in quest.skill_xp:
+		if quest.skill_xp[skill] > 0:
+			lines.append("%d %s XP" % [quest.skill_xp[skill], skill.capitalize()])
 	for reward in quest.items:
 		lines.append(reward_text(reward, db))
 	return lines
 
 
 static func reward_text(reward: QuestDefs.RewardItem, db: ItemDatabase) -> String:
+	if reward.class_weapon:
+		var rarity_def: ItemDatabase.RarityDef = db.rarities.get(reward.rarity) if db else null
+		var band_gs := db.clamp_to_tier(reward.gear_score, reward.tier) if db else reward.gear_score
+		return "A tier %d weapon of the kind you hold (%s, GS %d)" % [reward.tier,
+				rarity_def.name if rarity_def != null else reward.rarity.capitalize(), band_gs]
 	var def: ItemDatabase.ItemDef = db.items.get(reward.item_id) if db else null
 	var item_name := def.name if def else reward.item_id
 	if def == null or def.is_resource():

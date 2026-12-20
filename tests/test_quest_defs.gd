@@ -109,3 +109,4 @@ func test_the_real_quests_file() -> void:
 		assert_true(defs.has_quest(str(id)), "bot quest %s exists" % id)
 	assert_eq(defs.validate_npcs(PackedStringArray(NpcDefs.from_tuning().npcs.keys())),
 			PackedStringArray())
+	assert_eq(defs.validate_skills(TradeskillDefs.from_tuning().order), PackedStringArray())

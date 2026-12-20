@@ -134,6 +134,17 @@ func add_xp(peer: int, skill: String, xp: int, announce := false) -> int:
 	return gained
 
 
+## A quest reward (QuestSystem): `xp` in `skill` for `peer`, with the "+N
+## Skill XP" feed line, and character XP for it like a gather's or a craft's
+## (xp_earned: the developer's rule, every tradeskill gain gives character XP).
+## Server only.
+func grant_xp(peer: int, skill: String, xp: int) -> void:
+	if _is_client or not _skills.has(peer) or not defs.has_skill(skill) or xp <= 0:
+		return
+	add_xp(peer, skill, xp, true)
+	xp_earned.emit(peer, skill, xp)
+
+
 ## Fraction of a node's gather time for this player (1.0 if unknown). Server.
 func gather_time_multiplier(peer: int, skill: String) -> float:
 	return _skills[peer].gather_time_multiplier(skill) if _skills.has(peer) else 1.0
@@ -165,7 +176,7 @@ func _send(peer: int) -> void:
 
 
 func _connected(peer: int) -> bool:
-	return peer in multiplayer.get_peers()
+	return is_inside_tree() and peer in multiplayer.get_peers()
 
 
 func _on_peer_left(peer: int) -> void:

@@ -55,6 +55,9 @@ signal local_changed
 var players: Node
 var loot: LootSystem
 var progression: ProgressionSystem
+## World/Tradeskills (both sides): levels for quests' requires_skills, and
+## the server grants quests' skill_xp through it. Set by World before it's added.
+var tradeskills: TradeskillSystem
 ## World/Npcs (both sides), or null. Set by World before it's added.
 var npcs: NpcSystem
 
@@ -84,6 +87,7 @@ var _items_given := 0
 var _items_taken := 0
 var _rebirths := 0
 var _loot_unlocks := 0
+var _skill_xp_granted := 0
 ## Server: set while this system changes a bag itself (its save_changed call
 ## back is skipped; the caller rechecks quest items after).
 var _bag_busy := false
@@ -108,6 +112,7 @@ func _ready() -> void:
 		return
 	_is_client = true
 	local = QuestRules.new(defs)
+	local.skill_level = _local_skill_level
 	if npcs:
 		npcs.mark_hook = npc_mark
 
@@ -124,6 +129,8 @@ func add_player(peer: int, save: CharacterSave = null) -> void:
 				save.name, ", ".join(dropped)])
 	# A save from before the quest loot rule keeps its crafting tiers (once).
 	var rules := _rules[peer]
+	rules.skill_level = func(skill: String) -> int:
+		return tradeskills.level(peer, skill) if tradeskills else 0
 	if rules.settle_loot_tiers(save.tradeskills if save else {},
 			Tuning.get_optional("loot", "unlock", "weapon_skill", "weaponsmithing"),
 			Tuning.get_optional("loot", "unlock", "armor_skill", "armoring"),
@@ -446,7 +453,7 @@ func _complete_ready(peer: int) -> void:
 			continue
 		var quest := defs.get_quest(id)
 		var bag := loot.bag_of(peer) if loot else null
-		var items := QuestRules.reward_items(quest, ItemDatabase.current(), _rng)
+		var items := QuestRules.reward_items(quest, ItemDatabase.current(), _rng, _weapon_out(peer))
 		# Its consume items come out first (only what's held: a turn_in NPC
 		# already refused a hand-in without them).
 		var take := QuestRules.consume_of(quest)
@@ -490,6 +497,13 @@ func _complete_ready(peer: int) -> void:
 			if quest.mastery_xp > 0 and not weapon.is_empty():
 				mastery[weapon] = quest.mastery_xp
 			progression.grant(peer, quest.xp, mastery)
+		# Tradeskill XP (feed lines, level-ups; character XP too, as every
+		# tradeskill gain gives).
+		if tradeskills:
+			for skill in quest.skill_xp:
+				if quest.skill_xp[skill] > 0:
+					_skill_xp_granted += quest.skill_xp[skill]
+					tradeskills.grant_xp(peer, skill, quest.skill_xp[skill])
 	_completing = false
 
 
@@ -555,10 +569,10 @@ func print_summary() -> void:
 	var active := 0
 	for rules in _rules.values():
 		active += rules.active.size()
-	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d quest_drops=%d deliveries=%d items_given=%d items_taken=%d rebirths=%d loot_unlocks=%d" % [
+	print("SUMMARY quests accepted=%d objectives_advanced=%d completed=%d abandoned=%d refused=%d steps_done=%d reward_waits=%d active_now=%d dropped_ids=%d npc_accepts=%d turn_ins=%d quest_drops=%d deliveries=%d items_given=%d items_taken=%d rebirths=%d loot_unlocks=%d skill_xp=%d" % [
 			_accepted, _objectives_advanced, _completed, _abandoned, _refused, _steps_done,
 			_reward_waits, active, _dropped_ids, _npc_accepts, _turn_ins, _quest_drops,
-			_deliveries, _items_given, _items_taken, _rebirths, _loot_unlocks])
+			_deliveries, _items_given, _items_taken, _rebirths, _loot_unlocks, _skill_xp_granted])
 
 
 # --- Client ---
@@ -570,6 +584,11 @@ func npc_mark(npc_id: String) -> String:
 		return NpcDefs.MARK_NONE
 	var progress := progression.local if progression else null
 	return local.npc_mark(npc_id, progress.level() if progress else Progression.START_LEVEL)
+
+
+## Client: the local character's level in a tradeskill, as last sent.
+func _local_skill_level(skill: String) -> int:
+	return tradeskills.local.level(skill) if tradeskills and tradeskills.local else 0
 
 
 ## Client: asks the server to take an auto quest.
@@ -585,6 +604,7 @@ func request_abandon(quest_id: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_quests(data: Dictionary) -> void:
 	local = QuestRules.from_dict(data, defs)
+	local.skill_level = _local_skill_level
 	_updates_received += 1
 	local_changed.emit()
 	# --bot: takes the test quests (data/testing.cfg [quests] bot_quests) once,
