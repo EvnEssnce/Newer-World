@@ -1026,6 +1026,7 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 6, 0, 112)
 kind = "stall"
 size = Vector3(3, 2.6, 1.6)
 metadata/clearance = 2.0
+metadata/model = "blue"
 
 [node name="StallWestCrate" type="StaticBody3D" parent="Props"]
 script = ExtResource("6_prop")

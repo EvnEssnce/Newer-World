@@ -59,22 +59,51 @@ func rebuild() -> void:
 		collision.shape = hull
 		_add(collision)
 	var model := MeshInstance3D.new()
-	model.mesh = PropMeshes.build(kind, size, style_seed())
-	model.mesh.surface_set_material(0, _lit())
+	var astra := astra_model(kind, size, String(get_meta("model", "")))
+	var astra_mesh: Mesh = null
+	if not astra.is_empty() and AstraArt.wanted("hold"):
+		astra_mesh = AstraArt.hold_mesh(astra[0])
+	if astra_mesh:
+		# Astra's model, stretched to this prop's size (drawing only: the
+		# colliders above are the code's). Its flames are part of the model.
+		model.mesh = astra_mesh
+		model.scale = astra[1]
+	else:
+		model.mesh = PropMeshes.build(kind, size, style_seed())
+		model.mesh.surface_set_material(0, _lit())
 	_add(model)
 	set_process(kind == "brazier")
-	if kind == "brazier":
+	if kind == "brazier" and astra_mesh:
+		_add_light()
+	elif kind == "brazier":
 		_fire = MeshInstance3D.new()
 		(_fire as MeshInstance3D).mesh = PropMeshes.brazier_fire(size, style_seed())
 		(_fire as MeshInstance3D).mesh.surface_set_material(0, _glowing())
 		(_fire as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_fire.position = Vector3.UP * size.y
 		_add(_fire)
-		_light = OmniLight3D.new()
-		_light.light_color = Color(1.0, 0.6, 0.3)
-		_light.omni_range = 7.0
-		_light.position = Vector3.UP * (size.y + 0.8)
-		_add(_light)
+		_add_light()
+
+
+func _add_light() -> void:
+	_light = OmniLight3D.new()
+	_light.light_color = Color(1.0, 0.6, 0.3)
+	_light.omni_range = 7.0
+	_light.position = Vector3.UP * (size.y + 0.8)
+	_add(_light)
+
+
+## Astra's model for a prop (Ashvale Hold kit): [model name, scale] or [] for
+## the code-built one. A bowl brazier (no taller than wide, like the 1.2 x 1 x
+## 1.2 m town brazier; the tall lanterns stay code-built) and a market stall
+## (3 x 2.6 x 1.6 m; `model_meta` "blue" picks the blue awning, else green),
+## each stretched to `prop_size`. Pure.
+static func astra_model(prop_kind: String, prop_size: Vector3, model_meta: String) -> Array:
+	if prop_kind == "brazier" and prop_size.y <= prop_size.x:
+		return ["Brazier", prop_size / Vector3(1.2, 1.0, 1.2)]
+	if prop_kind == "stall":
+		return ["MarketBlue" if model_meta == "blue" else "MarketGreen", prop_size / Vector3(3.0, 2.6, 1.6)]
+	return []
 
 
 ## The boxes a prop of `kind` collides as (local, origin at the middle of its
@@ -110,13 +139,15 @@ func style_seed() -> int:
 
 
 func _process(delta: float) -> void:
-	if _fire == null:
+	if _light == null:
 		return
 	_time += delta
 	var phase := float(style_seed())
 	var flicker := 0.06 * sin(_time * 9.0 + phase) + 0.04 * sin(_time * 14.3 + phase * 0.7)
-	_fire.scale = Vector3(1.0 - flicker * 0.5, 1.0 + flicker, 1.0 - flicker * 0.5)
 	_light.light_energy = 1.0 + flicker * 2.0
+	if _fire == null:
+		return
+	_fire.scale = Vector3(1.0 - flicker * 0.5, 1.0 + flicker, 1.0 - flicker * 0.5)
 
 
 ## The model's material: the shared textured one on a client (ModelTextures,

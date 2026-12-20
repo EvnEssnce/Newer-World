@@ -1,4 +1,4 @@
-extends "res://game/enemy/looks/crag_look.gd"
+extends "res://game/enemy/looks/crag_stone_look.gd"
 ## The Rime Warden: the Cragmaw's look (its slam pose too), drawn bigger still
 ## and frozen through: every stone part pulled toward a pale blue-grey, a
 ## crown and shoulder ridge of ice spikes, frost crusts down its back, and the

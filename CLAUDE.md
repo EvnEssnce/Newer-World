@@ -1456,6 +1456,26 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `_receive_inventory` calls `Player.show_wing_enhancement` for the local player only
   (other clients don't get worn Wing Enhancements yet); `--wing-fx=N` shows tier N
   on every Fighter (4 and 5 are Astra's concepts, no item).
+- **Astra's environment kits** (2026-12-20, branch `claude/astra-environment-v2`):
+  `AstraArt.wanted(kit)` (`game/maps/astra_art.gd`; false headless and in the editor)
+  reads `data/graphics.cfg [astra_art]` `hold`, `wilds`, `cragmaw`. Drawing only:
+  colliders, heights and placement are the code-built ones on every machine. `hold`:
+  `Palisade` draws Astra's stretch per wall segment (`stretch_transform`, one
+  MultiMesh) and a gate model per gate (`gate_transform`, never mirrored; posts within
+  1 cm of the collider posts); `MapProp.astra_model` maps brazier (bowl only, light
+  kept) and stall (`metadata/model = "blue"` picks the blue awning) to
+  `assets/environment/ashvale_hold/`. `wilds`: `MapDecor` draws each tree/rock variant
+  with `WildsMeshes` keys (`assets/environment/wilds/Models/`, one shared
+  `wilds.gdshader` material with the region leaf tint from INSTANCE_CUSTOM; sway follows
+  `[tree_sway]`), far copies in the 128 m cells and a near MultiMesh per model swapped by
+  `DecorLod` (`near_tree_distance`, `near_rock_distance`, `near_margin`,
+  `near_interval`; far instances are zero-scaled while near). `leaf.res`/`spruce.res`
+  come from `tools/bake_wilds_masks.gd` (Astra's bake, path changed). `cragmaw`:
+  `looks/crag_look.gd` hides the code golem and plays
+  `assets/enemies/cragmaw/cragmaw_visual.tscn` (Astra's script) with `slam_seconds`
+  mapping the server's windup/active/recovery ticks onto the 1.2 s / 1.35 s clip
+  marks; the code golem is `crag_stone_look.gd` (Cinderhide and Rime Warden extend it).
+  `tests/test_astra_art.gd`.
 - **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
   `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the
   path doesn't load) and `own_materials`. False (default): `set_materials` paints

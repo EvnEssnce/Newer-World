@@ -1,4 +1,4 @@
-extends "res://game/enemy/looks/crag_look.gd"
+extends "res://game/enemy/looks/crag_stone_look.gd"
 ## Old Cinderhide: the Cragmaw's look (its slam pose too), drawn bigger and
 ## scorched: every stone part darkened toward ash, glowing ember seams across
 ## its chest and back, and a clutch of stolen feathercores burning between its

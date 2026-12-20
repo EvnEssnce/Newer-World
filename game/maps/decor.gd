@@ -99,7 +99,8 @@ func _build_trees() -> void:
 	# Leaves and trunks tinted apart (G1b2): the shader multiplies the leaves
 	# by the instance's custom data; the plain material tints the whole tree
 	# by the leaves' tint, as before.
-	var split := _shaded()
+	var wilds := AstraArt.wanted("wilds")
+	var split := _shaded() or wilds
 	var bounds := (get_node(terrain_path) as Terrain).shape().bounds()
 	var by_variant: Array[Array] = []
 	by_variant.resize(DecorMeshes.TREE_VARIANTS)
@@ -129,7 +130,11 @@ func _build_trees() -> void:
 						leaf_extra(leaves, trunk)])
 			else:
 				items.append([Transform3D(turn, Vector3(t.x, t.y, t.z)), color * leaves])
-		_place("Trees%d" % variant, DecorMeshes.tree(variant), items, "tree_view_distance", true)
+		if wilds:
+			_place_wilds("Trees%d" % variant, WildsMeshes.TREE_KEYS[variant], WildsMeshes.TREE_TURNS[variant],
+					items, "tree_view_distance", AstraArt.value("near_tree_distance", 45.0))
+		else:
+			_place("Trees%d" % variant, DecorMeshes.tree(variant), items, "tree_view_distance", true)
 	for t in trees:
 		var s := t.w
 		var collision := CollisionShape3D.new()
@@ -156,7 +161,11 @@ func _build_rocks() -> void:
 			if palette:
 				color *= palette.decor_tint(Vector2(r.x, r.z), bounds, true)
 			items.append([Transform3D(turn, Vector3(r.x, r.y, r.z)), color])
-		_place("Rocks%d" % variant, DecorMeshes.rock(variant), items, "rock_view_distance")
+		if AstraArt.wanted("wilds"):
+			_place_wilds("Rocks%d" % variant, WildsMeshes.ROCK_KEYS[variant], WildsMeshes.ROCK_TURNS[variant],
+					items, "rock_view_distance", AstraArt.value("near_rock_distance", 23.0))
+		else:
+			_place("Rocks%d" % variant, DecorMeshes.rock(variant), items, "rock_view_distance")
 	for r in rocks:
 		var s := r.w
 		var collision := CollisionShape3D.new()
@@ -202,7 +211,8 @@ static func hex_prism(radius: float, height: float) -> ConvexPolygonShape3D:
 ## the camera, with a fade. In the editor (no tuning) or with cell_size 0:
 ## one MultiMesh for all, always drawn. Drawing only.
 ## Trees (`sways`) get the swaying material on a client with a screen.
-func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, sways := false) -> void:
+func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, sways := false,
+		slots: Array = []) -> void:
 	var size := 0.0
 	var view := 0.0
 	var fade := 0.0
@@ -223,12 +233,14 @@ func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, 
 				sways)
 		var offset := Vector3.ZERO if size <= 0.0 else DecorCells.center(cell, size)
 		node.position = offset
-		var custom: bool = (in_cell[0] as Array).size() > 2
+		var custom: bool = (in_cell[0] as Array).size() > 2 and in_cell[0][2] != null
 		node.multimesh.use_custom_data = custom
 		node.multimesh.instance_count = in_cell.size()
 		for i in in_cell.size():
 			var xform: Transform3D = in_cell[i][0]
 			xform.origin -= offset
+			if not slots.is_empty():
+				slots[in_cell[i][3]] = [node.multimesh, i, offset]
 			node.multimesh.set_instance_transform(i, xform)
 			node.multimesh.set_instance_color(i, in_cell[i][1])
 			if custom:
@@ -240,8 +252,61 @@ func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, 
 				node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
+## Astra's model `key` (WildsMeshes) for one code-built variant's instances
+## (as `_place`'s, turned a further `turn` radians): its far model in
+## `_place`'s cells, and the near model for the ones within `near` m of the
+## camera (DecorLod; one near MultiMesh per variant, at the map's origin).
+## Falls back to nothing drawn if the kit can't be loaded (logged).
+func _place_wilds(node_name: String, key: String, turn: float, items: Array, view_key: String,
+		near: float) -> void:
+	var far_mesh := WildsMeshes.mesh(key, true)
+	var near_mesh := WildsMeshes.mesh(key)
+	if far_mesh == null or near_mesh == null or items.is_empty():
+		return
+	var turned: Array = []
+	for i in items.size():
+		var item: Array = items[i]
+		var xform: Transform3D = item[0]
+		xform.basis = xform.basis * Basis(Vector3.UP, turn)
+		turned.append([xform, item[1], item[2] if item.size() > 2 else Color.WHITE, i])
+	var slots: Array = []
+	slots.resize(turned.size())
+	_place(node_name, far_mesh, turned, view_key, false, slots)
+	var lod := _lod()
+	var group := DecorLod.Group.new()
+	group.near_distance = near
+	group.items = turned
+	group.far_slots = slots
+	var node := MultiMeshInstance3D.new()
+	node.name = node_name + "_near"
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = near_mesh
+	node.multimesh = mm
+	_add(node)
+	group.near_node = node
+	lod.add_group(group)
+
+
+## The one DecorLod for this decor's near models (made on first use).
+func _lod() -> DecorLod:
+	for node in _built:
+		if node is DecorLod:
+			return node
+	var lod := DecorLod.new()
+	lod.name = "NearFar"
+	lod.margin = AstraArt.value("near_margin", 3.0)
+	lod.interval = AstraArt.value("near_interval", 0.2)
+	_add(lod)
+	return lod
+
+
 func _multimesh(node_name: String, mesh: ArrayMesh, sways: bool) -> MultiMeshInstance3D:
-	if _shaded():
+	if mesh.has_meta("astra"):
+		pass  # Astra's models keep their own material
+	elif _shaded():
 		mesh.surface_set_material(0, ModelTextures.material(sways))
 	else:
 		if _material == null:

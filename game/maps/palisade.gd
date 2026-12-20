@@ -221,6 +221,8 @@ func rebuild() -> void:
 	for gate in openings():
 		for i in range(gate.x, gate.y + 1):
 			gaps[i] = true
+	var astra := AstraArt.wanted("hold")
+	var stretches: Array[Transform3D] = []
 	var b := MeshBuilder.new(17)
 	b.color_jitter = 0.08
 	b.slot = ModelTextures.Slot.BARK
@@ -236,6 +238,9 @@ func rebuild() -> void:
 		var z_axis := x_axis.cross(Vector3.UP)  # into the town
 		var wall := wall_collider(a, c)
 		_collider(wall[0], wall[1])
+		if astra:
+			stretches.append(stretch_transform(a, c))
+			continue
 		var steps := maxi(1, roundi(length / STAKE_SPACING))
 		for k in steps:
 			_stake(b, a + along * (k + 0.5) / steps)
@@ -248,11 +253,65 @@ func rebuild() -> void:
 		var right := ring[gate.y + 1]
 		for part: Array in gate_colliders(left, right):
 			_collider(part[0], part[1])
-		_gate(b, left, right)
+		if astra:
+			_astra_gate(left, right)
+		else:
+			_gate(b, left, right)
+	if astra:
+		_astra_stretches(stretches)
+		return
 	var mesh := b.to_mesh()
 	mesh.surface_set_material(0, BlockoutBuilding.model_material())
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
+	_add(node)
+
+
+## Where Astra's palisade model (3 m of stakes along x, rails on +z, origin on
+## the ground at its middle) goes for the wall from corner `a` to `c`: at the
+## middle, x along the wall stretched to its length, z into the town. Pure.
+static func stretch_transform(a: Vector3, c: Vector3) -> Transform3D:
+	var along := c - a
+	var length := along.length()
+	var x_axis := along / length
+	var z_axis := x_axis.cross(Vector3.UP)  # into the town
+	return Transform3D(Basis(x_axis * (length / 3.0), Vector3.UP, z_axis), (a + c) / 2.0)
+
+
+## Where Astra's gate model (origin on the ground between its posts, posts at
+## x ±4 m, leaves open along +z) goes for the gate between `left` and `right`:
+## +z into the town, a right-handed turn (never mirrored). Pure.
+static func gate_transform(left: Vector3, right: Vector3) -> Transform3D:
+	var inward := gate_frame(left, right).z
+	return Transform3D(Basis(Vector3.UP.cross(inward), Vector3.UP, inward), (left + right) / 2.0)
+
+
+## Every wall stretch as Astra's palisade model: one MultiMesh (drawing only).
+func _astra_stretches(stretches: Array[Transform3D]) -> void:
+	var mesh := AstraArt.hold_mesh("Palisade")
+	if mesh == null:
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = stretches.size()
+	for i in stretches.size():
+		mm.set_instance_transform(i, stretches[i])
+	var node := MultiMeshInstance3D.new()
+	node.name = "AstraStakes"
+	node.multimesh = mm
+	_add(node)
+
+
+## One gate as Astra's gate model (drawing only; the colliders are `gate_colliders`').
+func _astra_gate(left: Vector3, right: Vector3) -> void:
+	var mesh := AstraArt.hold_mesh("Gate")
+	if mesh == null:
+		return
+	var node := MeshInstance3D.new()
+	node.name = "AstraGate"
+	node.mesh = mesh
+	node.transform = gate_transform(left, right)
 	_add(node)
 
 

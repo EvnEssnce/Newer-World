@@ -63,6 +63,7 @@ static func material(sways: bool) -> ShaderMaterial:
 ## [model_textures] enabled) and the trees' sway on ([tree_sway] enabled:
 ## their material gets the sway shader, else the still one).
 static func set_quality(textures: bool, sway: bool) -> void:
+	WildsMeshes.set_sway(sway and bool(_value("tree_sway", "enabled", false)))
 	if _static_material == null:
 		return
 	_params["textures_on"] = textures and _loaded > 0 and bool(_value("model_textures", "enabled", false))
