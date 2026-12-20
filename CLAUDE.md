@@ -464,7 +464,8 @@ ui/                  connect_menu (client start screens: address, login/create a
                      (MapImage: the map rendered once straight down by an orthographic
                      camera, then a texture; none headless) with map_source (MapSource: what
                      this client has: players/enemies in view, nodes, stations, shrines,
-                     camp marks), map_icons (MapIcons: the symbols; wood a bushy crown, `crown_points`; a tier 2/3
+                     camp marks, quest sense points), sense_math (SenseMath: quest sense
+                     arcs' warmth and look, data/minimap.cfg `[sense]`; see "Quests"), map_icons (MapIcons: the symbols; wood a bushy crown, `crown_points`; a tier 2/3
                      node bigger (`tier_size`), its badge tinted and ringed in the tier's colour,
                      one pip per tier over it (`tier_pips`), a "Tier 2" legend entry) and minimap_math
                      (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
@@ -980,7 +981,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `data/quests.cfg`; never in snapshots or `PlayerState`. Content: Act 1 1.1-1.5, Ashvale's
   final The Ash on the Ridge, Act 2 `last_signal` (2.1, Oren → Sela; pass camp, Hollis,
   10 Frostbark delivered), `shards_of_the_ward` (2.2, Sela → Oren north; 4 Gloamwardens,
-  `ward_shard` ×4, one handed back by `step_2_give` for 2.3), `stopped_harvest` (2.4,
+  `ward_shard` ×4, all kept; 2.3 gives one back as it starts), `stopped_harvest` (2.4,
   Tamsin; Sunfall Fields Husks, `ember_sheaf` ×4, the sundial calendar, Wyn), the side
   quests): the server alone moves
   objectives on, from what it already sees: kills (`World._damage_enemy` →
@@ -1048,6 +1049,21 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `LootSystem.keeps_quest_item`), taken from the bag on abandoning
   (`items_left_behind`: unless another active quest names them). Tests:
   tests/test_quest_objectives.gd, tests/test_quest_system_items.gd.
+  **Reach holding an item and sense arcs** (2.3 The Pull at Frostfang): a `reach`
+  objective with an `item` counts only while the bag holds one (`QuestRules.on_reach(x,
+  z, held)`, nothing taken; `QuestSystem._check_reach` passes the bag). Any objective may
+  carry `"sense"` (`{"x", "z"}` or a list: `Objective.sense`; a bad entry fails
+  `validate()`): **client drawing only**, the server ignores it and sends nothing new.
+  While the objective is open in its quest's current step (`QuestRules.sense_points` on
+  `QuestSystem.local`, via `MapSource.sense_points`) the minimap's rim (`Minimap._draw_sense`,
+  round or square, along `MinimapMath.frame_edge`) and the full map (round your arrow)
+  draw one arc per point toward it, cold blue → pale → warm orange, wider, thicker and
+  pulsing faster as it warms (`SenseMath`, ui/sense_math.gd, pure apart from
+  `draw_arc`): warmth = `facing_share` × facing (1 with the camera looking at it, 0 at
+  `cold_angle`° off) + the rest × nearness (1 within `near_distance`, 0 at
+  `max_distance`); data/minimap.cfg `[sense]`. A sense point needs no objective there
+  (2.3's cold pull toward Rime Hollow). Tests: tests/test_quest_sense.gd (also 2.3 on
+  the real data and map).
 - **Quest interactables** (`World/Interact`, `InteractSystem`, both sides; Q5; rules
   `QuestInteractable`, data/interactables.cfg; never in snapshots; no new `PlayerState`):
   `Marker3D`s under `World/Map/Interactables` (`metadata/id` = what an `interact`
@@ -1075,6 +1091,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `fallen_husk_west` ("Kneel beside a fallen Husk", (−48, 70) at the west Husks, 1.3);
   Act 2's 2.4 `sundial_calendar` ("Read the calendar on the Harvest Sundial", (255, −387),
   south of its plinth);
+  `seer_cart` ("Search the Seers' cart", (44, −449) at Coldmarch's Divide ruins, a
+  crate and a barrel `MapProp` beside it for now, 2.3);
   the smoke test's bot quests don't, so nothing in it does. `SUMMARY interact requests= started= done= cancelled= refused= objects=`
   (server, no check), `SUMMARY client=N interact sent= done=`.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):

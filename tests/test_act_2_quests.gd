@@ -52,7 +52,7 @@ func test_the_rewards_are_tier_2_rare_gear() -> void:
 		assert_eq(reward.gear_score, entry[2])
 
 
-func test_the_quest_items_and_the_shard_handed_back() -> void:
+func test_the_quest_items_and_no_shard_handed_back() -> void:
 	var db := ItemDatabase.from_tuning()
 	for id in ["ward_shard", "ember_sheaf"]:
 		var def: ItemDatabase.ItemDef = db.items.get(id)
@@ -68,7 +68,7 @@ func test_the_quest_items_and_the_shard_handed_back() -> void:
 		for give in step.give:
 			if give.item_id == "ward_shard":
 				gives += give.count
-	assert_eq(gives, 1, "Oren hands one shard back for 2.3")
+	assert_eq(gives, 0, "2.2 keeps every shard: 2.3's Oren gives one as it starts")
 
 
 func test_every_camp_a_quest_names_holds_that_kind_on_ashvale() -> void:

@@ -364,6 +364,13 @@ func _draw_map() -> void:
 	MapIcons.draw_view_cone(c, here, MinimapMath.heading(local.get_camera_yaw(), 0.0),
 			CONE_HALF_ANGLE, CONE_LENGTH * k)
 	MapIcons.draw_you(c, here, MinimapMath.heading(local.state.yaw, 0.0), YOU_SIZE * k)
+	# Quest sense arcs round your arrow (north up: no turn), like the minimap's rim.
+	var sense_style := SenseMath.current()
+	var me := MapSource.xz(local.global_position)
+	for point in _source.sense_points():
+		SenseMath.draw_arc(c, here, sense_style.full_map_radius * k, point - me,
+				SenseMath.warmth(me, local.get_camera_yaw(), point, sense_style), sense_style, false,
+				Time.get_ticks_msec() / 1000.0, k)
 
 
 ## The regions under the icons: a faint tint, a dashed border in the region's

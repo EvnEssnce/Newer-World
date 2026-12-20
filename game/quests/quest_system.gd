@@ -406,7 +406,9 @@ func _check_reach(peer: int) -> void:
 	var player := players.get_node_or_null(str(peer)) as Player if players else null
 	if player == null or player.state.dead:
 		return
-	_apply(peer, _rules[peer].on_reach(player.global_position.x, player.global_position.z))
+	var bag := loot.bag_of(peer) if loot else null
+	_apply(peer, _rules[peer].on_reach(player.global_position.x, player.global_position.z,
+			bag.count_of if bag else _none_held))
 
 
 ## Feed lines for what moved, then completes ready quests. True if anything moved.

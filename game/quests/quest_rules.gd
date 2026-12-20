@@ -174,10 +174,17 @@ func on_craft(recipe_id: String, amount: int, slot: String = "", tier: int = 0) 
 
 
 ## The character stands at (x, z): reach objectives whose circle holds it.
-func on_reach(x: float, z: float) -> Array[Advance]:
+## One that names an `item` also needs the bag to hold one
+## (`held.call(item_id)`, nothing taken): standing in the Frostfang Stones
+## holding a ward shard.
+func on_reach(x: float, z: float, held: Callable = Callable()) -> Array[Advance]:
 	return _advance(func(o: QuestDefs.Objective) -> int:
-		return 1 if o.kind == QuestDefs.REACH \
-				and Vector2(x - o.x, z - o.z).length_squared() <= o.radius * o.radius else 0)
+		if o.kind != QuestDefs.REACH \
+				or Vector2(x - o.x, z - o.z).length_squared() > o.radius * o.radius:
+			return 0
+		if o.item.is_empty():
+			return 1
+		return 1 if held.is_valid() and int(held.call(o.item)) >= 1 else 0)
 
 
 ## Talking to `npc_id` (a turn-in step isn't moved by this: turn_in does that).
@@ -370,6 +377,24 @@ func open_targets(kind: String) -> PackedStringArray:
 					and not targets.has(objective.target):
 				targets.append(objective.target)
 	return targets
+
+
+## The sense points (x, z) of every unfinished objective with a `sense` in the
+## active quests' current steps (not a turn-in step), accept order: what the
+## client's minimap draws sense arcs toward (SenseMath). Two points of one
+## objective (a split pull) are both listed.
+func sense_points() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for id in active:
+		var step := _current_step(id)
+		if step == null or step.turn_in:
+			continue
+		for i in step.objectives.size():
+			var objective := step.objectives[i]
+			if i < active[id].counts.size() and active[id].counts[i] >= objective.count:
+				continue
+			points.append_array(objective.sense)
+	return points
 
 
 ## Counts `gain(objective)` toward each active quest's current step (only
