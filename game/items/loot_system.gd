@@ -777,6 +777,10 @@ func _receive_inventory(item_data: Array, slots: int, worn: Dictionary) -> void:
 	inventory = Inventory.items_from_array(item_data)
 	capacity = slots
 	equipment = Equipment.from_dict(worn)
+	var local := local_player()
+	if local:
+		var wings := equipment.get_item("wings")
+		local.show_wing_enhancement(wings.item_id if wings else "")
 	if _panel:
 		_panel.refresh()
 

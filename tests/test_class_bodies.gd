@@ -32,7 +32,7 @@ func test_fighters_keep_their_textures_and_wings() -> void:
 		assert_true(body.shows_own_materials(), key + ": its own materials")
 		assert_eq(body.own_materials().size(), 9, key + ": 8 body surfaces and the wings'")
 		assert_true(body.has_wings(), key)
-		assert_eq(body._wings.size(), 1, key + ": v3's separate wing mesh")
+		assert_eq(body._wings.size(), 1, key + ": the separate wing mesh")
 		var wing: MeshInstance3D = body._wings[0]
 		assert_eq(str(wing.name), "Wings")
 		assert_eq(body.skeleton.get_node("Firehawk").mesh.get_blend_shape_count(), 0,
@@ -119,6 +119,49 @@ func test_pose_helper_keeps_feet_on_the_floor() -> void:
 		assert_true(restored, key + ": restore gives the clip's pose back")
 		body.get_parent().remove_child(body)
 		body.free()
+
+
+## Astra's Wing FX: its shader on the Wings surface at a tier, kept across the
+## far-model swap (distant mode there), put away during a fade and back after,
+## a worn Wing Enhancement picks its tier, 0 gives the feathers' own back.
+func test_wing_effect_tiers() -> void:
+	var body := _built("fighter_male")
+	body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
+	var wings: MeshInstance3D = body._wings[0]
+	var own := wings.get_surface_override_material(0)
+	assert_true(own is BaseMaterial3D, "the wings' own copy")
+	assert_true(body.set_wing_tier(3))
+	var fx := wings.get_surface_override_material(0) as ShaderMaterial
+	assert_true(fx != null, "the effect's shader on the wings")
+	assert_eq(fx.get_shader_parameter("tier"), 3)
+	body.show_wings(1.0)
+	assert_almost(float(fx.get_shader_parameter("extension")), 1.0, 0.001, "follows the spread")
+	body.update_lod(Vector3(0, 0, 30.0))
+	assert_true(wings.get_surface_override_material(0) == fx, "kept on the far wings")
+	assert_true(fx.get_shader_parameter("distant"), "distant mode: no pulse")
+	body.update_lod(Vector3.ZERO)
+	assert_false(fx.get_shader_parameter("distant"))
+	assert_true(body.set_wing_tier(5))
+	assert_eq(fx.get_shader_parameter("tier"), 5)
+	body.show_look(Color(1, 1, 1, 0.5))
+	assert_true(wings.get_surface_override_material(0) == own, "a fade: the plain feathers")
+	body.show_look(Color.WHITE)
+	assert_true(wings.get_surface_override_material(0) is ShaderMaterial, "back once solid")
+	assert_true(body.show_wing_enhancement("gloaming_plumes"))
+	assert_eq((wings.get_surface_override_material(0) as ShaderMaterial).get_shader_parameter("tier"), 2)
+	assert_false(body.show_wing_enhancement(""))
+	assert_true(wings.get_surface_override_material(0) == own, "nothing worn: its own")
+	body.free()
+
+
+## v4's heavy wind-up turns the sword hand only inside attack_heavy's window.
+func test_heavy_windup_window() -> void:
+	var body := _built("fighter_male")
+	var fix: RefCounted = body._pose_fix
+	assert_almost(fix.heavy_weight(0.2), 0.0, 0.001, "before the wind-up")
+	assert_almost(fix.heavy_weight(1.0), 1.0, 0.001, "at the top")
+	assert_almost(fix.heavy_weight(1.8), 0.0, 0.001, "after the swing")
+	body.free()
 
 
 func test_contact_clips() -> void:

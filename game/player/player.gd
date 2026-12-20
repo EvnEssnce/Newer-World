@@ -407,6 +407,10 @@ func _ready() -> void:
 	_character.position = Vector3.DOWN * BODY_HEIGHT / 2.0  # feet on the ground
 	_roll_pivot.add_child(_character)
 	_character.set_materials(_material, _joint_material)
+	# Astra's wing effect on every Fighter at one tier, for a look (drawing only).
+	var wing_fx := LaunchArgs.get_value("wing-fx")
+	if wing_fx.is_valid_int():
+		_character.set_wing_tier(wing_fx.to_int())
 	if _character.shows_own_materials():
 		# The model's own textures: the code's colours tint them (multiplied,
 		# CharacterModel.show_look), so the resting colour is white.
@@ -685,6 +689,14 @@ func set_level_bonus(points: int) -> void:
 			roundi(amount * 1000.0) if stat == "dodge_cost" else 0,
 			roundi(amount * 1000.0) if stat == "ember_cost" else 0)
 	health = minf(health, max_health())
+
+
+## Client, drawing only: the effect of the Wing Enhancement `item_id` this
+## player wears ("" = none) on its own wings (LootSystem: the local player's).
+## A --wing-fx=N look wins.
+func show_wing_enhancement(item_id: String) -> void:
+	if _character != null and not LaunchArgs.get_value("wing-fx").is_valid_int():
+		_character.show_wing_enhancement(item_id)
 
 
 ## Server: this player's snapshot entry for other clients: what drawing it

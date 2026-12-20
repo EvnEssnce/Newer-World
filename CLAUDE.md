@@ -1437,6 +1437,19 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `finish(wing progress, grounded, 0.0)` last; grounded = `CharacterModel.contact`
   (Player: on the floor and alive) and `contact_clip(clip)` (not rolls, jumps, vault,
   dives, leap, death, kneels, herb picking) and no dive pitch.
+  Handoff v4 (same day) replaces v3's files: `assets/characters/fighter_v4/` (same
+  layout, plus `Textures/wood_albedo.jpg` for the shield's back); `finish` gets a fourth
+  argument, the heavy wind-up weight (`heavy_weight(clip seconds)` while `attack_heavy`
+  plays), which turns the sword hand clear of the folded wings; the leg fix now bends
+  thigh and shin and keeps the foot's angle. Wing FX v1
+  (`assets/characters/wing_fx/`: `fighter_enhancement.gd` + its shader, `[body_*]
+  wing_fx`): `set_wing_tier(0-5)` puts the shader on the Wings surface (0 = the
+  feathers' own copy back), `refresh(far)` after each LOD swap, `set_progress` from
+  `show_wings`, put away while `show_look` fades the body (its shader doesn't fade or
+  take the hit tint). Tiers 1-3 = Cinder/Gloaming/Kindled Plumes: LootSystem's
+  `_receive_inventory` calls `Player.show_wing_enhancement` for the local player only
+  (other clients don't get worn Wing Enhancements yet); `--wing-fx=N` shows tier N
+  on every Fighter (4 and 5 are Astra's concepts, no item).
 - **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
   `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the
   path doesn't load) and `own_materials`. False (default): `set_materials` paints

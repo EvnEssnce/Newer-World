@@ -59,6 +59,12 @@ var _wing_progress := 0.0
 ## finish after; null = none).
 var _wing_helper: Script
 var _pose_fix: RefCounted
+## Astra's wing effect helper (wing_fx.gd: its shader on the Wings surface),
+## the tier it shows (0 = off) and whether a fade has it put away for now.
+var _wing_fx_script: Script
+var _wing_fx: RefCounted
+var wing_tier := 0
+var _wing_fx_paused := false
 ## Helper scripts by path, loaded once.
 static var _helpers: Dictionary[String, Script] = {}
 ## Whether the body stands on the floor this frame (Player sets it: on the
@@ -300,6 +306,7 @@ func _ready() -> void:
 	clip = PlayerAnimation.IDLE
 	if not section.is_empty() and Tuning.get_optional("graphics", section, "wings", false) == true:
 		_wing_helper = _helper(section, "wing_helper")
+		_wing_fx_script = _helper(section, "wing_fx")
 		_collect_wings()
 	if not section.is_empty():
 		_collect_lod(section)
@@ -411,12 +418,51 @@ func update_lod(eye: Vector3) -> void:
 		mesh.mesh = part[2] if far else part[1]
 		for surface in mini(overrides.size(), mesh.get_surface_override_material_count()):
 			mesh.set_surface_override_material(surface, overrides[surface])
+	if _wing_fx != null and not _wing_fx.refresh(_far):
+		_put_away_wing_fx()
 	show_wings(_wing_progress, true)
 
 
 ## Whether this body has wings of its own (Player hides the code-built ones).
 func has_wings() -> bool:
 	return not _wings.is_empty()
+
+
+## Astra's wing effect at `rank` (1 cinder, 2 gloaming, 3 kindled; 4 and 5
+## are her concepts with no item yet; 0 = off), on this body's own wings,
+## drawing only. False (and the plain feathers) when the body has no wings or
+## effect, or the effect can't go on (a global material override: the Ember
+## Double's glow). Call after set_materials.
+func set_wing_tier(rank: int) -> bool:
+	wing_tier = clampi(rank, 0, 5)
+	if wing_tier == 0 or _wing_fx_script == null or _wings.is_empty():
+		_put_away_wing_fx()
+		return false
+	if _wing_fx_paused:
+		return true  # comes back when the fade ends (show_look)
+	if _wing_fx == null:
+		var fx: RefCounted = _wing_fx_script.new()
+		if not fx.attach(_wings[0], wing_tier, _far):
+			return false
+		_wing_fx = fx
+	_wing_fx.set_tier(wing_tier)
+	_wing_fx.set_progress(_wing_progress)
+	return true
+
+
+## The tier of the Wing Enhancement `item_id` in Astra's effect (0 = none).
+func show_wing_enhancement(item_id: String) -> bool:
+	if _wing_fx_script == null:
+		return false
+	var tiers: Dictionary = _wing_fx_script.get_script_constant_map().get("ITEM_TIERS", {})
+	return set_wing_tier(int(tiers.get(item_id, 0)))
+
+
+## The wing effect off for now (the feathers' own material back).
+func _put_away_wing_fx() -> void:
+	if _wing_fx != null:
+		_wing_fx.detach()
+		_wing_fx = null
 
 
 ## The body's own wings, 0 = folded (always showing) to 1 = spread: Astra's
@@ -428,6 +474,8 @@ func show_wings(progress: float, force := false) -> void:
 	_wing_progress = progress
 	if _wing_helper != null:
 		_wing_helper.pose(_wings, clampf(progress, 0.0, 1.0))
+		if _wing_fx != null:
+			_wing_fx.set_progress(progress)
 		return
 	var t := smoothstep(0.0, 1.0, clampf(progress, 0.0, 1.0))
 	for i in _wings.size():
@@ -468,6 +516,14 @@ func own_materials() -> Array[BaseMaterial3D]:
 ## each surface's own (NO_SHEEN = its own: hyper armor's shine passes one).
 ## Nothing with the code's flat materials (Player._show sets those).
 func show_look(tint: Color, sheen := NO_SHEEN) -> void:
+	# The wing effect's shader doesn't fade: the plain feathers stand in while
+	# the body is see-through, and it comes back once the body is solid.
+	if wing_tier > 0 and (tint.a < 1.0) != _wing_fx_paused:
+		_wing_fx_paused = tint.a < 1.0
+		if _wing_fx_paused:
+			_put_away_wing_fx()
+		else:
+			set_wing_tier(wing_tier)
 	for i in _own.size():
 		var m := _own[i]
 		m.albedo_color = tinted(_own_albedo[i], tint)
@@ -556,7 +612,13 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	if _pose_fix != null:
 		# After the final pose: wing roots follow the back, feet meet the floor
 		# (the skeleton's y 0, the body's feet).
-		_pose_fix.finish(_wing_progress, contact and contact_clip(pick.clip) and pick.pitch == 0.0, 0.0)
+		# The heavy swing's wind-up: the sword hand turns the blade clear of
+		# the folded wings (v4's fourth argument), by the clip's own time.
+		var windup := 0.0
+		if clip == PlayerAnimation.HEAVY and _pose_fix.has_method("heavy_weight"):
+			windup = _pose_fix.heavy_weight(_player.current_animation_position)
+		_pose_fix.finish(_wing_progress, contact and contact_clip(pick.clip) and pick.pitch == 0.0,
+				0.0, windup)
 
 
 ## A swing that starts over on the clip just shown (PlayerAnimation.
