@@ -235,6 +235,21 @@ func _palette() -> RegionRules:
 	return null
 
 
+## Astra's Ashvale ground pass: the "ashvale" region's rect and the Plaza
+## marker (Flats/Plaza; else the map's middle default) for the shader.
+func _set_ashvale_area(regions: RegionRules) -> void:
+	var rect := Rect2()
+	if regions:
+		for region in regions.regions:
+			if region.id == "ashvale":
+				rect = region.rect
+	var town := Vector2(0.0, 105.0)
+	var plaza := get_node_or_null("Flats/Plaza") as Node3D
+	if plaza:
+		town = Vector2(plaza.position.x, plaza.position.z)
+	TerrainTextures.set_ashvale_area(rect, town)
+
+
 ## Turns the ground's textures on or off (GraphicsQuality, the preset's
 ## terrain_textures); nothing without the texture material.
 func set_textures_enabled(on: bool) -> void:
@@ -373,6 +388,7 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 				| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 		mesh.surface_set_material(0, TerrainTextures.material())
+		_set_ashvale_area(regions)
 		return mesh
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var material := StandardMaterial3D.new()

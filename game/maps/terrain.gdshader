@@ -77,6 +77,18 @@ uniform vec3 shore_damp_ratio = vec3(0.77, 0.67, 0.66);
 uniform float shore_damp = 0.35;
 uniform float shore_damp_mud = 0.5;
 
+// Astra's Ashvale ground pass (Terrain v3): grass and dirt redistributed into
+// ragged roads and bare patches, pebbles on the roads, fieldstone setts with
+// moss on the plaza and a small relief in the normal. Only inside
+// ashvale_area (min_x, min_z, max_x, max_z: the Ashvale region from
+// data/regions.cfg, set by Terrain), fading in over ashvale_fade m inside its
+// edges; a zero-size area (another map, or graphics.cfg [astra_art] terrain
+// false) leaves the ground exactly as before. town_center: the Plaza
+// marker's XZ (the setts reach about 11 m from it).
+uniform vec4 ashvale_area = vec4(0.0);
+uniform float ashvale_fade = 35.0;
+uniform vec2 town_center = vec2(0.0, 105.0);
+
 varying vec4 weights_a;
 varying vec2 weights_b;
 varying vec3 world_pos;
@@ -166,6 +178,35 @@ vec3 layer(bool used, float w, sampler2D tex, float scale, vec3 avg, vec3 tint, 
 	return w * mix(t, tinted, macro_tint);
 }
 
+
+// Astra's Ashvale v3. Nearest two jittered sites give an irregular fieldstone joint.
+// Work in cell-relative coordinates to retain detail across large maps.
+vec3 sett_cell(vec2 uv) {
+	vec2 base = floor(uv);
+	vec2 f = fract(uv);
+	vec2 nearest = vec2(8.0);
+	float tone = 0.5;
+	for (int i = -1; i <= 1; i++) {
+		for (int j = -1; j <= 1; j++) {
+			vec2 off = vec2(float(i),float(j));
+			vec2 site = base + off;
+			vec3 r = fract(site.xyx * vec3(0.1031,0.1030,0.0973));
+			r += dot(r,r.yzx + 33.33);
+			r = fract((r.xxy + r.yzz) * r.zyx);
+			vec2 delta = off + 0.5 + 0.70 * (r.xy-0.5) - f;
+			float d = dot(delta,delta);
+			if (d < nearest.x) {
+				tone = r.z;
+				nearest.y = nearest.x;
+				nearest.x = d;
+			} else {
+				nearest.y = min(nearest.y,d);
+			}
+		}
+	}
+	return vec3(sqrt(nearest),tone);
+}
+
 void fragment() {
 	// Derivatives before any branch (textureGrad needs them; a branch on a
 	// varying would make the implicit ones undefined).
@@ -186,6 +227,18 @@ void fragment() {
 	// An orthographic camera is only the minimap's top-down picture (MapImage):
 	// it keeps the plain vertex colours.
 	bool ortho = PROJECTION_MATRIX[3][3] > 0.5;
+	vec2 field = world_pos.xz;
+	vec2 inside = min(field - ashvale_area.xy, ashvale_area.zw - field);
+	float region = ashvale_area.z > ashvale_area.x ? smoothstep(0.0, max(ashvale_fade, 0.001), min(inside.x, inside.y)) : 0.0;
+	float width = max(0.001,max(length(dpx.xz),length(dpy.xz)));
+	float fine = 1.0-smoothstep(0.025,0.12,width);
+	float relief = 0.0;
+	float surface_roughness = 1.0;
+	bool ashvale = textures_on && !ortho && total>0.001 && region>0.0 && land>0.0;
+	float warmth = 0.5;
+	float patch = 0.5;
+	float grit = 0.5;
+	float transfer = 0.0;
 	if (textures_on && !ortho && total > 0.001) {
 		vec3 n = abs(normalize(world_normal));
 		vec3 blend = pow(n, vec3(triplanar_sharpness));
@@ -200,6 +253,22 @@ void fragment() {
 		vec4 wa = weights_a * keep;
 		vec2 wb = weights_b * keep;
 		float wet = land * land_mud;
+		// Transfer between grass and dirt only, retaining their exact combined weight.
+		if (ashvale && use_grass && use_dirt && wa.x + wa.y > 0.002) {
+			warmth = 0.64*value_noise(field*0.33)+0.36*value_noise(field*0.079);
+			grit = mix(0.5,value_noise(field*12.8),fine);
+			patch = 0.47*value_noise(field*1.12)+0.32*value_noise(field*3.73)+0.21*grit;
+			float available = wa.x+wa.y;
+			float trail = wa.y / available;
+			float weather = 1.12*(patch-0.5)+0.67*(warmth-0.5);
+			float ragged = smoothstep(0.04,0.96,trail+weather*4.0*trail*(1.0-trail));
+			float bare = smoothstep(0.22,0.46,weather)*0.84;
+			float grass_island = 0.26*smoothstep(0.33,0.57,-weather);
+			float target = mix(bare,1.0-grass_island,ragged);
+			transfer = (target-trail)*available*region;
+			wa.x -= transfer;
+			wa.y += transfer;
+		}
 		vec3 acc = layer(use_grass, wa.x, tex_grass, scale_grass, avg_grass, tint, blend, dpx, dpy);
 		acc += layer(use_dirt, wa.y, tex_dirt, scale_dirt, avg_dirt, tint, blend, dpx, dpy);
 		acc += layer(use_sand, wa.z, tex_sand, scale_sand, avg_sand, tint, blend, dpx, dpy);
@@ -221,7 +290,64 @@ void fragment() {
 		drawn += bed > 0.002 ? bed : 0.0;
 		albedo = drawn > 0.0 ? acc / drawn : albedo;
 	}
+
+	if (ashvale) {
+		float town_distance = length(field-town_center);
+		vec3 adjusted = albedo;
+		if (use_grass && use_dirt) {
+			vec3 meadow = mix(vec3(0.38,0.51,0.32),vec3(0.97,0.85,0.50),warmth);
+			float green = clamp(land*weights_a.x - transfer,0.0,1.0);
+			float road = clamp(land*weights_a.y + transfer,0.0,1.0);
+			// Untint newly exposed earth, where the mesh itself is still green.
+			vec3 soil = vec3(0.22,0.148,0.074)*clamp(dot(albedo,vec3(0.33))/max(0.035,dot(tint,vec3(0.33))),0.33,1.75);
+			adjusted = mix(adjusted,soil,clamp(max(transfer,0.0)*1.25,0.0,1.0));
+			adjusted *= mix(vec3(1.0),meadow,green);
+			adjusted *= mix(vec3(1.0),vec3(0.54,0.56,0.55),road);
+			adjusted *= 1.0+(patch-0.5)*(green*0.48+road*0.55);
+			relief = fine*(green+road)*(0.005*grit+0.008*patch);
+			if (road>0.002 && fine>0.0) {
+				float fleck = value_noise(field*24.0);
+				float stones = smoothstep(0.67,0.85,0.63*fleck+0.37*grit)*road*fine;
+				adjusted = mix(adjusted,vec3(0.23,0.201,0.174)*(0.61+0.78*patch),stones*0.86);
+				relief += 0.009*stones;
+			}
+			surface_roughness = mix(1.0,0.95-0.13*road-0.23*damp,region);
+		}
+		if (use_rock && town_distance<13.0) {
+			float chip = value_noise(field*18.9);
+			float wear = 0.53*value_noise(field*0.79)+0.32*value_noise(field*3.5)+0.15*chip;
+			float radius = town_distance+(wear-0.5)*3.6;
+			float town = (1.0-smoothstep(8.6,11.45,radius))*land;
+			float detail = 1.0-smoothstep(0.052,0.22,width);
+			vec2 warp = vec2(value_noise(field*3.2),value_noise(field*2.1+7.1));
+			vec2 uv = (field+0.077*warp+0.018*(chip-0.5))/vec2(0.34,0.25);
+			vec3 cell = sett_cell(uv);
+			float seam = cell.y-cell.x;
+			float face = smoothstep(0.022-0.55*width,0.126+0.53*width,seam+0.048*(chip-0.5));
+			float crown = 1.0-smoothstep(0.13,0.76,cell.x);
+			float exposed = smoothstep(0.19,0.43,wear+0.13*cell.z);
+			float moss = smoothstep(0.61,0.82,wear+0.09*smoothstep(5.0,10.0,radius));
+			vec3 joint = mix(vec3(0.057,0.042,0.029),vec3(0.087,0.098,0.025),moss);
+			vec3 stone = mix(albedo,vec3(0.19,0.18,0.17),0.28);
+			stone *= mix(vec3(0.52,0.54,0.60),vec3(0.97,0.89,0.78),cell.z);
+			stone *= 0.82+0.24*crown+0.19*(chip-0.5);
+			vec3 sett = mix(joint*(0.72+0.60*chip),stone,face*exposed);
+			vec3 distant = mix(albedo,vec3(0.17,0.15,0.13),0.33)*0.57;
+			adjusted = mix(adjusted,mix(distant,sett,detail),town);
+			relief = mix(relief,detail*exposed*(face*(0.012+0.009*crown)+0.0035*chip),town);
+			surface_roughness = mix(surface_roughness,0.93-0.20*face*exposed,town);
+		}
+		albedo = mix(albedo,adjusted,region);
+	}
+	// Evaluate derivatives outside all varying branches.
+	vec3 grad_x = cross(dFdy(VERTEX),NORMAL);
+	vec3 grad_y = cross(NORMAL,dFdx(VERTEX));
+	float determinant = dot(dFdx(VERTEX),grad_x);
+	vec3 gradient = sign(determinant)*(grad_x*dFdx(relief)+grad_y*dFdy(relief));
+	if (ashvale && abs(determinant)>0.0000001) {
+		NORMAL = normalize(abs(determinant)*NORMAL-gradient*region);
+	}
 	ALBEDO = albedo;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = surface_roughness;
 	METALLIC = 0.0;
 }

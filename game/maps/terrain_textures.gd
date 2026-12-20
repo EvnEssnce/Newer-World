@@ -67,6 +67,18 @@ static func material() -> ShaderMaterial:
 	return _material
 
 
+## Where Astra's Ashvale ground pass draws (terrain.gdshader ashvale_area,
+## town_center): the Ashvale region's rectangle on the ground and the plaza's
+## centre; an empty rect (another map, [astra_art] terrain off) turns it off.
+static func set_ashvale_area(rect: Rect2, town: Vector2) -> void:
+	var on := rect.has_area() and AstraArt.wanted("terrain")
+	var area := Vector4(rect.position.x, rect.position.y, rect.end.x, rect.end.y) if on else Vector4.ZERO
+	var mat := material()
+	mat.set_shader_parameter("ashvale_area", area)
+	mat.set_shader_parameter("ashvale_fade", maxf(float(AstraArt.value("terrain_fade", 35.0)), 0.0))
+	mat.set_shader_parameter("town_center", town)
+
+
 ## The shore's colour uniforms from TerrainShape's colours (pure): the bed
 ## as a multiple of the sand (the shader tints the bed from the sand colour
 ## each vertex carries, region palette included), the damp bank as a

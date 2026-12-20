@@ -1475,6 +1475,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `assets/enemies/cragmaw/cragmaw_visual.tscn` (Astra's script) with `slam_seconds`
   mapping the server's windup/active/recovery ticks onto the 1.2 s / 1.35 s clip
   marks; the code golem is `crag_stone_look.gd` (Cinderhide and Rime Warden extend it).
+  `terrain`: Astra's Terrain v3 ground pass in `terrain.gdshader` (grass/dirt
+  redistribution, pebbles, plaza setts from `sett_cell`, a small normal relief), drawn
+  only inside `ashvale_area` = the "ashvale" region's rect from `data/regions.cfg`
+  (fading in over `terrain_fade` m inside it) around `town_center` = the Plaza marker
+  (`Terrain._set_ashvale_area` → `TerrainTextures.set_ashvale_area`); a zero rect
+  (other maps, switch off) leaves the ground as before. Files now: Cragmaw v4, Hold v3.
   `tests/test_astra_art.gd`.
 - **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
   `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the
