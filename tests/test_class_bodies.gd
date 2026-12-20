@@ -26,23 +26,48 @@ func test_a_class_without_a_body_draws_the_y_bot() -> void:
 func test_fighters_keep_their_textures_and_wings() -> void:
 	for key in ["fighter_male", "fighter_female"]:
 		var body := _built(key)
-		assert_eq(body.skeleton.get_bone_count(), 62, key + ": Astra's skeleton")
-		assert_almost(body._model.position.y, -0.018, 0.0001, key + ": y_offset")
+		assert_eq(body.skeleton.get_bone_count(), 63, key + ": Astra's v2 skeleton (with Ground)")
+		assert_almost(body._model.position.y, 0.0, 0.0001, key + ": v2 needs no y_offset")
 		body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
 		assert_true(body.shows_own_materials(), key + ": its own materials")
-		assert_eq(body.own_materials().size(), 43, key + ": one copy per surface")
+		assert_eq(body.own_materials().size(), 18, key + ": one copy per surface")
 		assert_true(body.has_wings(), key)
+		var wing: MeshInstance3D = body._wings[0]
+		var shapes: Vector2i = body._wing_shapes[0]
 		body.show_wings(1.0)
-		for wing: MeshInstance3D in body._wings:
-			assert_almost(wing.get_blend_shape_value(body._wing_shapes[0].x), 1.0, 0.001, "spread")
-			assert_almost(wing.get_blend_shape_value(body._wing_shapes[0].y), 0.0, 0.001)
+		assert_almost(wing.get_blend_shape_value(shapes.x), 1.0, 0.001, "spread")
+		assert_almost(wing.get_blend_shape_value(shapes.y), 0.0, 0.001)
 		body.show_wings(0.5)
-		assert_almost(body._wings[0].get_blend_shape_value(body._wing_shapes[0].y), 1.0, 0.001,
-				"the arc peaks halfway")
+		assert_almost(wing.get_blend_shape_value(shapes.y), 1.0, 0.001, "the arc peaks halfway")
 		body.show_wings(0.0)
-		assert_almost(body._wings[1].get_blend_shape_value(body._wing_shapes[1].x), 0.0, 0.001,
-				"folded")
+		assert_almost(wing.get_blend_shape_value(shapes.x), 0.0, 0.001, "folded")
 		body.free()
+
+
+## The distance model swaps in past lod_distance + hysteresis and back inside
+## lod_distance - hysteresis, keeping the body's materials and wing pose.
+func test_lod_swaps_with_hysteresis() -> void:
+	var body := _built("fighter_female")
+	body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
+	assert_true(body.has_lod())
+	var mesh: MeshInstance3D = body._lod_parts[0][0]
+	var near: Mesh = mesh.mesh
+	var tinted := body.own_materials()[0]
+	body.show_wings(0.5)
+	body.update_lod(Vector3(0, 0, 16.0))  # inside the band: stays near
+	assert_false(body.shows_far_model())
+	body.update_lod(Vector3(0, 0, 17.0))
+	assert_true(body.shows_far_model())
+	assert_true(mesh.mesh != near, "the LOD1 mesh")
+	assert_true(mesh.mesh.get_faces().size() < near.get_faces().size(), "fewer triangles")
+	assert_true(mesh.get_surface_override_material(0) == tinted, "this body's materials kept")
+	assert_almost(mesh.get_blend_shape_value(body._wing_shapes[0].y), 1.0, 0.001, "wings kept")
+	body.update_lod(Vector3(0, 0, 14.0))  # inside the band: stays far
+	assert_true(body.shows_far_model())
+	body.update_lod(Vector3(0, 0, 13.0))
+	assert_false(body.shows_far_model())
+	assert_true(mesh.mesh == near)
+	body.free()
 
 
 ## Every clip's tracks find a bone on both Fighters, and every bone stays

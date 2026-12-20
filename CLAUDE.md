@@ -1420,6 +1420,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   and hides the code's box wings. `[character] sword_model`/`shield_model` replace the
   SwordPivot/ShieldPivot boxes with a model at the pivot's origin (its grip point).
   Tests: `test_class_bodies.gd` (every clip's tracks resolve on both Fighters).
+  Handoff v2 (same day): files in `assets/characters/fighter_v2/` sharing one `Textures/`
+  folder (weapons too); no `y_offset` (a "Ground" bone parents the Hips, 63 bones); the
+  wings are the "Flight"/"Arc" blend shapes on the single body mesh `Firehawk` (every
+  surface mesh with "Flight" is driven). Distance LOD: `lod1_model` (same skeleton,
+  material order and shapes), `lod_distance`, `lod_hysteresis`; `update_lod(eye)` swaps
+  each mesh's `mesh` keeping its override materials and wing weights, called from
+  `show_pick` with the camera position.
 - **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
   `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the
   path doesn't load) and `own_materials`. False (default): `set_materials` paints

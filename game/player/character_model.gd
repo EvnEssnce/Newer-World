@@ -47,10 +47,20 @@ var body := ""
 ## Whether this body keeps its model's own materials (its section's
 ## own_materials; the default body's: [character] own_materials).
 var _keeps_own := false
-## A body with wings of its own (its section's wings): the Wing_Left and
-## Wing_Right meshes and each one's Flight and Arc blend shapes (show_wings).
+## A body with wings of its own (its section's wings): each mesh with a
+## "Flight" blend shape (Astra's v1: Wing_Left and Wing_Right; v2: the whole
+## body, Firehawk) and its Flight and Arc shape indices (show_wings).
 var _wings: Array[MeshInstance3D] = []
 var _wing_shapes: Array[Vector2i] = []
+var _wing_progress := 0.0
+## A body with a distance model (its section's lod1_model): each mesh it
+## swaps, as [MeshInstance3D, near mesh, far mesh], and whether the far one shows.
+var _lod_parts: Array = []
+var _far := false
+var _lod_distance := 0.0
+var _lod_hysteresis := 0.0
+## Distance models' meshes by path, then by mesh node name, loaded once.
+static var _lod_meshes: Dictionary[String, Dictionary] = {}
 
 var skeleton: Skeleton3D
 var _model: Node3D
@@ -278,18 +288,83 @@ func _ready() -> void:
 	clip = PlayerAnimation.IDLE
 	if not section.is_empty() and Tuning.get_optional("graphics", section, "wings", false) == true:
 		_collect_wings()
+	if not section.is_empty():
+		_collect_lod(section)
 
 
 func _collect_wings() -> void:
-	for wing_name in ["Wing_Left", "Wing_Right"]:
-		var wing := _model.find_child(wing_name, true, false) as MeshInstance3D
-		if wing == null:
+	for wing: MeshInstance3D in _surfaces:
+		if wing.mesh == null or wing.find_blend_shape_by_name("Flight") < 0:
 			continue
 		wing.extra_cull_margin = 2.5  # spread, the wings reach past the folded bounds
 		_wings.append(wing)
 		_wing_shapes.append(Vector2i(wing.find_blend_shape_by_name("Flight"),
 				wing.find_blend_shape_by_name("Arc")))
-	show_wings(0.0)
+	show_wings(0.0, true)
+
+
+## The section's lod1_model (the same skeleton, mesh names, material order
+## and blend shapes, fewer triangles): each of this body's meshes that has a
+## namesake there can swap to it past lod_distance (update_lod).
+func _collect_lod(section: String) -> void:
+	var path := str(Tuning.get_optional("graphics", section, "lod1_model", ""))
+	if path.is_empty():
+		return
+	if not _lod_meshes.has(path):
+		var by_name: Dictionary = {}
+		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+		if scene == null:
+			push_error("CharacterModel: can't load %s ([%s] lod1_model)" % [path, section])
+		else:
+			var far_root := scene.instantiate()
+			for far: MeshInstance3D in far_root.find_children("*", "MeshInstance3D", true, false):
+				by_name[far.name] = far.mesh
+			far_root.free()
+		_lod_meshes[path] = by_name
+	var meshes: Dictionary = _lod_meshes[path]
+	for near: MeshInstance3D in _surfaces:
+		var far: Mesh = meshes.get(near.name)
+		if far != null and near.mesh != null \
+				and far.get_surface_count() == near.mesh.get_surface_count():
+			_lod_parts.append([near, near.mesh, far])
+	_lod_distance = float(Tuning.get_optional("graphics", section, "lod_distance", 15.0))
+	_lod_hysteresis = float(Tuning.get_optional("graphics", section, "lod_hysteresis", 1.5))
+
+
+## Whether the body has a distance model, and whether it's showing.
+func has_lod() -> bool:
+	return not _lod_parts.is_empty()
+
+
+func shows_far_model() -> bool:
+	return _far
+
+
+## Shows the distance model past lod_distance + lod_hysteresis from `eye`
+## and the near one again inside lod_distance - lod_hysteresis (so a body
+## standing at the line doesn't flicker). Keeps this body's materials and
+## wing pose across the swap.
+func update_lod(eye: Vector3) -> void:
+	if _lod_parts.is_empty():
+		return
+	var distance := (global_position if is_inside_tree() else position).distance_to(eye)
+	var far := _far
+	if not _far and distance > _lod_distance + _lod_hysteresis:
+		far = true
+	elif _far and distance < _lod_distance - _lod_hysteresis:
+		far = false
+	if far == _far:
+		return
+	_far = far
+	for part: Array in _lod_parts:
+		var mesh: MeshInstance3D = part[0]
+		var overrides: Array[Material] = []
+		for surface in mesh.get_surface_override_material_count():
+			overrides.append(mesh.get_surface_override_material(surface))
+		mesh.mesh = part[2] if far else part[1]
+		for surface in mini(overrides.size(), mesh.get_surface_override_material_count()):
+			mesh.set_surface_override_material(surface, overrides[surface])
+	show_wings(_wing_progress, true)
 
 
 ## Whether this body has wings of its own (Player hides the code-built ones).
@@ -300,7 +375,10 @@ func has_wings() -> bool:
 ## The body's own wings, 0 = folded (always showing) to 1 = spread: Astra's
 ## driver (fighter_wings.gd): Flight follows the eased progress and Arc
 ## bulges at halfway. Run it backwards to fold them.
-func show_wings(progress: float) -> void:
+func show_wings(progress: float, force := false) -> void:
+	if not force and progress == _wing_progress:
+		return  # unchanged (in v2 the wings are the whole body's mesh: skip the sets)
+	_wing_progress = progress
 	var t := smoothstep(0.0, 1.0, clampf(progress, 0.0, 1.0))
 	for i in _wings.size():
 		var shapes := _wing_shapes[i]
@@ -384,6 +462,10 @@ func _copy_own_materials() -> void:
 func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void:
 	if _player == null:
 		return
+	if not _lod_parts.is_empty() and is_inside_tree():
+		var camera := get_viewport().get_camera_3d()
+		if camera:
+			update_lod(camera.global_position)
 	var now := Time.get_ticks_usec()
 	var delta := 0.0 if _last_usec == 0 else minf((now - _last_usec) / 1000000.0, 0.1)
 	_last_usec = now
