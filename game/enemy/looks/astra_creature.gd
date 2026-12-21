@@ -26,6 +26,9 @@ const TELEPORT := 2.0
 var visual: Node3D
 ## Astra's far-mesh controller (enemy_lod.gd), or null.
 var lod: RefCounted
+## The model swaps its own far meshes (a boss's update_distance(), e.g.
+## Old Cinderhide, the Rime Warden) instead of enemy_lod.gd.
+var _own_lod := false
 
 ## The look that owns this (held weakly: it holds us, so a strong reference
 ## both ways would keep every creature ever spawned alive, model and all).
@@ -67,7 +70,8 @@ const TRUNK_SLACK := 0.12
 
 ## Puts the model `scene_path` on `look`'s body in place of its capsule, eyes
 ## and club, if this client draws `kit`. lod_species: "Cragmaw", "Emberhart",
-## "Thornling", "Husk" or "Seer" for a far mesh ("" = none). signed_speed: backing away is a
+## "Thornling", "Husk" or "Seer" for a far mesh ("" = none, or the model's own
+## update_distance() when it has one). signed_speed: backing away is a
 ## negative speed (the kinds that retreat facing their target). False (and
 ## nothing changes) when the kit is off or the model can't be loaded.
 func attach(look: EnemyLook, kit: String, scene_path: String, lod_species := "",
@@ -100,6 +104,8 @@ func attach(look: EnemyLook, kit: String, scene_path: String, lod_species := "",
 	visual.call("pose_seconds", -1.0, 0.0)
 	if lod_species != "" and AstraArt.wanted("enemy_lod"):
 		_bind_lod(lod_species)
+	elif lod_species == "" and AstraArt.wanted("enemy_lod") and visual.has_method("update_distance"):
+		_own_lod = true
 	return true
 
 
@@ -267,11 +273,12 @@ func _bind_lod(species: String) -> void:
 
 
 func _update_lod() -> void:
-	if lod == null or not visual.is_inside_tree():
+	if (lod == null and not _own_lod) or not visual.is_inside_tree():
 		return
 	var camera := visual.get_viewport().get_camera_3d()
 	if camera:
-		lod.call("update_distance", camera.global_position.distance_to(visual.global_position))
+		(lod if lod else visual).call("update_distance",
+				camera.global_position.distance_to(visual.global_position))
 
 
 ## The drawn speed (m/s; negative backing away when signed) and walked distance

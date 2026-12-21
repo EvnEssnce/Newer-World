@@ -103,6 +103,8 @@ var fall_resets := 0
 ## Buffs and debuffs, indices into status_defs. Slow and root change its
 ## steering, stun staggers its brain, the rest change damage.
 var statuses := StatusEffects.new()
+## Client: the statuses from the latest snapshot (set_statuses), for its look.
+var drawn_statuses := StatusEffects.new()
 var status_defs := StatusDefs.current()
 ## Damage over time (bleed) due from this tick's server_step, before its
 ## damage_taken multiplier. World applies it.
@@ -464,6 +466,7 @@ func show_hit(damage: float, result: int) -> void:
 ## shown as a line under its health.
 func set_statuses(data: PackedInt32Array) -> void:
 	var drawn := StatusEffects.from_packed(data)
+	drawn_statuses = drawn
 	if _marker:
 		_marker.show_for(drawn, status_defs)
 	var text := drawn.summary(status_defs)
@@ -474,10 +477,11 @@ func set_statuses(data: PackedInt32Array) -> void:
 
 
 ## Client: one of this enemy's zone casts (`zone_kind`) landed `age` seconds
-## ago; its look may show it (the Gloamwarden's raised hand).
-func zone_cast_seen(zone_kind: String, age: float) -> void:
+## ago at `at`; its look may show it (the Gloamwarden's raised hand, the Rime
+## Warden's falling shard).
+func zone_cast_seen(zone_kind: String, age: float, at := Vector3.ZERO) -> void:
 	if _look:
-		_look.zone_cast_seen(zone_kind, age)
+		_look.zone_cast_seen(zone_kind, age, at)
 
 
 func _update_label() -> void:

@@ -95,7 +95,7 @@ func rebuild() -> void:
 	_build_plants(shape, scatter, covers)
 
 
-## Astra's small plants (Wilds v3: grass clumps, daisies, amber flowers, reeds),
+## Astra's small plants (Wilds v4: grass clumps, daisies, amber flowers, reeds),
 ## drawing only, on a client with the wilds kit and [astra_art] plants on:
 ## scattered by each ground cover's *_plants density (thickest in the open
 ## grassland), and reeds around each pond's shore inside it. No collision, no

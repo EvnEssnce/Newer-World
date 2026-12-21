@@ -90,8 +90,9 @@ func pose(_attack_tick: float) -> void:
 
 
 ## Client: one of its zone casts (`zone_kind`) landed `age` seconds ago (a late
-## copy can arrive part-way through). Default: nothing to show.
-func zone_cast_seen(_zone_kind: String, _age: float) -> void:
+## copy can arrive part-way through) at `at` (the zone's place). Default:
+## nothing to show.
+func zone_cast_seen(_zone_kind: String, _age: float, _at := Vector3.ZERO) -> void:
 	pass
 
 

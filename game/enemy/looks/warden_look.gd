@@ -158,7 +158,7 @@ func pose(attack_tick: float) -> void:
 	set_base_emission(_crystal_material, CRYSTAL_COLOR, glow)
 
 
-func zone_cast_seen(zone_kind: String, age: float) -> void:
+func zone_cast_seen(zone_kind: String, age: float, _at := Vector3.ZERO) -> void:
 	var at := Time.get_ticks_msec() / 1000.0 - age
 	if zone_kind == "warden_ward":
 		_ward_at = at

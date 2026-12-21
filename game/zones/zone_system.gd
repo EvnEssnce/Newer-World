@@ -29,10 +29,14 @@ extends Node3D
 ## _receive_zone_moved(id, position), _receive_zone_triggered(id),
 ## _receive_zone_end(id).
 
-## Zone kinds an enemy casts at its own feet -> the enemy kind (data/enemy_<kind>.cfg)
+## Zone kinds an enemy casts at its own feet (or, CASTER_REACH_AT_TARGET, at
+## its target) -> the enemy kind (data/enemy_<kind>.cfg)
 ## whose look shows the cast (_tell_caster), and how far from the zone it may stand.
-const CASTER_KINDS := {"warden_ward": "warden", "warden_frost": "warden"}
+const CASTER_KINDS := {"warden_ward": "warden", "warden_frost": "warden",
+		"rime_ring": "rime_warden", "rime_nova": "rime_warden"}
 const CASTER_REACH := 2.0
+## Zones laid at the caster's target, not its feet: how far the caster may be (m).
+const CASTER_REACH_AT_TARGET := {"rime_ring": 40.0}
 ## Physics layer value of summoned walls (layer 5): enemies mask it, players
 ## and the world don't.
 const WALL_LAYER := 16
@@ -541,7 +545,7 @@ func _tell_caster(kind: String, at: Vector3, age: int) -> void:
 	if not CASTER_KINDS.has(kind):
 		return
 	var nearest: Enemy = null
-	var best := CASTER_REACH
+	var best: float = CASTER_REACH_AT_TARGET.get(kind, CASTER_REACH)
 	for node in world.enemy_nodes():
 		var enemy := node as Enemy
 		if enemy == null or enemy.kind != CASTER_KINDS[kind] or enemy.dead:
@@ -551,7 +555,7 @@ func _tell_caster(kind: String, at: Vector3, age: int) -> void:
 			best = d
 			nearest = enemy
 	if nearest:
-		nearest.zone_cast_seen(kind, float(age) / Engine.physics_ticks_per_second)
+		nearest.zone_cast_seen(kind, float(age) / Engine.physics_ticks_per_second, at)
 
 
 @rpc("authority", "call_remote", "reliable")
