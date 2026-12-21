@@ -18,12 +18,12 @@
 # 0 bot-on-bot hits and at least one bot swing ignored because they're allies
 # (both clients in a party of 2), while Husk fights still happen.
 # Exits 0 on pass, 1 on fail. Logs go to build\smoke\.
-# 32 s = four of the bot's 8 s cycles (see World._bot_input), counted from when
+# 48 s = six of the bot's 8 s cycles (see World._bot_input), counted from when
 # its character appears in the world (--quit-from-join; loading takes 2-15 s
 # depending on how busy the machine is): the default loadout
 # (Broadsword out), then the Spear, the Dual Axes and the Broadsword as the focus
 # weapon, so each weapon's abilities (knockback, statuses, bleed) get a turn.
-param([int]$Port = 24599, [int]$Seconds = 32, [switch]$Party, [string]$Class = 'fighter', [int]$Bots = 2)
+param([int]$Port = 24599, [int]$Seconds = 48, [switch]$Party, [string]$Class = 'fighter', [int]$Bots = 2)
 . "$PSScriptRoot\find_godot.ps1"
 if ($Party -and $Bots -ne 2) { throw "-Party needs exactly 2 bots (it checks for a party of 2)." }
 if ($Bots -lt 2) { throw "-Bots needs at least 2 (the bots fight each other)." }

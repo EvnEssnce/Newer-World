@@ -93,8 +93,8 @@ const BOT_DUEL_HEAVY_LAST := 1.5
 ## one of the pair first): from this long after joining (s), during phases
 ## BOT_GUARD_RETRY_PHASES of every cycle, the pair goes back to it (one guards,
 ## the other heavies that guard) until one has.
-const BOT_GUARD_RETRY_FROM := 10.0
-const BOT_GUARD_RETRY_PHASES := Vector2(2.0, 6.0)
+const BOT_GUARD_RETRY_FROM := 16.0
+const BOT_GUARD_RETRY_PHASES := Vector2(0.0, 4.0)
 ## Bot: still without a ground or an air dodge this long after joining (s; its
 ## circlings fell to errands, deaths or staggers): it tries every 2 s until done.
 const BOT_DODGE_RETRY_FROM := 12.0
