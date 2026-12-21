@@ -3101,7 +3101,8 @@ Testing:
   Recall, and the check allows one correction per input the server logged as dropped.
   (5) A run with few or late kills could end with nothing picked up or put on: a bot walks to
   its first drop (`LootSystem.bot_fetch_move`) and puts its first piece on right away.
-  Still there: about 1 bot in 40 gets one ~1 cm correction (cause unknown; within the ≤5).
+  Still there: about 1 bot in 40 gets one 1-6 cm correction (cause unknown, both seen
+  right beside a gather node's collider; within the ≤5).
 - The smoke test's former luck checks (guard hit, player/enemy knockback, death +
   respawn, bleed tick, gather) are now scheduled by the bot (session 53): a failure there
   is real. (Session 100: `-Bots 4` and `-Bots 6` pass on Linux: duel partners paired by
