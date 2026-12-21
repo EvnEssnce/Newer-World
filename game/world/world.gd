@@ -89,6 +89,15 @@ const BOT_DUEL_GUARD := 2.8
 const BOT_DUEL_LENGTH := 7.0
 const BOT_DUEL_HEAVY_BY := 1.5
 const BOT_DUEL_HEAVY_LAST := 1.5
+## Bot (not --bot-party): no hit has landed on the duel's guard (the Husks got to
+## one of the pair first): from this long after joining (s), during phases
+## BOT_GUARD_RETRY_PHASES of every cycle, the pair goes back to it (one guards,
+## the other heavies that guard) until one has.
+const BOT_GUARD_RETRY_FROM := 10.0
+const BOT_GUARD_RETRY_PHASES := Vector2(2.0, 6.0)
+## Bot: still without a ground or an air dodge this long after joining (s; its
+## circlings fell to errands, deaths or staggers): it tries every 2 s until done.
+const BOT_DODGE_RETRY_FROM := 12.0
 ## Bot, --bot-party: once in the party (from BOT_DUEL_START s after joining),
 ## each bot goes to its partner and swings BOT_ALLY_HEAVIES heavies at it, so
 ## the server's ally check (no damage between party members) is reached in
@@ -406,8 +415,8 @@ var _joined_msec := -1
 ## began (bot_time; -1 = not yet). See BOT_ALLY_HEAVIES.
 var _bot_ally_heavies := 0
 var _bot_ally_from := -1.0
-## Bot: its duel partner has hit its guard (blocked or broken) since the duel
-## began, so it may lower it (see BOT_DUEL_GUARD).
+## Bot: its duel partner has hit its guard, or it its partner's (blocked or
+## broken), so the guard may come down (see BOT_DUEL_GUARD, BOT_GUARD_RETRY_FROM).
 var _bot_duel_guard_hit := false
 ## Bot: the previous tick's bot_time (s).
 var _bot_last_t := 0.0
@@ -4083,6 +4092,12 @@ func _bot_input() -> Array:
 	var duel := (_bot_duel_from >= 0.0 and t < _bot_duel_from + BOT_DUEL_LENGTH
 			and partner_player != null and partner == _bot_duel_partner
 			and (_bot_player_kills < 2 if first_turn else not _bot_seen_respawn))
+	# No guard hit in the duel: back to it (see BOT_GUARD_RETRY_FROM).
+	var guard_retry := (not duel and not party and not _bot_duel_guard_hit
+			and t >= BOT_GUARD_RETRY_FROM and partner_player != null
+			and partner == _bot_duel_partner
+			and phase >= BOT_GUARD_RETRY_PHASES.x and phase < BOT_GUARD_RETRY_PHASES.y)
+	duel = duel or guard_retry
 	var ally_swing := party and _bot_ally_swing(t, partner_player)
 	# Forge trips (they start as a circling does) from cycle 1, the second bot's
 	# a cycle after the first's, so both never miss the same fight (nor the
@@ -4149,7 +4164,12 @@ func _bot_input() -> Array:
 			# _bot_invites_husk_hit), from the duel on (not during it).
 			var inviting := (not duel and (party or t >= BOT_DUEL_START) and target is Enemy
 					and _bot_invites_husk_hit(target))
-			if duel:
+			if guard_retry:
+				if first_turn:
+					buttons |= _bot_execute_input(t, flat.length(), partner_player.state.blocking)
+				else:
+					buttons |= PlayerState.BUTTON_BLOCK
+			elif duel:
 				# The lower peer id swings for 2 s, the other only guards; then
 				# the other lowers its guard and the first heavies it.
 				var duel_time := t - _bot_duel_from
@@ -4212,6 +4232,8 @@ func _bot_input() -> Array:
 			_builds.bot_respec(next[0], cycle)
 			_builds.bot_request_weapons(next, _local_player.state.equipped)
 		_builds.bot_respec_wings(cycle + 1)
+	if not duel and not ally_swing and trip == null and not gathering.bot_busy(_local_player):
+		buttons |= _bot_dodge_retry(t, last_t)
 	if trip != null:
 		move = _bot_errand_move(trip)
 		buttons = 0  # a jump or dodge at the station would cancel the craft
@@ -4306,6 +4328,25 @@ func _bot_execute_input(t: float, distance: float, alive: bool) -> int:
 		_bot_heavy_at = t
 		return PlayerState.BUTTON_ATTACK
 	return 0
+
+
+## Bot: the dodges it hasn't managed yet (see BOT_DODGE_RETRY_FROM): a jump and
+## a dodge 0.15 s later, a second after that a dodge on the ground. `t`, `last_t`
+## = this and the previous tick's bot_time. Returns the buttons.
+func _bot_dodge_retry(t: float, last_t: float) -> int:
+	if t < BOT_DODGE_RETRY_FROM or _local_player.state.dead:
+		return 0
+	var crossed := func(at: float) -> bool:
+		return floorf((t - at) / 2.0) > floorf((last_t - at) / 2.0)
+	var buttons := 0
+	if _local_player.air_dodges == 0:
+		if fmod(t, 2.0) < 0.05:
+			buttons |= PlayerState.BUTTON_JUMP
+		if crossed.call(0.15):
+			buttons |= PlayerState.BUTTON_DODGE
+	if _local_player.dodges == _local_player.air_dodges and crossed.call(1.15):
+		buttons |= PlayerState.BUTTON_DODGE
+	return buttons
 
 
 ## Bot, --bot-party: true while it should go and swing at its ally (see
@@ -4908,8 +4949,9 @@ func _receive_hit(attacker_id: int, target_id: int, damage: float, result: int,
 	_hits_received += 1
 	if _bot and result == HIT_DEFEATED and attacker_id == my_id and target_id > 0:
 		_bot_player_kills += 1
-	if (_bot and target_id == my_id and attacker_id == _bot_duel_partner
-			and _bot_duel_from >= 0.0 and result in [HIT_BLOCKED, HIT_GUARD_BROKEN]):
+	if (_bot and result in [HIT_BLOCKED, HIT_GUARD_BROKEN]
+			and (target_id == my_id and attacker_id == _bot_duel_partner
+			or attacker_id == my_id and target_id == _bot_duel_partner)):
 		_bot_duel_guard_hit = true
 	if _bot and result == HIT_STATUS_DAMAGE and target_id == my_id:
 		_bot_seen_dot = true
