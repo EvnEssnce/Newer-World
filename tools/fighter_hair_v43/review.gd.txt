@@ -1,0 +1,45 @@
+extends SceneTree
+func _initialize(): call_deferred("run")
+func run():
+ root.msaa_3d=Viewport.MSAA_4X
+ var cam=Camera3D.new()
+ root.add_child(cam)
+ cam.projection=Camera3D.PROJECTION_ORTHOGONAL
+ cam.environment=Environment.new()
+ cam.environment.background_mode=Environment.BG_COLOR
+ cam.environment.background_color=Color("95a6b7")
+ cam.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+ cam.environment.ambient_light_color=Color.WHITE
+ cam.environment.ambient_light_energy=.45
+ for d in [Vector3(.46,-.68,-.81),Vector3(-.5,-.5,.72),Vector3(-.65,-.1,-.53)]:
+  var l=DirectionalLight3D.new()
+  root.add_child(l)
+  l.look_at(d)
+  l.light_energy=.69 if d.y<-.6 else (.85 if d.z>0 else .24)
+ for version in ["Before","After","LOD"]:
+  var folder="Before" if version=="Before" else "After"
+  var file=folder+"/Fighter_Female"+("_LOD1" if version=="LOD" else "")+".glb"
+  var body=load(file).instantiate()
+  root.add_child(body)
+  var rig=body.find_children("*","Skeleton3D",true,false)[0]
+  var crest=load(folder+"/crest.gd").attach(rig)
+  for enabled in [false,true]:
+   crest.visible=enabled
+   var i=0
+   for d in [Vector3(0,.06,1),Vector3(.70,.10,1),Vector3(1,0,0),Vector3(.2,.94,.72),Vector3(0,.07,-1),Vector3(.45,.08,1),Vector3(.45,-.4,1)]:
+    for part in body.find_children("*","MeshInstance3D",true,false):
+     if part.mesh.get_surface_count()==1 and part.get_parent()!=crest:part.visible=i==5 or i==4
+    var target=Vector3(0,1.778,.018)
+    cam.size=.54
+    if i==5:
+     cam.size=2.16
+     target=Vector3(0,.988,0)
+    cam.position=target+d.normalized()*3
+    cam.look_at(target)
+    for n in 3:await RenderingServer.frame_post_draw
+    var img=root.get_texture().get_image()
+    img.resize(640,640,Image.INTERPOLATE_LANCZOS)
+    img.save_png("res://frames/"+version+("_on_" if enabled else "_off_")+str(i)+".png")
+    i+=1
+  body.free()
+ quit()
