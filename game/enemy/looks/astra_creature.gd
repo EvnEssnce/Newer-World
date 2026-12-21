@@ -27,7 +27,12 @@ var visual: Node3D
 ## Astra's far-mesh controller (enemy_lod.gd), or null.
 var lod: RefCounted
 
-var _look: EnemyLook
+## The look that owns this (held weakly: it holds us, so a strong reference
+## both ways would keep every creature ever spawned alive, model and all).
+var _look_ref: WeakRef
+var _look: EnemyLook:
+	get:
+		return _look_ref.get_ref() as EnemyLook if _look_ref != null else null
 var _signed := false
 ## Materials the model doesn't make glow: they glow white in a hit flash.
 var _plain: Array[StandardMaterial3D] = []
@@ -39,6 +44,25 @@ var _last_time := 0.0
 var _start := 0.0
 var _distance := 0.0
 var _speed := 0.0
+## When this body started dying (_now(), -1 = alive), and the limp parts:
+## [node, its basis as it died, its "down" (toward its mesh's middle) in its
+## own space, how limp it goes 0..1].
+var _died := -1.0
+var _limbs: Array = []
+
+## Seconds the fall takes, then the bounce on landing (fraction of the turn,
+## how fast it rings and how fast it dies away).
+const FALL_TIME := 0.42
+const BOUNCE := 0.07
+const BOUNCE_RATE := 20.0
+const BOUNCE_DAMP := 8.0
+## When the limbs go slack (seconds after death: from, to) and how slack: the
+## parts a few joints out (arms, legs, neck) turn this much of the way toward
+## the ground; the body's own parts less.
+const SLACK_FROM := 0.25
+const SLACK_TO := 0.8
+const LIMB_SLACK := 0.5
+const TRUNK_SLACK := 0.12
 
 
 ## Puts the model `scene_path` on `look`'s body in place of its capsule, eyes
@@ -55,7 +79,7 @@ func attach(look: EnemyLook, kit: String, scene_path: String, lod_species := "",
 	if visual == null:
 		push_error("AstraCreature: can't load %s" % scene_path)
 		return false
-	_look = look
+	_look_ref = weakref(look)
 	_signed = signed_speed
 	look.body.visible = false
 	look.eyes.visible = false
@@ -98,6 +122,8 @@ static func phase_seconds(look: EnemyLook, attack_tick: float, windup: float,
 ## Poses the model at `attack_seconds` (phase_seconds()) for this frame.
 func pose(attack_seconds: float) -> void:
 	var now := _now()
+	if _died >= 0.0:
+		_revive()
 	_track_movement(now)
 	visual.position = Vector3(0.0, -Enemy.BODY_HEIGHT / 2.0, 0.0)  # lie_on_side() moves it
 	for m: StandardMaterial3D in _glow:
@@ -121,7 +147,104 @@ func dead() -> void:
 	var lamp = visual.get("lamp")
 	if lamp is Light3D:
 		(lamp as Light3D).visible = false
+	_collapse()
 	_update_lod()
+
+
+## Called after the kind's dead pose was set this frame (lying down): instead
+## of snapping there, the body falls over in FALL_TIME with a small bounce,
+## and its limbs go slack toward the ground (Evan's 2026-12-21 playtest: the
+## dead looked rigid). Cosmetic; the parts are Astra's animated nodes.
+func _collapse() -> void:
+	var now := _now()
+	if _died < 0.0:
+		_died = now
+		_limbs = _slack_parts()
+	var t := now - _died
+	var pivot := _look.body_pivot
+	var lying_turn := pivot.rotation
+	var lying_y := pivot.position.y
+	var lying_visual := visual.position
+	var fall := fall_curve(t)
+	pivot.rotation = lying_turn * fall
+	pivot.position.y = lerpf(Enemy.BODY_HEIGHT / 2.0, lying_y, clampf(fall, 0.0, 1.0))
+	visual.position = Vector3(0.0, -Enemy.BODY_HEIGHT / 2.0, 0.0).lerp(lying_visual, clampf(fall, 0.0, 1.0))
+	var slack := smoothstep(SLACK_FROM, SLACK_TO, t)
+	for part: Array in _limbs:
+		var node: Node3D = part[0]
+		if not is_instance_valid(node):
+			continue
+		node.basis = part[1]
+		if slack <= 0.0:
+			continue
+		var down: Vector3 = (node.global_basis * part[2]).normalized()
+		var axis := down.cross(Vector3.DOWN)
+		if axis.length_squared() < 0.000001:
+			continue
+		var angle: float = down.angle_to(Vector3.DOWN) * float(part[3]) * slack
+		var parent_basis := (node.get_parent() as Node3D).global_basis
+		var turned := Basis(axis.normalized(), angle) * node.global_basis
+		node.basis = (parent_basis.inverse() * turned).orthonormalized().scaled(part[1].get_scale())
+
+
+## 0 standing .. 1 lying: speeds up like a fall, lands at FALL_TIME, then
+## rings a little past and back. Pure.
+static func fall_curve(t: float) -> float:
+	if t <= 0.0:
+		return 0.0
+	if t < FALL_TIME:
+		var x := t / FALL_TIME
+		return x * x
+	var after := t - FALL_TIME
+	return 1.0 + BOUNCE * sin(after * BOUNCE_RATE) * exp(-after * BOUNCE_DAMP)
+
+
+## The model's parts that hang off another part (Astra's animated nodes two
+## or more levels under its root): each with its pose now, the way to its
+## mesh's middle, and how slack it goes (more for limbs further out).
+func _slack_parts() -> Array:
+	var out: Array = []
+	var seed := float(_look.model.get_instance_id() % 997) / 997.0
+	for node: Node3D in visual.find_children("*", "Node3D", true, false):
+		var depth := 0
+		var up := node.get_parent()
+		while up != null and up != visual:
+			depth += 1
+			up = up.get_parent()
+		if depth < 2 or node is Light3D:
+			continue
+		var middle := _middle(node)
+		if middle.length() < 0.05:
+			continue
+		var slack := TRUNK_SLACK if depth == 2 else LIMB_SLACK
+		slack *= 0.8 + 0.4 * fposmod(seed + float(out.size()) * 0.37, 1.0)
+		out.append([node, node.basis, middle.normalized(), slack])
+	return out
+
+
+## The middle of a part's own mesh and everything under it, in its space.
+static func _middle(node: Node3D) -> Vector3:
+	var box := AABB()
+	var first := true
+	var meshes: Array = node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		meshes.append(node)
+	for mesh: MeshInstance3D in meshes:
+		if mesh.mesh == null:
+			continue
+		var local := node.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		box = local if first else box.merge(local)
+		first = false
+	return box.get_center() if not first else Vector3.ZERO
+
+
+## Alive again (a respawn): the limbs back as they were; pose() takes over.
+func _revive() -> void:
+	for part: Array in _limbs:
+		if is_instance_valid(part[0]):
+			(part[0] as Node3D).basis = part[1]
+	_limbs.clear()
+	_died = -1.0
 
 
 ## A four-legged body's death: rolled onto its side around its chest
@@ -170,4 +293,8 @@ func _track_movement(now: float) -> void:
 
 
 static func _now() -> float:
-	return Time.get_ticks_usec() / 1000000.0
+	return clock_override if clock_override >= 0.0 else Time.get_ticks_usec() / 1000000.0
+
+
+## Seconds to read instead of the real clock (tests and renders; -1 = real).
+static var clock_override := -1.0

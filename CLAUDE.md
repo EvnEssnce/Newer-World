@@ -1491,7 +1491,24 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `set_base_emission` after posing. `lie_on_side()` is the four-legged death.
   `enemy_lod`: `assets/enemies/lod/enemy_lod.gd` (Astra's) swaps the Cragmaw, Emberhart
   and Thornling meshes for far ones by camera distance, keeping the material overrides.
-  `tests/test_astra_art.gd`.
+  `tests/test_astra_art.gd`. Deaths (2026-12-21): `dead()` → `_collapse()` turns the
+  body over `fall_curve()` (fall, small bounce) and lets parts two or more levels under
+  the model sag toward the ground (no bones, so no real ragdoll); `pose()` revives.
+  AstraCreature holds its look only through a WeakRef (`_look` is a getter): a strong
+  reference both ways leaked every creature. `clock_override` drives `_now()` in renders.
+- **Fighter wings and the floor** (2026-12-21): `game/player/wing_ground.gd` (`WingGround`),
+  made by `CharacterModel` when `[body_*] wing_floor_margin` >= 0. After the pose helper
+  each frame (not on DEATH) it swings each wing root just enough (bisection) that the
+  wing's lowest feather point is above the floor (skeleton y 0) by the margin; in ROLL it
+  first lifts the Hips so the body joints stay `ROLL_FLESH` up. Flat floor assumed.
+- **Camera walls** (2026-12-21): `Player._clear_arm_length()` sphere-casts pivot →
+  shoulder (shrinking `_spring_arm.position.x`) then back along the arm; `_place_camera`
+  uses the shorter of that and the SpringArm's hit length. AimRay still uses the full
+  shoulder offset.
+- **Exit cleanup** (2026-12-21): `Main._exit_tree` calls `StaticCaches.clear_all()`
+  (`core/static_caches.gd`), which empties the static vars of loaded scripts under
+  res://game, core and assets (read from source, so a no-op without it). New static
+  caches of Objects need nothing more; avoid RefCounted cycles (use WeakRef).
 - **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
   `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the
   path doesn't load) and `own_materials`. False (default): `set_materials` paints

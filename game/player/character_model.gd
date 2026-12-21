@@ -59,6 +59,10 @@ var _wing_progress := 0.0
 ## finish after; null = none).
 var _wing_helper: Script
 var _pose_fix: RefCounted
+## Metres a roll keeps every body joint above the floor (limbs' thickness).
+const ROLL_FLESH := 0.16
+## Lifts the folded wings out of the floor in low poses (WingGround), or null.
+var _wing_ground: WingGround
 ## Astra's wing effect helper (wing_fx.gd: its shader on the Wings surface)
 ## and the tier it shows (0 = off).
 var _wing_fx_script: Script
@@ -309,6 +313,9 @@ func _ready() -> void:
 		_wing_helper = _helper(section, "wing_helper")
 		_wing_fx_script = _helper(section, "wing_fx")
 		_collect_wings()
+		var margin := float(Tuning.get_optional("graphics", section, "wing_floor_margin", -1.0))
+		if margin >= 0.0 and not _wings.is_empty():
+			_wing_ground = WingGround.create(skeleton, _wings[0], margin)
 	if not section.is_empty():
 		_collect_lod(section)
 		var pose_helper := _helper(section, "pose_helper")
@@ -578,6 +585,8 @@ func _copy_own_materials() -> void:
 func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void:
 	if _player == null:
 		return
+	if _wing_ground != null:
+		_wing_ground.restore()  # after the pose fix, so put back first
 	if _pose_fix != null:
 		_pose_fix.restore()  # last frame's fix off before anything reads or poses
 	if not _lod_parts.is_empty() and is_inside_tree():
@@ -629,6 +638,13 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 			windup = _pose_fix.heavy_weight(_player.current_animation_position)
 		_pose_fix.finish(_wing_progress, contact and contact_clip(pick.clip) and pick.pitch == 0.0,
 				0.0, windup)
+	if _wing_ground != null and pick.clip != PlayerAnimation.DEATH:
+		# A roll's tuck lifts clear of the floor (the skeleton's y 0), and
+		# folded wings fold up the back instead of into it (the Recall kneel,
+		# rolls, gathering).
+		if pick.clip == PlayerAnimation.ROLL:
+			_wing_ground.lift_body(0.0, ROLL_FLESH)
+		_wing_ground.apply(0.0)
 
 
 ## A swing that starts over on the clip just shown (PlayerAnimation.

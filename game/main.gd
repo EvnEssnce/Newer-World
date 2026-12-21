@@ -396,6 +396,11 @@ func _wait_for_players_to_leave() -> void:
 				multiplayer.get_peers().size()])
 
 
+## Bottom-up: every node under Main has left by now, so the caches can go.
+func _exit_tree() -> void:
+	StaticCaches.clear_all()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_print_perf_summary()

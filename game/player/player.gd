@@ -249,6 +249,11 @@ var _reconciled_seq := 0
 var _camera_pivot: Node3D
 var _camera_pivot_height := 0.0
 var _spring_arm: SpringArm3D
+## camera.cfg shoulder_offset (m right of the pivot), and the swept sphere
+## that keeps the shoulder and arm out of walls (_clear_arm_length).
+var _shoulder_offset := 0.0
+var _camera_probe: PhysicsShapeQueryParameters3D
+const CAMERA_PROBE_RADIUS := 0.22
 var _camera: Camera3D
 ## camera.cfg [clearance]: meters the camera stays over the ground and water.
 var _ground_clearance := 0.0
@@ -919,7 +924,8 @@ func _setup_camera() -> void:
 			Tuning.get_value("network", "client", "correction_snap_distance"))
 	_spring_arm = SpringArm3D.new()
 	# Over the shoulder: the arm's origin is AimRay.shoulder (right of the yaw).
-	_spring_arm.position.x = Tuning.get_value("camera", "camera", "shoulder_offset")
+	_shoulder_offset = Tuning.get_value("camera", "camera", "shoulder_offset")
+	_spring_arm.position.x = _shoulder_offset
 	_spring_arm.spring_length = Tuning.get_value("camera", "camera", "distance")
 	_spring_arm.collision_mask = 1
 	_spring_arm.margin = 0.2
@@ -942,7 +948,7 @@ func _setup_camera() -> void:
 ## shore: 8% of upward looks); and it only runs on physics ticks, so turning
 ## the camera between ticks swung it at the old length. Drawing only.
 func _place_camera() -> void:
-	var length := _spring_arm.get_hit_length()
+	var length := minf(_spring_arm.get_hit_length(), _clear_arm_length())
 	if not _camera_terrain_looked:
 		_camera_terrain_looked = true
 		var world := get_node_or_null("/root/Main/World")
@@ -958,6 +964,41 @@ func _place_camera() -> void:
 				func(x: float, z: float) -> float:
 					return CameraClamp.floor_on(shape, offset, x, z, ground, water))
 	_camera.position = Vector3(0.0, 0.0, length)
+
+
+## Every frame: pulls the shoulder (the arm's origin, shoulder_offset right
+## of the pivot) in when a wall stands beside the head, and returns how far
+## the arm may reach from there before a wall (layer 1), so the camera never
+## sees through one. Standing against the palisade put the shoulder inside the
+## wall collider, where the spring arm's own cast found nothing and the
+## camera went to full length behind the wall (Evan's 2026-12-21 playtest).
+## A sphere a little larger than the near plane is swept, from the pivot to
+## the shoulder, then back along the arm. Drawing only.
+func _clear_arm_length() -> float:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space == null:
+		return INF
+	if _camera_probe == null:
+		_camera_probe = PhysicsShapeQueryParameters3D.new()
+		var ball := SphereShape3D.new()
+		ball.radius = CAMERA_PROBE_RADIUS
+		_camera_probe.shape = ball
+		_camera_probe.collision_mask = _spring_arm.collision_mask
+		_camera_probe.exclude = [get_rid()]
+	var pivot := _camera_pivot.global_position
+	var side := _camera_pivot.global_basis.x * _shoulder_offset
+	_camera_probe.transform = Transform3D(Basis.IDENTITY, pivot)
+	_camera_probe.motion = side
+	var free := space.cast_motion(_camera_probe)
+	var safe: float = free[0] if free.size() == 2 else 1.0
+	_spring_arm.position.x = _shoulder_offset * safe
+	var origin := pivot + side * safe
+	var back := _spring_arm.global_basis.z.normalized() * _spring_arm.spring_length
+	_camera_probe.transform = Transform3D(Basis.IDENTITY, origin)
+	_camera_probe.motion = back
+	free = space.cast_motion(_camera_probe)
+	var reach: float = free[0] if free.size() == 2 else 1.0
+	return _spring_arm.spring_length * reach
 
 
 func _modal_ui_open() -> bool:
