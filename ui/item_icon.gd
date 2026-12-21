@@ -7,8 +7,8 @@ extends Control
 ## file's `ranged`). Used by the inventory's cards and the loot feed;
 ## EquipmentSummary draws its slot symbols with draw_glyph too.
 ## With [astra_art] item_icons on (a client with a screen), an item that has
-## Astra's painted icon (assets/icons/items/<item id>.png, Inventory v3: 28
-## gear and material icons) shows it on the same tile instead of the glyph.
+## Astra's painted icon (assets/icons/items/<item id>.png, Inventory v4: 116
+## gear, wing, trinket, material and quest icons) shows it on the same tile instead of the glyph.
 
 ## Glyph and edge colour of resources (they have no rarity).
 const RESOURCE_COLOR := Color(0.8, 0.76, 0.68)
