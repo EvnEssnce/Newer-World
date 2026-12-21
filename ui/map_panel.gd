@@ -311,9 +311,11 @@ func _draw_map() -> void:
 	for target in targets:
 		MapIcons.draw_quest_area(c, at.call(target.pos), target.radius * scale)
 	for i in _source.nodes.size():
+		if not _source.node_shown(i):
+			continue
 		var node := _source.nodes[i]
 		MapIcons.draw_node(c, at.call(MapSource.xz(node.position)), NODE_SIZE * k,
-				_source.node_visuals[i], node.is_available(), _source.node_tiers[i], _source.node_locked_level(i))
+				_source.node_visuals[i], node.is_available(), _source.node_tiers[i])
 	# What the quests' names keep clear of: you, your party, the stations and their names.
 	var taken: Array[Rect2] = []
 	if local:
@@ -402,11 +404,13 @@ func _draw_regions(c: Control, font: Font, view: Rect2, area: Rect2, text_k: flo
 				region.band_text()], roundi(12 * text_k), HINT_COLOR, on_panel.size.x)
 
 
-## The legend's entries, in order (the region border only on a map with
-## regions).
+## The legend's entries, in order (tier 2 nodes only once you can gather
+## one, the region border only on a map with regions).
 func legend_entries() -> Array[String]:
-	var entries: Array[String] = ["You", "Party member", "Quest", "Ore", "Wood", "Fiber", "Tier 2 node",
-			"Station"]
+	var entries: Array[String] = ["You", "Party member", "Quest", "Ore", "Wood", "Fiber"]
+	if _source and _source.shows_tiered_nodes():
+		entries.append("Tier 2 node")
+	entries.append("Station")
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
 	return entries

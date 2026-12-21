@@ -230,11 +230,13 @@ func _draw() -> void:
 		if MinimapMath.inside_frame(p - centre, inner - target.radius * scale, square):
 			MapIcons.draw_quest_area(self, p, target.radius * scale)
 	for i in _source.nodes.size():
+		if not _source.node_shown(i):
+			continue
 		var node := _source.nodes[i]
 		var p: Vector2 = at.call(MapSource.xz(node.position))
 		if MinimapMath.inside_frame(p - centre, inner - NODE_SIZE / 2.0, square):
 			MapIcons.draw_node(self, p, NODE_SIZE, _source.node_visuals[i], node.is_available(),
-					_source.node_tiers[i], _source.node_locked_level(i))
+					_source.node_tiers[i])
 	# Idle enemies first, so fighting ones are drawn on top of them.
 	for fighting_pass: bool in ([false, true] if _show_nearby else []):
 		for enemy in _source.enemies():

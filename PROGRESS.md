@@ -682,7 +682,7 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 1. **Bag (I):** rows about 50% taller with 60 px icons, two columns, in sections: Resources,
    Weapons, Armor (Wing Enhancements too), Other (quest items). The limit is still 40 in all.
    A full bag now scrolls. Equip, Salvage, Discard, the filters and Sort work as before.
-2. **Full map (M):** only nodes, Forges, quest marks, your party, you and the region names.
+2. **Full map (M):** only nodes you have the gathering level for (tier 2 nodes appear at Mining, Logging or Harvesting 20, on the minimap too), Forges, quest marks, your party, you and the region names.
    A gold mark is where a tracked quest sends you, with the quest's name; an area to clear or
    reach has a ring. Take a quest, do a step and check the mark moves on. Untick Track in the
    quest log (J) and its marks go.
@@ -1241,7 +1241,7 @@ players and enemies per snapshot (replaced by session 87's rotation: check that 
   `-UnlockedTier 2` print the split.
 - **Gathering (T2, T7):** tier 2 nodes (Gloomsteel Vein, Frostbark Fir, Silkreed Clump) take as long as
   tier 1 (3 s ore/wood, 1.5 s fiber) and respawn as fast; below level 20 the prompt reads "needs Mining
-  20" and the map icon is grey with 20 beside it.
+  20" and the node isn't on the maps until you have the level (2026-12-21).
 - **Crafting (T7):** the P panel's levels go to 200. At the Forge with a fresh character: tier 1 rows
   "GS 120–130"; with the join_xp tune above (about level 100) tier 1 reads "GS 189–199", tier 2 "GS
   289–299", tier 3 recipes appear at 45/48/51 (weapons) and 48/51/55 (armor) with "GS 300–310" at level 45
@@ -3360,7 +3360,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 
 ---
 | — (thread) | 2026-12-21 | Thread session, Evan's "Old Cinderhide is a bit too easy": `guard_damage` (an attack's share of damage through a guard, `AttackParams.through_guard`), `BossHeat` (enemy `[heat]`, `World._step_boss_heat`: armor-reduced burn on everyone fighting it, grows with the fight, eases per extra fighter; `boss_heat_burns= boss_heat_damage=` on `SUMMARY enemy_kinds`), Cinderhide 9500 health, 340 slam, launch and longer stun. 2092 tests pass; smoke and smoke -Party pass (Linux). Bots fought it on the test map: guard breaks with damage, launches, burns, 0 corrections. Balance is an estimate: needs Evan's hand check |
-| — (thread) | 2026-12-21 | Thread session on `claude/project-thread-3l69tz` from main `8605e78`, Evan's playtest: the bag in four sections with bigger rows in two columns (`InventoryPanel.by_section`), the maps down to nodes, stations, party and quest marks (`QuestTargets`, pure; `[minimap] show_nearby`, `[quest_targets] spawn_merge`), the gear box (`equipment_summary`) removed. 2,116 unit tests pass; smoke default and `-Party` pass, 0 corrections. Hand check in §4. |
+| — (thread) | 2026-12-21 | Thread session on `claude/project-thread-3l69tz` from main `8605e78`, Evan's playtest: the bag in four sections with bigger rows in two columns (`InventoryPanel.by_section`), the maps down to nodes, stations, party and quest marks (`QuestTargets`, pure; `[minimap] show_nearby`, `[quest_targets] spawn_merge`), the gear box (`equipment_summary`) removed. Evan's follow-up: nodes above your gathering level are off both maps (`MapSource.node_shown`). 2,118 unit tests pass; smoke default and `-Party` pass, 0 corrections. Hand check in §4. |
 
 ## 7. Costs
 

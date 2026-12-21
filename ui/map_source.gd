@@ -2,7 +2,8 @@ class_name MapSource
 extends RefCounted
 ## What the minimap and the full map (M) show, read from this client's World
 ## (client only; nothing is sent or asked for). Fixed for the map: gather
-## nodes (their state comes from World/Gathering's copy), stations and
+## nodes (their state comes from World/Gathering's copy; the ones above your
+## gathering level stay off both maps, `node_shown`), stations and
 ## regions. Live: where the tracked quests send you (QuestTargets), party
 ## members anywhere, and (the minimap) the players and enemies this client
 ## has, i.e. those in its view radius (interest management).
@@ -26,6 +27,10 @@ var regions := RegionRules.new()
 ## Meters: the view radius (network.cfg [interest] enter_radius).
 var view_radius := 60.0
 
+## Node index -> the gathering level it needs when that's above yours, else 0
+## (GatheringSystem.locked_level; unset = nothing locked).
+var locked_level := Callable()
+
 var _world: World
 var _players: Node
 var _enemies: Node
@@ -44,6 +49,7 @@ func setup(world: World) -> void:
 	map_name = GameMap.current_id().capitalize()
 	if world.gathering:
 		nodes = world.gathering.nodes
+		locked_level = world.gathering.locked_level
 		for node in nodes:
 			var params := GatherNodeParams.get_kind(node.kind)
 			node_visuals.append(params.visual if params else node.kind)
@@ -78,10 +84,17 @@ func setup(world: World) -> void:
 		_places.skinnable[kind] = Skinning.params_for(kind).tradeskill
 
 
-## The gathering level node `i` needs when it's above yours (its icon is
-## greyed with this number), else 0.
-func node_locked_level(i: int) -> int:
-	return _world.gathering.locked_level(i) if _world and _world.gathering else 0
+## True if node `i` is on the maps: only once you have its gathering level.
+func node_shown(i: int) -> bool:
+	return not locked_level.is_valid() or int(locked_level.call(i)) == 0
+
+
+## True if any node of tier 2 or more is on the maps (for the legend).
+func shows_tiered_nodes() -> bool:
+	for i in node_tiers.size():
+		if node_tiers[i] > 1 and node_shown(i):
+			return true
+	return false
 
 
 ## Where the quests the tracker shows (ticked in the quest log, up to its

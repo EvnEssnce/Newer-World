@@ -483,3 +483,28 @@ func test_a_name_goes_where_no_other_name_is() -> void:
 	var two: Array[Rect2] = [under, over]
 	var lower := MinimapMath.free_label(Vector2(100.0, 100.0), 10.0, text, two)
 	assert_eq(lower, Rect2(60.0, 124.0, 80.0, 14.0), "else a row further down")
+
+
+func test_nodes_above_your_level_are_off_the_maps() -> void:
+	var levels := {"mining": 19}
+	var source := MapSource.new()
+	source.node_tiers = PackedInt32Array([1, 2])
+	assert_true(source.node_shown(1), "nothing locked without a rule")
+	source.locked_level = func(i: int) -> int: return 20 if i == 1 and levels["mining"] < 20 else 0
+	assert_true(source.node_shown(0))
+	assert_false(source.node_shown(1), "needs Mining 20")
+	assert_false(source.shows_tiered_nodes(), "so no legend entry either")
+	levels["mining"] = 20
+	assert_true(source.node_shown(1), "shown as soon as you reach it")
+	assert_true(source.shows_tiered_nodes())
+
+
+func test_the_legend_names_tier_2_nodes_once_one_is_shown() -> void:
+	var panel := MapPanel.new()
+	panel._source = MapSource.new()
+	panel._source.node_tiers = PackedInt32Array([2])
+	panel._source.locked_level = func(_i: int) -> int: return 20
+	assert_false("Tier 2 node" in panel.legend_entries())
+	panel._source.locked_level = Callable()
+	assert_true("Tier 2 node" in panel.legend_entries())
+	panel.free()

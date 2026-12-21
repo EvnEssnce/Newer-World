@@ -769,9 +769,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   placed on Ashvale's north near the Cragmaw camps, markers after the tier 1 ones), tier 3
   (cinderglass, scorched_cedar, ashbloom; level 45, not placed yet: they wait for their
   region). A client greys the F prompt ("Gloomsteel Vein: needs Mining 20",
-  `GatheringSystem.prompt_locked`) and the map icon (`MapIcons.draw_node`: grey with the
-  level beside it; tier 2/3 bigger, a tinted badge, a thick tier-coloured ring and tier pips; `MapSource.node_locked_level`) of a
-  node above its `local` level; `GatherNodeVisual` takes the tier's palette and size
+  `GatheringSystem.prompt_locked`) of a node above its `local` level and leaves it off both
+  maps until it has the level (Evan, 2026-12-21; `MapSource.node_shown`; the "Tier 2 node"
+  legend entry too, `shows_tiered_nodes`; a quest's mark still shows its place).
+  `MapIcons.draw_node`: tier 2/3 bigger, a tinted badge, a thick tier-coloured ring and tier pips; `GatherNodeVisual` takes the tier's palette and size
   (`TIER_PALETTES`, sRGB, made linear by `GatherNodeMeshes.lin`; tier 2 a blue tint,
   not winter: blue-green needles, a steel-blue crown, blue resin, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
   tier: 3 raw + 1 refined of the tier below (level 20 / 45). Every tier gathers and respawns

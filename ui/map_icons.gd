@@ -35,9 +35,6 @@ const TIER_GROWTH := 0.12
 ## radius and the gap between their centres, as fractions of the icon's size.
 const TIER_PIP_RADIUS := 0.17
 const TIER_PIP_SPACING := 0.5
-## A node above your level: its symbol in this grey, the level beside it.
-const LOCKED := Color(0.55, 0.55, 0.58)
-const LOCKED_TEXT := Color(0.82, 0.82, 0.85)
 
 
 ## You: an arrowhead pointing along `direction` (a unit vector on the map).
@@ -141,13 +138,10 @@ static func _diamond(at: Vector2, r: float) -> PackedVector2Array:
 ## A gather node of `visual` (ore, wood, fiber): ore a cut stone, wood a
 ## bushy tree crown on a short trunk, fiber a tuft of three thin blades;
 ## dimmed while depleted. A tier 2/3 node is a little bigger, its badge tinted
-## and ringed in its tier's colour, with one pip per tier in a row over it;
-## one above your level (`locked_level` > 0) is grey with that level beside it.
+## and ringed in its tier's colour, with one pip per tier in a row over it.
 static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, available: bool,
-		tier := 1, locked_level := 0) -> void:
+		tier := 1) -> void:
 	var color: Color = NODE_COLORS.get(visual, Color(0.8, 0.8, 0.8))
-	if locked_level > 0:
-		color = LOCKED
 	var alpha := 1.0 if available else DEPLETED_ALPHA
 	if not available:
 		color = color.lerp(Color(0.6, 0.6, 0.6), 0.5)
@@ -159,8 +153,6 @@ static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, 
 	var ring := Color.WHITE
 	if tiered:
 		ring = TIER_RINGS[tier]
-		if locked_level > 0:
-			ring = ring.lerp(LOCKED, 0.6)
 	# A dark badge behind the symbol so it reads on grass and forest alike
 	# (tinted by a tier 2/3 node's colour).
 	var badge := BADGE.lerp(Color(ring, BADGE.a), TIER_BADGE_TINT) if tiered else BADGE
@@ -172,14 +164,6 @@ static func draw_node(ci: CanvasItem, at: Vector2, size: float, visual: String, 
 		for pip_at in tier_pips(at, size, tier):
 			ci.draw_circle(pip_at, pip + 1.1, Color(OUTLINE, OUTLINE.a * alpha))
 			ci.draw_circle(pip_at, pip, Color(ring, alpha))
-	if locked_level > 0:
-		var font := ThemeDB.fallback_font
-		var font_size := maxi(8, roundi(size * 0.75))
-		var text_at := at + Vector2(r + 4.0, font_size * 0.35)
-		ci.draw_string_outline(font, text_at, str(locked_level), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
-				3, Color(OUTLINE, OUTLINE.a * alpha))
-		ci.draw_string(font, text_at, str(locked_level), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
-				Color(LOCKED_TEXT, alpha))
 	match visual:
 		"wood":
 			# The trunk first, so the crown sits over its top.
@@ -218,7 +202,7 @@ static func tier_size(size: float, tier: int) -> float:
 
 ## The centres of a node's tier pips: none for tier 1, else `tier` of them in
 ## a row centred over the badge of an icon `size` wide at `at` (just above its
-## ring, so they stay clear of the symbol and the locked level on the right).
+## ring, so they stay clear of the symbol).
 ## Pure.
 static func tier_pips(at: Vector2, size: float, tier: int) -> PackedVector2Array:
 	var out := PackedVector2Array()
