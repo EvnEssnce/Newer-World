@@ -121,6 +121,15 @@ var drawn_mode: int = EnemyBrain.Mode.IDLE
 ## body past its newest sample carries on (SnapshotGap).
 var _dropped: Array = []
 var _status_text := ""
+## Client: seconds (Time) it was first drawn dead (-1 = alive): its name label
+## goes out a while after (defeated_label_alpha()).
+var _dead_since := -1.0
+## Client: it has been drawn alive (a body already lying there when it came
+## into view shows no label).
+var _seen_alive := false
+## Client: how far the local player is from it (m), set by World every frame:
+## its label only shows close by (near_label_alpha()).
+var viewer_distance := 0.0
 var _material: StandardMaterial3D
 var _look: EnemyLook
 var _hitbox_material: StandardMaterial3D
@@ -443,6 +452,48 @@ func _update_meter() -> void:
 		_update_label()
 
 
+## Client: the name label's share of its alpha now: 1 alive, going out
+## data/hud.cfg [enemy_label] defeated_seconds after it died.
+func _label_alpha(now: float) -> float:
+	if not dead:
+		_dead_since = -1.0
+		_seen_alive = true
+		return 1.0
+	if not _seen_alive:
+		return 0.0
+	if _dead_since < 0.0:
+		_dead_since = now
+	return defeated_label_alpha(now - _dead_since,
+			float(Tuning.get_value("hud", "enemy_label", "defeated_seconds")),
+			float(Tuning.get_value("hud", "enemy_label", "fade_seconds")))
+
+
+## Client: the name label's share of its alpha for the local player's distance. A damage
+## readout being filled (the training dummy's) shows from anywhere.
+func _distance_alpha(now: float) -> float:
+	if _meter and _meter.is_active(now):
+		return 1.0
+	return near_label_alpha(viewer_distance,
+			float(Tuning.get_value("hud", "enemy_label", "show_distance")),
+			float(Tuning.get_value("hud", "enemy_label", "distance_fade")))
+
+
+## An enemy's label seen from `distance` m: nothing from `show_distance` on,
+## fading in over the last `fade` m of it. Pure.
+static func near_label_alpha(distance: float, show_distance: float, fade: float) -> float:
+	if distance >= show_distance:
+		return 0.0
+	return clampf((show_distance - distance) / fade, 0.0, 1.0) if fade > 0.0 else 1.0
+
+
+## A dead enemy's label `since` seconds after it died: shown, then fading over
+## the last `fade` of its `shown_for` seconds, then gone. Pure.
+static func defeated_label_alpha(since: float, shown_for: float, fade: float) -> float:
+	if since >= shown_for:
+		return 0.0
+	return clampf((shown_for - since) / fade, 0.0, 1.0) if fade > 0.0 else 1.0
+
+
 func set_health(value: float) -> void:
 	if value == health:
 		return
@@ -555,5 +606,6 @@ func _show(yaw: float, staggered: bool, attack_tick: float) -> void:
 		_hitbox_material.albedo_color = Color(1.0, 0.2, 0.2, 0.45 if active else 0.1)
 
 	var alpha := ViewFade.times(1.0, view_fade)
-	Player.fade_label(_name_label, alpha)
+	var now := Time.get_ticks_msec() / 1000.0
+	Player.fade_label(_name_label, alpha * _label_alpha(now) * _distance_alpha(now))
 	_look.apply_tint(telegraph, Time.get_ticks_msec() < _hit_flash_until, dead, alpha)

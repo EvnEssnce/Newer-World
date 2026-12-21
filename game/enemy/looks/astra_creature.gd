@@ -15,6 +15,7 @@ extends RefCounted
 ## meshes (assets/enemies/lod/enemy_lod.gd) past a camera distance per kind;
 ## the materials, pose and effects stay the same.
 
+const SideFall := preload("res://game/enemy/looks/side_fall.gd")
 const LOD_SCRIPT := "res://assets/enemies/lod/enemy_lod.gd"
 ## Glow while a hit flash shows, for parts that aren't emissive on their own.
 const FLASH_ENERGY := 0.8
@@ -51,7 +52,11 @@ var _speed := 0.0
 ## [node, its basis as it died, its "down" (toward its mesh's middle) in its
 ## own space, how limp it goes 0..1].
 var _died := -1.0
+var _is_settled := false
 var _limbs: Array = []
+## A four-legged body's death (tips_over()): used instead of the fall and the
+## limp parts below. Null = an upright body.
+var _side: SideFall
 
 ## Seconds the fall takes, then the bounce on landing (fraction of the turn,
 ## how fast it rings and how fast it dies away).
@@ -64,6 +69,8 @@ const BOUNCE_DAMP := 8.0
 ## the ground; the body's own parts less.
 const SLACK_FROM := 0.25
 const SLACK_TO := 0.8
+## Seconds after death when a body tipped on its side has stopped moving.
+const SETTLED := 1.6
 const LIMB_SLACK := 0.5
 const TRUNK_SLACK := 0.12
 
@@ -131,7 +138,7 @@ func pose(attack_seconds: float) -> void:
 	if _died >= 0.0:
 		_revive()
 	_track_movement(now)
-	visual.position = Vector3(0.0, -Enemy.BODY_HEIGHT / 2.0, 0.0)  # lie_on_side() moves it
+	visual.position = Vector3(0.0, -Enemy.BODY_HEIGHT / 2.0, 0.0)  # a death moves it
 	for m: StandardMaterial3D in _glow:
 		m.emission_energy_multiplier = _glow[m][1]
 	visual.call("pose_seconds", attack_seconds, now - _start, _speed, _distance)
@@ -153,7 +160,10 @@ func dead() -> void:
 	var lamp = visual.get("lamp")
 	if lamp is Light3D:
 		(lamp as Light3D).visible = false
-	_collapse()
+	if _side:
+		_tip_over()
+	else:
+		_collapse()
 	_update_lod()
 
 
@@ -250,16 +260,32 @@ func _revive() -> void:
 		if is_instance_valid(part[0]):
 			(part[0] as Node3D).basis = part[1]
 	_limbs.clear()
+	if _side:
+		_side.end()
+		visual.basis = Basis.IDENTITY
+	_is_settled = false
 	_died = -1.0
 
 
-## A four-legged body's death: rolled onto its side around its chest
-## (`chest` m above its feet), which comes to rest `height` m above the ground
-## where it died.
-func lie_on_side(chest: float, height: float) -> void:
-	visual.position = Vector3(0.0, -chest, 0.0)
-	_look.body_pivot.rotation = Vector3(0.0, 0.0, PI / 2.0)
-	_look.body_pivot.position.y = height
+## This body has four legs: it dies by tipping over onto its side (SideFall,
+## which explains the part names). `chest`: its chest's height (m) standing;
+## `sink`: how far (m) its thorns or fur sink into the ground.
+func tips_over(chest: float, sink: float, leg_parts: Array[String], neck: String, skull := "") -> void:
+	_side = SideFall.new(visual, chest, sink, leg_parts, neck, skull)
+
+
+func _tip_over() -> void:
+	var now := _now()
+	if _died < 0.0:
+		_died = now
+		_side.begin()
+	var t := now - _died
+	if t > SETTLED and _is_settled:
+		return
+	_is_settled = t > SETTLED
+	# The pivot stays put, as when standing; the model moves under it.
+	var place := _side.apply(fall_curve(t), smoothstep(SLACK_FROM, SLACK_TO, t))
+	visual.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, -Enemy.BODY_HEIGHT / 2.0, 0.0)) * place
 
 
 func _bind_lod(species: String) -> void:

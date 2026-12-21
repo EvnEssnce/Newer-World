@@ -563,7 +563,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
                      hud (the bottom bar's and keybinds list's margins, the bar's min scale;
-                     `[quest_tracker]`: max quests/lines, width, margin, highlight time),
+                     `[quest_tracker]`: max quests/lines, width, margin, highlight time;
+                     `[enemy_label]`: how near an enemy's label shows, how long a dead one's stays),
                      graphics (drawing only: decor cells and view distances; the ground's
                      textures; grass; the lighting look and quality presets; SDFGI) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
@@ -1492,7 +1493,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `phase_seconds()` (the kind's [attack] phases mapped onto the clip's own windup /
   active / recovery seconds), the drawn speed (signed for the Seer and Thornling, which
   back away) and walked distance. Animated glow (heat, eyes) is passed to
-  `set_base_emission` after posing. `lie_on_side()` is the four-legged death.
+  `set_base_emission` after posing. Four-legged bodies (Emberhart,
+  Thornling) call `tips_over()` instead: `looks/side_fall.gd` (SideFall, pure maths,
+  `tests/test_side_fall.gd`) tips the model onto its side with its lowest hull point on
+  the ground every frame, turns each leg as one rigid piece about its hip (Astra's leg
+  pieces are siblings, not a chain: never turn one alone) and twists the head until
+  the antlers rest on the ground. Flat ground assumed.
   `enemy_lod`: `assets/enemies/lod/enemy_lod.gd` (Astra's) swaps the Cragmaw, Emberhart
   and Thornling meshes for far ones by camera distance, keeping the material overrides.
   `tests/test_astra_art.gd`. Deaths (2026-12-21): `dead()` → `_collapse()` turns the
@@ -2191,6 +2197,12 @@ charges are cross-class).
 
 ## Enemies
 
+- A dead enemy's label (name, GS, "Defeated") fades out `data/hud.cfg [enemy_label]
+  defeated_seconds` (3) after it falls, and never shows on a body already dead when it
+  comes into view (`Enemy.defeated_label_alpha`; client only). Any enemy's label shows only
+  within `show_distance` (10) m of the local player, fading in over `distance_fade`
+  (`Enemy.near_label_alpha`, `viewer_distance` set by `World._process`); the training
+  dummy's also while its damage readout is running. Hit numbers show at any distance.
 - Placed by `Marker3D`s under `World/Map/EnemySpawns` (level data; `metadata/kind` picks
   `data/enemy_<kind>.cfg`). The server spawns one `Enemy` per marker at startup with a
   negative id (`-1`, `-2`, ...), which is also its node name under `World/Enemies` and
