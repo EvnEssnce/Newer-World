@@ -2,7 +2,8 @@ class_name DialoguePanel
 extends Control
 ## What an NPC says (client only, built in code; NpcSystem fills it from the
 ## server's _receive_dialogue): a card near the bottom of the screen with the
-## NPC's name and role, its lines, one button per option the server offered
+## NPC's name and role, the quest being talked about (each quest is its own
+## conversation), the lines, one button per option the server offered
 ## (a quest to take in ember with "!", one to hand in in gold with "?") and
 ## Goodbye. Choosing an option only sends a request (NpcSystem.choose); the
 ## server answers with the next dialogue. A modal_ui panel like I and K (the
@@ -25,6 +26,7 @@ const ACCENT := Color(0.95, 0.62, 0.3)
 var _card: PanelContainer
 var _name: Label
 var _role: Label
+var _title: Label
 var _lines: VBoxContainer
 var _options: VBoxContainer
 var _hint: Label
@@ -82,6 +84,9 @@ func _ready() -> void:
 	close.pressed.connect(close_panel)
 	top.add_child(close)
 	body.add_child(HSeparator.new())
+	_title = _label("", 16, ACCENT)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(_title)
 	_lines = VBoxContainer.new()
 	_lines.add_theme_constant_override(&"separation", 6)
 	body.add_child(_lines)
@@ -106,6 +111,8 @@ func show_dialogue(data: Dictionary) -> void:
 	_name.text = str(data.get("name", ""))
 	_role.text = str(data.get("role", ""))
 	_role.visible = not _role.text.is_empty()
+	_title.text = str(data.get("title", ""))
+	_title.visible = not _title.text.is_empty()
 	_fit()
 	for child in _lines.get_children() + _options.get_children():
 		child.get_parent().remove_child(child)

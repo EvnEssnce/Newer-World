@@ -33,11 +33,14 @@ extends Node
 ##
 ## Client: the local player's copy (`local`) and the feed lines (LootHud's feed).
 ##
-## NPCs (World/Npcs, `npcs`): the server sets NpcSystem.options_hook to
-## QuestRules.npc_options (quests that NPC gives which the player may take now,
-## and quests waiting to be handed in to it) and takes NpcSystem.option_chosen
-## (an "accept:<id>" option → accept(peer, id, npc), a "complete:<id>" one →
-## hand_in(peer, id, npc)) and NpcSystem.talked (on_talked: talk objectives).
+## NPCs (World/Npcs, `npcs`): each quest is its own conversation. The server
+## sets NpcSystem.options_hook to QuestRules.npc_options (one option per quest:
+## to hand in there, under way and wanting a visit there, or offered) and takes
+## NpcSystem.option_chosen ("accept:<id>" → accept, "complete:<id>" → hand_in,
+## "continue:<id>" → visit, "topics" → back to the list). What was chosen
+## becomes the peer's page (_pages): that quest's name, text and options only
+## (NpcSystem.title_hook, lines_hook). NpcSystem.talked (on_talked) starts a
+## fresh conversation: the list, or straight into a visit that is all the NPC has.
 ## Clients set NpcSystem.mark_hook to QuestRules.npc_mark of `local` at the
 ## local character's level (asked every frame, so marks follow quest and
 ## level changes).
@@ -68,6 +71,9 @@ var _is_client := false
 var _rules: Dictionary[int, QuestRules] = {}
 ## Peer -> quest ids waiting for bag room (the notice went once).
 var _waiting: Dictionary[int, PackedStringArray] = {}
+## Peer -> [quest id, lines] of the quest conversation it is in at an NPC (none
+## = the NPC's list).
+var _pages: Dictionary[int, Array] = {}
 var _rng := RandomNumberGenerator.new()
 var _reach_timer := 0.0
 var _completing := false
@@ -111,6 +117,8 @@ func _ready() -> void:
 		Net.player_left.connect(_on_peer_left)
 		if npcs:
 			npcs.options_hook = npc_options
+			npcs.lines_hook = npc_lines
+			npcs.title_hook = npc_title
 			npcs.option_chosen.connect(_on_npc_option)
 			npcs.talked.connect(on_talked)
 		return
@@ -203,19 +211,51 @@ func _none_held(_item_id: String) -> int:
 	return 0
 
 
-## Server: NpcSystem.options_hook: what `npc_id` offers `peer` now.
+## Server: NpcSystem.options_hook: what `npc_id` has for `peer` now: the list
+## of quests, or in a quest's conversation only that quest's options.
 func npc_options(peer: int, npc_id: String) -> Array:
 	var rules: QuestRules = _rules.get(peer)
-	return rules.npc_options(npc_id, _level(peer)) if rules else []
+	if rules == null:
+		return []
+	return rules.npc_options(npc_id, _level(peer), _held_by(peer),
+			_pages[peer][0] if _pages.has(peer) else "")
 
 
-## Server: NpcSystem.option_chosen: a quest offer taken or a quest handed in.
+## Server: NpcSystem.lines_hook: the quest conversation's text ([] = the NPC's
+## usual lines).
+func npc_lines(peer: int, _npc_id: String) -> PackedStringArray:
+	return _pages[peer][1] if _pages.has(peer) else PackedStringArray()
+
+
+## Server: NpcSystem.title_hook: the name of the quest being talked about.
+func npc_title(peer: int, _npc_id: String) -> String:
+	return defs.get_quest(_pages[peer][0]).name if _pages.has(peer) else ""
+
+
+## How many of an item `peer`'s bag holds, as a Callable(item id) -> int.
+func _held_by(peer: int) -> Callable:
+	var bag := loot.bag_of(peer) if loot else null
+	return bag.count_of if bag else _none_held
+
+
+## Server: NpcSystem.option_chosen: a quest's conversation picked (taken,
+## handed in or moved on), or back to the list. A refused one shows the list.
 func _on_npc_option(peer: int, npc_id: String, option_id: String) -> void:
+	_pages.erase(peer)
+	var rules: QuestRules = _rules.get(peer)
+	if rules == null:
+		return
 	if option_id.begins_with(QuestRules.OFFER_PREFIX):
-		if accept(peer, option_id.trim_prefix(QuestRules.OFFER_PREFIX), npc_id).is_empty():
+		var id := option_id.trim_prefix(QuestRules.OFFER_PREFIX)
+		if accept(peer, id, npc_id).is_empty():
 			_npc_accepts += 1
+			_pages[peer] = [id, rules.offer_lines(id)]
 	elif option_id.begins_with(QuestRules.TURN_IN_PREFIX):
-		hand_in(peer, option_id.trim_prefix(QuestRules.TURN_IN_PREFIX), npc_id)
+		var id := option_id.trim_prefix(QuestRules.TURN_IN_PREFIX)
+		if hand_in(peer, id, npc_id).is_empty():
+			_pages[peer] = [id, rules.complete_lines(id)]
+	elif option_id.begins_with(QuestRules.STEP_PREFIX):
+		visit(peer, option_id.trim_prefix(QuestRules.STEP_PREFIX), npc_id)
 
 
 ## Server: `peer` drops quest `quest_id` (its progress is lost).
@@ -297,29 +337,42 @@ func on_crafted(peer: int, recipe_id: String, made: int) -> void:
 	_apply(peer, _rules[peer].on_craft(recipe_id, made, slot, tier))
 
 
-## Server: `peer` talked to NPC `npc_id` (the NPC code calls this once per
-## conversation): deliveries to it whose items the bag holds are handed over
-## (taken from the bag), then talk objectives. Returns whether it moved any
-## quest on.
+## Server: `peer` talked to NPC `npc_id` (once per conversation). One quest
+## under way wanting this visit, with nothing else to talk about, goes straight
+## into its conversation (visit); otherwise nothing moves and the NPC lists its
+## quests, each its own conversation. Returns whether it moved a quest on.
 func on_talked(peer: int, npc_id: String) -> bool:
+	_pages.erase(peer)
 	if _is_client or not _rules.has(peer):
 		return false
-	var bag := loot.bag_of(peer) if loot else null
-	var delivered := false
-	if bag:
-		var take := {}
-		var moved := _rules[peer].on_deliver(npc_id, bag.count_of, take)
-		if not take.is_empty():
-			for item_id: String in take:
-				bag.remove_count(item_id, int(take[item_id]))
-				_items_taken += int(take[item_id])
-			_deliveries += moved.size()
-			_bag_busy = true
-			loot.bag_changed(peer, [])
-			_bag_busy = false
-		delivered = _apply(peer, moved)
-	var talked := _apply(peer, _rules[peer].on_talk(npc_id))
-	return delivered or talked
+	var visits := _rules[peer].visits_to(npc_id, _held_by(peer))
+	if visits.size() != 1 or npc_options(peer, npc_id).size() != 1:
+		return false
+	return visit(peer, visits[0], npc_id)
+
+
+## Server: `peer`'s conversation with `npc_id` about quest `quest_id` under
+## way: its delivery is handed over (taken from the bag) and its talk objective
+## counts; no other quest moves. Returns whether it moved on.
+func visit(peer: int, quest_id: String, npc_id: String) -> bool:
+	if _is_client or not _rules.has(peer):
+		return false
+	var rules := _rules[peer]
+	var take := {}
+	var moved := rules.on_visit(quest_id, npc_id, _held_by(peer), take)
+	if moved.is_empty():
+		return false
+	_pages[peer] = [quest_id, rules.visit_lines(moved)]
+	if not take.is_empty():
+		var bag := loot.bag_of(peer)
+		for item_id: String in take:
+			bag.remove_count(item_id, int(take[item_id]))
+			_items_taken += int(take[item_id])
+		_deliveries += take.size()
+		_bag_busy = true
+		loot.bag_changed(peer, [])
+		_bag_busy = false
+	return _apply(peer, moved)
 
 
 ## Server: `peer` interacted with `target_id` (a quest object, a body, a
@@ -568,6 +621,7 @@ func _connected(peer: int) -> bool:
 func _on_peer_left(peer: int) -> void:
 	_rules.erase(peer)
 	_waiting.erase(peer)
+	_pages.erase(peer)
 
 
 ## The sender, if it has quests (a player in the world); else 0.

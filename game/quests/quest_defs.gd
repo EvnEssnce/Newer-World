@@ -79,6 +79,8 @@ class Objective:
 	var sense_bad := false
 	## Shown in feed lines ("Husks slain 2/3"); "" = made from the kind and target.
 	var text := ""
+	## TALK / DELIVER: what the NPC says in that conversation ("" = its usual lines).
+	var says := ""
 
 	func label() -> String:
 		if not text.is_empty():
@@ -282,6 +284,7 @@ static func objective_from_dict(data: Dictionary) -> Objective:
 	objective.item = str(data.get("item", ""))
 	objective.chance = float(data.get("chance", 1.0))
 	objective.text = str(data.get("text", ""))
+	objective.says = str(data.get("says", ""))
 	var sense: Variant = data.get("sense", [])
 	for entry: Variant in (sense if sense is Array else [sense]):
 		if entry is Dictionary and entry.has("x") and entry.has("z") \
