@@ -85,8 +85,13 @@ func add_stack(item_id: String, amount: int, max_stack: int, past_capacity := fa
 
 ## How many of `item_id` the bag holds, over all its stacks.
 func count_of(item_id: String) -> int:
+	return count_in(items, item_id)
+
+
+## Also used by client previews with only the replicated slots.
+static func count_in(slots: Array[Item], item_id: String) -> int:
 	var total := 0
-	for item in items:
+	for item in slots:
 		if item.item_id == item_id:
 			total += item.count
 	return total

@@ -559,10 +559,22 @@ func turn_ins_to(npc_id: String) -> PackedStringArray:
 
 
 ## The mark over `npc_id` for this character (NpcDefs.MARK_*): "turn_in" with
-## a quest to hand in there (it outranks), "offer" with one to take, else "".
-func npc_mark(npc_id: String, level: int) -> String:
-	if not turn_ins_to(npc_id).is_empty():
-		return NpcDefs.MARK_TURN_IN
+## an actionable visit (including intermediate steps), before any offer.
+## Only final hand-ins get a Complete button. Opening dialogue handles the rest.
+func npc_mark(npc_id: String, level: int, held: Callable = Callable()) -> String:
+	for id in active:
+		var step := _current_step(id)
+		if step == null:
+			continue
+		for i in step.objectives.size():
+			var objective := step.objectives[i]
+			if objective.target != npc_id or active[id].counts[i] >= objective.count:
+				continue
+			if objective.kind == QuestDefs.TALK:
+				return NpcDefs.MARK_TURN_IN
+			if objective.kind == QuestDefs.DELIVER and held.is_valid() \
+					and int(held.call(objective.item)) >= objective.count:
+				return NpcDefs.MARK_TURN_IN
 	if not offers_from(npc_id, level).is_empty():
 		return NpcDefs.MARK_OFFER
 	return NpcDefs.MARK_NONE

@@ -20,14 +20,16 @@ const HIGHLIGHT_COLOR := Color(1.0, 0.95, 0.4)
 const TITLE_SIZE := 14
 const LINE_SIZE := 13
 const SEPARATION := 2
+const TICK_GAP := 6
 const PADDING := 8
 ## Seconds between checks of what to show (the tracked set, the room).
 const REFRESH := 0.25
 
 var _quests: QuestSystem
 var _column: VBoxContainer
+var _measure: Label
 var _max_quests := 3
-var _max_lines := 10
+var _max_lines := 16
 var _width := 260.0
 var _margin := 8.0
 var _highlight_ms := 1500
@@ -67,6 +69,10 @@ func _ready() -> void:
 	_column.add_theme_constant_override(&"separation", SEPARATION)
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_column)
+	# Use the same text shaping and wrap rules as the visible labels.
+	_measure = _label("", LINE_SIZE, OBJECTIVE_COLOR)
+	_measure.hide()
+	add_child(_measure)
 	visible = false
 
 
@@ -99,22 +105,20 @@ func _process(delta: float) -> void:
 ## What to show now, in the room there is; rebuilt only when it changed.
 func _update() -> void:
 	var screen := get_parent_area_size()
-	var line_height := float(get_theme_default_font().get_height(TITLE_SIZE)) + SEPARATION
+	var line_height := ceilf(get_theme_default_font().get_height(TITLE_SIZE)) + SEPARATION
 	var ids := QuestLogView.tracked_ids(_quests.local, PlayerSettings.current().untracked_quests,
 			_max_quests)
-	var lines := QuestLogView.tracker_lines(_quests.local, ids, _max_lines)
+	var suffixes := _quests.tracker_suffixes()
+	var lines := QuestLogView.tracker_lines(_quests.local, ids, _max_lines, null, suffixes, _rows_for)
+	var rows := 0
+	for line in lines:
+		rows += _rows_for(line["text"], line["kind"] == "title")
 	var extra := PADDING * 2.0 - SEPARATION
 	var gap := QuestLogView.tracker_gap(_boxes_in_column(screen), screen.y, _margin,
-			lines.size() * line_height + extra)
+			rows * line_height + extra)
 	var fit := floori((gap.y - gap.x - extra) / line_height)
-	if fit < lines.size():
-		lines = QuestLogView.tracker_lines(_quests.local, ids, mini(_max_lines, fit))
-	# A running defend event's time left follows its objective.
-	var suffixes := _quests.tracker_suffixes()
-	if not suffixes.is_empty():
-		for line in lines:
-			if suffixes.has(line.get("key", "")):
-				line["text"] = "%s: %s" % [line["text"], suffixes[line["key"]]]
+	if fit < rows:
+		lines = QuestLogView.tracker_lines(_quests.local, ids, fit, null, suffixes, _rows_for)
 	var show := not lines.is_empty() and not MapPanel.open_in(get_tree())
 	offset_top = gap.x
 	var signature := str(lines)
@@ -124,6 +128,17 @@ func _update() -> void:
 	visible = show
 	if show:
 		offset_bottom = gap.x + get_combined_minimum_size().y
+
+
+func _rows_for(text: String, title: bool) -> int:
+	_measure.add_theme_font_size_override(&"font_size", TITLE_SIZE if title else LINE_SIZE)
+	_measure.size.x = _text_width(title)
+	_measure.text = text
+	return maxi(1, _measure.get_line_count())
+
+
+func _text_width(title: bool) -> float:
+	return floorf(_width - 2 * PADDING - (0.0 if title else QuestTick.SIDE + TICK_GAP))
 
 
 ## (top, bottom) of every visible keep-clear box (gear box, pinned recipes,
@@ -155,7 +170,7 @@ func _rebuild(lines: Array[Dictionary]) -> void:
 				_column.add_child(_label("   " + line["text"], LINE_SIZE, MORE_COLOR))
 			_:
 				var row := HBoxContainer.new()
-				row.add_theme_constant_override(&"separation", 6)
+				row.add_theme_constant_override(&"separation", TICK_GAP)
 				row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				var tick := QuestTick.new()
 				tick.done = line["done"]
@@ -183,9 +198,12 @@ func _show_highlights() -> void:
 
 func _label(text: String, size: int, color: Color) -> Label:
 	var label := Label.new()
+	# The panel asks for its minimum height before containers arrange children.
+	# A zero-width wrapped label would report one line per character.
+	label.size.x = _text_width(size == TITLE_SIZE)
 	label.text = text
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_constant_override(&"line_spacing", SEPARATION)
 	label.add_theme_font_size_override(&"font_size", size)
 	label.add_theme_color_override(&"font_color", color)
 	label.add_theme_color_override(&"font_outline_color", Color.BLACK)
