@@ -303,50 +303,56 @@ static func circle_points(centre: Vector2, radius: float, sides: int) -> PackedV
 	return out
 
 
-## Camp marks from the enemy spawn markers. `spawns`: Dictionaries {pos
-## (Vector2 x, z), kind, camp (String, "" = none), gear_score (int)}. Markers
-## with the same camp are one mark; markers without one join the first mark of
-## their kind (and no camp) whose first marker is within `merge` meters, else
-## start one. Returns, in order of each mark's first marker: {pos (the
-## markers' average), kind, count, gs_min, gs_max}.
-static func group_camps(spawns: Array, merge: float) -> Array[Dictionary]:
-	var marks: Array[Dictionary] = []
-	var firsts: Array[Vector2] = []
-	var sums: Array[Vector2] = []
+## Groups enemy spawns into the spots they stand at. `spawns`: Dictionaries
+## {pos (Vector2 x, z), kind, camp (String, "" = none)}. Spawns with the same
+## camp are one group; ones without a camp join the first group of their kind
+## (and no camp) whose first spawn is within `merge` meters, else start one.
+## Returns, in order of each group's first spawn: {pos (the spawns' average),
+## kind, count, reach (meters from pos to its farthest spawn)}.
+static func group_spawns(spawns: Array, merge: float) -> Array[Dictionary]:
+	var groups: Array[Dictionary] = []
+	var members: Array[PackedVector2Array] = []
+	var camps := PackedStringArray()
 	for spawn: Dictionary in spawns:
 		var pos: Vector2 = spawn["pos"]
 		var kind := String(spawn["kind"])
 		var camp := String(spawn.get("camp", ""))
-		var gs := int(spawn.get("gear_score", 0))
 		var found := -1
-		for i in marks.size():
-			var mark := marks[i]
-			if not camp.is_empty():
-				if mark["camp"] == camp:
-					found = i
-					break
-			elif String(mark["camp"]).is_empty() and mark["kind"] == kind \
-					and firsts[i].distance_to(pos) <= merge:
+		for i in groups.size():
+			if camps[i] != camp:
+				continue
+			if not camp.is_empty() or (groups[i]["kind"] == kind and members[i][0].distance_to(pos) <= merge):
 				found = i
 				break
 		if found < 0:
-			marks.append({"kind": kind, "camp": camp, "count": 0, "gs_min": gs, "gs_max": gs})
-			firsts.append(pos)
-			sums.append(Vector2.ZERO)
-			found = marks.size() - 1
-		var m := marks[found]
-		m["count"] = int(m["count"]) + 1
-		m["gs_min"] = mini(int(m["gs_min"]), gs)
-		m["gs_max"] = maxi(int(m["gs_max"]), gs)
-		sums[found] += pos
-	for i in marks.size():
-		marks[i]["pos"] = sums[i] / float(marks[i]["count"])
-		marks[i].erase("camp")
-	return marks
+			found = groups.size()
+			groups.append({"kind": kind})
+			members.append(PackedVector2Array())
+			camps.append(camp)
+		members[found].append(pos)
+	for i in groups.size():
+		var sum := Vector2.ZERO
+		for pos in members[i]:
+			sum += pos
+		var middle := sum / float(members[i].size())
+		var reach := 0.0
+		for pos in members[i]:
+			reach = maxf(reach, middle.distance_to(pos))
+		groups[i]["pos"] = middle
+		groups[i]["count"] = members[i].size()
+		groups[i]["reach"] = reach
+	return groups
 
 
-## "GS 140" or "GS 140-145" for a camp mark.
-static func gear_score_text(mark: Dictionary) -> String:
-	var low := int(mark["gs_min"])
-	var high := int(mark["gs_max"])
-	return "GS %d" % low if low == high else "GS %d-%d" % [low, high]
+## Where a name of `text` size goes for a mark at `mark` reaching `reach` px:
+## centred under it, else over it, else row by row further down, whichever is
+## first clear of the rects `taken` (under it if six rows are all taken).
+static func free_label(mark: Vector2, reach: float, text: Vector2, taken: Array[Rect2]) -> Rect2:
+	var under := Rect2(mark + Vector2(-text.x * 0.5, reach), text)
+	var spots: Array[Rect2] = [under, Rect2(mark - Vector2(text.x * 0.5, reach + text.y), text)]
+	for row in range(1, 6):
+		spots.append(Rect2(under.position + Vector2(0.0, text.y * row), text))
+	for spot in spots:
+		if not taken.any(func(other: Rect2) -> bool: return other.intersects(spot)):
+			return spot
+	return under

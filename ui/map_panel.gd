@@ -1,12 +1,12 @@
 class_name MapPanel
 extends Control
 ## The full map (M; client only, built in code): the whole map, north up, in a
-## square in the middle of the screen, with everything the minimap shows plus
-## names (camps with their enemy kind, count and gear score, stations, NPCs
-## with their quest marks), your
-## view cone and a faint ring at your view radius (players and enemies past it
-## aren't known to this client), the map's regions (data/regions.cfg: dashed
-## borders, a faint tint, each name with its tier and gear score band), and a
+## square in the middle of the screen: gather nodes, crafting stations with
+## their names, where your tracked quests send you (a gold mark with the
+## quest's name, and the ground it covers: MapSource.quest_targets), your party
+## members and you with your view cone; the map's regions (data/regions.cfg:
+## dashed borders, a faint tint, each name with its tier and gear score band),
+## and a
 ## legend in its own window to the right of the map (one icon and its meaning
 ## a line, the controls under them; MinimapMath.full_map_layout shrinks the
 ## map, not the legend, to fit). An overlay, not a mouse panel (not `modal_ui`): opening it frees the
@@ -35,10 +35,8 @@ const GROUND := Color(0.13, 0.14, 0.15)
 const TITLE_COLOR := Color(0.98, 0.9, 0.7)
 const TEXT_COLOR := Color(0.92, 0.92, 0.94)
 const HINT_COLOR := Color(0.7, 0.7, 0.74)
-const CAMP_TEXT := Color(1.0, 0.72, 0.66)
 const STATION_TEXT := Color(1.0, 0.85, 0.6)
-const NPC_TEXT := Color(0.98, 0.92, 0.78)
-const VIEW_RING := Color(1.0, 0.86, 0.35, 0.35)
+const QUEST_TEXT := Color(1.0, 0.88, 0.45)
 ## Regions: the fill's opacity, the border's width and dash length (pixels).
 const REGION_TINT := 0.06
 const REGION_BORDER_WIDTH := 2.0
@@ -61,12 +59,9 @@ const CONTROL_ROW := 17.0
 const CONTROL_FONT_SIZE := 12
 const YOU_SIZE := 18.0
 const PLAYER_SIZE := 8.0
-const ENEMY_SIZE := 7.0
 const NODE_SIZE := 14.0
 const STATION_SIZE := 13.0
-const SHRINE_SIZE := 12.0
-const CAMP_SIZE := 16.0
-const NPC_SIZE := 12.0
+const QUEST_SIZE := 20.0
 ## The view cone: half its angle (radians) and its length (pixels).
 const CONE_HALF_ANGLE := 0.6
 const CONE_LENGTH := 70.0
@@ -77,12 +72,10 @@ var _source: MapSource
 var _image: MapImage
 var _minimap: Minimap
 var _fraction := 0.86
-var _show_view_radius := true
 var _zoom := 1.0
 var _zoom_max := 4.0
 var _zoom_step := 1.25
 var _icon_growth := 0.5
-var _enemy_style := MapIcons.EnemyStyle.new()
 var _icon_max_scale := 2.0
 var _reset_zoom_on_open := false
 ## True: the map is centred on you (moving with you); false: on _focus (world
@@ -109,13 +102,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fraction = float(Tuning.get_value("minimap", "full_map", "screen_fraction"))
-	_show_view_radius = bool(Tuning.get_value("minimap", "full_map", "show_view_radius"))
 	_zoom_max = float(Tuning.get_value("minimap", "full_map", "zoom_max"))
 	_zoom_step = float(Tuning.get_value("minimap", "full_map", "zoom_step"))
 	_icon_growth = float(Tuning.get_value("minimap", "full_map", "icon_growth"))
 	_icon_max_scale = float(Tuning.get_value("minimap", "full_map", "icon_max_scale"))
 	_reset_zoom_on_open = bool(Tuning.get_value("minimap", "full_map", "reset_zoom_on_open"))
-	_enemy_style = MapIcons.enemy_style_from_tuning()
 	var start_zoom := LaunchArgs.get_value("map-zoom")
 	if start_zoom.is_valid_float():
 		_zoom = clampf(start_zoom.to_float(), 1.0, maxf(_zoom_max, 1.0))
@@ -314,53 +305,40 @@ func _draw_map() -> void:
 	var k := MinimapMath.icon_scale(_zoom, _icon_growth, _icon_max_scale)
 	var text_k := sqrt(k)
 	_draw_regions(c, font, view, area, text_k)
-	var camp_size := CAMP_SIZE * k
 	var station_size := STATION_SIZE * k
 	var player_size := PLAYER_SIZE * k
-	# Camps, shrines and stations with their names.
-	for camp in _source.camps:
-		var p: Vector2 = at.call(camp["pos"])
-		MapIcons.draw_camp(c, p, camp_size, 0.95)
-		var count := int(camp["count"])
-		var label := "%s%s" % [camp["name"], "" if count <= 1 else " x%d" % count]
-		_text(c, font, p + Vector2(-100.0, camp_size * 0.5 + 14.0 * text_k), label, roundi(12 * text_k),
-				CAMP_TEXT, 200.0)
-		_text(c, font, p + Vector2(-100.0, camp_size * 0.5 + 27.0 * text_k), camp["gs_text"],
-				roundi(11 * text_k), HINT_COLOR, 200.0)
-	for shrine in _source.shrines:
-		MapIcons.draw_shrine(c, at.call(shrine), SHRINE_SIZE * k)
+	var targets := _source.quest_targets()
+	for target in targets:
+		MapIcons.draw_quest_area(c, at.call(target.pos), target.radius * scale)
 	for i in _source.nodes.size():
+		if not _source.node_shown(i):
+			continue
 		var node := _source.nodes[i]
 		MapIcons.draw_node(c, at.call(MapSource.xz(node.position)), NODE_SIZE * k,
-				_source.node_visuals[i], node.is_available(), _source.node_tiers[i], _source.node_locked_level(i))
+				_source.node_visuals[i], node.is_available(), _source.node_tiers[i])
+	# What the quests' names keep clear of: you, your party, the stations and their names.
+	var taken: Array[Rect2] = []
+	if local:
+		var you: Vector2 = at.call(MapSource.xz(local.global_position))
+		taken.append(Rect2(you, Vector2.ZERO).grow(YOU_SIZE * k * 0.5))
+	for player in _source.party_members():
+		taken.append(Rect2(at.call(MapSource.xz(player.global_position)), Vector2.ZERO).grow(player_size * 0.5))
 	for station: Array in _source.stations:
 		var p: Vector2 = at.call(station[0])
+		var name_size := font.get_string_size(station[1], HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(12 * text_k))
+		taken.append(Rect2(p, Vector2.ZERO).grow(station_size * 0.5))
+		taken.append(Rect2(p + Vector2(-name_size.x * 0.5, -station_size - 2.0 - name_size.y), name_size))
 		MapIcons.draw_station(c, p, station_size)
 		_text(c, font, p + Vector2(-100.0, -station_size - 2.0), station[1], roundi(12 * text_k),
 				STATION_TEXT, 200.0)
-	for i in _source.npcs.size():
-		var p: Vector2 = at.call(_source.npcs[i][0])
-		var npc_size := NPC_SIZE * k
-		MapIcons.draw_npc(c, p, npc_size, _source.npc_mark(i))
-		_text(c, font, p + Vector2(-100.0, npc_size * 0.5 + 13.0 * text_k), _source.npcs[i][1],
-				roundi(11 * text_k), NPC_TEXT, 200.0)
-	# Idle enemies first, so fighting ones are drawn on top of them.
-	for fighting_pass: bool in [false, true]:
-		for enemy in _source.enemies():
-			var fighting := MapIcons.enemy_fighting(enemy.drawn_mode) and not enemy.params.stationary
-			if not enemy.dead and fighting == fighting_pass:
-				MapIcons.draw_enemy(c, at.call(MapSource.xz(enemy.global_position)), ENEMY_SIZE * k,
-						enemy.params.stationary, fighting, _enemy_style)
+	_draw_quest_targets(c, font, targets, at, k, text_k, taken)
 	if local == null:
 		return
 	var pin_area := area.grow(-player_size)
-	for player in _source.other_players():
-		var party := _source.in_party(local.peer_id, player.peer_id)
+	for player in _source.party_members():
 		var p := MinimapMath.clamp_to_rect(at.call(MapSource.xz(player.global_position)), pin_area)
-		MapIcons.draw_player(c, p, player_size, party, player.state.dead)
+		MapIcons.draw_player(c, p, player_size, true, player.state.dead)
 	var here: Vector2 = at.call(MapSource.xz(local.global_position))
-	if _show_view_radius:
-		c.draw_arc(here, _source.view_radius * scale, 0.0, TAU, 96, VIEW_RING, 1.5, true)
 	MapIcons.draw_view_cone(c, here, MinimapMath.heading(local.get_camera_yaw(), 0.0),
 			CONE_HALF_ANGLE, CONE_LENGTH * k)
 	MapIcons.draw_you(c, here, MinimapMath.heading(local.state.yaw, 0.0), YOU_SIZE * k)
@@ -371,6 +349,32 @@ func _draw_map() -> void:
 		SenseMath.draw_arc(c, here, sense_style.full_map_radius * k, point - me,
 				SenseMath.warmth(me, local.get_camera_yaw(), point, sense_style), sense_style, false,
 				Time.get_ticks_msec() / 1000.0, k)
+
+
+## The gold marks where the tracked quests send you. A quest's name goes on its
+## mark nearest you in the part shown, where it doesn't cover another name.
+func _draw_quest_targets(c: Control, font: Font, targets: Array[QuestTargets.Target], at: Callable,
+		k: float, text_k: float, taken: Array[Rect2]) -> void:
+	var half := QUEST_SIZE * k * 0.5
+	var shown: Array[QuestTargets.Target] = []
+	for target in targets:
+		var p: Vector2 = at.call(target.pos)
+		if Rect2(Vector2.ZERO, c.size).has_point(p):
+			shown.append(target)
+			taken.append(Rect2(p, Vector2.ZERO).grow(half))
+			MapIcons.draw_quest_target(c, p, QUEST_SIZE * k)
+	var local := _source.local_player()
+	var me := MapSource.xz(local.global_position) if local else Vector2.ZERO
+	var font_size := roundi(12 * text_k)
+	for i in shown.size():
+		if not QuestTargets.is_nearest(shown, i, me):
+			continue
+		var quest := _source.quest_name(shown[i].quest_id)
+		var text := font.get_string_size(quest, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		var box := MinimapMath.free_label(at.call(shown[i].pos), half + 1.0, text, taken)
+		taken.append(box)
+		_text(c, font, box.position + Vector2(-10.0, font.get_ascent(font_size)), quest, font_size,
+				QUEST_TEXT, box.size.x + 20.0)
 
 
 ## The regions under the icons: a faint tint, a dashed border in the region's
@@ -400,15 +404,15 @@ func _draw_regions(c: Control, font: Font, view: Rect2, area: Rect2, text_k: flo
 				region.band_text()], roundi(12 * text_k), HINT_COLOR, on_panel.size.x)
 
 
-## The legend's entries, in order (the region border only on a map with
-## regions).
+## The legend's entries, in order (tier 2 nodes only once you can gather
+## one, the region border only on a map with regions).
 func legend_entries() -> Array[String]:
-	var entries: Array[String] = ["You", "Party member", "Other player", "Enemy", "Enemy fighting", "Camp",
-			"Ore", "Wood", "Fiber", "Tier 2 node", "Station", "NPC", "Shrine", "View range"]
+	var entries: Array[String] = ["You", "Party member", "Quest", "Ore", "Wood", "Fiber"]
+	if _source and _source.shows_tiered_nodes():
+		entries.append("Tier 2 node")
+	entries.append("Station")
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
-	if _source and _source.any_npc_mark():
-		entries.insert(entries.find("NPC") + 1, "Quest giver")
 	return entries
 
 
@@ -455,19 +459,12 @@ func _draw_legend(font: Font, rect: Rect2) -> void:
 		match entry:
 			"You": MapIcons.draw_you(self, icon, Vector2(0, -1), 14.0)
 			"Party member": MapIcons.draw_player(self, icon, PLAYER_SIZE, true, false)
-			"Other player": MapIcons.draw_player(self, icon, PLAYER_SIZE, false, false)
-			"Enemy": MapIcons.draw_enemy(self, icon, ENEMY_SIZE + 1.0, false, false, _enemy_style)
-			"Enemy fighting": MapIcons.draw_enemy(self, icon, ENEMY_SIZE + 1.0, false, true, _enemy_style)
-			"Camp": MapIcons.draw_camp(self, icon, 13.0, 0.95)
+			"Quest": MapIcons.draw_quest_target(self, icon, 15.0)
 			"Ore": MapIcons.draw_node(self, icon, NODE_SIZE, "ore", true)
 			"Wood": MapIcons.draw_node(self, icon, NODE_SIZE, "wood", true)
 			"Fiber": MapIcons.draw_node(self, icon, NODE_SIZE, "fiber", true)
 			"Tier 2 node": MapIcons.draw_node(self, icon + Vector2(0.0, 2.0), NODE_SIZE * 0.72, "ore", true, 2)
 			"Station": MapIcons.draw_station(self, icon, 11.0)
-			"NPC": MapIcons.draw_npc(self, icon, 11.0)
-			"Quest giver": MapIcons.draw_quest_mark(self, icon, 11.0, NpcDefs.MARK_OFFER)
-			"Shrine": MapIcons.draw_shrine(self, icon, 11.0)
-			"View range": draw_arc(icon, 7.0, 0.0, TAU, 20, Color(VIEW_RING, 0.8), 1.5, true)
 			"Region border": draw_dashed_line(icon + Vector2(-8.0, 0.0), icon + Vector2(8.0, 0.0),
 					Color(0.85, 0.85, 0.85, 0.85), REGION_BORDER_WIDTH, 4.0, true)
 		_text(self, font, Vector2(x + LEGEND_ICON, y + 5.0), entry, LEGEND_FONT_SIZE, TEXT_COLOR,

@@ -76,8 +76,6 @@ var _ember_label: Label
 var _blind_overlay: ColorRect
 ## "742 / 1000" on the health bar.
 var _health_label: Label
-## Gear score, equip slot symbols and gear stat totals, top right.
-var _equipment_summary: EquipmentSummary
 ## Character level and XP: a thin bar along the bottom edge of the screen
 ## and a label left of the health bar (setup_progression; World/Progression's local copy).
 var _progression: ProgressionSystem
@@ -154,14 +152,7 @@ func set_health(value: float, max_value: float) -> void:
 		_health_label.text = text
 
 
-## The equipment summary (top right) for this client's gear (World calls it).
-func setup_equipment(loot: LootSystem) -> void:
-	_equipment_summary = EquipmentSummary.new()
-	add_child(_equipment_summary)
-	_equipment_summary.setup(loot)
-
-
-## The quest tracker (right side, under the gear box) and the quest log (J)
+## The quest tracker (right side) and the quest log (J)
 ## for this client's quests (World calls it). `open_log`: open the log at once
 ## (--quest-log-panel, for screenshots).
 func setup_quests(quests: QuestSystem, open_log: bool) -> void:

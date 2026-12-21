@@ -4,8 +4,7 @@ extends Control
 ## edge and glyph in the item's rarity colour (resources: a neutral one), and
 ## an anvil badge in the corner for crafted gear. Which symbol comes from the
 ## item data (ItemDef.icon_id(): items.cfg `icon`, or the slot and the weapon
-## file's `ranged`). Used by the inventory's cards and the loot feed;
-## EquipmentSummary draws its slot symbols with draw_glyph too.
+## file's `ranged`). Used by the inventory's cards and the loot feed.
 ## With [astra_art] item_icons on (a client with a screen), an item that has
 ## Astra's painted icon (assets/icons/items/<item id>.png, Inventory v4: 116
 ## gear, wing, trinket, material and quest icons) shows it on the same tile instead of the glyph.

@@ -5,7 +5,7 @@ extends CanvasLayer
 ## (in rarity colours) and loot notices (inventory full, ...), and the bar
 ## while gear goes on or comes off. All hidden while the full map (M) is open.
 ## The feed keeps clear of the boxes on the right (the minimap, the town hint over
-## it, the gear box, the pinned recipes: Controls in KEEP_CLEAR_GROUP) at any
+## it, the pinned recipes: Controls in KEEP_CLEAR_GROUP) at any
 ## window size and UI scale: LootFeedLayout picks its place and how many of its oldest lines fit
 ## (at most [loot_feed] max_lines); the rest wait hidden under them, in order, and show as the
 ## older ones fade. A line's time on screen starts when it first shows. The feed never leaves

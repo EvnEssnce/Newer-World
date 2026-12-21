@@ -414,7 +414,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      by tier, `rows` pure, tested; refreshed with the panel)),
                      craft_result_dialog (after a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
-                     side under the gear box: pinned recipes' have/need),
+                     side, top corner: pinned recipes' have/need),
                      quest_log_panel (J, `toggle_quest_log`: QuestLogPanel, `modal_ui`; left the
                      quests under way (name, level; "> " = tracked) and a collapsible Completed
                      list, right the selected quest's summary, giver/turn-in NPC names
@@ -428,7 +428,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      to data/hud.cfg `[quest_tracker] max_quests` unless unticked in the log
                      (`PlayerSettings.untracked_quests`, `[quests] untracked` in
                      user://settings.cfg, pruned to active quests on each update); sits in the
-                     first free gap of its column, top down, clear of the gear box, pinned
+                     first free gap of its column, top down, clear of the pinned
                      recipes, town hint and minimap (`QuestLogView.tracker_gap`), showing the
                      wrapped rows that fit (≤ `max_lines`, "+N more"). Measure titles and
                      objectives with the HUD font, including tick space and defend timers. A moved counter glows
@@ -461,22 +461,25 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `DPITexture`s; pure parts unit tested),
                      minimap (bottom right, round or square (`[minimap] square`, or the O
                      panel; the square stays square to the screen as the map turns inside
-                     it), turns with the camera unless the O panel says not to; party
+                     it), turns with the camera unless the O panel says not to; shows nodes,
+                     stations, quest marks (each tracked quest's nearest one pinned to the rim),
+                     party members, and with `[minimap] show_nearby` the red dots of enemies and
+                     the other players in view; party
                      members and stations pinned to its rim or square edge,
                      `MinimapMath.clamp_to_frame`; stations only within `[minimap]
                      station_pin_range` (150 m), `MinimapMath.station_on_minimap`; zoom: `[minimap]
                      zoom_steps` (40/70/110/160 m to the rim; `radius` 70 until chosen), the O panel's
                      "Minimap zoom" slider or the Minimap zoom in/out keys (no default key),
                      `PlayerSettings.minimap_radius`, `MinimapMath.step_minimap_radius`; a faint
-                     view-radius ring from `view_ring_from` (100 m); with the mouse free (Esc)
+                     view-radius ring from `view_ring_from` (100 m, with `show_nearby`); with the mouse free (Esc)
                      a left-drag pans it at its zoom (minimap_pan.gd: MinimapPan,
                      `MinimapMath.pan_minimap`, kept inside the map; clicks never reach the
                      game), a re-centre mark shows while panned (`recentre_mark`), and it
                      comes back to you on a click on the mark, when the mouse is recaptured
                      or after `[minimap] pan_return` s (5) without dragging) and map_panel (M: the whole map north up,
-                     camp/station names, view cone and view-radius ring, a legend in its own
-                     window right of the map (`MinimapMath.full_map_layout`; "Party member",
-                     "Other player", "Enemy fighting", "Tier 2 node", the controls); an
+                     only nodes, stations, the tracked quests' marks and names, party members,
+                     you and the regions (Evan, 2026-12-21: no NPCs, enemies or camps), a legend
+                     in its own window right of the map (`MinimapMath.full_map_layout`); an
                      overlay, not `modal_ui`: it frees the mouse while open (no attack/block
                      reaches the game, WASD still moves) and puts it back on closing; opening
                      it closes the mouse panels, one opening closes it; the wheel (toward the
@@ -487,20 +490,18 @@ ui/                  connect_menu (client start screens: address, login/create a
                      LootHud while open, `MapPanel.open_in`), both over map_image
                      (MapImage: the map rendered once straight down by an orthographic
                      camera, then a texture; none headless) with map_source (MapSource: what
-                     this client has: players/enemies in view, nodes, stations, shrines,
-                     camp marks, quest sense points), sense_math (SenseMath: quest sense
+                     this client has: players/enemies in view, nodes, stations,
+                     quest targets, quest sense points), quest_targets (QuestTargets: where the
+                     tracked quests' open objectives send you, `find`; pure,
+                     tests/test_quest_targets.gd; see "Maps"), sense_math (SenseMath: quest sense
                      arcs' warmth and look, data/minimap.cfg `[sense]`; see "Quests"), map_icons (MapIcons: the symbols; wood a bushy crown, `crown_points`; a tier 2/3
                      node bigger (`tier_size`), its badge tinted and ringed in the tier's colour,
                      one pip per tier over it (`tier_pips`), a "Tier 2" legend entry) and minimap_math
-                     (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
+                     (MinimapMath: transforms, rim pins (round or square), image square, spawn grouping, `free_label`; pure,
                      unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
                      region_banner (RegionBanner: "Entering <region>" with "Recommended
                      level N+" (regions.cfg; no line where the minimum is 1: Ashvale), from the local player's drawn position; added by
                      `Hud.setup_minimap`),
-                     equipment_summary (top-right gear box: average gear score, a drawn symbol
-                     per equip slot tinted by rarity, gear stat totals from
-                     `Equipment.Stats.summary_lines`; added by `Hud.setup_equipment(loot)`,
-                     reads `LootSystem.equipment`),
                      mastery_panel (K: Class picker (test tool), equipped weapons, weapon trees
                      and a Wings tab, respec, slots; sized to the viewport, max 1440x840),
                      party_hud (party frames, invite prompt, party notices; built in code),
@@ -508,7 +509,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
                      loot_hud (pickup prompt, loot feed, equip bar; the feed sits in the
                      free gap between the Controls in `LootHud.KEEP_CLEAR_GROUP` (minimap,
-                     town hint, gear box, pinned recipes), always on the right: the oldest
+                     town hint, pinned recipes, quest tracker), always on the right: the oldest
                      lines show first, a line with no room waits underneath until an older one
                      fades (session 103, Evan: the top-centre fallback is gone), at most
                      `[loot_feed] max_waiting` (12) waiting; a line's time starts when it first shows; loot_feed_layout.gd: LootFeedLayout, pure, tested; data/loot.cfg
@@ -518,8 +519,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `HudLayout.fit_stack`, data/hud.cfg `[prompt]`; 1080p unchanged) and inventory_panel (I:
                      sized to the viewport (max 1560x840); a left column of detailed equipped
                      cards, one per equip slot (`InventoryPanel.equipped_width`: 25%, at least
-                     240 px), the gear totals under them, and the bag on the right in up to 3
-                     columns (`bag_columns`), scrolling down; every bag card the same fixed width,
+                     240 px), the gear totals under them, and the bag on the right in up to 2
+                     columns (`bag_columns`), scrolling down, in sections (`by_section`: Resources,
+                     Weapons, Armor with Wing Enhancements, Other = quest items; empty ones left
+                     out; display only, one shared limit); cards ~66 px high (`BAG_ICON_SIZE` 60); every bag card the same fixed width,
                      `InventoryPanel.card_width`, its text clipped inside, no type line, so columns never
                      shift (tests/test_inventory_view.gd); gear cards: a Salvage... menu, Salvage naming its yield or
                      Discard), type/class filters and sort (client view only,
@@ -766,9 +769,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   placed on Ashvale's north near the Cragmaw camps, markers after the tier 1 ones), tier 3
   (cinderglass, scorched_cedar, ashbloom; level 45, not placed yet: they wait for their
   region). A client greys the F prompt ("Gloomsteel Vein: needs Mining 20",
-  `GatheringSystem.prompt_locked`) and the map icon (`MapIcons.draw_node`: grey with the
-  level beside it; tier 2/3 bigger, a tinted badge, a thick tier-coloured ring and tier pips; `MapSource.node_locked_level`) of a
-  node above its `local` level; `GatherNodeVisual` takes the tier's palette and size
+  `GatheringSystem.prompt_locked`) of a node above its `local` level and leaves it off both
+  maps until it has the level (Evan, 2026-12-21; `MapSource.node_shown`; the "Tier 2 node"
+  legend entry too, `shows_tiered_nodes`; a quest's mark still shows its place).
+  `MapIcons.draw_node`: tier 2/3 bigger, a tinted badge, a thick tier-coloured ring and tier pips; `GatherNodeVisual` takes the tier's palette and size
   (`TIER_PALETTES`, sRGB, made linear by `GatherNodeMeshes.lin`; tier 2 a blue tint,
   not winter: blue-green needles, a steel-blue crown, blue resin, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
   tier: 3 raw + 1 refined of the tier below (level 20 / 45). Every tier gathers and respawns
@@ -847,9 +851,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the last dialogue of that NPC offered it (and in range, alive) → `option_chosen(peer_id,
   npc_id, option_id)`, then the dialogue again with the option's `reply` lines and options
   asked afresh. Client: `mark_hook: Callable(npc_id) -> String` → `mark_for(npc_id)`
-  ("", "offer", "turn_in"): the mark over the NPC (NpcVisual), on the minimap and full map
-  (MapIcons.draw_npc/draw_quest_mark; full-map names and an "NPC" legend entry, "Quest"
-  once any mark shows). Hooks unset = no options, data lines, no marks; QuestSystem sets
+  ("", "offer", "turn_in"): the mark over the NPC (NpcVisual; NPCs aren't on the maps, a
+  tracked quest's NPC gets a quest mark there: QuestTargets). Hooks unset = no options, data lines, no marks; QuestSystem sets
   `options_hook`, `mark_hook` and connects `talked`/`option_chosen` (see "Quests"). A
   `--bot` talks once to an NPC it comes within 0.9 × range of (the test map's stands
   beside the Forge, so both bots talk on their Forge trips), again (every 5 s at most)
@@ -2433,7 +2436,6 @@ charges are cross-class).
   tuning), nothing sent. Server: an `EnemySpawns` marker without `metadata/gear_score`
   takes its region's `default_gear_score` (`World.placed_gear_score`; a stationary kind,
   the training dummy, keeps its own; Ashvale's 120 = the Husks' own, so nothing moved);
-  the full map's camp labels follow the same rule (`MapSource._marker_gear_score`).
   Client: `RegionBanner` ("ENTERING / <name> / Recommended level N+", no line without one; `[banner]` hold/fade,
   once on joining with `show_on_join`, and on each crossing, staying in a region until
   `border_margin` m past its edge, `region_with_margin`; nothing on leaving every
@@ -2830,13 +2832,18 @@ charges are cross-class).
   the edge is blank. Icons come from what the client already has (`MapSource`):
   players and enemies in its snapshots (interest radius; party members anywhere),
   `GatheringSystem.nodes` (dimmed while depleted), `CraftingSystem.stations`,
-  `PlayerSpawns` (shrines) and camp marks grouped from `EnemySpawns` markers
-  (`MinimapMath.group_camps`: by `metadata/camp`, else same kind within
-  `[full_map] camp_merge` m; name from the kind, GS from the marker). Enemies fighting
+  and the quest targets. **Quest targets** (`QuestTargets.find`, `MapSource.quest_targets`,
+  recomputed every 250 ms): the open objectives of the quests the tracker shows: talk,
+  deliver and hand-in = the NPC; interact = the object, or the one that gives its missing
+  item; defend = its spot; reach = the place and its radius; kill and quest_drop = the
+  spawn groups that count in the nearest one's region (`MinimapMath.group_spawns`: by
+  `metadata/camp`, else same kind within `[quest_targets] spawn_merge` m); gather = the
+  nearest node with something left (skinning: the animals); craft = the nearest station;
+  ember, rebirth and split sense pulls (2.3) = none. A test checks every real quest step
+  has one on Ashvale. On the minimap enemies fighting
   (CHASE/ATTACK/STAGGERED: `MapIcons.enemy_fighting` on `Enemy.drawn_mode`, the
   interpolated snapshot's mode, client only) are drawn bigger, bright and rimmed on top of
-  idle/returning ones (muted red); `[enemies]`, `MapIcons.EnemyStyle`; the full map's
-  legend has "Enemy fighting". Tuning: `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
+  idle/returning ones (muted red); `[enemies]`, `MapIcons.EnemyStyle`. Tuning: `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
   (`map_zoom_in`/`map_zoom_out`, handled in `MapPanel._input` while it's open) step
   by `zoom_step` from 1× to `zoom_max`; the map frees the mouse while open (a cursor;
   World sends no attack or block while the mouse isn't captured, and the map takes
@@ -2990,7 +2997,7 @@ key (`InputActions.key_label`); server notices that name a key carry a
   follow them or return to the bag (`check_weapon_change` / `weapons_changed`,
   `Equipment.sync_weapons`).
 - **Item icons** (`ui/item_icon.gd`, `ItemIcon`, drawn in code, rarity-tinted): bag and
-  equipped cards, feed lines, the HUD gear box. Resources name theirs (`icon` in items.cfg,
+  equipped cards, feed lines. Resources name theirs (`icon` in items.cfg,
   `ItemDatabase.ICONS`, checked by `validate()`; optional `icon_color`, a tier's colour,
   `ItemIcon.resource_color`); gear gets one from its slot, weapons
   crossed swords or a bow (`[weapon] ranged=true`: Longbow, Crossbow, Firebolts, Throwing
@@ -3055,7 +3062,7 @@ key (`InputActions.key_label`); server notices that name a key carry a
   perk ids do nothing and are cleared on load (`CharacterSave.drop_unknown_perks`, item
   kept, logged). UI: the perk's name in the perk colour (`[roll] color`) on bag and
   equipped cards, "Perk · Name: text" last in `Item.stat_lines` (tooltips, trade, the
-  craft result window, coloured there), "Perk: Name" in the HUD gear box. `SUMMARY
+  craft result window, coloured there). `SUMMARY
   perks <id>=... splinter_damage= ashen_healed= kindling_ember=` (World; no checks;
   the smoke test tunes every rarity's chance to 1 so the bots wear perks).
 

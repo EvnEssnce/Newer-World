@@ -2,10 +2,15 @@ class_name MapSource
 extends RefCounted
 ## What the minimap and the full map (M) show, read from this client's World
 ## (client only; nothing is sent or asked for). Fixed for the map: gather
-## nodes (their state comes from World/Gathering's copy), stations, NPCs
-## (with their quest marks), spawn shrines and the enemy camps from the map's EnemySpawns markers. Live: the
-## players and enemies this client has, i.e. those in its view radius
-## (interest management) plus party members anywhere.
+## nodes (their state comes from World/Gathering's copy; the ones above your
+## gathering level stay off both maps, `node_shown`), stations and
+## regions. Live: where the tracked quests send you (QuestTargets), party
+## members anywhere, and (the minimap) the players and enemies this client
+## has, i.e. those in its view radius (interest management).
+
+## Milliseconds between looking up the quest targets again (both maps draw
+## every frame).
+const TARGETS_REFRESH_MS := 250
 
 ## The map's name ("Ashvale").
 var map_name := ""
@@ -17,20 +22,23 @@ var node_visuals := PackedStringArray()
 var node_tiers := PackedInt32Array()
 ## [Vector2 x/z, name] per crafting station.
 var stations: Array[Array] = []
-## [Vector2 x/z, name, npc id] per NPC (World/Npcs).
-var npcs: Array[Array] = []
-## Where players appear (x, z).
-var shrines := PackedVector2Array()
-## Camp marks (MinimapMath.group_camps) plus "name" (the kind's) and "gs_text".
-var camps: Array[Dictionary] = []
 ## The map's regions (data/regions.cfg; none on a map without any).
 var regions := RegionRules.new()
 ## Meters: the view radius (network.cfg [interest] enter_radius).
 var view_radius := 60.0
 
+## Node index -> the gathering level it needs when that's above yours, else 0
+## (GatheringSystem.locked_level; unset = nothing locked).
+var locked_level := Callable()
+
 var _world: World
 var _players: Node
 var _enemies: Node
+## The places quests can send you to.
+var _places := QuestTargets.Places.new()
+var _max_quests := 3
+var _targets: Array[QuestTargets.Target] = []
+var _targets_msec := -TARGETS_REFRESH_MS
 
 
 func setup(world: World) -> void:
@@ -41,59 +49,76 @@ func setup(world: World) -> void:
 	map_name = GameMap.current_id().capitalize()
 	if world.gathering:
 		nodes = world.gathering.nodes
+		locked_level = world.gathering.locked_level
 		for node in nodes:
 			var params := GatherNodeParams.get_kind(node.kind)
 			node_visuals.append(params.visual if params else node.kind)
 			node_tiers.append(params.tier if params else 1)
+			_places.nodes.append({"pos": xz(node.position), "kind": node.kind,
+					"skill": params.tradeskill if params else "", "available": true})
 	if world.crafting:
 		var defs := RecipeDefs.current()
 		for station in world.crafting.stations:
 			var def: RecipeDefs.StationDef = defs.stations.get(station.kind)
 			stations.append([xz(station.position), def.name if def else station.kind.capitalize()])
+			_places.stations.append(xz(station.position))
 	if world.npcs:
 		for npc in world.npcs.npcs:
-			npcs.append([xz(npc.position), world.npcs.defs.get_npc(npc.id).name, npc.id])
+			_places.npcs[npc.id] = xz(npc.position)
+	if world.interact:
+		for object in world.interact.objects:
+			_places.objects[object.id] = xz(object.position)
+		_places.sources = QuestInteractable.Settings.from_tuning().sources
+	_places.held = func(item_id: String) -> int: return Inventory.count_in(world.loot.inventory, item_id)
+	_max_quests = int(Tuning.get_value("hud", "quest_tracker", "max_quests"))
 	var map := world.map
 	if map == null:
 		return
 	regions = map.regions()
-	for marker in map.markers("PlayerSpawns"):
-		shrines.append(xz(marker.global_position))
-	var spawns: Array = []
+	_places.region_of = regions.region_at
+	_places.merge = float(Tuning.get_value("minimap", "quest_targets", "spawn_merge"))
 	for marker in map.markers("EnemySpawns"):
-		var kind := String(marker.get_meta("kind", ""))
-		var params := EnemyParams.for_kind(kind)
-		if params == null or params.stationary:
-			continue  # the training dummy isn't a camp
-		spawns.append({"pos": xz(marker.global_position), "kind": kind,
-				"camp": String(marker.get_meta("camp", "")),
-				"gear_score": _marker_gear_score(marker, params)})
-	var merge := float(Tuning.get_value("minimap", "full_map", "camp_merge"))
-	camps = MinimapMath.group_camps(spawns, merge)
-	for camp in camps:
-		var params := EnemyParams.for_kind(camp["kind"])
-		camp["name"] = params.display_name
-		camp["gs_text"] = MinimapMath.gear_score_text(camp)
+		_places.spawns.append({"pos": xz(marker.global_position), "kind": String(marker.get_meta("kind", "")),
+				"camp": String(marker.get_meta("camp", "")), "marker": String(marker.name)})
+	for kind in Skinning.skinnable_kinds():
+		_places.skinnable[kind] = Skinning.params_for(kind).tradeskill
 
 
-## A camp marker's gear score: its metadata/gear_score, else its region's
-## default (World.placed_gear_score's rule), else the kind's own.
-func _marker_gear_score(marker: Marker3D, params: EnemyParams) -> int:
-	if marker.has_meta("gear_score"):
-		return int(marker.get_meta("gear_score"))
-	var region_gs := regions.default_gear_score_at(marker.position)
-	return region_gs if region_gs >= 0 else params.gear_score
+## True if node `i` is on the maps: only once you have its gathering level.
+func node_shown(i: int) -> bool:
+	return not locked_level.is_valid() or int(locked_level.call(i)) == 0
 
 
-## The gathering level node `i` needs when it's above yours (its icon is
-## greyed with this number), else 0.
-func node_locked_level(i: int) -> int:
-	return _world.gathering.locked_level(i) if _world and _world.gathering else 0
+## True if any node of tier 2 or more is on the maps (for the legend).
+func shows_tiered_nodes() -> bool:
+	for i in node_tiers.size():
+		if node_tiers[i] > 1 and node_shown(i):
+			return true
+	return false
 
 
-## NPC `i`'s quest mark (NpcSystem.mark_for; "" = none).
-func npc_mark(i: int) -> String:
-	return _world.npcs.mark_for(npcs[i][2]) if _world and _world.npcs else ""
+## Where the quests the tracker shows (ticked in the quest log, up to its
+## max_quests) send you now (QuestTargets), looked up a few times a second.
+func quest_targets() -> Array[QuestTargets.Target]:
+	var now := Time.get_ticks_msec()
+	if now - _targets_msec < TARGETS_REFRESH_MS:
+		return _targets
+	_targets_msec = now
+	_targets = []
+	var local := local_player()
+	if local == null or _world.quests == null or _world.quests.local == null:
+		return _targets
+	for i in nodes.size():
+		_places.nodes[i]["available"] = nodes[i].is_available()
+	var rules := _world.quests.local
+	_targets = QuestTargets.find(rules, QuestLogView.tracked_ids(rules,
+			PlayerSettings.current().untracked_quests, _max_quests), _places, xz(local.global_position))
+	return _targets
+
+
+## Quest `id`'s name.
+func quest_name(id: String) -> String:
+	return QuestDefs.current().get_quest(id).name
 
 
 ## The sense points (x, z) of this client's open quest objectives
@@ -102,14 +127,6 @@ func sense_points() -> PackedVector2Array:
 	if _world == null or _world.quests == null or _world.quests.local == null:
 		return PackedVector2Array()
 	return _world.quests.local.sense_points()
-
-
-## Whether any NPC shows a quest mark (the full map's legend lists "Quest").
-func any_npc_mark() -> bool:
-	for i in npcs.size():
-		if not npc_mark(i).is_empty():
-			return true
-	return false
 
 
 static func xz(position: Vector3) -> Vector2:
@@ -130,6 +147,17 @@ func other_players() -> Array[Player]:
 	for player: Player in _players.get_children():
 		if not player.is_local:
 			out.append(player)
+	return out
+
+
+## The members of this client's party, wherever they are.
+func party_members() -> Array[Player]:
+	var local := local_player()
+	var out: Array[Player] = []
+	if local:
+		for player in other_players():
+			if in_party(local.peer_id, player.peer_id):
+				out.append(player)
 	return out
 
 

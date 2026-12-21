@@ -1,7 +1,7 @@
 class_name PinnedRecipesHud
 extends PanelContainer
-## The pinned recipes on the HUD (client only, built in code), on the right
-## below the gear box: each pinned recipe's name and its materials as have/need
+## The pinned recipes on the HUD (client only, built in code), in
+## the top right corner: each pinned recipe's name and its materials as have/need
 ## for one craft (green when you have enough, red when short), so you can see
 ## what's left to gather. Pins come from the Forge panel's Pin buttons
 ## (CraftingSystem.pins); hidden while the Forge panel is open (its Pinned tab
@@ -9,8 +9,7 @@ extends PanelContainer
 
 const WIDTH := 270.0
 const MARGIN := 16.0
-## Below the gear box (EquipmentSummary) in the top right.
-const TOP := 300.0
+const TOP := 16.0
 const REFRESH := 0.5
 const TITLE_COLOR := Color(1.0, 0.85, 0.35)
 const NAME_COLOR := Color.WHITE
