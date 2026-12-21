@@ -30,6 +30,8 @@ var min_normal_y := 0.8
 var spacing := 3.0
 ## Meters from the map's edge kept clear.
 var edge_margin := 6.0
+## Rectangles scatter() leaves empty (regions placed by scatter_cover()).
+var skip_rects: Array[Rect2] = []
 
 
 ## `count` trees (or as many as fit in count × 8 tries) on `shape`, seeded.
@@ -58,6 +60,8 @@ func scatter(shape: TerrainShape, seed_value: int, count: int, min_scale: float,
 		var scale := TerrainShape.quantize(rng.randf_range(min_scale, max_scale))
 		if use_forest and forest.get_noise_2d(x, z) < _threshold_at(x, z):
 			continue
+		if _skipped(x, z):
+			continue
 		var gx := floori(x / grid_size)
 		var gz := floori(z / grid_size)
 		var near: Array[Vector4] = []
@@ -76,6 +80,71 @@ func scatter(shape: TerrainShape, seed_value: int, count: int, min_scale: float,
 			grid[own] = square
 		grid[own].append(placed)
 	return out
+
+
+## Things in `cover`'s rectangle at its density `per_kind` (per hectare by
+## GroundCover.Kind), seeded: a try at (x, z) is kept with the chance
+## density / the highest density, so forests fill and grassland stays open.
+## `existing` (placed elsewhere) are kept clear of like each other.
+func scatter_cover(shape: TerrainShape, seed_value: int, cover: GroundCover,
+		per_kind: PackedFloat32Array, min_scale: float, max_scale: float,
+		existing: Array[Vector4] = []) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	var top := 0.0
+	for d in per_kind:
+		top = maxf(top, d)
+	if cover == null or top <= 0.0:
+		return out
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var area := shape.bounds().grow(-edge_margin).intersection(cover.rect)
+	var count := int(round(cover.expected(per_kind)))
+	var grid_size := maxf(spacing * max_scale, 0.5)
+	var grid := {}
+	for other in existing:
+		_grid_add(grid, other, grid_size)
+	var tries := count * 10
+	while out.size() < count and tries > 0:
+		tries -= 1
+		var x := TerrainShape.quantize(rng.randf_range(area.position.x, area.end.x))
+		var z := TerrainShape.quantize(rng.randf_range(area.position.y, area.end.y))
+		var scale := TerrainShape.quantize(rng.randf_range(min_scale, max_scale))
+		if rng.randf() * top >= cover.density_at(per_kind, x, z):
+			continue
+		var near := _grid_near(grid, x, z, grid_size)
+		if not allowed(shape, x, z, scale, near):
+			continue
+		var placed := Vector4(x, shape.surface_height(x, z), z, scale)
+		out.append(placed)
+		_grid_add(grid, placed, grid_size)
+	return out
+
+
+func _grid_add(grid: Dictionary, placed: Vector4, grid_size: float) -> void:
+	var own := Vector2i(floori(placed.x / grid_size), floori(placed.z / grid_size))
+	if not grid.has(own):
+		var square: Array[Vector4] = []
+		grid[own] = square
+	grid[own].append(placed)
+
+
+func _grid_near(grid: Dictionary, x: float, z: float, grid_size: float) -> Array[Vector4]:
+	var gx := floori(x / grid_size)
+	var gz := floori(z / grid_size)
+	var near: Array[Vector4] = []
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var key := Vector2i(gx + dx, gz + dz)
+			if grid.has(key):
+				near.append_array(grid[key])
+	return near
+
+
+func _skipped(x: float, z: float) -> bool:
+	for r in skip_rects:
+		if r.has_point(Vector2(x, z)):
+			return true
+	return false
 
 
 ## Whether something of `scale` may stand at (x, z), given what's `placed`.

@@ -10,6 +10,12 @@ extends RefCounted
 
 
 ## One region.
+## data/regions.cfg keys of a region's ground cover (GroundCover).
+const COVER_KEYS: Array[String] = ["forest_share", "grove_share", "open_trees", "grove_trees",
+		"forest_trees", "open_rocks", "grove_rocks", "forest_rocks", "open_plants", "grove_plants",
+		"forest_plants"]
+
+
 class Region:
 	extends RefCounted
 	var id := ""
@@ -42,6 +48,9 @@ class Region:
 	## How much of the ground's grass (and half as much of its rock) shows
 	## the frost texture layer, 0..1 (TerrainWeights; drawing only).
 	var frost := 0.0
+	## Open grassland, groves and forest (GroundCover), or null: the region
+	## keeps the map's own tree scatter.
+	var cover: GroundCover
 
 	## True if it changes any colour or the tree mix.
 	func has_palette() -> bool:
@@ -143,6 +152,12 @@ static func _load(map_id: String) -> RegionRules:
 				raw[key] = v
 		region.mood = RegionMood.parse(raw)
 		region.frost = clampf(float(value.call("frost", 0.0)), 0.0, 1.0)
+		var cover_keys := {}
+		for key in COVER_KEYS:
+			var v: Variant = value.call(key, null)
+			if v != null:
+				cover_keys[key] = v
+		region.cover = GroundCover.from_config(cover_keys, rect, int(value.call("cover_seed", 1)))
 		rules.regions.append(region)
 	rules.palette_blend = float(Tuning.get_optional("regions", "palette", "blend", 40.0))
 	rules.mood_blend = float(Tuning.get_optional("regions", "mood", "blend", 80.0))

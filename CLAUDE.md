@@ -1505,6 +1505,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   shoulder (shrinking `_spring_arm.position.x`) then back along the arm; `_place_camera`
   uses the shorter of that and the SpringArm's hit length. AimRay still uses the full
   shoulder offset.
+- **Ground cover** (2026-12-21): a region with `forest_share` in `data/regions.cfg` gets a
+  `GroundCover` (`game/maps/ground_cover.gd`, `RegionRules.Region.cover`): forest from a
+  150 m noise, groves from a 45 m one, thresholds sampled so the shares are exact over
+  the rectangle, `density_at` ramping over EDGE. `MapDecor` skips covered rectangles in
+  the map scatter (`DecorScatter.skip_rects`) and fills them with `scatter_cover` (trees,
+  rocks; seeded, collide as before; none in the editor). Client-only `_build_plants`:
+  Wilds v2 grass/daisy/amber by `*_plants`, reeds round ponds, 32 m cells, no shadows.
+  Ashvale's 36 extra nodes (Wood12-29, Ore11-18, Fiber11-20) were placed once by the
+  cover and are plain markers now. `tests/test_ground_cover.gd`.
 - **Exit cleanup** (2026-12-21): `Main._exit_tree` calls `StaticCaches.clear_all()`
   (`core/static_caches.gd`), which empties the static vars of loaded scripts under
   res://game, core and assets (read from source, so a no-op without it). New static

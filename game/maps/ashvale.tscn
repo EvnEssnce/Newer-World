@@ -2162,6 +2162,150 @@ metadata/kind = "silkreed"
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 270, 0, -520)
 metadata/kind = "silkreed"
 
+[node name="Wood12" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 135, 0, -102)
+metadata/kind = "wood"
+
+[node name="Fiber11" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 161, 0, 7)
+metadata/kind = "fiber"
+
+[node name="Wood13" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 286, 0, 96)
+metadata/kind = "wood"
+
+[node name="Ore11" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -354, 0, -162)
+metadata/kind = "ore"
+
+[node name="Ore12" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 260, 0, -133)
+metadata/kind = "ore"
+
+[node name="Wood14" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 60, 0, 30)
+metadata/kind = "wood"
+
+[node name="Wood15" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 117, 0, -148)
+metadata/kind = "wood"
+
+[node name="Wood16" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -335, 0, 76)
+metadata/kind = "wood"
+
+[node name="Fiber12" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -260, 0, -13)
+metadata/kind = "fiber"
+
+[node name="Fiber13" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -118, 0, -195)
+metadata/kind = "fiber"
+
+[node name="Wood17" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 314, 0, 54)
+metadata/kind = "wood"
+
+[node name="Fiber14" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 75, 0, -25)
+metadata/kind = "fiber"
+
+[node name="Fiber15" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 284, 0, -163)
+metadata/kind = "fiber"
+
+[node name="Fiber16" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -276, 0, 44)
+metadata/kind = "fiber"
+
+[node name="Wood18" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 257, 0, 70)
+metadata/kind = "wood"
+
+[node name="Wood19" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -249, 0, 116)
+metadata/kind = "wood"
+
+[node name="Wood20" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 357, 0, 40)
+metadata/kind = "wood"
+
+[node name="Fiber17" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -333, 0, 35)
+metadata/kind = "fiber"
+
+[node name="Fiber18" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -275, 0, -144)
+metadata/kind = "fiber"
+
+[node name="Fiber19" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 161, 0, 82)
+metadata/kind = "fiber"
+
+[node name="Wood21" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 295, 0, -36)
+metadata/kind = "wood"
+
+[node name="Ore13" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 338, 0, -25)
+metadata/kind = "ore"
+
+[node name="Wood22" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -141, 0, -14)
+metadata/kind = "wood"
+
+[node name="Wood23" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 349, 0, -46)
+metadata/kind = "wood"
+
+[node name="Wood24" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 326, 0, -92)
+metadata/kind = "wood"
+
+[node name="Fiber20" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 148, 0, -120)
+metadata/kind = "fiber"
+
+[node name="Wood25" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -343, 0, -145)
+metadata/kind = "wood"
+
+[node name="Wood26" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -202, 0, -5)
+metadata/kind = "wood"
+
+[node name="Wood27" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -252, 0, -156)
+metadata/kind = "wood"
+
+[node name="Wood28" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -154, 0, -44)
+metadata/kind = "wood"
+
+[node name="Wood29" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -329, 0, 125)
+metadata/kind = "wood"
+
+[node name="Ore14" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -160, 0, 104)
+metadata/kind = "ore"
+
+[node name="Ore15" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 353, 0, 139)
+metadata/kind = "ore"
+
+[node name="Ore16" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -312, 0, -133)
+metadata/kind = "ore"
+
+[node name="Ore17" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -144, 0, -164)
+metadata/kind = "ore"
+
+[node name="Ore18" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 246, 0, 31)
+metadata/kind = "ore"
+
 [node name="Stations" type="Node3D" parent="."]
 
 [node name="Forge" type="Marker3D" parent="Stations"]

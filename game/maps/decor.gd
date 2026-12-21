@@ -71,12 +71,151 @@ func rebuild() -> void:
 			if prop is Node3D:
 				var p: Vector3 = (prop as Node3D).position
 				scatter.keep_out.append(Vector3(p.x, p.z, float(prop.get_meta("clearance", 5.0))))
+	# Regions with a ground cover (data/regions.cfg forest_share...) are filled
+	# by it instead: grassland, groves and forests at the region's densities.
+	var covers := _covers()
+	for cover in covers:
+		scatter.skip_rects.append(cover.rect)
 	trees = scatter.scatter(shape, seed_value, tree_count, 0.8, 1.4)
+	var n := 0
+	for cover in covers:
+		n += 1
+		trees.append_array(scatter.scatter_cover(shape, seed_value + 100 * n, cover, cover.trees,
+				0.8, 1.4, trees))
 	scatter.spacing = 2.5
 	scatter.min_normal_y = 0.6
 	rocks = scatter.scatter(shape, seed_value + 1, rock_count, 0.5, 1.6, false)
+	n = 0
+	for cover in covers:
+		n += 1
+		rocks.append_array(scatter.scatter_cover(shape, seed_value + 100 * n + 1, cover, cover.rocks,
+				0.5, 1.6, rocks))
 	_build_trees()
 	_build_rocks()
+	_build_plants(shape, scatter, covers)
+
+
+## Astra's small plants (Wilds v2: grass clumps, daisies, amber flowers, reeds),
+## drawing only, on a client with the wilds kit and [astra_art] plants on:
+## scattered by each ground cover's *_plants density (thickest in the open
+## grassland), and reeds around each pond's shore inside it. No collision, no
+## shadows; small cells ([decor] plant_cell_size) hidden past
+## plant_view_distance.
+const PLANT_KEYS: Array[String] = ["grass_a", "grass_b", "grass_c", "grass_a", "daisy", "amber"]
+const REEDS_PER_METER := 0.35
+
+
+func _build_plants(shape: TerrainShape, scatter: DecorScatter, covers: Array[GroundCover]) -> void:
+	if covers.is_empty() or not AstraArt.wanted("wilds") or not AstraArt.value("plants", true):
+		return
+	scatter.spacing = 1.2
+	scatter.min_normal_y = 0.75
+	scatter.road_margin = 0.6
+	scatter.water_margin = 0.8
+	for i in scatter.keep_out.size():
+		var c := scatter.keep_out[i]
+		scatter.keep_out[i] = Vector3(c.x, c.y, c.z * 0.5)
+	var by_key := {}
+	var n := 0
+	for cover in covers:
+		n += 1
+		for p in scatter.scatter_cover(shape, seed_value + 100 * n + 2, cover, cover.plants, 0.8, 1.3):
+			var pick := posmod(int(p.x * 7.0) * 31 + int(p.z * 7.0) * 17, PLANT_KEYS.size())
+			# Flowers stay near the paths and the open; clumps everywhere.
+			var key := PLANT_KEYS[pick]
+			if key in ["daisy", "amber"] and cover.kind_at(p.x, p.z) == GroundCover.Kind.FOREST:
+				key = "grass_b"
+			_add_plant(by_key, key, p)
+		for p in _reeds(shape, cover):
+			_add_plant(by_key, "reeds", p)
+	var palette := _palette()
+	var bounds := shape.bounds()
+	for key: String in by_key:
+		var mesh := WildsMeshes.mesh(key)
+		if mesh == null:
+			continue
+		var items: Array = by_key[key]
+		if palette != null:
+			for item: Array in items:
+				var at: Vector3 = (item[0] as Transform3D).origin
+				item[2] = palette.decor_tint(Vector2(at.x, at.z), bounds)
+		_place_plants("Plants_" + key, mesh, items)
+
+
+func _add_plant(by_key: Dictionary, key: String, p: Vector4) -> void:
+	if not by_key.has(key):
+		by_key[key] = []
+	var turn := fposmod(p.x * 2.9 + p.z * 1.3, TAU)
+	var xform := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * p.w), Vector3(p.x, p.y, p.z))
+	(by_key[key] as Array).append([xform, Color.WHITE, Color.WHITE])
+
+
+## Points along the waterline of each pond inside `cover`'s rectangle.
+func _reeds(shape: TerrainShape, cover: GroundCover) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	for i in shape.waters.size():
+		var water: Array = shape.waters[i]
+		var center: Vector2 = water[0]
+		if not cover.rect.has_point(center):
+			continue
+		var radius := float(water[1])
+		var count := int(TAU * radius * REEDS_PER_METER)
+		for k in count:
+			var angle := TAU * (k + 0.37 * fposmod(k * 1.618, 1.0)) / maxf(count, 1)
+			# Clumps: skip stretches of the shore.
+			if fposmod(sin(angle * 3.0 + i) * 43758.5453, 1.0) < 0.35:
+				continue
+			for r: float in [radius * 0.92, radius * 1.0, radius * 1.08]:
+				var x := center.x + cos(angle) * r
+				var z := center.y + sin(angle) * r
+				var off := shape.shore_offset(i, x, z)
+				if off > -1.2 and off < 0.6:
+					out.append(Vector4(x, shape.surface_height(x, z), z,
+							0.8 + 0.4 * fposmod(k * 0.618, 1.0)))
+					break
+	return out
+
+
+func _place_plants(node_name: String, mesh: ArrayMesh, items: Array) -> void:
+	var size := float(Tuning.get_optional("graphics", "decor", "plant_cell_size", 32.0))
+	var view := float(Tuning.get_optional("graphics", "decor", "plant_view_distance", 55.0))
+	var fade := float(Tuning.get_optional("graphics", "decor", "plant_fade_margin", 10.0))
+	var by_cell := {}
+	for item: Array in items:
+		var origin: Vector3 = (item[0] as Transform3D).origin
+		var cell := DecorCells.cell_of(origin.x, origin.z, size)
+		if not by_cell.has(cell):
+			by_cell[cell] = []
+		(by_cell[cell] as Array).append(item)
+	for cell: Vector2i in by_cell:
+		var in_cell: Array = by_cell[cell]
+		var node := _multimesh("%s_%d_%d" % [node_name, cell.x, cell.y], mesh, false)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var offset := DecorCells.center(cell, size)
+		node.position = offset
+		node.multimesh.use_custom_data = true
+		node.multimesh.instance_count = in_cell.size()
+		for i in in_cell.size():
+			var xform: Transform3D = in_cell[i][0]
+			xform.origin -= offset
+			node.multimesh.set_instance_transform(i, xform)
+			node.multimesh.set_instance_color(i, in_cell[i][1])
+			node.multimesh.set_instance_custom_data(i, in_cell[i][2])
+		node.visibility_range_end = view
+		node.visibility_range_end_margin = fade
+		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+
+## The ground covers of this map's regions (none in the editor: no tuning).
+func _covers() -> Array[GroundCover]:
+	var out: Array[GroundCover] = []
+	var map := get_parent() as GameMap
+	if Engine.is_editor_hint() or map == null or map.map_id.is_empty():
+		return out
+	for region in map.regions().regions:
+		if region.cover != null:
+			out.append(region.cover)
+	return out
 
 
 func _add(node: Node) -> void:

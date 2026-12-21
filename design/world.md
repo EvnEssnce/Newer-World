@@ -120,6 +120,32 @@ Notes:
 - **Passes** between rows are the tier gates on the ground: a zone's final quest is
   where the story sends you through the next pass, though nothing blocks walking.
 
+## Ground cover: grassland, groves and forests (Evan, 2026-12-21)
+
+Evan's direction: far more trees, foliage and rocks; Ashvale had too much open space.
+**The rule for every zone:** the same three kinds of ground, with each zone setting how
+much of each and how thick (data/regions.cfg, `GroundCover`):
+
+- **Open grassland** in patches: few trees, the most small plants (grass clumps, flowers);
+  **fiber nodes** live here.
+- **Groves** (patches of trees) cover most of a zone: **wood nodes** are common and
+  spread through them.
+- **A few forests**: thick stands with more rocks; **wood and ore nodes** both, ore more
+  than elsewhere.
+- Roads, towns, camps, quest spots, waters and the nodes stay clear; reeds ring the ponds.
+
+| Zone | Forest | Groves | Open | Trees per ha (open / grove / forest) | Status |
+|---|---|---|---|---|---|
+| **Ashvale** | 17% | 50% | 33% | 3 / 110 / 260 | built 2026-12-21: 938 → 2,875 trees, 311 → 394 rocks; 36 new nodes (18 wood, 8 ore, 10 fiber) |
+| **Coldmarch** (proposed) | 35% | 45% | 20% | 3 / 120 / 300, mostly pine | more forest: frostbark and gloomsteel in the forests, silkreed in the few clearings |
+| **Sunfall Vale** (proposed) | 8% | 32% | 60% | 4 / 80 / 220, mostly broadleaf | more open: wide fields along the river for silkreed, groves along the banks, one or two woods |
+| Later zones | per zone | | | | Drowsmere: drowned groves and open water; Stillwood: nearly all forest; Emberwaste and the steppe: mostly open |
+
+Costs measured on Ashvale (cloud, software renderer, so relative only): +8 to +41 draw
+calls per view, primitives +5 to +8%, map load +0.3 s, the server's navmesh bake
+3.8 → 4.6 s (polygons 35k → 62k, because trunks cut the navmesh). Evan's 1440p check
+decides how far the other zones can go.
+
 ## Enemies: 11 kinds and 6 bosses
 
 Kinds are reused across tiers at higher gear scores (the developer's rule, session 62),
