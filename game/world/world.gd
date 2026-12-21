@@ -577,7 +577,6 @@ func _ready() -> void:
 		WadingSplashes.attach(self)
 		_hud = HUD_SCENE.instantiate()
 		add_child(_hud)
-		_hud.setup_equipment(loot)
 		_hud.setup_progression(progression)
 		_hud.setup_points(_builds)
 		_hud.setup_recall(recall)

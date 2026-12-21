@@ -12,13 +12,7 @@ const OTHER_PLAYER := Color(0.92, 0.94, 1.0)
 const DUMMY := Color(0.75, 0.68, 0.55)
 const DEAD := Color(0.45, 0.45, 0.48)
 const STATION := Color(0.95, 0.66, 0.3)
-const SHRINE := Color(1.0, 0.55, 0.2)
-const CAMP := Color(0.85, 0.3, 0.25)
-## An NPC: a cream figure on a dark brown badge.
-const NPC := Color(0.98, 0.9, 0.7)
-const NPC_BADGE := Color(0.24, 0.17, 0.1, 0.95)
-## Quest marks (NpcSystem.mark_for), NpcVisual's colours.
-const MARK_COLORS := {"offer": NpcVisual.OFFER_COLOR, "turn_in": NpcVisual.TURN_IN_COLOR}
+const QUEST := NpcVisual.TURN_IN_COLOR
 ## Behind each gather node's symbol.
 const BADGE := Color(0.08, 0.08, 0.1, 0.6)
 ## Gather node kinds' colours (by the node's visual: ore, wood, fiber).
@@ -249,52 +243,23 @@ static func draw_station(ci: CanvasItem, at: Vector2, size: float) -> void:
 	ci.draw_colored_polygon(anvil, STATION)
 
 
-## An NPC: a head and shoulders on a round badge, with its quest mark
-## (NpcDefs.MARK_*, "" = none) over it.
-static func draw_npc(ci: CanvasItem, at: Vector2, size: float, mark := "") -> void:
+## Where a quest sends you: a gold diamond with a dark dot (the turn-in mark
+## NPCs carry over their heads).
+static func draw_quest_target(ci: CanvasItem, at: Vector2, size: float) -> void:
 	var r := size * 0.5
-	ci.draw_circle(at, r + 1.4, OUTLINE)
-	ci.draw_circle(at, r, NPC_BADGE)
-	ci.draw_circle(at + Vector2(0.0, -r * 0.28), r * 0.3, NPC)
-	var shoulders := PackedVector2Array()
-	for i in 9:
-		var angle := PI + PI * i / 8.0
-		shoulders.append(at + Vector2(cos(angle) * r * 0.62, r * 0.62 + sin(angle) * r * 0.5))
-	ci.draw_colored_polygon(shoulders, NPC)
-	if MARK_COLORS.has(mark):
-		draw_quest_mark(ci, at + Vector2(0.0, -r - size * 0.42), size * 0.7, mark)
-
-
-## A quest mark: a diamond in the mark's colour (ember = to offer, gold = to
-## turn in), the turn-in one with a dark dot.
-static func draw_quest_mark(ci: CanvasItem, at: Vector2, size: float, mark: String) -> void:
-	var r := size * 0.5
-	var color: Color = MARK_COLORS.get(mark, NpcVisual.OFFER_COLOR)
 	var diamond := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.7, 0),
 			at + Vector2(0, r), at + Vector2(-r * 0.7, 0)])
-	_outlined(ci, diamond, color, OUTLINE)
-	if mark == NpcDefs.MARK_TURN_IN:
-		ci.draw_circle(at, r * 0.2, OUTLINE)
+	_outlined(ci, diamond, QUEST, OUTLINE)
+	ci.draw_circle(at, r * 0.2, OUTLINE)
 
 
-## A spawn shrine: a small flame.
-static func draw_shrine(ci: CanvasItem, at: Vector2, size: float) -> void:
-	var r := size * 0.5
-	var flame := PackedVector2Array([at + Vector2(0, -r * 1.2), at + Vector2(r * 0.55, -r * 0.1),
-			at + Vector2(r * 0.6, r * 0.45), at + Vector2(0, r * 0.85), at + Vector2(-r * 0.6, r * 0.45),
-			at + Vector2(-r * 0.55, -r * 0.1)])
-	_outlined(ci, flame, SHRINE, OUTLINE)
-	ci.draw_circle(at + Vector2(0, r * 0.3), r * 0.28, Color(1.0, 0.9, 0.5))
-
-
-## An enemy camp: a red ring with crossed ticks (where its enemies live).
-static func draw_camp(ci: CanvasItem, at: Vector2, size: float, alpha: float) -> void:
-	var r := size * 0.5
-	ci.draw_arc(at, r + 1.0, 0.0, TAU, 20, Color(OUTLINE, 0.8 * alpha), 3.5, true)
-	ci.draw_arc(at, r, 0.0, TAU, 20, Color(CAMP, alpha), 1.8, true)
-	var d := r * 0.5
-	ci.draw_line(at + Vector2(-d, -d), at + Vector2(d, d), Color(CAMP, alpha), 1.6, true)
-	ci.draw_line(at + Vector2(d, -d), at + Vector2(-d, d), Color(CAMP, alpha), 1.6, true)
+## The ground a quest target covers: a faint gold disc `radius` pixels across
+## from `at` (nothing under a few pixels: the diamond covers it).
+static func draw_quest_area(ci: CanvasItem, at: Vector2, radius: float) -> void:
+	if radius < 6.0:
+		return
+	ci.draw_circle(at, radius, Color(QUEST, 0.16))
+	ci.draw_arc(at, radius, 0.0, TAU, 48, Color(QUEST, 0.7), 1.5, true)
 
 
 ## A bushy tree crown around `center`, about `radius` across from it: a

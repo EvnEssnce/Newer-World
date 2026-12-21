@@ -678,6 +678,19 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
+**Less clutter on the bag, maps and HUD (2026-12-21, `claude/project-thread-3l69tz`; no save or network change, but the scripts changed, so everyone needs the same new build):**
+1. **Bag (I):** rows about 50% taller with 60 px icons, two columns, in sections: Resources,
+   Weapons, Armor (Wing Enhancements too), Other (quest items). The limit is still 40 in all.
+   A full bag now scrolls. Equip, Salvage, Discard, the filters and Sort work as before.
+2. **Full map (M):** only nodes, Forges, quest marks, your party, you and the region names.
+   A gold mark is where a tracked quest sends you, with the quest's name; an area to clear or
+   reach has a ring. Take a quest, do a step and check the mark moves on. Untick Track in the
+   quest log (J) and its marks go.
+3. **Minimap:** the same marks; one out of range sits on the rim. The red dots of nearby
+   enemies and dots of nearby players stay: `show_nearby=false` in `data/minimap.cfg` hides them.
+   NPCs with a new quest show "!" over their heads only.
+4. **HUD:** no gear box at the top right; pinned recipes and the quest tracker move up there.
+
 **Female Fighter hair v4.3.** Check the band and temple locks through the roll, Recall kneel and heavy wind-up. Watch another Fighter cross the 15 m swap in both directions and check hit flash. Partial transparency at 75% opacity exposes the scalp and face interiors in both v4.2 and v4.3. Review the view fade separately in motion.
 
 **Emberhart and Thornling deaths, dead enemies' labels (Evan's playtest, 2026-12-21, branch `claude/project-thread-td4a74`).** Restart the server and client. (a) Kill an Emberhart standing and one running: it tips onto its side in one piece, antlers resting on the ground, head above it. (b) Kill a Thornling: it tips over without hovering first. (c) Any enemy's name, gear score and "Defeated" are gone about 3 s after it dies (`data/hud.cfg [enemy_label]`) and back when it respawns. (d) Walk toward any enemy: its text appears at about 10 m (`show_distance`), not before; the damage numbers still show from afar. Still open, after Wednesday: legs hovering over slopes (the fall assumes flat ground).
@@ -929,12 +942,12 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
    Tovin Coalhand beside the Forge (6.4, 93.2), Sergeant Corra Flintwing inside the west gate
    (-29, 110), Archivist Oren Quillsong on the west shrine's flat (-110, 8.5). Each is the Y Bot
    standing idle in its own tint with a name and role plate; they have no collider (you walk
-   through them), can't be hit and show on the minimap and full map (an "NPC" legend entry).
+   through them), can't be hit (off the maps since 2026-12-21; a tracked quest's NPC gets a quest mark).
    Walk up and aim at one within 4 m: "[F] Talk to <name>". At the Forge, F still opens the Forge
    unless you aim at Tovin (NPCs only count within 45° of the crosshair). The dialogue card
    (bottom centre) shows the name, role and lines; Goodbye, X, Esc, F or walking away closes it.
 2. **Quest offers and hand-ins (Q3 + Q2):** an NPC with a quest to give shows an ember "!"
-   over its head and on both maps ("Quest giver" in the legend), one with a quest to hand in a
+   over its head, one with a quest to hand in a
    gold "?". Corra offers "Husks on the Road" (kill 3 Husks) and "The West Shrine" (needs
    the first; hand it in to Oren), Tovin "Ore for the Forge" (dig 4 ore, craft an ingot, hand in
    to him), Maera "First Ember" (kill a Husk, hand in to her; NPC only). Choose "Quest: ..." to
@@ -945,10 +958,10 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 3. **Quest log (J) and tracker (Q4):** J opens the log (rebindable in O → Keys, listed in F1):
    quests under way and a collapsible Completed list; the selected quest's summary, giver and
    hand-in NPC, steps (done ticked, the current one with counters, later ones "..."), rewards,
-   Track, and Abandon (two clicks). The tracker on the right under the gear box shows up to 3
+   Track, and Abandon (two clicks). The tracker at the top right shows up to 3
    tracked quests' current objectives and glows when a counter moves; untick Track to hide one
-   (remembered on this PC). Check at 720p with UI scale 1.5 that it doesn't cover the minimap,
-   gear box or loot feed.
+   (remembered on this PC). Check at 720p with UI scale 1.5 that it doesn't cover the minimap
+   or loot feed.
 4. **Saved:** leave mid-quest and log in again (and restart the server): the same quests, steps
    and counters; completed ones stay completed.
 5. **Story pacing (Q1, reading only):** `design/story.md` "Pacing" and `design/quests.md`
@@ -3347,6 +3360,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 
 ---
 | — (thread) | 2026-12-21 | Thread session, Evan's "Old Cinderhide is a bit too easy": `guard_damage` (an attack's share of damage through a guard, `AttackParams.through_guard`), `BossHeat` (enemy `[heat]`, `World._step_boss_heat`: armor-reduced burn on everyone fighting it, grows with the fight, eases per extra fighter; `boss_heat_burns= boss_heat_damage=` on `SUMMARY enemy_kinds`), Cinderhide 9500 health, 340 slam, launch and longer stun. 2092 tests pass; smoke and smoke -Party pass (Linux). Bots fought it on the test map: guard breaks with damage, launches, burns, 0 corrections. Balance is an estimate: needs Evan's hand check |
+| — (thread) | 2026-12-21 | Thread session on `claude/project-thread-3l69tz` from main `8605e78`, Evan's playtest: the bag in four sections with bigger rows in two columns (`InventoryPanel.by_section`), the maps down to nodes, stations, party and quest marks (`QuestTargets`, pure; `[minimap] show_nearby`, `[quest_targets] spawn_merge`), the gear box (`equipment_summary`) removed. 2,116 unit tests pass; smoke default and `-Party` pass, 0 corrections. Hand check in §4. |
 
 ## 7. Costs
 

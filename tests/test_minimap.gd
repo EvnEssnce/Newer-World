@@ -143,38 +143,35 @@ func test_circle_points() -> void:
 		assert_almost(p.distance_to(Vector2(5, 5)), 10.0)
 
 
-func test_camps_group_by_camp_name() -> void:
-	var marks := MinimapMath.group_camps([
-		{"pos": Vector2(0, 0), "kind": "thorn", "camp": "west", "gear_score": 140},
-		{"pos": Vector2(10, 0), "kind": "thorn", "camp": "west", "gear_score": 145},
-		{"pos": Vector2(200, 0), "kind": "thorn", "camp": "east", "gear_score": 150},
-		{"pos": Vector2(20, 30), "kind": "thorn", "camp": "west", "gear_score": 140},
+func test_spawns_group_by_camp_name() -> void:
+	var groups := MinimapMath.group_spawns([
+		{"pos": Vector2(0, 0), "kind": "thorn", "camp": "west"},
+		{"pos": Vector2(10, 0), "kind": "thorn", "camp": "west"},
+		{"pos": Vector2(200, 0), "kind": "thorn", "camp": "east"},
+		{"pos": Vector2(20, 30), "kind": "warden", "camp": "west"},
 	], 30.0)
-	assert_eq(marks.size(), 2, "two camps")
-	assert_eq(marks[0]["count"], 3)
-	assert_almost_vec(marks[0]["pos"], Vector2(10, 10), "the markers' average")
-	assert_eq(marks[0]["gs_min"], 140)
-	assert_eq(marks[0]["gs_max"], 145)
-	assert_eq(MinimapMath.gear_score_text(marks[0]), "GS 140-145")
-	assert_eq(MinimapMath.gear_score_text(marks[1]), "GS 150")
-	assert_false(marks[0].has("camp"), "camp names aren't drawn")
+	assert_eq(groups.size(), 2, "two camps")
+	assert_eq(groups[0]["count"], 3)
+	assert_almost_vec(groups[0]["pos"], Vector2(10, 10), "the spawns' average")
+	assert_almost(groups[0]["reach"], Vector2(10, 20).length(), 0.001, "to the farthest spawn")
+	assert_almost(groups[1]["reach"], 0.0)
 
 
-func test_camps_without_a_name_merge_by_kind_and_distance() -> void:
-	var marks := MinimapMath.group_camps([
-		{"pos": Vector2(-55, 68), "kind": "husk", "gear_score": 120},
-		{"pos": Vector2(-60, 74), "kind": "husk", "gear_score": 120},
-		{"pos": Vector2(55, 62), "kind": "husk", "gear_score": 120},
-		{"pos": Vector2(-50, 76), "kind": "husk", "gear_score": 120},
-		{"pos": Vector2(-52, 70), "kind": "crag", "gear_score": 180},
-		{"pos": Vector2(-58, 70), "kind": "husk", "camp": "named", "gear_score": 120},
+func test_spawns_without_a_camp_merge_by_kind_and_distance() -> void:
+	var groups := MinimapMath.group_spawns([
+		{"pos": Vector2(-55, 68), "kind": "husk"},
+		{"pos": Vector2(-60, 74), "kind": "husk"},
+		{"pos": Vector2(55, 62), "kind": "husk"},
+		{"pos": Vector2(-50, 76), "kind": "husk"},
+		{"pos": Vector2(-52, 70), "kind": "crag"},
+		{"pos": Vector2(-58, 70), "kind": "husk", "camp": "named"},
 	], 30.0)
-	assert_eq(marks.size(), 4, "west husks, east husks, the crag, the named camp")
-	assert_eq(marks[0]["kind"], "husk")
-	assert_eq(marks[0]["count"], 3, "the west three together")
-	assert_eq(marks[1]["count"], 1, "the east one apart (over 30 m away)")
-	assert_eq(marks[2]["kind"], "crag", "another kind never joins")
-	assert_eq(marks[3]["count"], 1, "a named camp never joins an unnamed mark")
+	assert_eq(groups.size(), 4, "west husks, east husks, the crag, the named camp")
+	assert_eq(groups[0]["kind"], "husk")
+	assert_eq(groups[0]["count"], 3, "the west three together")
+	assert_eq(groups[1]["count"], 1, "the east one apart (over 30 m away)")
+	assert_eq(groups[2]["kind"], "crag", "another kind never joins")
+	assert_eq(groups[3]["count"], 1, "a named camp never joins an unnamed group")
 
 
 func assert_almost_vec(actual: Vector2, expected: Vector2, message: String = "") -> void:
@@ -473,3 +470,16 @@ func test_recentre_mark_sits_on_the_rim_bottom_left() -> void:
 	assert_almost(round_mark.distance_to(Vector2(100, 100)), 50.0, 0.001, "on the circle")
 	assert_true(round_mark.x < 100.0 and round_mark.y > 100.0, "bottom left")
 	assert_almost_vec(MinimapMath.recentre_mark(Vector2(100, 100), 50.0, true), Vector2(50, 150), "the square's corner")
+
+
+func test_a_name_goes_where_no_other_name_is() -> void:
+	var text := Vector2(80.0, 14.0)
+	var none: Array[Rect2] = []
+	var under := MinimapMath.free_label(Vector2(100.0, 100.0), 10.0, text, none)
+	assert_eq(under, Rect2(60.0, 110.0, 80.0, 14.0), "centred under its mark")
+	var one: Array[Rect2] = [under]
+	var over := MinimapMath.free_label(Vector2(100.0, 100.0), 10.0, text, one)
+	assert_eq(over, Rect2(60.0, 76.0, 80.0, 14.0), "else over it")
+	var two: Array[Rect2] = [under, over]
+	var lower := MinimapMath.free_label(Vector2(100.0, 100.0), 10.0, text, two)
+	assert_eq(lower, Rect2(60.0, 124.0, 80.0, 14.0), "else a row further down")

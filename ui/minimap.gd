@@ -6,12 +6,13 @@ extends Control
 ## the map's picture (MapImage) around you, turning with the camera (data/
 ## minimap.cfg [minimap] rotate, unless this machine's settings say otherwise:
 ## PlayerSettings, the O panel; an N on the rim shows north), with your arrow
-## in the middle, other players and enemies this client has (MapSource), gather
-## nodes by kind (dimmed while depleted), stations, spawn shrines and camp
-## marks. Party members and stations past the rim (the circle or the square's
-## edge, MinimapMath.clamp_to_frame) are pinned to it (stations only within
-## [minimap] station_pin_range, MinimapMath.station_on_minimap), so they
-## can always be found. Hidden while the full map (M) is open. Redrawn every
+## in the middle, gather nodes by kind (dimmed while depleted), stations, where
+## your tracked quests send you (MapSource.quest_targets) and party members;
+## with [minimap] show_nearby also the enemies and other players this client
+## has. Party members, stations and each quest's nearest target past the rim
+## (the circle or the square's edge, MinimapMath.clamp_to_frame) are pinned to
+## it (stations only within [minimap] station_pin_range,
+## MinimapMath.station_on_minimap), so they can always be found. Hidden while the full map (M) is open. Redrawn every
 ## frame; nothing is sent.
 ## Zoom: the radius (meters from you to the rim) is data/minimap.cfg [minimap]
 ## radius until the player picks one of zoom_steps (PlayerSettings
@@ -44,9 +45,7 @@ const PLAYER_SIZE := 7.0
 const ENEMY_SIZE := 7.0
 const NODE_SIZE := 13.0
 const STATION_SIZE := 11.0
-const SHRINE_SIZE := 10.0
-const CAMP_SIZE := 13.0
-const NPC_SIZE := 10.0
+const QUEST_SIZE := 15.0
 ## Pixels inside the rim that pinned icons sit at.
 const PIN_INSET := 7.0
 ## The re-centre mark's radius and the click's reach round it (pixels).
@@ -63,6 +62,7 @@ var _view_ring_from := 0.0
 var _station_pin_range := 150.0
 var _rotate := true
 var _square := false
+var _show_nearby := true
 var _enemy_style := MapIcons.EnemyStyle.new()
 ## The drag off you (MinimapPan), its data/minimap.cfg time-out (s) and the
 ## cursor's last spot during a drag (local pixels).
@@ -86,6 +86,7 @@ func _ready() -> void:
 	_station_pin_range = float(Tuning.get_value("minimap", "minimap", "station_pin_range"))
 	_rotate = bool(Tuning.get_value("minimap", "minimap", "rotate"))
 	_square = bool(Tuning.get_value("minimap", "minimap", "square"))
+	_show_nearby = bool(Tuning.get_value("minimap", "minimap", "show_nearby"))
 	_enemy_style = MapIcons.enemy_style_from_tuning()
 	_pan_return = float(Tuning.get_value("minimap", "minimap", "pan_return"))
 	var right := float(Tuning.get_value("minimap", "minimap", "margin_right"))
@@ -220,16 +221,14 @@ func _draw() -> void:
 	var inner := radius - 2.0
 	var at := func(xz: Vector2) -> Vector2:
 		return centre + MinimapMath.to_map(xz, here, yaw, scale)
-	if not panned and MinimapMath.show_view_ring(reach_m, _source.view_radius, _view_ring_from):
+	if _show_nearby and not panned \
+			and MinimapMath.show_view_ring(reach_m, _source.view_radius, _view_ring_from):
 		draw_arc(centre, _source.view_radius * scale, 0.0, TAU, SIDES, VIEW_RING, 1.5, true)
-	for camp in _source.camps:
-		var p: Vector2 = at.call(camp["pos"])
-		if MinimapMath.inside_frame(p - centre, inner - CAMP_SIZE / 2.0, square):
-			MapIcons.draw_camp(self, p, CAMP_SIZE, 0.75)
-	for shrine in _source.shrines:
-		var p: Vector2 = at.call(shrine)
-		if MinimapMath.inside_frame(p - centre, inner - SHRINE_SIZE / 2.0, square):
-			MapIcons.draw_shrine(self, p, SHRINE_SIZE)
+	var targets := _source.quest_targets()
+	for target in targets:
+		var p: Vector2 = at.call(target.pos)
+		if MinimapMath.inside_frame(p - centre, inner - target.radius * scale, square):
+			MapIcons.draw_quest_area(self, p, target.radius * scale)
 	for i in _source.nodes.size():
 		var node := _source.nodes[i]
 		var p: Vector2 = at.call(MapSource.xz(node.position))
@@ -237,7 +236,7 @@ func _draw() -> void:
 			MapIcons.draw_node(self, p, NODE_SIZE, _source.node_visuals[i], node.is_available(),
 					_source.node_tiers[i], _source.node_locked_level(i))
 	# Idle enemies first, so fighting ones are drawn on top of them.
-	for fighting_pass: bool in [false, true]:
+	for fighting_pass: bool in ([false, true] if _show_nearby else []):
 		for enemy in _source.enemies():
 			var fighting := MapIcons.enemy_fighting(enemy.drawn_mode) and not enemy.params.stationary
 			if enemy.dead or fighting != fighting_pass:
@@ -252,16 +251,18 @@ func _draw() -> void:
 		var p: Vector2 = at.call(station[0])
 		MapIcons.draw_station(self, centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square),
 				STATION_SIZE)
-	for i in _source.npcs.size():
-		var p: Vector2 = at.call(_source.npcs[i][0])
-		if MinimapMath.inside_frame(p - centre, inner - NPC_SIZE, square):
-			MapIcons.draw_npc(self, p, NPC_SIZE, _source.npc_mark(i))
+	# Each quest's targets in sight, or its nearest one pinned to the rim.
+	for i in targets.size():
+		var p: Vector2 = at.call(targets[i].pos)
+		if MinimapMath.inside_frame(p - centre, inner - PIN_INSET, square) or QuestTargets.is_nearest(targets, i, me):
+			MapIcons.draw_quest_target(self,
+					centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square), QUEST_SIZE)
 	for player in _source.other_players():
 		var party := _source.in_party(local.peer_id, player.peer_id)
 		var p: Vector2 = at.call(MapSource.xz(player.global_position))
 		if party:
 			p = centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square)
-		elif not MinimapMath.inside_frame(p - centre, inner - PLAYER_SIZE / 2.0, square):
+		elif not _show_nearby or not MinimapMath.inside_frame(p - centre, inner - PLAYER_SIZE / 2.0, square):
 			continue
 		MapIcons.draw_player(self, p, PLAYER_SIZE, party, player.state.dead)
 	# Off the centre while dragged: pinned to the rim once past it, like party members.
