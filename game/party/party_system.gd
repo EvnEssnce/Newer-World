@@ -31,6 +31,9 @@ var _tick := 0
 # Client
 var _view: Dictionary = PartyRules.new().view_for(0, 0)
 var _invite_deadline_msec := 0
+## The last party we were in (members, us included), kept once it's over
+## (summary_members).
+var _last_members: Array = []
 ## Set when we decline, so the invite closing doesn't also say it expired.
 var _declined_from := 0
 var _hud: PartyHud
@@ -91,6 +94,16 @@ func has_invite() -> bool:
 ## Client: players in our party, us included (0 when not in one).
 func member_count() -> int:
 	return _view["members"].size()
+
+
+## Client, for the SUMMARY line: our party's size, or the size it had if it's
+## over only because everyone else in it left the game (bots that joined at
+## different times quit at different times). A party lost while another member
+## still plays counts as 0.
+func summary_members() -> int:
+	var accounts := get_node_or_null("/root/Main/Accounts") as AccountService
+	return PartyRules.size_at_end(_view["members"], _last_members,
+			accounts.names.peers() if accounts else ([] as Array[int]), multiplayer.get_unique_id())
 
 
 ## Bot: with --bot-party, hold attacks until the party has formed, so the bots
@@ -191,6 +204,8 @@ func _is_connected(peer: int) -> bool:
 func _receive_view(view: Dictionary) -> void:
 	_announce_changes(_view, view)
 	_view = view
+	if not view["members"].is_empty():
+		_last_members = view["members"]
 	var seconds_left: float = view["invite_ticks_left"] / float(Engine.physics_ticks_per_second)
 	_invite_deadline_msec = Time.get_ticks_msec() + roundi(seconds_left * 1000.0)
 

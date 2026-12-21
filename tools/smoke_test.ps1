@@ -18,7 +18,9 @@
 # 0 bot-on-bot hits and at least one bot swing ignored because they're allies
 # (both clients in a party of 2), while Husk fights still happen.
 # Exits 0 on pass, 1 on fail. Logs go to build\smoke\.
-# 32 s = four of the bot's 8 s cycles (see World._bot_input): the default loadout
+# 32 s = four of the bot's 8 s cycles (see World._bot_input), counted from when
+# its character appears in the world (--quit-from-join; loading takes 2-15 s
+# depending on how busy the machine is): the default loadout
 # (Broadsword out), then the Spear, the Dual Axes and the Broadsword as the focus
 # weapon, so each weapon's abilities (knockback, statuses, bleed) get a turn.
 param([int]$Port = 24599, [int]$Seconds = 32, [switch]$Party, [string]$Class = 'fighter', [int]$Bots = 2)
@@ -175,7 +177,7 @@ $tune += '--tune=testing/progression/full_points=true'
 $tune += '--tune=progression/character/xp_base=20.0'
 $tune += '--tune=progression/weapon_mastery/xp_base=10.0'
 
-$botFlags = @('--bot', '--verbose', "--class=$Class")
+$botFlags = @('--bot', '--verbose', '--quit-from-join', "--class=$Class")
 if ($Party) { $botFlags += '--bot-party' }
 # The first bot plays a fixed account and character, so the restart check below
 # can log it in again; the others get their peer-id names.
@@ -186,7 +188,7 @@ $keeperFlags = @('--account=smoke_keeper', '--character=Keeper')
 $dbArg = '--db=build/smoke/restart.db'
 Remove-Item (Join-Path $logDir 'restart.db*') -ErrorAction SilentlyContinue
 # --quit-grace: a client that started late (more -Bots than cores: each one
-# takes seconds to boot, and counts its --quit-after from then) still quits on
+# takes seconds to boot, and counts its --quit-after from joining) still quits on
 # its own time, printing its summary and saved as it leaves, before the server
 # stops (Main._wait_for_players_to_leave).
 $server = Start-Godot 'server' (@('--server', '--verbose', "--port=$Port", $dbArg, "--quit-after=$($Seconds + 2)", '--quit-grace=25') + $tune)
@@ -206,13 +208,13 @@ $clients | ForEach-Object {
 if (-not $server.WaitForExit(10000)) { taskkill /T /F /PID $server.Id | Out-Null }
 
 # Restart: a new server on the same database file and the first bot logging in
-# again as Keeper, which must come back exactly as it was last saved (~14 s).
+# again as Keeper, which must come back exactly as it was last saved (~18 s).
 # This server quits while Keeper still plays, so the shutdown save runs too.
-$restartServer = Start-Godot 'server_restart' (@('--server', '--verbose', "--port=$Port", $dbArg, '--quit-after=10') + $tune)
+$restartServer = Start-Godot 'server_restart' (@('--server', '--verbose', "--port=$Port", $dbArg, '--quit-after=14') + $tune)
 Start-Sleep -Seconds 1
 # It also recalls to town as soon as it has joined, then (2 s in, standing
 # still) goes back to character select and plays Keeper again (both checked below).
-$restartClient = Start-Godot 'client_restart' (@('--bot', '--bot-recall', '--bot-reselect=2', '--verbose', "--class=$Class") + $keeperFlags + @("--address=127.0.0.1:$Port", '--quit-after=12') + $tune)
+$restartClient = Start-Godot 'client_restart' (@('--bot', '--bot-recall', '--bot-reselect=2', '--verbose', "--class=$Class") + $keeperFlags + @("--address=127.0.0.1:$Port", '--quit-after=16') + $tune)
 # A client on other code (it claims another version): the server must refuse
 # it with a message (VersionCheck) and never let it log in.
 $mismatchClient = Start-Godot 'client_mismatch' (@('--bot', '--verbose', '--fake-version=smoke-old-build', '--account=smoke_mismatch') + @("--address=127.0.0.1:$Port", '--quit-after=4') + $tune)
@@ -593,14 +595,21 @@ if (-not $tradeSummary -or [int]$tradeSummary.Matches[0].Groups[2].Value -lt 1) 
 }
 # Recall (World/Recall): the restart phase's bot recalled to the test map's
 # town once it had joined (out of combat, standing still for the cast), was
-# moved there, and its prediction took the move without a correction.
+# moved there, and its prediction took the move without a correction. An input
+# the server never simulated (a full queue after a hitch, or lost: it logs both)
+# isn't a prediction error, so each one accounts for one correction.
 $recallSummary = Select-String -Path (Join-Path $logDir 'server_restart.log') -Pattern '^SUMMARY recall requests=(\d+) started=(\d+) cancelled=(\d+) done=(\d+)'
 $recallCorrections = Select-String -Path (Join-Path $logDir 'client_restart.log') -Pattern 'unexpected correction'
+$droppedInputs = 0
+Select-String -Path (Join-Path $logDir 'server_restart.log') -Pattern 'input queue full, dropped input|inputs (\d+)-(\d+) never arrived' | ForEach-Object {
+    $lost = $_.Matches[0].Groups
+    $droppedInputs += if ($lost[1].Success) { [int]$lost[2].Value - [int]$lost[1].Value + 1 } else { 1 }
+}
 if (-not $recallSummary -or [int]$recallSummary.Matches[0].Groups[4].Value -lt 1) {
     Write-Host "FAIL recall: the restart bot's recall didn't finish ($($recallSummary.Line)); see '[server] recall' lines in build\smoke\server_restart.log" -ForegroundColor Red
     $failed = $true
-} elseif ($recallCorrections) {
-    Write-Host "FAIL recall: the restart bot's prediction disagreed with the server ($($recallCorrections.Count) unexpected corrections in build\smoke\client_restart.log)" -ForegroundColor Red
+} elseif (@($recallCorrections).Count -gt $droppedInputs) {
+    Write-Host "FAIL recall: the restart bot's prediction disagreed with the server ($(@($recallCorrections).Count) unexpected corrections, $droppedInputs inputs dropped, in build\smoke\client_restart.log)" -ForegroundColor Red
     $failed = $true
 } else {
     Write-Host "PASS recall: $($recallSummary.Line)" -ForegroundColor Green

@@ -62,7 +62,7 @@ const BOT_THROW_REACH := 0.75
 ## far into the turn (s), whichever comes first, so the heavy lands.
 const BOT_HEAVY_REACH := 2.2
 const BOT_HEAVY_BY := 0.7
-## Bot (not --bot-party): a duel from BOT_DUEL_START s after launch (the bots
+## Bot (not --bot-party): a duel from BOT_DUEL_START s after joining (the bots
 ## have just joined, at full health, and the Husks are still walking over from
 ## their camps): the bots target each other in pairs (BotPairs: sorted peer
 ## ids, 1st with 2nd, 3rd with 4th, ...) and nothing else. It begins at
@@ -74,7 +74,7 @@ const BOT_HEAVY_BY := 0.7
 ## interrupted, then lights) while the other only holds its guard toward it,
 ## for BOT_DUEL_GUARD s (long enough for a heavy started that late to land
 ## on it), and on until its partner has hit that guard (each bot counts from
-## its own launch and sight of the other, which can be seconds apart when
+## its own joining and sight of the other, which can be seconds apart when
 ## many start at once on a busy machine). Then the other lowers its guard and the first heavies it whenever
 ## it's alive and in reach: it dies, rises (a Rebirth: its first death, with
 ## the starting Ember) and dies again (a respawn). The duel is over for the
@@ -89,6 +89,13 @@ const BOT_DUEL_GUARD := 2.8
 const BOT_DUEL_LENGTH := 7.0
 const BOT_DUEL_HEAVY_BY := 1.5
 const BOT_DUEL_HEAVY_LAST := 1.5
+## Bot, --bot-party: once in the party (from BOT_DUEL_START s after joining),
+## each bot goes to its partner and swings BOT_ALLY_HEAVIES heavies at it, so
+## the server's ally check (no damage between party members) is reached in
+## every run; otherwise they'd only swing at each other when no enemy happened
+## to be near. It gives up after BOT_ALLY_LENGTH s of trying.
+const BOT_ALLY_HEAVIES := 2
+const BOT_ALLY_LENGTH := 6.0
 ## Bot: after its first Forge trip that crafted, it pushes the training dummy
 ## (7 m from the Forge) once: a heavy, or a knockback ability, so an enemy is
 ## moved by force in every run. Gives up after this long (s).
@@ -385,15 +392,24 @@ var _ghosts: Node3D
 var _fade_anchor := Vector3.INF
 ## Bot: the peer id of the last other player it saw (its turn order).
 var _bot_other_peer := 0
-## Bot: its duel partner (BotPairs) and when their duel began (s since launch,
+## Bot: its duel partner (BotPairs) and when their duel began (bot_time,
 ## -1 = not yet; see BOT_DUEL_START). A new partner (more bots still joining)
 ## before BOT_DUEL_LATEST starts it over.
 var _bot_duel_partner := 0
 var _bot_duel_from := -1.0
+## Client: msec (Time.get_ticks_msec) when our player appeared; -1 = not yet. A
+## bot's schedule counts from here (bot_time), not from launch: loading takes longer
+## on a busy machine and as the game's art grows, and the time lost skipped the
+## fights at the start of the schedule.
+var _joined_msec := -1
+## Bot, --bot-party: heavies started within reach of its ally, and when it
+## began (bot_time; -1 = not yet). See BOT_ALLY_HEAVIES.
+var _bot_ally_heavies := 0
+var _bot_ally_from := -1.0
 ## Bot: its duel partner has hit its guard (blocked or broken) since the duel
 ## began, so it may lower it (see BOT_DUEL_GUARD).
 var _bot_duel_guard_hit := false
-## Bot: the previous tick's time since launch (s).
+## Bot: the previous tick's bot_time (s).
 var _bot_last_t := 0.0
 ## Bot: sidesteps an errand walk past what blocks it (_bot_errand_move).
 var _bot_unstick := BotUnstick.new()
@@ -3855,7 +3871,17 @@ func render_tick() -> float:
 
 ## Bot: seconds into its 8 s cycle (see _bot_input).
 func bot_phase() -> float:
-	return fmod(Time.get_ticks_msec() / 1000.0, 8.0)
+	return fmod(bot_time(), 8.0)
+
+
+## Client: our player has appeared in this world.
+func has_joined() -> bool:
+	return _joined_msec >= 0
+
+
+## Bot: seconds since its player appeared in the world (0 before that).
+func bot_time() -> float:
+	return 0.0 if _joined_msec < 0 else (Time.get_ticks_msec() - _joined_msec) / 1000.0
 
 
 ## Server: a projectile connected (any result but an ally pass), for the same
@@ -3973,9 +3999,10 @@ func held_aimed_attack() -> AttackParams:
 ## nearest other player) attacks in the first, the other in the second. On its turn a bot holds for a heavy once
 ## within reach (_bot_attack_turn), then taps two lights; off its turn it holds
 ## block, except against a Husk until a Husk's hit has landed on it
-## (_bot_invites_husk_hit). From 3 s after launch the bots duel instead
+## (_bot_invites_husk_hit). From 3 s after joining the bots duel instead
 ## (BOT_DUEL_START): each targets its partner, the first heavies into the
-## other's guard, then kills it twice (a Rebirth, then a respawn).
+## other's guard, then kills it twice (a Rebirth, then a respawn). In a party
+## (--bot-party) each swings at the other then instead (BOT_ALLY_HEAVIES).
 ## 4–6 s: abilities, same target. Both bots hold block and each presses two
 ## different ability slots, about 1 s apart: the first bot at 4.0 and 5.0, the
 ## other at 4.5 and 5.5 (each first press waits up to 0.3 s for the target to
@@ -3995,12 +4022,13 @@ func held_aimed_attack() -> AttackParams:
 ## circling, and the 7.6 request puts the next focus out.
 ## Fighting comes first because players spawn close together.
 ## Errands that skip all of this: the first gather right after joining
-## (GatheringSystem.bot_first_move), Forge trips (CraftingSystem.bot_trip; the
+## (GatheringSystem.bot_first_move), its first drop
+## (LootSystem.bot_fetch_move), Forge trips (CraftingSystem.bot_trip; the
 ## second bot's a cycle after the first's) and the training dummy
 ## push after the first craft (_bot_dummy_input).
 ## Returns [move, buttons, aim_yaw].
 func _bot_input() -> Array:
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := bot_time()
 	var last_t := _bot_last_t
 	_bot_last_t = t
 	var phase := bot_phase()
@@ -4056,6 +4084,7 @@ func _bot_input() -> Array:
 	var duel := (_bot_duel_from >= 0.0 and t < _bot_duel_from + BOT_DUEL_LENGTH
 			and partner_player != null and partner == _bot_duel_partner
 			and (_bot_player_kills < 2 if first_turn else not _bot_seen_respawn))
+	var ally_swing := party and _bot_ally_swing(t, partner_player)
 	# Forge trips (they start as a circling does) from cycle 1, the second bot's
 	# a cycle after the first's, so both never miss the same fight (nor the
 	# first fights, which the Husk kills for the loot checks need).
@@ -4072,9 +4101,12 @@ func _bot_input() -> Array:
 	var trip: Variant = null if gathering.bot_busy(_local_player) \
 			else crafting.bot_trip(_local_player, phase, cycle)
 	# Else the run's first gather, right after joining (not during the duel).
-	if trip == null and not duel:
+	if trip == null and not duel and not ally_swing:
 		trip = gathering.bot_first_move(_local_player)
-	if phase >= 6.0 and not duel:
+	# Else its first drop, if that's out of reach.
+	if trip == null and not duel and not ally_swing:
+		trip = loot.bot_fetch_move(_local_player)
+	if phase >= 6.0 and not duel and not ally_swing:
 		var circle_t := t + float(multiplayer.get_unique_id() % 100)
 		move = Vector2(cos(circle_t * 0.8), sin(circle_t * 0.8))
 		# Else gathers a node nearby (walks to it, stands while gathering).
@@ -4097,7 +4129,8 @@ func _bot_input() -> Array:
 		if crossed.call(7.4) or crossed.call(7.95):
 			buttons |= PlayerState.BUTTON_DODGE
 	else:
-		var target: Node3D = partner_player if duel else _nearest_enemy(BOT_ENEMY_RANGE)
+		var target: Node3D = partner_player if duel or ally_swing \
+				else _nearest_enemy(BOT_ENEMY_RANGE)
 		if target == null:
 			target = other_player
 		if target:
@@ -4133,6 +4166,11 @@ func _bot_input() -> Array:
 					buttons |= PlayerState.BUTTON_BLOCK
 				elif first_turn:
 					buttons |= _bot_execute_input(t, flat.length(), not partner_player.state.dead)
+			elif ally_swing:
+				var heavy_at := _bot_heavy_at
+				buttons |= _bot_execute_input(t, flat.length(), not partner_player.state.dead)
+				if _bot_heavy_at != heavy_at:
+					_bot_ally_heavies += 1
 			elif phase >= 4.0:
 				# Abilities: guard up between them (an ability drops it, holding block
 				# brings it back), alternating with the other bot every 0.5 s. The
@@ -4160,8 +4198,8 @@ func _bot_input() -> Array:
 				buttons |= _bot_attack_turn(t, turn_time, flat.length(), false,
 						crossed.call(turn_start + 1.35) or crossed.call(turn_start + 1.75))
 				buttons |= _bot_chain_input()
-			# The duel is only heavies, lights and a guard.
-			if not duel:
+			# The duel is only heavies, lights and a guard (at an ally, heavies).
+			if not duel and not ally_swing:
 				if phase >= 4.0 or (turn_time >= 0.0 and turn_time < 2.0):
 					# Not on the off turn: that guard stays up.
 					buttons |= _bot_self_buff_input(flat.length(), t, cycle)
@@ -4269,6 +4307,21 @@ func _bot_execute_input(t: float, distance: float, alive: bool) -> int:
 		_bot_heavy_at = t
 		return PlayerState.BUTTON_ATTACK
 	return 0
+
+
+## Bot, --bot-party: true while it should go and swing at its ally (see
+## BOT_ALLY_HEAVIES), until its last heavy there has had 1 s to land. `t` =
+## bot_time; `ally` = its partner, or null while out of view.
+func _bot_ally_swing(t: float, ally: Player) -> bool:
+	if ally == null or t < BOT_DUEL_START or party.member_count() < 2:
+		return false
+	if _bot_ally_from < 0.0:
+		_bot_ally_from = t
+		if _verbose:
+			print("[client] swings at its ally %d from %.2f s" % [ally.peer_id, t])
+	if t >= _bot_ally_from + BOT_ALLY_LENGTH:
+		return false
+	return _bot_ally_heavies < BOT_ALLY_HEAVIES or t - _bot_heavy_at < 1.0
 
 
 ## Bot, every tick: notes when it has been moved by force, when it carries
@@ -4922,6 +4975,7 @@ func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
 	_players.add_child(player)
 	if local:
 		_local_player = player
+		_joined_msec = Time.get_ticks_msec()
 		player.projectile_released.connect(_projectiles.client_fire)
 	else:
 		print("[client %d] sees peer %d (body %s)" % [multiplayer.get_unique_id(), peer_id,
@@ -5081,14 +5135,14 @@ func _describe_players() -> String:
 
 
 ## Printed when the process exits via --quit-after; used by tools/smoke_test.ps1.
-## Party size for the client summary, taken a second before `--quit-after` ends
+## Party size for the client summary (PartySystem.summary_members), taken a second before `--quit-after` ends
 ## (Main._quit_after); -1 = not taken, use the current size.
 var _summary_party_members := -1
 
 
 func sample_summary_party() -> void:
 	if party:
-		_summary_party_members = party.member_count()
+		_summary_party_members = party.summary_members()
 
 
 func print_summary() -> void:
@@ -5183,7 +5237,7 @@ func print_summary() -> void:
 				_local_player.abilities_used, _local_player.swaps])
 		print("SUMMARY client=%d party_members=%d air_jumps=%d" % [
 				multiplayer.get_unique_id(),
-				_summary_party_members if _summary_party_members >= 0 else party.member_count(),
+				_summary_party_members if _summary_party_members >= 0 else party.summary_members(),
 				_local_player.air_jumps])
 		if _bot:
 			print("SUMMARY client=%d vaults pressed_in_air=%d started=%d" % [

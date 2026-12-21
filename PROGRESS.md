@@ -3088,6 +3088,20 @@ Networking:
 - When 9 bots quit at once the server had one ~100 ms tick (disconnect handling).
 
 Testing:
+- (Fixed 2026-12-21, branch `claude/project-thread-45z0ln`.) The party smoke test failed on
+  and off (3 of 21 runs on main `8605e78`, 3 at a time on 4 cores): all test-bot timing, no
+  gameplay bug. (1) The bots' schedule and run length counted from launch, but they join
+  7-16 s later on a busy machine, so the first fights were skipped (no gear, loot or air
+  dodge); both count from joining now (`World.bot_time`, `--quit-from-join`). (2) Bots only
+  swung at an ally when no enemy was near; it's scheduled now (`_bot_ally_swing`). (3) One bot
+  quitting over 1 s before the other read as "not in a party" (`PartySystem.summary_members`).
+  (4) The restart bot could start a gear change as it joined, which refused its Recall; and
+  when the server also dropped an input at that moment (full queue after a loading hitch) the
+  gear lock ended up one tick apart, a counted correction. The bot now waits for its
+  Recall, and the check allows one correction per input the server logged as dropped.
+  (5) A run with few or late kills could end with nothing picked up or put on: a bot walks to
+  its first drop (`LootSystem.bot_fetch_move`) and puts its first piece on right away.
+  Still there: about 1 bot in 40 gets one ~1 cm correction (cause unknown; within the ≤5).
 - The smoke test's former luck checks (guard hit, player/enemy knockback, death +
   respawn, bleed tick, gather) are now scheduled by the bot (session 53): a failure there
   is real. (Session 100: `-Bots 4` and `-Bots 6` pass on Linux: duel partners paired by
@@ -3347,6 +3361,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 
 ---
 | — (thread) | 2026-12-21 | Thread session, Evan's "Old Cinderhide is a bit too easy": `guard_damage` (an attack's share of damage through a guard, `AttackParams.through_guard`), `BossHeat` (enemy `[heat]`, `World._step_boss_heat`: armor-reduced burn on everyone fighting it, grows with the fight, eases per extra fighter; `boss_heat_burns= boss_heat_damage=` on `SUMMARY enemy_kinds`), Cinderhide 9500 health, 340 slam, launch and longer stun. 2092 tests pass; smoke and smoke -Party pass (Linux). Bots fought it on the test map: guard breaks with damage, launches, burns, 0 corrections. Balance is an estimate: needs Evan's hand check |
+| — (thread) | 2026-12-21 | Why the party smoke test failed on and off (Evan's request), `claude/project-thread-45z0ln` from main `8605e78`: test-bot timing, not the game (§4 Known issues, Testing). Bots' schedule and run length count from joining (`World.bot_time`, `--quit-from-join`); scheduled ally swings, a walk to the first drop, the first gear on as soon as possible, no gear change before `--bot-recall`; `PartyRules.size_at_end`. 2106 unit tests pass (1 new). Main: 3 of 21 party runs failed; with this, `-Party` 8 of 8, default 16 of 16, `-Bots 4` 2 of 2, three at a time. Nothing to playtest. |
 
 ## 7. Costs
 

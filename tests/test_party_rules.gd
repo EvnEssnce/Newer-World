@@ -350,6 +350,17 @@ func test_allies_no_longer_after_leaving() -> void:
 	assert_false(rules.are_allies(A, B))
 
 
+func test_size_at_end_forgives_only_members_who_left_the_game() -> void:
+	var none: Array[int] = []
+	var alone: Array[int] = [A]
+	var both: Array[int] = [A, B]
+	assert_eq(PartyRules.size_at_end([A, B], [A, B], both, A), 2)
+	assert_eq(PartyRules.size_at_end([], [A, B], alone, A), 2, "B quit first")
+	assert_eq(PartyRules.size_at_end([], [A, B], both, A), 0, "B still plays")
+	assert_eq(PartyRules.size_at_end([], [], both, A), 0, "never in a party")
+	assert_eq(PartyRules.size_at_end([], [], none, A), 0)
+
+
 func test_world_are_allies_uses_the_party_rules() -> void:
 	_pair()
 	var world := World.new()

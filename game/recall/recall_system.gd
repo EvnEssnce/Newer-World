@@ -360,6 +360,12 @@ func cooldown_seconds_left() -> float:
 	return RecallRules.seconds_left(_cooldown_seconds, _cooldown_received_msec, Time.get_ticks_msec())
 
 
+## Bot (--bot-recall): true until its recall is over. A gear change meanwhile
+## would get it refused ("Finish what you're doing first.": LootSystem._bot_equip).
+func bot_busy() -> bool:
+	return _bot_recall and not _bot_over
+
+
 ## Bot (--bot-recall): stands still and recalls once, right after joining.
 ## A zero move while it waits for the answer, else null (nothing to do).
 func bot_step(local: Player) -> Variant:

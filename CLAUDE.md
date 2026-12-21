@@ -3197,7 +3197,12 @@ Mantle of Renewal / Crushing Wingbeat), `BuildService.bot_respec_wings`.
 Projectiles: it slots projectile abilities right after status ones (every class weapon)
 and throws a ready one whenever its target is 3 m to 75% of the projectile's reach away
 before the circling phase; see `World._bot_projectile_button`.
-Scheduled so the smoke checks never hang on luck: **the duel** (from 3 s after launch,
+The bot's schedule runs on `World.bot_time()`: seconds since its player appeared, not
+since launch (loading takes 2-15 s, and that time used to swallow the first fights).
+With `--bot-party` each bot, once in the party, first swings two heavies at its ally
+(`World._bot_ally_swing`), so the ally check is reached every run. A bot also walks to its first loot drop
+(`LootSystem.bot_fetch_move`) and puts its first gear on right away.
+Scheduled so the smoke checks never hang on luck: **the duel** (from 3 s after joining,
 instead of the first ability phase and circling: the bots have just joined at full
 health and the Husks are still on their way; not with `--bot-party`; `World.BOT_DUEL_*`):
 the bots target each other, nothing else pressed; the lower peer id heavies (once in
@@ -3238,7 +3243,9 @@ checking visuals; a relative path avoids trouble with the space in the project p
 bot's camera then turns to where it aims, and with `--verbose` it prints
 `[client] throws <kind> (frame N)` to find its throws),
 `--quit-after=SECONDS` (prints `SUMMARY` lines, used by the smoke test; a server with
-`--quit-grace=S` first waits up to S s for connected players to leave),
+`--quit-grace=S` first waits up to S s for connected players to leave; with
+`--quit-from-join` a client counts it from when its player appears, so a slow start
+doesn't shorten a bot's run),
 `--tune=file/section/key=value` (repeatable; overrides a `data/` value for that run;
 give the server and every client the same overrides; only keys that exist in the file
 can be overridden, strings need no quotes). The smoke test uses `--tune` for low health
