@@ -1,0 +1,28 @@
+# Delivery ledger | 2026-12-21
+
+Source: HANDOFF-STATUS.md in the art workspace, reconciled with local game commit 6bd192f. The later dispatch note supersedes review-only holds for the listed deliveries. Keep all technical warnings. Delivery, branch integration and Evan's approval are separate events.
+
+| Kit | Last reported delivery | Verify before closing |
+|---|---|---|
+| Husk v2 | Sent | Check exact face, hair, mantle and clothing revision against installed Husk. |
+| Enemy LOD v2 | Sent | Check Husk and Cinder Seer distance meshes separately from the three already logged. |
+| Gloamwarden v1 | Sent | Staff, ward, frost gestures and boss link. |
+| Harvest v1 | Sent | Nine resources, full, distant and depleted. Preserve gameplay nodes. |
+| Ashvale Wilds v3 | Sent | Superseded for combined testing by v4. |
+| Old Cinderhide v1 | Dispatch underway | Warning, fist contact, actual damage tick and half-health summons. |
+| Rime Warden v1 | Dispatch underway | Living Gloamwarden link and break, frost ring, nova and gauntlet slam. Demo crystal stands in for the warder. |
+| Inventory-v4-Claude.zip | Dispatch underway | 116 icons including the prior 28. Three potion studies unassigned. |
+| Ashvale Wilds v4 | Dispatch underway | Retain client placement and separate Harvest nodes. Test foliage transitions and frame time. |
+
+## Separate work
+
+Fighter-Handoff-v4 plus Wing-FX-v2 and Fighter-Pose-v4.1 form the baseline. The pose patch supersedes OptionalSpin. Fighter-Hair-v4.2 is separate with delivery unconfirmed. Sunforged and Ascendant Plumes are approved names. Definitions, stats and drops are open.
+
+Review footage lives in Ridge-and-Rime-Review/index.html and Ashvale-Crossing-v7/Compare.html. Ashvale-Field-v1 is a preview project. Archive/manifest.csv maps relocated files. Use scratch copies for older build scripts.
+
+## Append one row per change
+
+| Date | Owner and scope | Branch and commit | Kit version | Tests and manual evidence | Evan's decision and next action |
+|---|---|---|---|---|---|
+
+Agree on one owner for overlapping files. Record the base before starting. Pass the branch and test results to the reviewer. Keep changes reversible and wait for playtest approval before merging.
