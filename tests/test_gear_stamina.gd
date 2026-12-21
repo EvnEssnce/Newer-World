@@ -157,6 +157,3 @@ func test_equipment_stats_give_the_synced_values() -> void:
 	var stats := worn.stats(db, {})
 	assert_eq(stats.stamina_milli(), 14600, "9.6 + 5.0004, rounded to thousandths")
 	assert_eq(stats.stamina_regen_pm(), 102, "7.2% + 3%")
-	var lines := stats.summary_lines()
-	assert_true("+15 max stamina" in lines, "shown: %s" % [lines])
-	assert_true("+10.2% stamina regen" in lines, "shown: %s" % [lines])

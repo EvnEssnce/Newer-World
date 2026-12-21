@@ -555,7 +555,7 @@ func prompt_locked(local: Player) -> bool:
 
 
 ## Client: the level node `node_id` needs when it's above yours, else 0 (the
-## map icons grey it with this number).
+## maps leave it out until you have it: MapSource.node_shown).
 func locked_level(node_id: int) -> int:
 	var params := GatherNodeParams.get_kind(nodes[node_id].kind)
 	if params == null or params.can_gather(local_level(params.tradeskill)):

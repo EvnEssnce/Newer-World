@@ -243,7 +243,7 @@ func test_intermediate_visits_mark_only_open_objectives_without_complete_buttons
 	rules.accept("visit", 1)
 	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_TURN_IN)
 	assert_eq(rules.turn_ins_to("oren").size(), 0)
-	assert_eq(rules.npc_options("oren", 1).size(), 1, "only the offer")
+	assert_eq(_ids(rules.npc_options("oren", 1)), ["continue:visit", "accept:offer"], "two separate topics")
 	rules.on_talk("oren")
 	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_OFFER)
 	var bag := Inventory.new(3)
@@ -283,7 +283,7 @@ func test_npc_options_hand_ins_first_then_offers() -> void:
 	assert_eq(options[0]["id"], "accept:cull")
 	assert_eq(options[0]["text"], "Quest: Cull")
 	assert_eq(options[0]["kind"], NpcDefs.KIND_OFFER)
-	assert_eq(options[0]["reply"], PackedStringArray(["Put them down."]))
+	assert_eq(rules.offer_lines("cull"), PackedStringArray(["Put them down."]))
 	rules.completed.append("cull")
 	rules.accept("errand", 1, "corra")
 	rules.on_kill("husk")
@@ -294,11 +294,73 @@ func test_npc_options_hand_ins_first_then_offers() -> void:
 	assert_eq(options[0]["id"], "complete:errand")
 	assert_eq(options[0]["text"], "Complete: Errand")
 	assert_eq(options[0]["kind"], NpcDefs.KIND_TURN_IN)
-	assert_eq(options[0]["reply"], PackedStringArray(["Thank you."]))
+	assert_eq(rules.complete_lines("errand"), PackedStringArray(["Thank you."]))
 	assert_eq(options[1]["id"], "accept:also")
-	assert_eq(options[1]["reply"], PackedStringArray(), "no offer text or summary: no reply")
+	assert_eq(rules.offer_lines("also"), PackedStringArray(), "no offer text or summary: nothing said")
 	assert_eq(NpcDefs.clean_options(options).size(), 2, "the shape NpcSystem takes")
 	assert_eq(rules.npc_options("errand_summary_check", 1), [])
+
+
+func _ids(options: Array) -> Array:
+	return options.map(func(option: Dictionary) -> String: return option["id"])
+
+
+func test_a_topic_lists_only_its_own_options() -> void:
+	_npc_quests()
+	rules.completed.append("cull")
+	rules.accept("errand", 1, "corra")
+	rules.on_kill("husk")
+	_quest("also", [[_objective("kill", "thorn")]]).giver = "oren"
+	var none := func(_item: String) -> int: return 0
+	assert_eq(_ids(rules.npc_options("oren", 1, none, "errand")), ["complete:errand", "topics"])
+	assert_eq(rules.npc_options("oren", 1, none, "errand")[1]["kind"], NpcDefs.KIND_OFFER, "what's left: an offer")
+	assert_eq(_ids(rules.npc_options("oren", 1, none, "gone")), ["topics"])
+	assert_eq(rules.npc_options("oren", 1, none, "gone")[0]["kind"], NpcDefs.KIND_TURN_IN)
+	assert_eq(rules.npc_options("maera", 1, none, "errand"), [], "nothing else to talk about")
+
+
+func test_a_visit_moves_only_its_quest() -> void:
+	var first := _objective("deliver", "tovin", 2)
+	first.item = "ore"
+	first.says = "Good ore."
+	_quest("first", [[first]])
+	var then := _objective("talk", "tovin")
+	then.says = "And another thing."
+	var second := _objective("deliver", "tovin", 2)
+	second.item = "ore"
+	var quest := _quest("second", [[second], [then]])
+	quest.turn_in = "tovin"
+	defs.finish(quest)
+	rules.accept("first", 1)
+	rules.accept("second", 1)
+	var held := func(_item: String) -> int: return 2
+	assert_eq(rules.visits_to("tovin", held), PackedStringArray(["first", "second"]))
+	assert_eq(rules.visits_to("tovin"), PackedStringArray(), "nothing held")
+	var take := {}
+	var moved := rules.on_visit("second", "tovin", held, take)
+	assert_eq(take, {"ore": 2}, "one quest's delivery only")
+	assert_eq(moved.size(), 2, "handed over, then talked")
+	assert_eq(rules.visit_lines(moved), PackedStringArray(["And another thing."]))
+	assert_true(rules.is_at_turn_in("second", "tovin"), "the hand-in is still the player's to pick")
+	assert_eq(rules.on_visit("second", "tovin", held, {}).size(), 0)
+	assert_eq(rules.active["first"].step, 0, "the other quest didn't move")
+	assert_eq(rules.visit_lines(rules.on_visit("first", "tovin", held, {})), PackedStringArray(["Good ore."]))
+	assert_eq(rules.on_visit("nope", "tovin", held, {}).size(), 0)
+
+
+func test_every_visit_in_the_real_quests_has_its_own_text() -> void:
+	var real := QuestDefs.from_tuning()
+	for id in real.order:
+		var quest := real.get_quest(id)
+		for i in quest.steps.size():
+			if quest.steps[i].turn_in:
+				continue
+			for o in quest.steps[i].objectives:
+				if not o.kind in [QuestDefs.TALK, QuestDefs.DELIVER]:
+					continue
+				if i == 0 and o.kind == QuestDefs.TALK and o.target == quest.giver:
+					continue  # done as the quest is taken: offer_text
+				assert_false(o.says.is_empty(), "%s step %d has no says" % [id, i + 1])
 
 
 func test_dict_round_trip_and_unknown_quests_dropped() -> void:

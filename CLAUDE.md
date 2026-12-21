@@ -414,7 +414,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      by tier, `rows` pure, tested; refreshed with the panel)),
                      craft_result_dialog (after a
                      gear craft: each piece's stats, OK / Discard), pinned_recipes_hud (right
-                     side under the gear box: pinned recipes' have/need),
+                     side, top corner: pinned recipes' have/need),
                      quest_log_panel (J, `toggle_quest_log`: QuestLogPanel, `modal_ui`; left the
                      quests under way (name, level; "> " = tracked) and a collapsible Completed
                      list, right the selected quest's summary, giver/turn-in NPC names
@@ -428,7 +428,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      to data/hud.cfg `[quest_tracker] max_quests` unless unticked in the log
                      (`PlayerSettings.untracked_quests`, `[quests] untracked` in
                      user://settings.cfg, pruned to active quests on each update); sits in the
-                     first free gap of its column, top down, clear of the gear box, pinned
+                     first free gap of its column, top down, clear of the pinned
                      recipes, town hint and minimap (`QuestLogView.tracker_gap`), showing the
                      wrapped rows that fit (≤ `max_lines`, "+N more"). Measure titles and
                      objectives with the HUD font, including tick space and defend timers. A moved counter glows
@@ -461,22 +461,25 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `DPITexture`s; pure parts unit tested),
                      minimap (bottom right, round or square (`[minimap] square`, or the O
                      panel; the square stays square to the screen as the map turns inside
-                     it), turns with the camera unless the O panel says not to; party
+                     it), turns with the camera unless the O panel says not to; shows nodes,
+                     stations, quest marks (each tracked quest's nearest one pinned to the rim),
+                     party members, and with `[minimap] show_nearby` the red dots of enemies and
+                     the other players in view; party
                      members and stations pinned to its rim or square edge,
                      `MinimapMath.clamp_to_frame`; stations only within `[minimap]
                      station_pin_range` (150 m), `MinimapMath.station_on_minimap`; zoom: `[minimap]
                      zoom_steps` (40/70/110/160 m to the rim; `radius` 70 until chosen), the O panel's
                      "Minimap zoom" slider or the Minimap zoom in/out keys (no default key),
                      `PlayerSettings.minimap_radius`, `MinimapMath.step_minimap_radius`; a faint
-                     view-radius ring from `view_ring_from` (100 m); with the mouse free (Esc)
+                     view-radius ring from `view_ring_from` (100 m, with `show_nearby`); with the mouse free (Esc)
                      a left-drag pans it at its zoom (minimap_pan.gd: MinimapPan,
                      `MinimapMath.pan_minimap`, kept inside the map; clicks never reach the
                      game), a re-centre mark shows while panned (`recentre_mark`), and it
                      comes back to you on a click on the mark, when the mouse is recaptured
                      or after `[minimap] pan_return` s (5) without dragging) and map_panel (M: the whole map north up,
-                     camp/station names, view cone and view-radius ring, a legend in its own
-                     window right of the map (`MinimapMath.full_map_layout`; "Party member",
-                     "Other player", "Enemy fighting", "Tier 2 node", the controls); an
+                     only nodes, stations, the tracked quests' marks and names, party members,
+                     you and the regions (Evan, 2026-12-21: no NPCs, enemies or camps), a legend
+                     in its own window right of the map (`MinimapMath.full_map_layout`); an
                      overlay, not `modal_ui`: it frees the mouse while open (no attack/block
                      reaches the game, WASD still moves) and puts it back on closing; opening
                      it closes the mouse panels, one opening closes it; the wheel (toward the
@@ -487,20 +490,18 @@ ui/                  connect_menu (client start screens: address, login/create a
                      LootHud while open, `MapPanel.open_in`), both over map_image
                      (MapImage: the map rendered once straight down by an orthographic
                      camera, then a texture; none headless) with map_source (MapSource: what
-                     this client has: players/enemies in view, nodes, stations, shrines,
-                     camp marks, quest sense points), sense_math (SenseMath: quest sense
+                     this client has: players/enemies in view, nodes, stations,
+                     quest targets, quest sense points), quest_targets (QuestTargets: where the
+                     tracked quests' open objectives send you, `find`; pure,
+                     tests/test_quest_targets.gd; see "Maps"), sense_math (SenseMath: quest sense
                      arcs' warmth and look, data/minimap.cfg `[sense]`; see "Quests"), map_icons (MapIcons: the symbols; wood a bushy crown, `crown_points`; a tier 2/3
                      node bigger (`tier_size`), its badge tinted and ringed in the tier's colour,
                      one pip per tier over it (`tier_pips`), a "Tier 2" legend entry) and minimap_math
-                     (MinimapMath: transforms, rim pins (round or square), image square, camp grouping; pure,
+                     (MinimapMath: transforms, rim pins (round or square), image square, spawn grouping, `free_label`; pure,
                      unit tested); added by `Hud.setup_minimap(world)`; see "Maps",
                      region_banner (RegionBanner: "Entering <region>" with "Recommended
                      level N+" (regions.cfg; no line where the minimum is 1: Ashvale), from the local player's drawn position; added by
                      `Hud.setup_minimap`),
-                     equipment_summary (top-right gear box: average gear score, a drawn symbol
-                     per equip slot tinted by rarity, gear stat totals from
-                     `Equipment.Stats.summary_lines`; added by `Hud.setup_equipment(loot)`,
-                     reads `LootSystem.equipment`),
                      mastery_panel (K: Class picker (test tool), equipped weapons, weapon trees
                      and a Wings tab, respec, slots; sized to the viewport, max 1440x840),
                      party_hud (party frames, invite prompt, party notices; built in code),
@@ -508,7 +509,7 @@ ui/                  connect_menu (client start screens: address, login/create a
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
                      loot_hud (pickup prompt, loot feed, equip bar; the feed sits in the
                      free gap between the Controls in `LootHud.KEEP_CLEAR_GROUP` (minimap,
-                     town hint, gear box, pinned recipes), always on the right: the oldest
+                     town hint, pinned recipes, quest tracker), always on the right: the oldest
                      lines show first, a line with no room waits underneath until an older one
                      fades (session 103, Evan: the top-centre fallback is gone), at most
                      `[loot_feed] max_waiting` (12) waiting; a line's time starts when it first shows; loot_feed_layout.gd: LootFeedLayout, pure, tested; data/loot.cfg
@@ -518,8 +519,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `HudLayout.fit_stack`, data/hud.cfg `[prompt]`; 1080p unchanged) and inventory_panel (I:
                      sized to the viewport (max 1560x840); a left column of detailed equipped
                      cards, one per equip slot (`InventoryPanel.equipped_width`: 25%, at least
-                     240 px), the gear totals under them, and the bag on the right in up to 3
-                     columns (`bag_columns`), scrolling down; every bag card the same fixed width,
+                     240 px), the gear totals under them, and the bag on the right in up to 2
+                     columns (`bag_columns`), scrolling down, in sections (`by_section`: Resources,
+                     Weapons, Armor with Wing Enhancements, Other = quest items; empty ones left
+                     out; display only, one shared limit); cards ~66 px high (`BAG_ICON_SIZE` 60); every bag card the same fixed width,
                      `InventoryPanel.card_width`, its text clipped inside, no type line, so columns never
                      shift (tests/test_inventory_view.gd); gear cards: a Salvage... menu, Salvage naming its yield or
                      Discard), type/class filters and sort (client view only,
@@ -766,9 +769,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   placed on Ashvale's north near the Cragmaw camps, markers after the tier 1 ones), tier 3
   (cinderglass, scorched_cedar, ashbloom; level 45, not placed yet: they wait for their
   region). A client greys the F prompt ("Gloomsteel Vein: needs Mining 20",
-  `GatheringSystem.prompt_locked`) and the map icon (`MapIcons.draw_node`: grey with the
-  level beside it; tier 2/3 bigger, a tinted badge, a thick tier-coloured ring and tier pips; `MapSource.node_locked_level`) of a
-  node above its `local` level; `GatherNodeVisual` takes the tier's palette and size
+  `GatheringSystem.prompt_locked`) of a node above its `local` level and leaves it off both
+  maps until it has the level (Evan, 2026-12-21; `MapSource.node_shown`; the "Tier 2 node"
+  legend entry too, `shows_tiered_nodes`; a quest's mark still shows its place).
+  `MapIcons.draw_node`: tier 2/3 bigger, a tinted badge, a thick tier-coloured ring and tier pips; `GatherNodeVisual` takes the tier's palette and size
   (`TIER_PALETTES`, sRGB, made linear by `GatherNodeMeshes.lin`; tier 2 a blue tint,
   not winter: blue-green needles, a steel-blue crown, blue resin, `TIER_SCALES`); the bot skips locked nodes. Refining at the Forge per
   tier: 3 raw + 1 refined of the tier below (level 20 / 45). Every tier gathers and respawns
@@ -847,9 +851,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the last dialogue of that NPC offered it (and in range, alive) → `option_chosen(peer_id,
   npc_id, option_id)`, then the dialogue again with the option's `reply` lines and options
   asked afresh. Client: `mark_hook: Callable(npc_id) -> String` → `mark_for(npc_id)`
-  ("", "offer", "turn_in"): the mark over the NPC (NpcVisual), on the minimap and full map
-  (MapIcons.draw_npc/draw_quest_mark; full-map names and an "NPC" legend entry, "Quest"
-  once any mark shows). Hooks unset = no options, data lines, no marks; QuestSystem sets
+  ("", "offer", "turn_in"): the mark over the NPC (NpcVisual; NPCs aren't on the maps, a
+  tracked quest's NPC gets a quest mark there: QuestTargets). Hooks unset = no options, data lines, no marks; QuestSystem sets
   `options_hook`, `mark_hook` and connects `talked`/`option_chosen` (see "Quests"). A
   `--bot` talks once to an NPC it comes within 0.9 × range of (the test map's stands
   beside the Forge, so both bots talk on their Forge trips), again (every 5 s at most)
@@ -1042,18 +1045,27 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   107). Events count only toward the current step; a step
   is done when all its objectives are; a `turn_in` NPC adds a last step
   (`Step.turn_in`) that a plain talk doesn't move: only handing in through that NPC's
-  dialogue (`QuestRules.turn_in`). **NPC dialogue** (Q3): the server's
-  `NpcSystem.options_hook` = `QuestSystem.npc_options` → `QuestRules.npc_options(npc,
-  level)` (pure, tested): hand-ins first ("Complete: <name>", id `complete:<quest>`,
-  kind turn_in, reply = quests.cfg `complete_text`), then offers (`offers_from`: quests
-  whose `giver` is that NPC and `accept_error(id, level, npc)` is ""; "Quest: <name>",
-  id `accept:<quest>`, reply = `offer_text`, else `summary`). `option_chosen` →
-  `_on_npc_option` → `accept(peer, id, npc)` / `hand_in(peer, id, npc)` (then the usual
-  feed lines and completion); `talked` → `on_talked`. Clients: `NpcSystem.mark_hook` =
+  dialogue (`QuestRules.turn_in`). **NPC dialogue** (Q3; separate
+  conversations 2026-12-21, Evan: a list of topics): each quest is its own
+  conversation at an NPC. The server's `NpcSystem.options_hook` =
+  `QuestSystem.npc_options` → `QuestRules.npc_options(npc, level, held, topic)` (pure,
+  tested), one option per quest: hand-ins ("Complete: <name>", `complete:<quest>`), open
+  talk objectives and deliveries whose items are held ("Continue: <name>",
+  `continue:<quest>`, `visits_to`), then offers ("Quest: <name>", `accept:<quest>`,
+  `offers_from`: `accept_error` is ""). Nothing moves until one is picked, except when a
+  single "Continue" is all the NPC has: `on_talked` goes straight into it.
+  `option_chosen` → `_on_npc_option` → `accept` / `hand_in` / `visit` (that quest only,
+  `QuestRules.on_visit`) sets the peer's page (`_pages`: quest id, lines): its name as
+  the panel's title (`title_hook`), only its text (`lines_hook`: `offer_text` else
+  `summary`, `complete_text`, or the objective's `says` in quests.cfg) and only its own
+  options plus "Something else" (`topics`, back to the list) while other quests wait. A
+  refused pick shows the list. A test checks every talk/deliver step has `says` (not a
+  first talk done by taking the quest).
+  Clients: `NpcSystem.mark_hook` =
   `QuestSystem.npc_mark` → `QuestRules.npc_mark(npc, level, held)` on `local` at
   `ProgressionSystem.local`'s level. Open talk objectives and deliveries with
   enough items across replicated bag stacks show the same gold mark as final
-  hand-ins, ahead of offers. Only final hand-ins add a Complete option.
+  hand-ins, ahead of offers. The mark and the options use the same rules.
   `QuestDefs.validate_npcs` checks givers, turn-ins and talk targets against npcs.cfg;
   a non-`auto` quest needs a giver. Placeholders: Husks on the Road (Corra gives),
   Ore for the Forge (Tovin gives and takes), The West Shrine (Corra gives, Oren takes),
@@ -2424,7 +2436,6 @@ charges are cross-class).
   tuning), nothing sent. Server: an `EnemySpawns` marker without `metadata/gear_score`
   takes its region's `default_gear_score` (`World.placed_gear_score`; a stationary kind,
   the training dummy, keeps its own; Ashvale's 120 = the Husks' own, so nothing moved);
-  the full map's camp labels follow the same rule (`MapSource._marker_gear_score`).
   Client: `RegionBanner` ("ENTERING / <name> / Recommended level N+", no line without one; `[banner]` hold/fade,
   once on joining with `show_on_join`, and on each crossing, staying in a region until
   `border_margin` m past its edge, `region_with_margin`; nothing on leaving every
@@ -2821,13 +2832,18 @@ charges are cross-class).
   the edge is blank. Icons come from what the client already has (`MapSource`):
   players and enemies in its snapshots (interest radius; party members anywhere),
   `GatheringSystem.nodes` (dimmed while depleted), `CraftingSystem.stations`,
-  `PlayerSpawns` (shrines) and camp marks grouped from `EnemySpawns` markers
-  (`MinimapMath.group_camps`: by `metadata/camp`, else same kind within
-  `[full_map] camp_merge` m; name from the kind, GS from the marker). Enemies fighting
+  and the quest targets. **Quest targets** (`QuestTargets.find`, `MapSource.quest_targets`,
+  recomputed every 250 ms): the open objectives of the quests the tracker shows: talk,
+  deliver and hand-in = the NPC; interact = the object, or the one that gives its missing
+  item; defend = its spot; reach = the place and its radius; kill and quest_drop = the
+  spawn groups that count in the nearest one's region (`MinimapMath.group_spawns`: by
+  `metadata/camp`, else same kind within `[quest_targets] spawn_merge` m); gather = the
+  nearest node with something left (skinning: the animals); craft = the nearest station;
+  ember, rebirth and split sense pulls (2.3) = none. A test checks every real quest step
+  has one on Ashvale. On the minimap enemies fighting
   (CHASE/ATTACK/STAGGERED: `MapIcons.enemy_fighting` on `Enemy.drawn_mode`, the
   interpolated snapshot's mode, client only) are drawn bigger, bright and rimmed on top of
-  idle/returning ones (muted red); `[enemies]`, `MapIcons.EnemyStyle`; the full map's
-  legend has "Enemy fighting". Tuning: `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
+  idle/returning ones (muted red); `[enemies]`, `MapIcons.EnemyStyle`. Tuning: `data/minimap.cfg`. **Zoom** (full map only): the mouse wheel or `=`/`-`
   (`map_zoom_in`/`map_zoom_out`, handled in `MapPanel._input` while it's open) step
   by `zoom_step` from 1× to `zoom_max`; the map frees the mouse while open (a cursor;
   World sends no attack or block while the mouse isn't captured, and the map takes
@@ -2981,7 +2997,7 @@ key (`InputActions.key_label`); server notices that name a key carry a
   follow them or return to the bag (`check_weapon_change` / `weapons_changed`,
   `Equipment.sync_weapons`).
 - **Item icons** (`ui/item_icon.gd`, `ItemIcon`, drawn in code, rarity-tinted): bag and
-  equipped cards, feed lines, the HUD gear box. Resources name theirs (`icon` in items.cfg,
+  equipped cards, feed lines. Resources name theirs (`icon` in items.cfg,
   `ItemDatabase.ICONS`, checked by `validate()`; optional `icon_color`, a tier's colour,
   `ItemIcon.resource_color`); gear gets one from its slot, weapons
   crossed swords or a bow (`[weapon] ranged=true`: Longbow, Crossbow, Firebolts, Throwing
@@ -3046,7 +3062,7 @@ key (`InputActions.key_label`); server notices that name a key carry a
   perk ids do nothing and are cleared on load (`CharacterSave.drop_unknown_perks`, item
   kept, logged). UI: the perk's name in the perk colour (`[roll] color`) on bag and
   equipped cards, "Perk · Name: text" last in `Item.stat_lines` (tooltips, trade, the
-  craft result window, coloured there), "Perk: Name" in the HUD gear box. `SUMMARY
+  craft result window, coloured there). `SUMMARY
   perks <id>=... splinter_damage= ashen_healed= kindling_ember=` (World; no checks;
   the smoke test tunes every rarity's chance to 1 so the bots wear perks).
 
@@ -3113,7 +3129,7 @@ powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # serve
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
 powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit tests
 powershell -ExecutionPolicy Bypass -File tools\roll_loot.ps1             # what a loot table drops over 50,000 kills
-powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 32 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction and goes to Character select and back in (`--bot-reselect=2`)
+powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 48 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction and goes to Character select and back in (`--bot-reselect=2`)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Class assassin   # same, as Assassins (or -Class juggernaut / ranger / mage / paladin)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Party     # same bots in a party: 0 hits, debuffs, forced moves or projectile hits on each other, Husk fights (and Ember, Wings, a Rebirth, projectile hits) still happen
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Bots 6    # more bots (not with -Party): same checks for each, and snapshots must still fit one packet
@@ -3197,7 +3213,14 @@ Mantle of Renewal / Crushing Wingbeat), `BuildService.bot_respec_wings`.
 Projectiles: it slots projectile abilities right after status ones (every class weapon)
 and throws a ready one whenever its target is 3 m to 75% of the projectile's reach away
 before the circling phase; see `World._bot_projectile_button`.
-Scheduled so the smoke checks never hang on luck: **the duel** (from 3 s after launch,
+The bot's schedule runs on `World.bot_time()`: seconds since its player appeared, not
+since launch (loading takes 2-15 s, and that time used to swallow the first fights).
+No guard hit in the duel (Husks got there first): the pair retries at the start of each cycle
+from 16 s (`BOT_GUARD_RETRY_*`); a missing ground or air dodge is retried from 12 s.
+With `--bot-party` each bot, once in the party, first swings two heavies at its ally
+(`World._bot_ally_swing`), so the ally check is reached every run. A bot also walks to its first loot drop
+(`LootSystem.bot_fetch_move`) and puts its first gear on right away.
+Scheduled so the smoke checks never hang on luck: **the duel** (from 3 s after joining,
 instead of the first ability phase and circling: the bots have just joined at full
 health and the Husks are still on their way; not with `--bot-party`; `World.BOT_DUEL_*`):
 the bots target each other, nothing else pressed; the lower peer id heavies (once in
@@ -3238,7 +3261,9 @@ checking visuals; a relative path avoids trouble with the space in the project p
 bot's camera then turns to where it aims, and with `--verbose` it prints
 `[client] throws <kind> (frame N)` to find its throws),
 `--quit-after=SECONDS` (prints `SUMMARY` lines, used by the smoke test; a server with
-`--quit-grace=S` first waits up to S s for connected players to leave),
+`--quit-grace=S` first waits up to S s for connected players to leave; with
+`--quit-from-join` a client counts it from when its player appears, so a slow start
+doesn't shorten a bot's run),
 `--tune=file/section/key=value` (repeatable; overrides a `data/` value for that run;
 give the server and every client the same overrides; only keys that exist in the file
 can be overridden, strings need no quotes). The smoke test uses `--tune` for low health

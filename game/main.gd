@@ -359,7 +359,20 @@ func _process(delta: float) -> void:
 			Time.get_ticks_msec() / 1000.0, ms, Engine.get_frames_per_second(), _world != null])
 
 
+## --quit-from-join (a client): --quit-after counts from when its player
+## appears in the world, so a slow start doesn't shorten a bot's run. One that
+## never gets there counts from JOIN_WAIT s after launch.
+const JOIN_WAIT := 20.0
+
+
+func _wait_for_join() -> void:
+	while (_world == null or not _world.has_joined()) and Time.get_ticks_msec() < JOIN_WAIT * 1000.0:
+		await get_tree().process_frame
+
+
 func _quit_after(seconds: float) -> void:
+	if LaunchArgs.has_flag("quit-from-join"):
+		await _wait_for_join()
 	# The party size for the summary is taken a second early: bots quitting at the
 	# same instant dissolve each other's party before the later one prints.
 	var early := minf(1.0, seconds * 0.5)

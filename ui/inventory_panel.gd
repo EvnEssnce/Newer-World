@@ -5,13 +5,16 @@ extends Control
 ## item's name in its rarity colour, rarity, tier, gear score, Crafted, its
 ## primary stat, every affix and its perk; a Take off button; "Empty" for an
 ## empty slot), then what your gear adds up to (armor and its damage
-## reduction, bonuses). Right: the bag, three columns of compact cards
-## scrolling down (an ItemIcon symbol, with an anvil badge and "Crafted" for
+## reduction, bonuses). Right: the bag in four sections (Resources, Weapons,
+## Armor with the Wing Enhancements, Other for quest items: section_of; an
+## empty one isn't shown), each two columns of cards, scrolling down together
+## (an ItemIcon symbol, with an anvil badge and "Crafted" for
 ## crafted gear; name in its rarity colour, tier, gear score, perk, how it
 ## compares with what you wear, affixes included, Equip and a Salvage... menu
 ## with what salvaging gives back and Discard, or which class it's for); hover
-## a card for every stat. Filters (item type, class) and a sort only change
-## what this panel shows, never the server's bag. Shows what the server last
+## a card for every stat. The sections, the filters (item type, class) and the
+## sort (within each section) only change what this panel shows, never the
+## server's bag: its slots are shared by every section. Shows what the server last
 ## sent (LootSystem.inventory / equipment), so it always shows the real gear;
 ## the server checks every request.
 
@@ -22,7 +25,7 @@ const MIN_PANEL_SIZE := Vector2(360, 260)
 const SCREEN_MARGIN := 20.0
 ## Narrowest a bag card gets; the bag uses as many columns as fit, up to MAX_COLUMNS.
 const CARD_MIN_WIDTH := 360.0
-const MAX_COLUMNS := 3
+const MAX_COLUMNS := 2
 ## The equipped column's share of the window's inner width, and its narrowest (px).
 const EQUIPPED_SHARE := 0.25
 const EQUIPPED_MIN_WIDTH := 240.0
@@ -32,9 +35,9 @@ const GAP := 6
 ## Width kept free beside the bag for the scroll bar (px), so the cards fit
 ## whether or not it shows.
 const SCROLL_BAR_ROOM := 14.0
-## Item symbols (ItemIcon), px: a bag card's two lines, an equipped card's.
-const BAG_ICON_SIZE := 34.0
-const EQUIPPED_ICON_SIZE := 34.0
+## Item symbols (ItemIcon), px: a bag card's height, an equipped card's.
+const BAG_ICON_SIZE := 60.0
+const EQUIPPED_ICON_SIZE := 50.0
 ## Panel border + content margin, each side.
 const PANEL_PADDING := 14.0
 const HINT_COLOR := Color(0.75, 0.75, 0.8)
@@ -45,6 +48,10 @@ const SECTION_COLOR := Color(0.55, 0.75, 0.9)
 ## The gear Salvage... menu's entries.
 const MENU_SALVAGE := 0
 const MENU_DISCARD := 1
+
+## The bag's sections, in the order shown.
+enum Section { RESOURCES, WEAPONS, ARMOR, OTHER }
+const SECTION_NAMES := ["Resources", "Weapons", "Armor", "Other"]
 
 enum Sort { NEWEST, TYPE, GEAR_SCORE, RARITY }
 const SORT_NAMES := ["Newest", "Type", "Gear score", "Rarity"]
@@ -59,7 +66,9 @@ var _equipped: VBoxContainer
 var _equipped_column: VBoxContainer
 var _totals: Label
 var _bag_header: Label
-var _bag: GridContainer
+## A title and a grid of cards per section shown (refresh).
+var _bag: VBoxContainer
+var _columns := MAX_COLUMNS
 ## Every bag card's width (px): the bag's columns equal and fixed (_fit).
 var _card_width := CARD_MIN_WIDTH
 var _type_picker: OptionButton
@@ -142,7 +151,9 @@ func _ready() -> void:
 	bag_column.add_child(_bag_header)
 	var bag_scroll := _scroll()
 	bag_column.add_child(bag_scroll)
-	_bag = _grid(MAX_COLUMNS)
+	_bag = VBoxContainer.new()
+	_bag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bag.add_theme_constant_override(&"separation", 5)
 	bag_scroll.add_child(_bag)
 	_hint = _label(_hint_text(), 12, HINT_COLOR)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -205,12 +216,13 @@ func _fit() -> void:
 	var left := equipped_width(inner)
 	_equipped_column.custom_minimum_size.x = left
 	var bag_inner := inner - left - COLUMN_GAP - SCROLL_BAR_ROOM
-	var columns := bag_columns(bag_inner)
-	_bag.columns = columns
-	_card_width = card_width(bag_inner, columns, GAP)
-	for card in _bag.get_children():
-		if card is PanelContainer:
-			(card as Control).custom_minimum_size.x = _card_width
+	_columns = bag_columns(bag_inner)
+	_card_width = card_width(bag_inner, _columns, GAP)
+	for grid in _bag.get_children():
+		if grid is GridContainer:
+			(grid as GridContainer).columns = _columns
+			for card: Control in grid.get_children():
+				card.custom_minimum_size.x = _card_width
 
 
 ## The equipped column's width (px) in a window `inner` px wide inside:
@@ -303,8 +315,16 @@ func refresh() -> void:
 		_bag.add_child(_label("Nothing yet. Defeat enemies to find gear.", 14, HINT_COLOR))
 	elif shown.is_empty():
 		_bag.add_child(_label("Nothing matches the filters.", 14, HINT_COLOR))
-	for item in shown:
-		_bag.add_child(_item_card(item))
+	var sections := by_section(shown, _db)
+	for section in sections.size():
+		if sections[section].is_empty():
+			continue
+		_bag.add_child(_label("%s   %d" % [SECTION_NAMES[section], sections[section].size()], 14,
+				SECTION_COLOR))
+		var grid := _grid(_columns)
+		_bag.add_child(grid)
+		for item: Item in sections[section]:
+			grid.add_child(_item_card(item))
 
 
 ## The bag as the panel shows it: the items that match the filters, in `sort`
@@ -329,6 +349,26 @@ static func bag_view(items: Array[Item], db: ItemDatabase, slot: String, class_i
 	for entry in entries:
 		shown.append(entry[0])
 	return shown
+
+
+## The bag section an item belongs in: quest items (and items this client
+## doesn't know) under Other, every worn piece but weapons under Armor.
+static func section_of(def: ItemDatabase.ItemDef) -> Section:
+	if def == null or def.quest:
+		return Section.OTHER
+	if def.is_resource():
+		return Section.RESOURCES
+	return Section.WEAPONS if def.slot == "weapon" else Section.ARMOR
+
+
+## `items` split by section (index = Section), each in the order given.
+static func by_section(items: Array[Item], db: ItemDatabase) -> Array[Array]:
+	var out: Array[Array] = []
+	for section in SECTION_NAMES:
+		out.append([])
+	for item in items:
+		out[section_of(db.items.get(item.item_id))].append(item)
+	return out
 
 
 ## Whether a class (using `class_weapons`) can use the item: armor fits any
@@ -465,19 +505,20 @@ func _item_card(item: Item) -> Control:
 	line.add_child(ItemIcon.for_item(item, _db, BAG_ICON_SIZE))
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override(&"separation", 0)
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.add_theme_constant_override(&"separation", 2)
 	line.add_child(text)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override(&"separation", 8)
 	text.add_child(top)
-	var name_label := _label(item.display_name(_db), 14, color)
+	var name_label := _label(item.display_name(_db), 16, color)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	top.add_child(name_label)
 	var resource := def != null and def.is_resource()
 	top.add_child(_label("T%d · ×%d" % [item.tier(_db), item.count] if resource
-			else "T%d · GS %d" % [item.tier(_db), item.gear_score], 12, HINT_COLOR))
+			else "T%d · GS %d" % [item.tier(_db), item.gear_score], 14, HINT_COLOR))
 	# Second line, one clipped rich text (so it never widens the card):
 	# "Crafted" (crafted gear), its perk in the perk colour (the tooltip says
 	# what it does), then the comparison or why not.
@@ -511,7 +552,7 @@ func _item_card(item: Item) -> Control:
 		detail.append(_bb(refusal, WORSE_COLOR))
 		tooltip.append("")
 		tooltip.append(refusal)
-	text.add_child(_rich("  ".join(detail)))
+	text.add_child(_rich("  ".join(detail), false, 13))
 
 	if resource or def == null:
 		var discard := _button("Discard")
@@ -741,7 +782,7 @@ static func _bb(text: String, color: Color) -> String:
 
 
 ## One line, clipped; `wrap`: as many lines as it needs at the width it's given.
-func _rich(bbcode: String, wrap := false) -> RichTextLabel:
+func _rich(bbcode: String, wrap := false, font_size := 12) -> RichTextLabel:
 	var rich := RichTextLabel.new()
 	rich.bbcode_enabled = true
 	rich.text = bbcode
@@ -750,9 +791,9 @@ func _rich(bbcode: String, wrap := false) -> RichTextLabel:
 	rich.fit_content = wrap
 	rich.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
 	rich.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rich.custom_minimum_size = Vector2(1, 18)
+	rich.custom_minimum_size = Vector2(1, font_size + 6)
 	rich.mouse_filter = Control.MOUSE_FILTER_IGNORE  # the card shows the tooltip
-	rich.add_theme_font_size_override(&"normal_font_size", 12)
+	rich.add_theme_font_size_override(&"normal_font_size", font_size)
 	rich.add_theme_color_override(&"default_color", STAT_COLOR)
 	return rich
 

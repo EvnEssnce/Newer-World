@@ -1,7 +1,7 @@
 class_name QuestTracker
 extends PanelContainer
 ## The quest tracker on the HUD (client only, built in code): on the right,
-## under the gear box and the pinned recipes, the current objectives of the
+## under the pinned recipes, the current objectives of the
 ## quests you track ("Husks slain 2/3", done ones ticked and grey). Every
 ## quest under way is tracked, oldest accepted first, up to data/hud.cfg
 ## [quest_tracker] max_quests, unless its Track box in the quest log (J) is
@@ -11,7 +11,7 @@ extends PanelContainer
 ## there; it is one of those boxes itself, so the loot feed keeps clear of it.
 ## Which lines: QuestLogView (pure, tested).
 
-const MARGIN_RIGHT := 16.0  # like the gear box and the pinned recipes
+const MARGIN_RIGHT := 16.0  # like the pinned recipes
 const TITLE_COLOR := Color(1.0, 0.78, 0.45)
 const OBJECTIVE_COLOR := Color(0.92, 0.92, 0.9)
 const DONE_COLOR := Color(0.55, 0.6, 0.55)
@@ -141,7 +141,7 @@ func _text_width(title: bool) -> float:
 	return floorf(_width - 2 * PADDING - (0.0 if title else QuestTick.SIDE + TICK_GAP))
 
 
-## (top, bottom) of every visible keep-clear box (gear box, pinned recipes,
+## (top, bottom) of every visible keep-clear box (pinned recipes,
 ## town hint, minimap...) that shares the tracker's column.
 func _boxes_in_column(screen: Vector2) -> Array[Vector2]:
 	var left := screen.x - MARGIN_RIGHT - _width

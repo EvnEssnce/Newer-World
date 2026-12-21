@@ -41,6 +41,12 @@ const BOT_PICKUP_REACH := 0.8
 ## the 1 s equip time is over before its swap retry (7.2 s), dodges and 7.6 s
 ## respec.
 const BOT_EQUIP_PHASES: Array[Vector2] = [Vector2(0.0, 1.0), Vector2(6.0, 6.2)]
+## ...but its first piece goes on as soon as it can, up to this part of the
+## cycle: a run with one late kill had no window left after it.
+const BOT_FIRST_EQUIP_BY := 6.2
+## Bot: walks to its first drop that lands out of reach, for at most this long
+## (ms) in all, so a pickup never hangs on where a Husk happened to die.
+const BOT_FETCH_MS := 8000
 ## The "[F] Mine ..." prompt's color.
 const GATHER_PROMPT_COLOR := Color(0.85, 0.95, 0.75)
 
@@ -128,6 +134,9 @@ var _hud: LootHud
 var _panel: InventoryPanel
 var _bot := false
 var _bot_next_pickup_msec := 0
+var _bot_fetch_msec := -1
+## Bot: one of its drops is gone from the ground: it picked it up.
+var _bot_fetched := false
 
 
 func _ready() -> void:
@@ -767,6 +776,7 @@ func _receive_drop(id: int, position: Vector3, item_data: Array) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_drop_removed(id: int) -> void:
+	_bot_fetched = true
 	if _seen.has(id):
 		(_seen[id][2] as Node).queue_free()
 		_seen.erase(id)
@@ -830,16 +840,37 @@ func local_class() -> ClassDef:
 	return builds.local_build.class_def if builds and builds.local_build else null
 
 
+## Bot: until it has picked something up, the move toward its nearest drop
+## (World presses nothing meanwhile), or null: none known, in reach already (it
+## picks it up by itself), or over (BOT_FETCH_MS).
+func bot_fetch_move(local: Player) -> Variant:
+	if (_bot_fetched or _seen.is_empty() or local.state.dead
+			or local.state.is_equipping()):  # (gathering too: a step would cancel it)
+		return null
+	if _bot_fetch_msec < 0:
+		_bot_fetch_msec = Time.get_ticks_msec()
+		if LaunchArgs.has_flag("verbose"):
+			print("[client] walks to its first drop (frame %d)" % [_bot_fetch_msec / 250])
+	if Time.get_ticks_msec() - _bot_fetch_msec > BOT_FETCH_MS:
+		return null
+	var at: Vector3 = _seen[_drops_in_reach(local, INF)[0]][0]
+	var flat := Vector2(at.x - local.global_position.x, at.z - local.global_position.z)
+	return null if flat.length() <= _pickup_range * BOT_PICKUP_REACH else flat.normalized()
+
+
 ## Bot: puts on armor or a Wing Enhancement from the bag when its slot is empty
 ## or the item's main stat beats what's worn (never weapons: the bot picks its
-## weapons per cycle in the K panel).
+## weapons per cycle in the K panel). Not before a --bot-recall is over.
 func _bot_equip(local: Player) -> void:
+	if (get_parent() as World).recall.bot_busy():
+		return
 	var class_def := local_class()
 	var phase := (get_parent() as World).bot_phase()
 	var last := _bot_last_phase
 	_bot_last_phase = phase
 	# In a window, or just past its start (a slow frame can jump over it).
-	var in_window := BOT_EQUIP_PHASES.any(func(w: Vector2) -> bool:
+	var first := equipment.to_dict().is_empty() and phase < BOT_FIRST_EQUIP_BY
+	var in_window := first or BOT_EQUIP_PHASES.any(func(w: Vector2) -> bool:
 			return (phase >= w.x and phase < w.y) or (last < w.x and phase >= w.x))
 	if class_def == null or local.state.dead or not local.state.can_change_loadout() \
 			or not in_window or Time.get_ticks_msec() < _bot_next_equip_msec:

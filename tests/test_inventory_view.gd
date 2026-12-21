@@ -113,10 +113,10 @@ func test_sorts_by_type_gear_score_and_rarity() -> void:
 
 func test_bag_cards_share_the_width_equally() -> void:
 	# 1080p: 1532 px inside the window; the equipped column takes 383, the gap 10
-	# and the scroll bar's room 14, so the bag has 1125 px for three columns.
-	var width := InventoryPanel.card_width(1125.0, 3, 6.0)
-	assert_almost(width, 371.0)
-	assert_true(width * 3 + 6 * 2 <= 1125.0, "three cards and two gaps fit")
+	# and the scroll bar's room 14, so the bag has 1125 px for two columns.
+	var width := InventoryPanel.card_width(1125.0, 2, 6.0)
+	assert_almost(width, 559.0)
+	assert_true(width * 2 + 6 <= 1125.0, "two cards and the gap fit")
 	assert_almost(InventoryPanel.card_width(361.0, 1, 6.0), 361.0)  # one column: all of it
 	assert_almost(InventoryPanel.card_width(100.0, 0, 6.0), 100.0)  # no columns counts as one
 	assert_almost(InventoryPanel.card_width(10.0, 4, 6.0), 1.0)  # never below a pixel
@@ -129,9 +129,37 @@ func test_equipped_column_is_a_quarter_never_too_narrow() -> void:
 	assert_almost(InventoryPanel.equipped_width(2000.0), 500.0)
 
 
-func test_bag_has_three_columns_at_most() -> void:
-	assert_eq(InventoryPanel.bag_columns(1125.0), 3, "1080p: three")
-	assert_eq(InventoryPanel.bag_columns(5000.0), 3, "never more than three")
+func test_bag_has_two_columns_at_most() -> void:
+	assert_eq(InventoryPanel.bag_columns(1125.0), 2, "1080p: two")
+	assert_eq(InventoryPanel.bag_columns(5000.0), 2, "never more than two")
 	assert_eq(InventoryPanel.bag_columns(800.0), 2)
 	assert_eq(InventoryPanel.bag_columns(521.0), 1, "720p at UI scale 1.5: one")
 	assert_eq(InventoryPanel.bag_columns(100.0), 1, "never fewer than one")
+
+
+func test_the_bag_splits_into_four_sections_keeping_the_order() -> void:
+	_def("ore", "resource", "", "", "")
+	_def("brand", "resource", "", "", "")
+	db.items["brand"].quest = true
+	var bag: Array[Item] = [_item("cap", 1), _item("brand", 2), _item("sword", 3), _item("ore", 4),
+			_item("plumes", 5), _item("gone", 6), _item("halberd", 7), _item("jerkin", 8)]
+	var sections := InventoryPanel.by_section(bag, db)
+	assert_eq(sections.size(), InventoryPanel.SECTION_NAMES.size())
+	var ids := func(section: int) -> Array:
+		return sections[section].map(func(item: Item) -> String: return item.item_id)
+	assert_eq(ids.call(InventoryPanel.Section.RESOURCES), ["ore"])
+	assert_eq(ids.call(InventoryPanel.Section.WEAPONS), ["sword", "halberd"])
+	assert_eq(ids.call(InventoryPanel.Section.ARMOR), ["cap", "plumes", "jerkin"], "wings go with armor")
+	assert_eq(ids.call(InventoryPanel.Section.OTHER), ["brand", "gone"], "quest items, and unknown ones")
+
+
+func test_every_real_item_has_the_section_its_kind_says() -> void:
+	var real := ItemDatabase.current()
+	for id in real.items:
+		var def: ItemDatabase.ItemDef = real.items[id]
+		var expected := InventoryPanel.Section.ARMOR
+		if def.quest:
+			expected = InventoryPanel.Section.OTHER
+		elif def.slot in ["resource", "weapon"]:
+			expected = InventoryPanel.Section.RESOURCES if def.slot == "resource" else InventoryPanel.Section.WEAPONS
+		assert_eq(InventoryPanel.section_of(def), expected, id)

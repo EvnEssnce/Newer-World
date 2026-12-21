@@ -34,8 +34,6 @@ class Stats:
 	## Weapon type -> its item's perk id: on only while that weapon is out
 	## (Player.perk).
 	var weapon_perks: Dictionary[String, String] = {}
-	## Perk id -> its name, for summary_lines.
-	var perk_names: Dictionary[String, String] = {}
 
 	## True if a worn non-weapon item has this perk.
 	func has_perk(id: String) -> bool:
@@ -63,37 +61,6 @@ class Stats:
 	## The gear score a hit with this weapon type counts as against armor.
 	func weapon_gear_score_for(weapon_type: String, base: int) -> int:
 		return weapon_gear_score.get(weapon_type, base)
-
-	## Short lines for the HUD's equipment summary, only what gear adds:
-	## "Armor 84", "Broadsword power 112%", "Wing power 108%", then each bonus
-	## in Item.STAT_TEXT order (unknown stats last), e.g. "+3.1% crit chance".
-	func summary_lines() -> PackedStringArray:
-		var lines := PackedStringArray()
-		if armor > 0.0:
-			lines.append("Armor %d" % roundi(armor))
-		for weapon_type: String in weapon_power:
-			lines.append("%s power %d%%" % [weapon_type.capitalize(),
-					roundi(weapon_power[weapon_type] * 100.0)])
-		if wing_gear_score > 0:
-			lines.append("Wing power %d%%" % roundi(wing_power * 100.0))
-		var order: Array = Item.STAT_TEXT.keys()
-		var stats: Array = bonuses.keys()
-		stats.sort_custom(func(a: String, b: String) -> bool:
-			var ia := order.find(a)
-			var ib := order.find(b)
-			if ia < 0:
-				ia = order.size()
-			if ib < 0:
-				ib = order.size()
-			return ia < ib if ia != ib else a < b)
-		for stat: String in stats:
-			lines.append(Item.display_stat(stat, bonuses[stat]))
-		for id: String in perks:
-			lines.append("Perk: %s" % perk_names.get(id, id))
-		for weapon_type: String in weapon_perks:
-			var id := weapon_perks[weapon_type]
-			lines.append("Perk: %s (%s)" % [perk_names.get(id, id), weapon_type.capitalize()])
-		return lines
 
 
 ## Equip slot -> Item. Missing = empty.
@@ -219,7 +186,6 @@ func stats(db: ItemDatabase, weights: Dictionary) -> Stats:
 			result.bonuses[stat] = result.bonus(stat) + item.affixes[affix_id]
 		var perk: PerkDefs.PerkDef = db.perks.get_perk(item.perk)
 		if perk and def:
-			result.perk_names[perk.id] = perk.name
 			if def.slot == "weapon":
 				result.weapon_perks[def.weapon_type] = perk.id
 			else:

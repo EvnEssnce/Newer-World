@@ -132,6 +132,18 @@ static func allied(a: int, b: int, party_of_a: Array) -> bool:
 	return a == b or b in party_of_a
 
 
+## The size of `me`'s party for the end-of-run summary: `now`'s members, or,
+## with none, how many `last` (the party before) had if everyone else in it has
+## left the game (nobody of `last` but `me` in `playing`), else 0.
+static func size_at_end(now: Array, last: Array, playing: Array[int], me: int) -> int:
+	if not now.is_empty():
+		return now.size()
+	for peer: int in last:
+		if peer != me and peer in playing:
+			return 0
+	return last.size()
+
+
 ## What one player is told about their party: members (leader first), leader
 ## (0 = no party), the invite waiting for them (invite_from 0 = none), invites
 ## they sent that are still pending, and the size limit.

@@ -211,7 +211,6 @@ func test_equipment_lists_perks_weapons_by_type() -> void:
 	assert_true(stats.has_perk("foragers_eye"))
 	assert_false(stats.has_perk("executioner"), "a weapon perk follows its weapon, not the list")
 	assert_false(stats.has_perk("unknown_perk"), "unknown perks do nothing")
-	assert_true("Perk: Foragers Eye" in stats.summary_lines())
 
 
 # --- Effect maths ---
