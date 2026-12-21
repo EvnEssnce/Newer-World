@@ -3215,6 +3215,8 @@ and throws a ready one whenever its target is 3 m to 75% of the projectile's rea
 before the circling phase; see `World._bot_projectile_button`.
 The bot's schedule runs on `World.bot_time()`: seconds since its player appeared, not
 since launch (loading takes 2-15 s, and that time used to swallow the first fights).
+No guard hit in the duel (Husks got there first): the pair retries at the start of each cycle
+from 16 s (`BOT_GUARD_RETRY_*`); a missing ground or air dodge is retried from 12 s.
 With `--bot-party` each bot, once in the party, first swings two heavies at its ally
 (`World._bot_ally_swing`), so the ally check is reached every run. A bot also walks to its first loot drop
 (`LootSystem.bot_fetch_move`) and puts its first gear on right away.
