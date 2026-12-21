@@ -612,7 +612,12 @@ func npc_mark(npc_id: String) -> String:
 	if local == null:
 		return NpcDefs.MARK_NONE
 	var progress := progression.local if progression else null
-	return local.npc_mark(npc_id, progress.level() if progress else Progression.START_LEVEL)
+	return local.npc_mark(npc_id, progress.level() if progress else Progression.START_LEVEL,
+			_local_held)
+
+
+func _local_held(item_id: String) -> int:
+	return Inventory.count_in(loot.inventory, item_id) if loot else 0
 
 
 ## Client: the local character's level in a tradeskill, as last sent.

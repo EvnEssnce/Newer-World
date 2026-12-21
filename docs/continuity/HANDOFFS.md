@@ -24,5 +24,6 @@ Review footage lives in Ridge-and-Rime-Review/index.html and Ashvale-Crossing-v7
 
 | Date | Owner and scope | Branch and commit | Kit version | Tests and manual evidence | Evan's decision and next action |
 |---|---|---|---|---|---|
+| 2026-12-21 | Astra, quest markers and tracker | `astra/quest-guidance` from main `634e6b3` | Game code | 2,088 unit tests passed. Waking Core marker sequence and rendered tracker checked. Smoke details in PROGRESS §6. | Evan assigned development. Claude review and Evan's §4 playtest pending. |
 
 Agree on one owner for overlapping files. Record the base before starting. Pass the branch and test results to the reviewer. Keep changes reversible and wait for playtest approval before merging.

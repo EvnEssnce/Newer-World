@@ -426,7 +426,8 @@ ui/                  connect_menu (client start screens: address, login/create a
                      user://settings.cfg, pruned to active quests on each update); sits in the
                      first free gap of its column, top down, clear of the gear box, pinned
                      recipes, town hint and minimap (`QuestLogView.tracker_gap`), showing the
-                     lines that fit (≤ `max_lines`, "+N more"); a moved counter glows
+                     wrapped rows that fit (≤ `max_lines`, "+N more"). Measure titles and
+                     objectives with the HUD font, including tick space and defend timers. A moved counter glows
                      `highlight_seconds`; hidden while the full map is open), both over
                      quest_log_view (QuestLogView: objective lines, step rows, tracked ids,
                      tracker lines, counter changes, rewards, NPC names; pure,
@@ -1044,8 +1045,10 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   id `accept:<quest>`, reply = `offer_text`, else `summary`). `option_chosen` →
   `_on_npc_option` → `accept(peer, id, npc)` / `hand_in(peer, id, npc)` (then the usual
   feed lines and completion); `talked` → `on_talked`. Clients: `NpcSystem.mark_hook` =
-  `QuestSystem.npc_mark` → `QuestRules.npc_mark(npc, level)` on `local` at
-  `ProgressionSystem.local`'s level ("turn_in" outranks "offer"; asked every frame).
+  `QuestSystem.npc_mark` → `QuestRules.npc_mark(npc, level, held)` on `local` at
+  `ProgressionSystem.local`'s level. Open talk objectives and deliveries with
+  enough items across replicated bag stacks show the same gold mark as final
+  hand-ins, ahead of offers. Only final hand-ins add a Complete option.
   `QuestDefs.validate_npcs` checks givers, turn-ins and talk targets against npcs.cfg;
   a non-`auto` quest needs a giver. Placeholders: Husks on the Road (Corra gives),
   Ore for the Forge (Tovin gives and takes), The West Shrine (Corra gives, Oren takes),
