@@ -79,3 +79,42 @@ func test_abandoning_takes_the_quest_items() -> void:
 	assert_eq(bag.count_of("brazier_brand"), 0)
 	assert_eq(bag.count_of("rustvein_ore"), 100, "other items stay")
 	_free()
+
+
+func test_an_offer_and_a_delivery_are_separate_conversations() -> void:
+	var defs := system.defs
+	var offer := defs.add_quest("test_offer", "Test Offer")
+	offer.auto = false
+	offer.giver = "tovin"
+	offer.offer_text = "Dig."
+	var step := QuestDefs.Step.new()
+	step.objectives.append(QuestDefs.objective_from_dict({"kind": "gather", "target": "ore"}))
+	offer.steps.append(step)
+	defs.get_quest("test_kindling").steps[1].objectives[0].says = "Maera's flame."
+	system.on_interacted(PEER, "brazier")
+	var ids := func() -> Array:
+		return system.npc_options(PEER, "tovin").map(func(o: Dictionary) -> String: return o["id"])
+
+	assert_false(system.on_talked(PEER, "tovin"), "two topics: nothing moves by itself")
+	assert_eq(bag.count_of("brazier_brand"), 1, "the brand isn't handed over yet")
+	assert_eq(ids.call(), ["continue:test_kindling", "accept:test_offer"])
+	assert_eq(system.npc_title(PEER, "tovin"), "")
+	assert_eq(system.npc_lines(PEER, "tovin"), PackedStringArray(), "the usual lines")
+
+	system._on_npc_option(PEER, "tovin", "accept:test_offer")
+	assert_eq(system.npc_title(PEER, "tovin"), "Test Offer")
+	assert_eq(system.npc_lines(PEER, "tovin"), PackedStringArray(["Dig."]))
+	assert_eq(ids.call(), ["topics"], "only the way back")
+	assert_eq(bag.count_of("brazier_brand"), 1)
+
+	system._on_npc_option(PEER, "tovin", "topics")
+	assert_eq(ids.call(), ["continue:test_kindling"])
+	assert_eq(system.npc_title(PEER, "tovin"), "")
+	system._on_npc_option(PEER, "tovin", "continue:test_kindling")
+	assert_eq(bag.count_of("brazier_brand"), 0, "handed over in its own conversation")
+	assert_eq(system.npc_lines(PEER, "tovin"), PackedStringArray(["Maera's flame."]))
+	assert_eq(ids.call(), [])
+
+	system._on_npc_option(PEER, "maera", "complete:test_kindling")
+	assert_eq(system.npc_title(PEER, "maera"), "", "a refused hand-in shows the list, not its thanks")
+	_free()

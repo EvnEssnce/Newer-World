@@ -1042,18 +1042,27 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   107). Events count only toward the current step; a step
   is done when all its objectives are; a `turn_in` NPC adds a last step
   (`Step.turn_in`) that a plain talk doesn't move: only handing in through that NPC's
-  dialogue (`QuestRules.turn_in`). **NPC dialogue** (Q3): the server's
-  `NpcSystem.options_hook` = `QuestSystem.npc_options` → `QuestRules.npc_options(npc,
-  level)` (pure, tested): hand-ins first ("Complete: <name>", id `complete:<quest>`,
-  kind turn_in, reply = quests.cfg `complete_text`), then offers (`offers_from`: quests
-  whose `giver` is that NPC and `accept_error(id, level, npc)` is ""; "Quest: <name>",
-  id `accept:<quest>`, reply = `offer_text`, else `summary`). `option_chosen` →
-  `_on_npc_option` → `accept(peer, id, npc)` / `hand_in(peer, id, npc)` (then the usual
-  feed lines and completion); `talked` → `on_talked`. Clients: `NpcSystem.mark_hook` =
+  dialogue (`QuestRules.turn_in`). **NPC dialogue** (Q3; separate
+  conversations 2026-12-21, Evan: a list of topics): each quest is its own
+  conversation at an NPC. The server's `NpcSystem.options_hook` =
+  `QuestSystem.npc_options` → `QuestRules.npc_options(npc, level, held, topic)` (pure,
+  tested), one option per quest: hand-ins ("Complete: <name>", `complete:<quest>`), open
+  talk objectives and deliveries whose items are held ("Continue: <name>",
+  `continue:<quest>`, `visits_to`), then offers ("Quest: <name>", `accept:<quest>`,
+  `offers_from`: `accept_error` is ""). Nothing moves until one is picked, except when a
+  single "Continue" is all the NPC has: `on_talked` goes straight into it.
+  `option_chosen` → `_on_npc_option` → `accept` / `hand_in` / `visit` (that quest only,
+  `QuestRules.on_visit`) sets the peer's page (`_pages`: quest id, lines): its name as
+  the panel's title (`title_hook`), only its text (`lines_hook`: `offer_text` else
+  `summary`, `complete_text`, or the objective's `says` in quests.cfg) and only its own
+  options plus "Something else" (`topics`, back to the list) while other quests wait. A
+  refused pick shows the list. A test checks every talk/deliver step has `says` (not a
+  first talk done by taking the quest).
+  Clients: `NpcSystem.mark_hook` =
   `QuestSystem.npc_mark` → `QuestRules.npc_mark(npc, level, held)` on `local` at
   `ProgressionSystem.local`'s level. Open talk objectives and deliveries with
   enough items across replicated bag stacks show the same gold mark as final
-  hand-ins, ahead of offers. Only final hand-ins add a Complete option.
+  hand-ins, ahead of offers. The mark and the options use the same rules.
   `QuestDefs.validate_npcs` checks givers, turn-ins and talk targets against npcs.cfg;
   a non-`auto` quest needs a giver. Placeholders: Husks on the Road (Corra gives),
   Ore for the Forge (Tovin gives and takes), The West Shrine (Corra gives, Oren takes),

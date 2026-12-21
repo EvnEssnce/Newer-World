@@ -200,9 +200,25 @@ func on_reach(x: float, z: float, held: Callable = Callable()) -> Array[Advance]
 
 
 ## Talking to `npc_id` (a turn-in step isn't moved by this: turn_in does that).
-func on_talk(npc_id: String) -> Array[Advance]:
+## `only` = just that quest's talk objectives.
+func on_talk(npc_id: String, only: String = "") -> Array[Advance]:
+	if not only.is_empty():
+		var step := _current_step(only) if active.has(only) else null
+		if step == null or step.turn_in:
+			return []
 	return _advance(func(o: QuestDefs.Objective) -> int:
-		return 1 if o.kind == QuestDefs.TALK and o.target == npc_id else 0)
+		return 1 if o.kind == QuestDefs.TALK and o.target == npc_id else 0, only)
+
+
+## The conversation with `npc_id` about active quest `id` alone (visits_to
+## lists it): its delivery is handed over (`held`, `take` as in on_deliver),
+## then its talk objective counts. No other quest moves, and never a turn-in step.
+func on_visit(id: String, npc_id: String, held: Callable, take: Dictionary) -> Array[Advance]:
+	if not active.has(id):
+		return []
+	var moved := on_deliver(npc_id, held, take, id)
+	moved.append_array(on_talk(npc_id, id))
+	return moved
 
 
 ## Quest `id` was just taken from `npc_id` through its dialogue: the player is
@@ -210,13 +226,9 @@ func on_talk(npc_id: String) -> Array[Advance]:
 ## (a first step "Talk to Tovin" is done as Tovin gives the quest). Never a
 ## turn-in step. [] if nothing moved.
 func on_accepted_from(id: String, npc_id: String) -> Array[Advance]:
-	if npc_id.is_empty() or not active.has(id):
+	if npc_id.is_empty() or id.is_empty():
 		return []
-	var step := _current_step(id)
-	if step == null or step.turn_in:
-		return []
-	return _advance(func(o: QuestDefs.Objective) -> int:
-		return 1 if o.kind == QuestDefs.TALK and o.target == npc_id else 0, id)
+	return on_talk(npc_id, id)
 
 
 ## Hands active quest `id` in to `npc_id` (the "Complete" option of its turn_in
@@ -312,8 +324,9 @@ func quest_drops(kind: String, camp: String = "", marker: String = "") -> Array[
 ## Talking to `npc_id` while the bag holds `held.call(item_id)` of each item:
 ## every deliver objective to that NPC whose items are all held is done. What
 ## it hands over is added to `take` (item id -> count; the caller takes it out
-## of the bag). Two deliveries of one item need the sum held.
-func on_deliver(npc_id: String, held: Callable, take: Dictionary) -> Array[Advance]:
+## of the bag). Two deliveries of one item need the sum held. `only` = just
+## that quest's deliveries.
+func on_deliver(npc_id: String, held: Callable, take: Dictionary, only: String = "") -> Array[Advance]:
 	return _advance(func(o: QuestDefs.Objective) -> int:
 		if o.kind != QuestDefs.DELIVER or o.target != npc_id:
 			return 0
@@ -321,7 +334,7 @@ func on_deliver(npc_id: String, held: Callable, take: Dictionary) -> Array[Advan
 		if int(held.call(o.item)) - spoken_for < o.count:
 			return 0
 		take[o.item] = spoken_for + o.count
-		return o.count)
+		return o.count, only)
 
 
 ## "" if the bag holds everything quest `id` consumes (`held.call(item_id)`),
@@ -532,9 +545,13 @@ func _start_step(quest: QuestDefs.Quest, entry: Active, index: int) -> void:
 # --- NPCs: what they offer and take ---
 
 ## Option ids in an NPC's dialogue: OFFER_PREFIX + quest id takes it,
-## TURN_IN_PREFIX + quest id hands it in.
+## TURN_IN_PREFIX + quest id hands it in, STEP_PREFIX + quest id has the
+## conversation a quest under way wants there (on_visit), TOPICS goes back to
+## the list of everything that NPC has.
 const OFFER_PREFIX := "accept:"
 const TURN_IN_PREFIX := "complete:"
+const STEP_PREFIX := "continue:"
+const TOPICS := "topics"
 
 
 ## Quests `npc_id` gives that this character may take now (accept_error ""
@@ -558,46 +575,90 @@ func turn_ins_to(npc_id: String) -> PackedStringArray:
 	return ids
 
 
-## The mark over `npc_id` for this character (NpcDefs.MARK_*): "turn_in" with
-## an actionable visit (including intermediate steps), before any offer.
-## Only final hand-ins get a Complete button. Opening dialogue handles the rest.
-func npc_mark(npc_id: String, level: int, held: Callable = Callable()) -> String:
+## Active quests whose current step (not a turn-in) wants a visit to `npc_id`
+## now: an open talk objective, or a delivery whose items the bag holds
+## (`held.call(item_id)`). Accept order, each quest once.
+func visits_to(npc_id: String, held: Callable = Callable()) -> PackedStringArray:
+	var ids := PackedStringArray()
 	for id in active:
 		var step := _current_step(id)
-		if step == null:
+		if step == null or step.turn_in:
 			continue
 		for i in step.objectives.size():
 			var objective := step.objectives[i]
 			if objective.target != npc_id or active[id].counts[i] >= objective.count:
 				continue
-			if objective.kind == QuestDefs.TALK:
-				return NpcDefs.MARK_TURN_IN
-			if objective.kind == QuestDefs.DELIVER and held.is_valid() \
-					and int(held.call(objective.item)) >= objective.count:
-				return NpcDefs.MARK_TURN_IN
+			if objective.kind == QuestDefs.TALK or (objective.kind == QuestDefs.DELIVER
+					and held.is_valid() and int(held.call(objective.item)) >= objective.count):
+				ids.append(id)
+				break
+	return ids
+
+
+## The mark over `npc_id` for this character (NpcDefs.MARK_*): "turn_in" with
+## an actionable visit (a hand-in or an intermediate step), before any offer.
+func npc_mark(npc_id: String, level: int, held: Callable = Callable()) -> String:
+	if not visits_to(npc_id, held).is_empty() or not turn_ins_to(npc_id).is_empty():
+		return NpcDefs.MARK_TURN_IN
 	if not offers_from(npc_id, level).is_empty():
 		return NpcDefs.MARK_OFFER
 	return NpcDefs.MARK_NONE
 
 
 ## `npc_id`'s dialogue options for this character (NpcSystem.options_hook's
-## shape): hand-ins first ("Complete: <name>", reply = complete_text), then
-## offers ("Quest: <name>", reply = offer_text, else the summary).
-func npc_options(npc_id: String, level: int) -> Array:
+## shape), one per quest: hand-ins ("Complete: <name>"), quests under way that
+## want a visit ("Continue: <name>"), then offers ("Quest: <name>"). Each is
+## its own conversation: with `topic` (the quest being talked about) only that
+## quest's own options are listed, plus "Something else" (TOPICS, back to the
+## list) while the NPC has anything about another quest.
+func npc_options(npc_id: String, level: int, held: Callable = Callable(), topic: String = "") -> Array:
 	var options: Array = []
 	for id in turn_ins_to(npc_id):
-		var quest := defs.get_quest(id)
-		options.append({"id": TURN_IN_PREFIX + id, "text": "Complete: %s" % quest.name,
-				"kind": NpcDefs.KIND_TURN_IN, "reply": _reply(quest.complete_text)})
+		options.append(_option(TURN_IN_PREFIX, id, "Complete", NpcDefs.KIND_TURN_IN))
+	for id in visits_to(npc_id, held):
+		options.append(_option(STEP_PREFIX, id, "Continue", NpcDefs.KIND_TURN_IN))
 	for id in offers_from(npc_id, level):
-		var quest := defs.get_quest(id)
-		options.append({"id": OFFER_PREFIX + id, "text": "Quest: %s" % quest.name,
-				"kind": NpcDefs.KIND_OFFER,
-				"reply": _reply(quest.offer_text if not quest.offer_text.is_empty() else quest.summary)})
-	return options
+		options.append(_option(OFFER_PREFIX, id, "Quest", NpcDefs.KIND_OFFER))
+	if topic.is_empty():
+		return options
+	var own: Array = []
+	var other_kind := ""
+	for option: Dictionary in options:
+		if str(option["id"]).get_slice(":", 1) == topic:
+			own.append(option)
+		elif other_kind.is_empty():
+			other_kind = option["kind"]  # the list's first: a hand-in or step before an offer
+	if not other_kind.is_empty():
+		own.append({"id": TOPICS, "text": "Something else", "kind": other_kind})
+	return own
 
 
-static func _reply(text: String) -> PackedStringArray:
+func _option(prefix: String, id: String, verb: String, kind: String) -> Dictionary:
+	return {"id": prefix + id, "text": "%s: %s" % [verb, defs.get_quest(id).name], "kind": kind}
+
+
+## What the giver says as quest `id` is taken: its offer_text, else its summary.
+func offer_lines(id: String) -> PackedStringArray:
+	var quest := defs.get_quest(id)
+	return _lines(quest.offer_text if not quest.offer_text.is_empty() else quest.summary)
+
+
+## What the turn_in NPC says as quest `id` is handed in (its complete_text).
+func complete_lines(id: String) -> PackedStringArray:
+	return _lines(defs.get_quest(id).complete_text)
+
+
+## What the NPC says in the visit that moved `moved` on (on_visit): each
+## objective's `says`, in order.
+func visit_lines(moved: Array[Advance]) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for advance in moved:
+		lines.append_array(_lines(
+				defs.get_quest(advance.quest_id).step(advance.step).objectives[advance.objective].says))
+	return lines
+
+
+static func _lines(text: String) -> PackedStringArray:
 	return PackedStringArray([text]) if not text.is_empty() else PackedStringArray()
 
 

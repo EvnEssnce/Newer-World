@@ -31,6 +31,8 @@ extends Node
 ##     {id, text, kind ("offer"/"turn_in"/"talk"), reply (optional lines)}.
 ##   lines_hook: Callable(peer_id: int, npc_id: String) -> Array of lines to
 ##     say instead of the data's (empty = the data's).
+##   title_hook: Callable(peer_id: int, npc_id: String) -> String: what the
+##     conversation is about (a quest's name, over the lines; "" = nothing).
 ##   send_dialogue(peer, npc_id, lines) pushes a dialogue at any time.
 ##   Client: mark_hook: Callable(npc_id: String) -> String (NpcDefs.MARK_*):
 ##     the mark over the NPC and on the maps (mark_for).
@@ -43,7 +45,7 @@ const BOT_REACH := 0.9
 ## Bot: talks again to an NPC showing a quest mark at most this often (ms).
 const BOT_RETALK_MS := 5000
 ## Bot: most quest options it picks in one run.
-const BOT_MAX_CHOICES := 6
+const BOT_MAX_CHOICES := 10
 ## The prompt's colour.
 const PROMPT_COLOR := NpcVisual.NAME_COLOR
 
@@ -55,6 +57,7 @@ var markers: Node
 ## See the header.
 var options_hook: Callable
 var lines_hook: Callable
+var title_hook: Callable
 var mark_hook: Callable
 
 var defs: NpcDefs
@@ -207,8 +210,9 @@ func send_dialogue(peer: int, npc_id: String, lines := PackedStringArray()) -> v
 			for line: Variant in hooked:
 				lines.append(str(line))
 	var options := NpcDefs.clean_options(options_hook.call(peer, npc_id)) if options_hook.is_valid() else []
+	var title := str(title_hook.call(peer, npc_id)) if title_hook.is_valid() else ""
 	_offered[peer] = [npc_id, options]
-	_receive_dialogue.rpc_id(peer, npc_id, NpcDefs.dialogue(def, lines, options))
+	_receive_dialogue.rpc_id(peer, npc_id, NpcDefs.dialogue(def, lines, options, title))
 	if _verbose:
 		print("[server] npcs: %d talks to %s (%d options)" % [peer, npc_id, options.size()])
 

@@ -118,8 +118,10 @@ func has_npc(id: String) -> bool:
 
 ## What the server sends a talker (_receive_dialogue): the NPC's id, name and
 ## role, the lines to show (`lines`, else its own) and the options
-## (clean_options' shape; their replies stay on the server).
-static func dialogue(def: NpcDef, lines: PackedStringArray, options: Array) -> Dictionary:
+## (clean_options' shape; their replies stay on the server). `title` = the quest
+## the conversation is about ("" = none).
+static func dialogue(def: NpcDef, lines: PackedStringArray, options: Array,
+		title: String = "") -> Dictionary:
 	var shown: Array = []
 	for option: Dictionary in options:
 		shown.append(option_for_client(option))
@@ -127,6 +129,7 @@ static func dialogue(def: NpcDef, lines: PackedStringArray, options: Array) -> D
 		"npc": def.id,
 		"name": def.name,
 		"role": def.role,
+		"title": title,
 		"lines": lines if not lines.is_empty() else def.lines,
 		"options": shown,
 	}
