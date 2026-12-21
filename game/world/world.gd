@@ -613,6 +613,8 @@ func _process(delta: float) -> void:
 			if not player.is_local:
 				player.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
 		for enemy: Enemy in _enemies.get_children():
+			enemy.viewer_distance = INF if _local_player == null \
+					else enemy.global_position.distance_to(_local_player.global_position)
 			enemy.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
 		_step_view_fades(delta)
 	_show_due_hits(delta)

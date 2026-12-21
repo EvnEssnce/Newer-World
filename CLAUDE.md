@@ -560,7 +560,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      settings (the settings panel's UI scale limits, step, default),
                      hud (the bottom bar's and keybinds list's margins, the bar's min scale;
                      `[quest_tracker]`: max quests/lines, width, margin, highlight time;
-                     `[enemy_label]`: how long a dead enemy's label stays),
+                     `[enemy_label]`: how near an enemy's label shows, how long a dead one's stays),
                      graphics (drawing only: decor cells and view distances; the ground's
                      textures; grass; the lighting look and quality presets; SDFGI) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
@@ -2185,7 +2185,10 @@ charges are cross-class).
 
 - A dead enemy's label (name, GS, "Defeated") fades out `data/hud.cfg [enemy_label]
   defeated_seconds` (3) after it falls, and never shows on a body already dead when it
-  comes into view (`Enemy.defeated_label_alpha`; client only).
+  comes into view (`Enemy.defeated_label_alpha`; client only). Any enemy's label shows only
+  within `show_distance` (10) m of the local player, fading in over `distance_fade`
+  (`Enemy.near_label_alpha`, `viewer_distance` set by `World._process`); the training
+  dummy's also while its damage readout is running. Hit numbers show at any distance.
 - Placed by `Marker3D`s under `World/Map/EnemySpawns` (level data; `metadata/kind` picks
   `data/enemy_<kind>.cfg`). The server spawns one `Enemy` per marker at startup with a
   negative id (`-1`, `-2`, ...), which is also its node name under `World/Enemies` and

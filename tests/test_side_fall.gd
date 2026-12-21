@@ -73,6 +73,15 @@ func test_defeated_label_goes_out() -> void:
 	assert_eq(Enemy.defeated_label_alpha(2.9, 3.0, 0.0), 1.0, "no fade: it just goes")
 
 
+func test_label_only_shows_close_by() -> void:
+	assert_eq(Enemy.near_label_alpha(2.0, 10.0, 1.0), 1.0, "close by")
+	assert_eq(Enemy.near_label_alpha(9.0, 10.0, 1.0), 1.0, "all of it at 9 m")
+	assert_almost(Enemy.near_label_alpha(9.5, 10.0, 1.0), 0.5, 0.001, "fading in")
+	assert_eq(Enemy.near_label_alpha(10.0, 10.0, 1.0), 0.0, "none at 10 m")
+	assert_eq(Enemy.near_label_alpha(INF, 10.0, 1.0), 0.0, "no player yet")
+	assert_eq(Enemy.near_label_alpha(9.9, 10.0, 0.0), 1.0, "no fade: it pops in")
+
+
 func test_label_of_a_live_a_dying_and_an_old_body() -> void:
 	var enemy: Enemy = load("res://game/enemy/enemy.tscn").instantiate()
 	enemy.dead = true
