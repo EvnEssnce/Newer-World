@@ -214,6 +214,10 @@ game/
   enemy/boss_shield.gd       BossShield: a boss's [shield] (warder_kind, status, break_text): warded
                              while a warder of its camp lives, broken for the rest of a fight once
                              they all fall, re-armed when it is IDLE. Pure, tested (test_boss_shield.gd).
+  enemy/boss_heat.gd         BossHeat: a boss's [heat] (damage, interval, growth_per_second, radius,
+                             group_relief, gear_score, text): burns everyone on its threat table in
+                             reach while it fights, armor against its own gear_score, no block or
+                             i-frames (`World._step_boss_heat`). Pure, tested (test_boss_heat.gd).
   enemy/boss_phases.gd       BossPhases: a boss's [phase_<n>] sections (at_health, add_kind/count/
                              radius/gear_score/lifetime/corpse_time/rewards, text), which fire at
                              what health (once each, `reset` re-arms), the adds' ids (`add_id`,
@@ -1806,7 +1810,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   a hit on a blocker from within `arc` in front (`MeleeHitbox.is_in_front`) calls
   `take_blocked_hit`: costs the attack's `block_stamina_damage` instead of health
   (`damage_taken` fraction still applies). `breaks_block` attacks (heavy) or running out
-  of stamina = guard break: `guard_break_stagger`. Results `HIT_BLOCKED` /
+  of stamina = guard break: `guard_break_stagger`. An attack's optional `guard_damage`
+  is the fraction of its damage that still goes through a guard (Old Cinderhide: 0.5). Results `HIT_BLOCKED` /
   `HIT_GUARD_BROKEN`.
 - **Hits are server-only.** After each server sim step with a live hitbox, `Player` emits
   `attack_stepped`; `World._on_attack_stepped` tests `MeleeHitbox.hits` against every
@@ -2290,8 +2295,8 @@ charges are cross-class).
   IDLE or walking home, after `add_lifetime` s, and a dead add after `add_corpse_time`.
   `add_rewards=false` (Cinderhide's): no loot, XP or quest credit from adds.
   `SUMMARY enemy_kinds ... boss_phases= boss_adds= boss_adds_removed=` (no check).
-  **Old Cinderhide** (`cinderhide`, GS 195, 7000 health, a 110° 4.4 m guard-breaking
-  slam, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
+  **Old Cinderhide** (`cinderhide`, GS 195, 9500 health, a 110° 4.4 m guard-breaking,
+  launching slam that half goes through a guard, `[heat]` so an ungeared player can't solo it, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
   its own flat (`CinderhideCrown`) at (4, −152), ~23 m from the ridge Cragmaw, the last
   `EnemySpawns` marker of `ashvale.tscn`.
 - **Boss shield tied to living adds** (`BossShield`, an enemy file's `[shield]`; server):

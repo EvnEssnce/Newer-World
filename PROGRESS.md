@@ -679,7 +679,7 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 - **Fighters:** (6) hair v4.2 from behind and below in roll, block, heavy wind-up and kneel; (7) hair across the 15 m swap; (8) female crest and braid in run, roll and the light attack; (9) wing glow with `--wing-fx=3` and `=5`, or Cinder/Gloaming/Kindled Plumes; (10) wings during the light attack's spin and the heavy wind-up.
 - **World:** (11) walk a forest and a grove: passable, camera, too open or too thick; (12) new wood, ore and fiber nodes easy to reach; (13) enemies chasing through trees without sticking; (14) flowers fading in, reeds at the ponds; (15) Wilds v4 straw drifts, pine density, flowers at the far swap; (16) stall awnings and the brazier bowl against their colliders.
 - **Harvest nodes:** (17) every tier of wood, ore and fiber: prompt, cut look and return, far swap at 26 m (fiber 15 m), motes on wood; (18) walking into the ore rock's edges.
-- **Creatures:** (19) Husk v2 face, clothes and nameplate; (20) Husk and Seer far models at 18 m and 22 m; (21) Gloamwarden staff timing, raised hand on ward and frost, nameplate; (22) Old Cinderhide slam plate, half-health ember trails to its Thornlings, nameplate, far swap at 33 m; (23) Rime Warden cone and fists, shard into the frost ring, nova charge, shield dome and beam, dome shattering, far swap at 28 m; (24) frame rate in both boss fights.
+- **Creatures:** (19) Husk v2 face, clothes and nameplate; (20) Husk and Seer far models at 18 m and 22 m; (21) Gloamwarden staff timing, raised hand on ward and frost, nameplate; (22) done: Old Cinderhide's look approved by Evan 2026-12-21 (the fight was too easy: harder version below); (23) Rime Warden cone and fists, shard into the frost ring, nova charge, shield dome and beam, dome shattering, far swap at 28 m; (24) frame rate in both boss fights.
 - **Icons:** (25) all 116 in the bag, equipment, loot, trade, forge and quest rewards; silver staves on light tiles; wing tiers at the forge's 22 px.
 - **Quests:** (26) session 105's two bugs: the "?" missing on mid-quest turn-ins, the tracker cutting text; (27) session 106, Act 1's chain 1.1-1.5; (28) session 107, The Lantern for Bram, First Iron, Old Cinderhide and The Ash on the Ridge, loot tiers; (29) session 108, Act 2 (2.1-2.4 and The Thaw); (30) session 109, Iron Under Ice, Bark That Won't Burn, the Sundial, the Red Stag.
 
@@ -689,6 +689,11 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 3. **Camera at the palisade** (`game/player/player.gd`): the camera's shoulder offset now shrinks when a wall is beside you, and the arm stops before a wall behind you. Stand against the palisade, in a gate and in a corner and turn the camera all the way round. The crosshair aim still uses the full shoulder offset, so say if it drifts when you hug a wall.
 4. **Cragmaw slam**: dust and a hot ring now spread on the ground 1.7 m ahead of it at the strike (1.25 s), `[astra_art] cragmaw_slam_ring` switches it off. Check it lines up with the fists and the hit.
 5. **Exit errors**: quit a client and stop the server: the shutdown should no longer list leaked meshes, materials, textures or ObjectDB instances. Two causes: Astra's creature controller and its enemy look held each other, so every creature ever spawned stayed in memory with its model (a real leak during play, now fixed), and static caches are now emptied on exit (`core/static_caches.gd`).
+
+**Old Cinderhide harder (2026-12-21, Evan: "a bit too easy", soloed "with basically nothing equipped"; needs its hand check).** All numbers in `data/enemy_cinderhide.cfg` (server restart only), kept under the Rime Warden's.
+1. **Slam**: 340 damage (was 300), half of it goes through a raised guard (`guard_damage`), 1.2 s stun and a 1.6 m launch, guarding or not. Dodge, get behind it or parry (Riposte). Say if being launched every time feels unfair.
+2. **Heat** (new, `[heat]`): it burns everyone fighting it once a second, at any range; no dodge or block. 19 a second alone, twice that after 50 s, armor stops part (about 40% with a full good tier 1 set), 67% each for two players, 40% for four. Health 9500 (was 7000).
+3. **Solo check**: with no armor and basic weapons it should win; with good tier 1 armor and weapons a clean solo should be possible, and a small group should win. By estimate (not played) an ungeared player lasts about 45 s and needs over 200 damage a second to finish, and a geared one about 70 s. Too hard or easy: `[heat] damage` first, then `max_health`.
 
 **Inventory v4 (Astra, 2026-12-21, same branch):** 116 painted icons in `assets/icons/items` (the 28 from v3 unchanged, 88 new: every weapon, armour piece, wing tier, trinket, material and quest item in `data/items.cfg`), 128 px, drawn in their own colours with the rarity on the tile's frame; items without one keep the drawn glyph. Astra's 512 px masters, sheets and the three unnamed potion studies are left out. `[astra_art] item_icons` switches them off.
 1. **Every tile**: bag, equipment, loot, trade, forge and quest rewards; Astra asks to check the silver staves on light backgrounds and the wing tiers at small sizes (the forge's 22 px resource tiles).
@@ -852,7 +857,7 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
     characters keep the tiers their crafting levels gave when this loads. Keep?
   - **Zone final quest placement:** "The Ash on the Ridge" is built as its own quest right after
     1.5 (session 105 asked whether to merge it into 1.5). Keep separate, or merge?
-  - **Old Cinderhide:** 7000 health, 300-damage slam, 110° × 4.4 m cone, 180 s respawn, 600 XP /
+  - **Old Cinderhide:** (made harder 2026-12-21, see the top of §4) 7000 health, 300-damage slam, 110° × 4.4 m cone, 180 s respawn, 600 XP /
     400 mastery, always 2 drops (Common 20 / Rare 50 / Epic 25 / Legendary 5), phase at 50%:
     3 Thornlings GS 185 for 90 s with no rewards; placed 23 m from the ridge Cragmaw (a long
     chase can pull it in). Keep?
@@ -3325,6 +3330,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Same thread, denser Ashvale (Evan's direction): `GroundCover` (`game/maps/ground_cover.gd`, regions.cfg cover keys) fills a covered region's trees and rocks (`DecorScatter.scatter_cover`) and Astra's small plants (`Decor._build_plants`); 36 new tier 1 gather nodes placed by the cover; the zone rule in `design/world.md`. 2085 tests pass (5 new in `test_ground_cover.gd`); server and bot client run clean. Hand checks in §4 |
 
 ---
+| — (thread) | 2026-12-21 | Thread session, Evan's "Old Cinderhide is a bit too easy": `guard_damage` (an attack's share of damage through a guard, `AttackParams.through_guard`), `BossHeat` (enemy `[heat]`, `World._step_boss_heat`: armor-reduced burn on everyone fighting it, grows with the fight, eases per extra fighter; `boss_heat_burns= boss_heat_damage=` on `SUMMARY enemy_kinds`), Cinderhide 9500 health, 340 slam, launch and longer stun. 2092 tests pass; smoke and smoke -Party pass (Linux). Bots fought it on the test map: guard breaks with damage, launches, burns, 0 corrections. Balance is an estimate: needs Evan's hand check |
 
 ## 7. Costs
 
