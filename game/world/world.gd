@@ -2839,6 +2839,11 @@ func _print_force_summary() -> void:
 	print("SUMMARY ability_uses_by_weapon %s" % " ".join(uses))
 
 
+## The enemies this machine has (all on the server; those in view on a client).
+func enemy_nodes() -> Array[Node]:
+	return _enemies.get_children()
+
+
 func _spawn_enemies() -> void:
 	var next_id := -1
 	for marker: Marker3D in map.markers("EnemySpawns"):

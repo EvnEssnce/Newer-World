@@ -18,7 +18,7 @@ const CLUB_STRUCK := -1.5
 
 func build() -> void:
 	var astra := AstraCreature.new()
-	if astra.attach(self, "husk", VISUAL):
+	if astra.attach(self, "husk", VISUAL, "Husk"):
 		_astra = astra
 		return
 	club_pivot.visible = true

@@ -89,6 +89,12 @@ func pose(_attack_tick: float) -> void:
 	pass
 
 
+## Client: one of its zone casts (`zone_kind`) landed `age` seconds ago (a late
+## copy can arrive part-way through). Default: nothing to show.
+func zone_cast_seen(_zone_kind: String, _age: float) -> void:
+	pass
+
+
 # --- Helpers for pose() ---
 
 ## 0..1 through the windup (0 when not winding up).

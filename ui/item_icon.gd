@@ -6,6 +6,9 @@ extends Control
 ## item data (ItemDef.icon_id(): items.cfg `icon`, or the slot and the weapon
 ## file's `ranged`). Used by the inventory's cards and the loot feed;
 ## EquipmentSummary draws its slot symbols with draw_glyph too.
+## With [astra_art] item_icons on (a client with a screen), an item that has
+## Astra's painted icon (assets/icons/items/<item id>.png, Inventory v3: 28
+## gear and material icons) shows it on the same tile instead of the glyph.
 
 ## Glyph and edge colour of resources (they have no rarity).
 const RESOURCE_COLOR := Color(0.8, 0.76, 0.68)
@@ -13,8 +16,13 @@ const EMPTY_COLOR := Color(0.4, 0.4, 0.45)
 ## The crafted badge (an anvil).
 const CRAFTED_COLOR := Color(1.0, 0.8, 0.4)
 
+## Folder of Astra's item icons, one <item id>.png each.
+const ART_DIR := "res://assets/icons/items/"
+
 ## One of ItemDatabase.ICONS (or "" for a blank tile).
 var icon := ""
+## Astra's painted icon, drawn in place of the glyph (art_for()), or null.
+var art: Texture2D
 var color := EMPTY_COLOR
 ## False draws the dim "empty slot" look.
 var filled := true
@@ -33,9 +41,18 @@ static func for_item(item: Item, db: ItemDatabase, side: float, empty_icon := ""
 		return tile
 	var def: ItemDatabase.ItemDef = db.items.get(item.item_id)
 	tile.icon = def.icon_id() if def else ""
+	tile.art = art_for(item.item_id)
 	tile.color = resource_color(def) if def == null or def.is_resource() else item.rarity_color(db)
 	tile.crafted = item.crafted
 	return tile
+
+
+## Astra's painted icon for `item_id` when this client draws them, else null.
+static func art_for(item_id: String) -> Texture2D:
+	if not AstraArt.wanted("item_icons"):
+		return null
+	var path := ART_DIR + item_id + ".png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 ## A resource's icon colour: its items.cfg icon_color (a tier's colour), else
@@ -52,9 +69,12 @@ func _draw() -> void:
 	draw_rect(box.grow(-0.5), Color(color, 0.95 if filled else 0.6), false, 1.0)
 	var glyph := color.lightened(0.25) if filled else Color(EMPTY_COLOR, 0.8)
 	var pad := maxf(1.0, size.x * 0.08)
-	draw_set_transform(Vector2(pad, pad), 0.0, (size - Vector2(pad, pad) * 2.0) / 24.0)
-	draw_glyph(self, icon, glyph, back)
-	draw_set_transform(Vector2.ZERO)
+	if art and filled:
+		draw_texture_rect(art, box.grow(-pad * 0.5), false)
+	else:
+		draw_set_transform(Vector2(pad, pad), 0.0, (size - Vector2(pad, pad) * 2.0) / 24.0)
+		draw_glyph(self, icon, glyph, back)
+		draw_set_transform(Vector2.ZERO)
 	if crafted:
 		_draw_anvil_badge()
 

@@ -122,6 +122,7 @@ func _row(row: Dictionary) -> Control:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.icon = def.icon_id()
 	icon.color = ItemIcon.resource_color(def)
+	icon.art = ItemIcon.art_for(def.id)
 	line.add_child(icon)
 	var name_label := _label(row["name"], 13, NAME_COLOR)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

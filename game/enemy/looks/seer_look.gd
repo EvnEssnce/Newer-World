@@ -43,7 +43,7 @@ var _arms: Array[Node3D] = []
 
 func build() -> void:
 	var astra := AstraCreature.new()
-	if astra.attach(self, "cinder_seer", VISUAL, "", true):
+	if astra.attach(self, "cinder_seer", VISUAL, "Seer", true):
 		_astra = astra
 		_astra.visual.set("orb_light", AstraArt.value("seer_orb_light", 1.0) > 0.5)
 		return

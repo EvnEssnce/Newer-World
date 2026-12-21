@@ -4,6 +4,20 @@ extends EnemyLook
 ## topped by a frost crystal that glows pale blue. Its swing raises the staff
 ## overhead and brings it down; the crystal flares through the windup.
 ## Cosmetic only (it hits and is hit with the same capsule as every kind).
+## With [astra_art] gloamwarden on: Astra's Gloamwarden (assets/enemies/gloamwarden),
+## which also raises its free hand for its ward and frost rings (zone_cast_seen).
+
+const AstraCreature := preload("res://game/enemy/looks/astra_creature.gd")
+const VISUAL := "res://assets/enemies/gloamwarden/gloamwarden_visual.tscn"
+## How long Astra's model shows each cast (s): its ward ring and frost burst.
+const WARD_SHOWN := 5.0
+const FROST_SHOWN := 0.8
+
+## Astra's model (graphics.cfg [astra_art]), or null for the code-built look.
+var _astra: AstraCreature
+## When its last ward and frost rings landed (Time ticks, s; -INF = none).
+var _ward_at := -INF
+var _frost_at := -INF
 
 const ROBE_HEIGHT := 1.9
 ## Staff pitch (radians, about the shoulder; 0 = upright) at rest, raised back
@@ -27,6 +41,10 @@ var _crystal_material: StandardMaterial3D
 
 
 func build() -> void:
+	var astra := AstraCreature.new()
+	if astra.attach(self, "gloamwarden", VISUAL):
+		_astra = astra
+		return
 	club_pivot.visible = false
 	# The capsule becomes a thin torso inside the robe; the robe shares its
 	# material (and so its tint: telegraph, hit flash, dead grey).
@@ -111,6 +129,14 @@ func label_height() -> float:
 
 
 func pose(attack_tick: float) -> void:
+	if _astra:
+		var now := Time.get_ticks_msec() / 1000.0
+		var ward := now - _ward_at
+		var frost := now - _frost_at
+		_astra.visual.call("set_zone_times", ward if ward < WARD_SHOWN else -1.0,
+				frost if frost < FROST_SHOWN else -1.0)
+		_astra.pose(AstraCreature.phase_seconds(self, attack_tick, 0.7, 0.15, 0.6))
+		return
 	var pitch := STAFF_REST
 	var glow := GLOW_REST
 	var strike := strike_fraction(attack_tick)
@@ -130,3 +156,23 @@ func pose(attack_tick: float) -> void:
 		glow *= 1.0 + 0.2 * sin(Time.get_ticks_msec() / 1000.0 * 2.0)
 	_staff.rotation.x = -pitch
 	set_base_emission(_crystal_material, CRYSTAL_COLOR, glow)
+
+
+func zone_cast_seen(zone_kind: String, age: float) -> void:
+	var at := Time.get_ticks_msec() / 1000.0 - age
+	if zone_kind == "warden_ward":
+		_ward_at = at
+	elif zone_kind == "warden_frost":
+		_frost_at = at
+
+
+func apply_tint(telegraph: float, flash: bool, dead: bool, alpha := 1.0) -> void:
+	super.apply_tint(telegraph, flash, dead, alpha)
+	if _astra:
+		_astra.after_tint(flash, dead)
+
+
+func dead_pose() -> void:
+	super.dead_pose()
+	if _astra:
+		_astra.dead()

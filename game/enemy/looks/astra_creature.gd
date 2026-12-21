@@ -66,8 +66,8 @@ const TRUNK_SLACK := 0.12
 
 
 ## Puts the model `scene_path` on `look`'s body in place of its capsule, eyes
-## and club, if this client draws `kit`. lod_species: "Cragmaw", "Emberhart"
-## or "Thornling" for a far mesh ("" = none). signed_speed: backing away is a
+## and club, if this client draws `kit`. lod_species: "Cragmaw", "Emberhart",
+## "Thornling", "Husk" or "Seer" for a far mesh ("" = none). signed_speed: backing away is a
 ## negative speed (the kinds that retreat facing their target). False (and
 ## nothing changes) when the kit is off or the model can't be loaded.
 func attach(look: EnemyLook, kit: String, scene_path: String, lod_species := "",

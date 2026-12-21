@@ -17,6 +17,12 @@ extends Node3D
 ## Higher tiers (data/gathering.cfg `tier`) keep the shapes in their own
 ## colours (TIER_PALETTES: tier 2 blue-leaning, for Coldmarch and Sunfall Vale
 ## alike, tier 3 Emberwaste's char and embers) and stand a little bigger (TIER_SCALES).
+## With [astra_art] harvest on (a client with a screen): Astra's models of all
+## nine nodes instead (assets/environment/harvest, Harvest v1: Windbent Pine,
+## Frostbark Fir, Scorched Cedar, Rustvein, Gloomsteel, Cinderglass,
+## Thistlebrush, Silkreed, Ashbloom), with a cut look when depleted, a lighter
+## far model past 26 m (wood, ore) or 15 m (fiber), a turn seeded by where the
+## node stands, and the pine's motes kept. Same colliders and gathering.
 
 ## Colours per tier and part (sRGB, as a StandardMaterial3D's albedo;
 ## GatherNodeMeshes turns them linear for its vertex colours; the glints'
@@ -62,6 +68,8 @@ const MOTE_COUNT := 7
 const MOTE_RING := Vector2(0.55, 1.05)
 const MOTE_HEIGHT := Vector2(0.3, 3.2)
 const MOTE_RISE_TIME := 3.2
+## Astra's harvest models (a MeshInstance3D script: setup, set_available, update_distance).
+const HARVEST_SCRIPT := "res://assets/environment/harvest/harvest.gd"
 
 var _full: Node3D
 var _empty: Node3D
@@ -76,6 +84,8 @@ static var _models := {}
 var _tier := 1
 ## The fiber clump's seeded variant (by the node's position).
 var _variant := 0
+## Astra's model (graphics.cfg [astra_art] harvest), or null for the code-built look.
+var _astra: MeshInstance3D
 
 
 ## The palette for a tier (tier 1's for an unknown one).
@@ -99,6 +109,11 @@ func setup(visual: String, tier := 1) -> void:
 	if is_inside_tree():
 		var p := global_position
 		_variant = posmod(int(floor(p.x * 3.1 + p.z * 7.7)), GatherNodeMeshes.FIBER_VARIANTS)
+	if AstraArt.wanted("harvest") and _attach_astra(visual, tier):
+		if visual == "wood":
+			_build_motes()
+		set_available(true)
+		return
 	match visual:
 		"ore":
 			_build_ore()
@@ -112,16 +127,44 @@ func setup(visual: String, tier := 1) -> void:
 func set_available(available: bool) -> void:
 	_full.visible = available
 	_empty.visible = not available
+	if _astra:
+		_astra.call("set_available", available)
 
 
 func _process(delta: float) -> void:
-	if _glint == null or not _full.visible:
+	if _astra:
+		var camera := get_viewport().get_camera_3d()
+		if camera:
+			_astra.call("update_distance", camera.global_position.distance_to(global_position))
+	if not _full.visible or (_glint == null and _motes.is_empty()):
 		return
 	_phase += delta
-	# A slow shimmer with a short bright glint every couple of seconds.
-	var glint := pow(maxf(0.0, sin(_phase * 1.7)), 12.0)
-	_glint.emission_energy_multiplier = 0.6 + 0.3 * sin(_phase * 3.1) + 2.5 * glint
+	if _glint:
+		# A slow shimmer with a short bright glint every couple of seconds.
+		var glint := pow(maxf(0.0, sin(_phase * 1.7)), 12.0)
+		_glint.emission_energy_multiplier = 0.6 + 0.3 * sin(_phase * 3.1) + 2.5 * glint
 	_move_motes()
+
+
+## Astra's model for `visual` and `tier` in place of the code-built one (it
+## sizes itself by tier, so this node stays unscaled); false if it can't load.
+func _attach_astra(visual: String, tier: int) -> bool:
+	var script := load(HARVEST_SCRIPT) as GDScript
+	if script == null:
+		return false
+	var model := script.new() as MeshInstance3D
+	model.call("setup", visual, tier)
+	if model.mesh == null:
+		push_error("GatherNodeVisual: can't load Astra's %s %d" % [visual, tier])
+		model.free()
+		return false
+	scale = Vector3.ONE
+	if is_inside_tree():
+		var p := global_position
+		model.rotation.y = fposmod(p.x * 12.9898 + p.z * 78.233, TAU)
+	add_child(model)
+	_astra = model
+	return true
 
 
 ## Each mote rises on its own slow spiral, fading in at the bottom and out at the top.
@@ -159,6 +202,12 @@ func _build_wood() -> void:
 	_glint.emission = _palette["resin_glow"]
 	_glint.roughness = 0.25
 	_full.add_child(_mesh(_model("resin"), _glint, Vector3.ZERO))
+	_build_motes()
+	_empty.add_child(_mesh(_model("stump"), _model_material(false), Vector3.ZERO))
+
+
+## The motes of light drifting up around a choppable pine (hidden when it's felled).
+func _build_motes() -> void:
 	var mote_material := StandardMaterial3D.new()
 	mote_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mote_material.albedo_color = _palette["mote"]
@@ -172,7 +221,6 @@ func _build_wood() -> void:
 		_full.add_child(mote)
 		_motes.append(mote)
 	_move_motes()
-	_empty.add_child(_mesh(_model("stump"), _model_material(false), Vector3.ZERO))
 
 
 ## A GatherNodeMeshes model for this node's tier, built once per tier.

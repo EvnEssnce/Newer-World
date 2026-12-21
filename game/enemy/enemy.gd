@@ -473,6 +473,13 @@ func set_statuses(data: PackedInt32Array) -> void:
 	_update_label()
 
 
+## Client: one of this enemy's zone casts (`zone_kind`) landed `age` seconds
+## ago; its look may show it (the Gloamwarden's raised hand).
+func zone_cast_seen(zone_kind: String, age: float) -> void:
+	if _look:
+		_look.zone_cast_seen(zone_kind, age)
+
+
 func _update_label() -> void:
 	var status := "Defeated" if health <= 0.0 else str(ceili(health))
 	var shown := title if not title.is_empty() else params.display_name

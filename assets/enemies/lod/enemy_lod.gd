@@ -3,7 +3,9 @@ extends RefCounted
 const _FILES = {
  "Cragmaw": preload("CragmawFar.glb"),
  "Emberhart": preload("EmberhartFar.glb"),
- "Thornling": preload("ThornlingFar.glb")
+ "Thornling": preload("ThornlingFar.glb"),
+ "Husk": preload("HuskFar.glb"),
+ "Seer": preload("SeerFar.glb")
 }
 static var _cache: Dictionary = {}
 var _nodes: Array[MeshInstance3D] = []
@@ -41,7 +43,7 @@ func bind(visual: Node3D, species: String) -> bool:
   _nodes.append(part)
   _close.append(part.mesh)
   _far.append(meshes[asset.get_path_to(part)])
- switch_out = {"Cragmaw":26.0,"Emberhart":22.0,"Thornling":16.0}[species]
+ switch_out = {"Cragmaw":26.0,"Emberhart":22.0,"Thornling":16.0,"Husk":18.0,"Seer":22.0}[species]
  switch_in = switch_out-3.0
  return true
 

@@ -29,6 +29,10 @@ extends Node3D
 ## _receive_zone_moved(id, position), _receive_zone_triggered(id),
 ## _receive_zone_end(id).
 
+## Zone kinds an enemy casts at its own feet -> the enemy kind (data/enemy_<kind>.cfg)
+## whose look shows the cast (_tell_caster), and how far from the zone it may stand.
+const CASTER_KINDS := {"warden_ward": "warden", "warden_frost": "warden"}
+const CASTER_REACH := 2.0
 ## Physics layer value of summoned walls (layer 5): enemies mask it, players
 ## and the world don't.
 const WALL_LAYER := 16
@@ -522,10 +526,32 @@ func _receive_zone(id: int, kind: String, position_: Vector3, yaw: float, ticks_
 	visual.global_position = drawn_at(p, position_)
 	visual.scale = Vector3(zone_scale, 1.0, zone_scale)
 	_shown[id] = [zone, visual]
+	_tell_caster(kind, position_, age)
 	if world.is_verbose():
 		# The --screenshot-dir frame number, to find the zone in the frames.
 		print("[client] zone %s at %s size %s (frame %d)" % [kind, position_, size,
 				Time.get_ticks_msec() / 250])
+
+
+## Client: an enemy's own zone cast (an [enemy] caster's kind in
+## CASTER_KINDS) lands at its feet; the zone doesn't say who cast it, so the
+## nearest enemy of that kind within CASTER_REACH m is told (its look may show
+## the cast). `age` is in ticks (a late copy arrives part-way through).
+func _tell_caster(kind: String, at: Vector3, age: int) -> void:
+	if not CASTER_KINDS.has(kind):
+		return
+	var nearest: Enemy = null
+	var best := CASTER_REACH
+	for node in world.enemy_nodes():
+		var enemy := node as Enemy
+		if enemy == null or enemy.kind != CASTER_KINDS[kind] or enemy.dead:
+			continue
+		var d := Vector2(enemy.global_position.x - at.x, enemy.global_position.z - at.z).length()
+		if d < best:
+			best = d
+			nearest = enemy
+	if nearest:
+		nearest.zone_cast_seen(kind, float(age) / Engine.physics_ticks_per_second)
 
 
 @rpc("authority", "call_remote", "reliable")
