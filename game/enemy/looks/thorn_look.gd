@@ -12,10 +12,10 @@ const VISUAL := "res://assets/enemies/thornling/thornling_visual.tscn"
 
 ## Astra's model (graphics.cfg [astra_art]), or null for the code-built look.
 var _astra: AstraCreature
-## Astra's Thornling lying on its side: its chest (this high over its paws when
-## standing) rests this high off the ground.
+## Astra's Thornling: its chest's height over its paws, and how far its thorns
+## sink into the ground as it lies dead (m).
 const ASTRA_CHEST := 0.45
-const ASTRA_SIDE := 0.35
+const ASTRA_SINK := 0.1
 
 
 const BODY_COLOR := Color(0.24, 0.32, 0.17)
@@ -44,6 +44,7 @@ func build() -> void:
 	var astra := AstraCreature.new()
 	if astra.attach(self, "thornling", VISUAL, "Thornling", true):
 		_astra = astra
+		astra.tips_over(ASTRA_CHEST, ASTRA_SINK, ["Upper", "Lower", "Paw"], "Mask")
 		return
 	model.scale = Vector3.ONE * MODEL_SCALE
 	club_pivot.visible = false
@@ -101,7 +102,9 @@ func label_height() -> float:
 ## A four-legged body rolls onto its side (the default lays it on its tail).
 func dead_pose() -> void:
 	if _astra:
-		_astra.lie_on_side(ASTRA_CHEST, ASTRA_SIDE)
+		# Its own fall (AstraCreature.tips_over) moves the model, not the pivot.
+		body_pivot.rotation = Vector3.ZERO
+		body_pivot.position.y = Enemy.BODY_HEIGHT / 2.0
 		_astra.dead()
 		return
 	body_pivot.rotation = Vector3(0.0, 0.0, PI / 2.0)
