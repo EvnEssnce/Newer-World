@@ -90,6 +90,8 @@ tested and playtested). Each sub-item is roughly one session with one testable g
 
 ### Current focus (Evan, Dec 16): story, quests, their systems and NPCs
 
+**Parallel art review.** Astra's Female Fighter hair v4.3 is a standalone preview on `astra/fighter-hair-v4.3`. The live Fighter stays on v4.2 until Evan approves the comparisons.
+
 **Evan, 2026-12-16, 5:12 PM:** "Can you also have the next few runs focus on storyline,
 quests, those systems, and some NPCs?" **Dev runs: take this list first**, before the
 Dec 13 list below, while the hand checks in §4 wait (stacking on the newest unmerged
@@ -673,6 +675,8 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Female Fighter v4.3 preview.** Review crest on and off in the art workspace's `Fighter-Hair-v4.3/Review` before integration. Check the lower crown, swept temples, bun and band. If approved, later test the roll, Recall kneel, heavy wind-up, hit flash and 15 m transition in game.
 
 **Full playtest list for `claude/astra-environment-v2` (2026-12-21, after Inventory v4).** One pass over everything still open on this branch, shortest form; the details are in the blocks below. Left out: what Evan approved this morning (Husk reach, Seer orb, near/far swap, collision, ground, walk/run, wing spread, sword and shield, colours, sessions 103-104) and every 1440p check (skipped).
 - **Today's fixes:** (1) enemy deaths on flat ground and a slope, nothing sinking; (2) wings in the Recall kneel and the roll, both bodies, flat and slope; (3) camera against the palisade, in a gate and a corner, crosshair drift; (4) Cragmaw slam ring lines up with the fists; (5) quit client and server: no leak list.
@@ -3322,6 +3326,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Same thread, Astra's Ashvale VI: Husk, Cinder Seer, Emberhart v2 and Thornling models (`assets/enemies/<kind>/`) through a shared `looks/astra_creature.gd` (phase-mapped clips, drawn speed and distance, tint and flash, side deaths), the Cragmaw moved onto it, and Astra's far meshes for Cragmaw, Emberhart and Thornling (`assets/enemies/lod/`, `[astra_art] enemy_lod`). 2077 tests pass (2 new in `test_astra_art.gd`); rendered the pack on the plaza (idle, wind-up, strike, dead, 12 m and 30 m) and a distance sweep. Needs the Ashvale VI hand checks in §4 and 1440p perf on Evan's PC |
 | — (thread) | 2026-12-21 | Same thread, fix pass after Evan's hand playtest: slack-limbed falling deaths for Astra's creatures, `WingGround` keeps the Fighter wings above the floor in the Recall kneel and roll (and lifts the body in the roll), the camera shoulder and arm stop at walls (palisade), dust and a ring on the Cragmaw slam, and the exit leaks fixed (Astra creature controller no longer holds its look strongly; `StaticCaches` empties static caches on exit). 2080 tests pass (3 new in `test_exit_cleanup.gd`); a server and bot client run now exits with no leak errors. Results and hand checks in §4 |
 | — (thread) | 2026-12-21 | Same thread, denser Ashvale (Evan's direction): `GroundCover` (`game/maps/ground_cover.gd`, regions.cfg cover keys) fills a covered region's trees and rocks (`DecorScatter.scatter_cover`) and Astra's small plants (`Decor._build_plants`); 36 new tier 1 gather nodes placed by the cover; the zone rule in `design/world.md`. 2085 tests pass (5 new in `test_ground_cover.gd`); server and bot client run clean. Hand checks in §4 |
+| Astra | 2026-12-21 | Female Fighter hair v4.3 standalone study on `astra/fighter-hair-v4.3`. Crown 34.5 mm near and 34.3 mm far, original bun and one removable crest. 42 Godot frames under Fighter-Hair-v4.3/Review. Main baseline 2,085 unit tests, standard and party smoke passed. One party client had one correction. Awaiting visual approval before integration. |
 
 ---
 

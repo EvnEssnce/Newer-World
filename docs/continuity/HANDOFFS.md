@@ -24,5 +24,6 @@ Review footage lives in Ridge-and-Rime-Review/index.html and Ashvale-Crossing-v7
 
 | Date | Owner and scope | Branch and commit | Kit version | Tests and manual evidence | Evan's decision and next action |
 |---|---|---|---|---|---|
+| 2026-12-21 | Astra, female Fighter hair study | `astra/fighter-hair-v4.3` from `634e6b3` | Hair v4.3 preview | 42 Godot frames, near and far, crest on and off. Rebuild with `tools/fighter_hair_v43`. | Await Evan's visual approval before integration. |
 
 Agree on one owner for overlapping files. Record the base before starting. Pass the branch and test results to the reviewer. Keep changes reversible and wait for playtest approval before merging.
