@@ -52,6 +52,31 @@ func test_fighters_keep_their_textures_and_wings() -> void:
 		body.free()
 
 
+## Measure the rest mesh without the removable crest. The v4.2 front locks
+## rose 96 mm above the scalp. Both v4.3 models should be close to 35 mm.
+func test_female_fighter_crown_stays_low_across_lod_swap() -> void:
+	var body := _built("fighter_female")
+	var model: MeshInstance3D = body.skeleton.get_node("Firehawk")
+	var near_height := 0.0
+	for distance in [0.0, 18.0]:
+		body.update_lod(Vector3(0, 0, distance))
+		assert_eq(body.shows_far_model(), distance > 0.0)
+		var tops: Array[float] = []
+		for surface in [3, 5]:  # Skin, Hair
+			var vertices: PackedVector3Array = model.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var top := -INF
+			for point in vertices:
+				top = maxf(top, point.y)
+			tops.append(top)
+		var height := tops[1] - tops[0]
+		assert_almost(height, 0.035, 0.005, "hair above scalp in metres")
+		if distance == 0.0:
+			near_height = height
+		else:
+			assert_almost(height, near_height, 0.002, "no crown jump on swap")
+	body.free()
+
+
 ## The distance model swaps in past lod_distance + hysteresis and back inside
 ## lod_distance - hysteresis, keeping the body's materials and wing pose.
 func test_lod_swaps_with_hysteresis() -> void:

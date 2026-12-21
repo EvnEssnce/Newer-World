@@ -22,13 +22,13 @@ static func attach(rig:Skeleton3D) -> BoneAttachment3D:
    for k in 4:
     st.set_color(Color("ffbd54" if k==0 or k==3 else ("d6f4ff" if j%2 else "3976be")).srgb_to_linear())
     for v in [edge[k],edge[(k+1)%4],ridge]:st.add_vertex(v)
-  for j in 8:
-   var a:=j*PI/16
-   var b:=(j+1)*PI/16
-   var p:=Vector3(side*.115*sin(a),1.761-.03*sin(a),.168*cos(a)+.024)
-   var q:=Vector3(side*.115*sin(b),1.761-.03*sin(b),.168*cos(b)+.024)
-   var u:=p+Vector3.UP*(.016+.045*exp(-j*.8))
-   var v:=q+Vector3.UP*(.016+.045*exp(-(j+1)*.8))
+  # Sit just over the recut hairline, tucking behind the two temple locks.
+  var band:=[Vector3(0,1.757,.166),Vector3(.014,1.755,.165),Vector3(.032,1.752,.162),Vector3(.051,1.747,.154),Vector3(.068,1.742,.143),Vector3(.081,1.737,.129),Vector3(.093,1.734,.112),Vector3(.099,1.732,.092),Vector3(.102,1.731,.067),Vector3(.103,1.730,.045)]
+  for j in band.size()-1:
+   var p:Vector3=band[j]*Vector3(side,1,1)
+   var q:Vector3=band[j+1]*Vector3(side,1,1)
+   var u:=p+Vector3.UP*(.016+.028*exp(-j*.8))
+   var v:=q+Vector3.UP*(.016+.028*exp(-(j+1)*.8))
    st.set_color(Color("ffd075").srgb_to_linear())
    for point in [p,u,v,p,v,q]:st.add_vertex(point)
  st.generate_normals()
