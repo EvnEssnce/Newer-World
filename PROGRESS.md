@@ -90,7 +90,7 @@ tested and playtested). Each sub-item is roughly one session with one testable g
 
 ### Current focus (Evan, Dec 16): story, quests, their systems and NPCs
 
-**Parallel art review.** Astra's Female Fighter hair v4.3 is a standalone preview on `astra/fighter-hair-v4.3`. The live Fighter stays on v4.2 until Evan approves the comparisons.
+**Female Fighter hair v4.3.** Evan approved the comparison. Both female models and the fitted removable crest are integrated on `astra/fighter-hair-v4.3`. Claude review and the §4 in-game check are pending.
 
 **Evan, 2026-12-16, 5:12 PM:** "Can you also have the next few runs focus on storyline,
 quests, those systems, and some NPCs?" **Dev runs: take this list first**, before the
@@ -676,7 +676,7 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
-**Female Fighter v4.3 preview.** Review crest on and off in the art workspace's `Fighter-Hair-v4.3/Review` before integration. Check the lower crown, swept temples, bun and band. If approved, later test the roll, Recall kneel, heavy wind-up, hit flash and 15 m transition in game.
+**Female Fighter hair v4.3.** Check the band and temple locks through the roll, Recall kneel and heavy wind-up. Watch another Fighter cross the 15 m swap in both directions and check hit flash. Partial transparency at 75% opacity exposes the scalp and face interiors in both v4.2 and v4.3. Review the view fade separately in motion.
 
 **Emberhart and Thornling deaths, dead enemies' labels (Evan's playtest, 2026-12-21, branch `claude/project-thread-td4a74`).** Restart the server and client. (a) Kill an Emberhart standing and one running: it tips onto its side in one piece, antlers resting on the ground, head above it. (b) Kill a Thornling: it tips over without hovering first. (c) Any enemy's name, gear score and "Defeated" are gone about 3 s after it dies (`data/hud.cfg [enemy_label]`) and back when it respawns. (d) Walk toward any enemy: its text appears at about 10 m (`show_distance`), not before; the damage numbers still show from afar. Still open, after Wednesday: legs hovering over slopes (the fall assumes flat ground).
 
@@ -3335,6 +3335,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Evan's playtest: the camera caught on trees. Trunks (decor and wood nodes) sit in bodies of their own (`CameraPass`) that only the camera's casts skip; trees between the camera and the player are dithered see-through (`see_through.gdshaderinc`, `camera.cfg [trees]`). Measured walking past a trunk: the arm fell from 5.5 to 2.28 m before, stays at 5.5 m now; along the palisade it is the same as before. 2 new tests in `test_camera_pass.gd`. Hand check (3b) in §4 |
 | — (thread) | 2026-12-21 | Same thread, denser Ashvale (Evan's direction): `GroundCover` (`game/maps/ground_cover.gd`, regions.cfg cover keys) fills a covered region's trees and rocks (`DecorScatter.scatter_cover`) and Astra's small plants (`Decor._build_plants`); 36 new tier 1 gather nodes placed by the cover; the zone rule in `design/world.md`. 2085 tests pass (5 new in `test_ground_cover.gd`); server and bot client run clean. Hand checks in §4 |
 | Astra | 2026-12-21 | Female Fighter hair v4.3 standalone study on `astra/fighter-hair-v4.3`. Crown 34.5 mm near and 34.3 mm far, original bun and one removable crest. 42 Godot frames under Fighter-Hair-v4.3/Review. Main baseline 2,085 unit tests, standard and party smoke passed. One party client had one correction. Awaiting visual approval before integration. |
+| Astra | 2026-12-21 | Integrated Evan's approved female Fighter v4.3 near and far hair and crest against main `3bcac71`. Added a crown height and LOD regression test. 2,101 unit tests and both smoke runs passed with zero corrections. Rendered CharacterModel samples of idle, LOD, crest off, hit tint, Recall, roll, heavy and run. Existing partial-fade artifact on both versions. See §4 for hand checks. |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-td4a74` from main, two death bugs and a request from Evan's playtest: the Emberhart's legs came apart and its head went underground (Astra's leg pieces are siblings, the limp turned each alone), the Thornling floated before falling; both now tip over through `game/enemy/looks/side_fall.gd`. Every dead enemy's label fades out after 3 s, and any enemy's label shows only within 10 m (`data/hud.cfg [enemy_label]`). 2091 unit tests pass (6 new in `test_side_fall.gd`); party smoke passes, solo smoke failed once on a loot pickup (bot timing) and passed on the rerun. Rendered both deaths standing and running. Hand checks in §4 |
 
 ---

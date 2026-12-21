@@ -1,7 +1,8 @@
 # Female Fighter hair v4.3 review
 
-Preview only, based on main 634e6b3. The game continues to load v4.2.
-The preview generator uses Node.js (tested with v24) and the two v4.2 female GLBs.
+The game loads v4.3. The comparison generator uses Node.js (tested with v24)
+and reads the original v4.2 female GLBs and crest from Git commit `634e6b3`.
+That commit must be available locally. Output goes to a separate project.
 It relies on their specific primitive order, packed accessors and final bun topology.
 
 ## Reproduce outside the game
@@ -24,5 +25,4 @@ The renderer uses identical cameras, lights and rest poses across versions. The 
 - The new head-weighted hair surface sweeps from the hairline to the original twisted bun. Hair triangles drop from 21,730 to 16,864 near and 4,110 to 3,688 far.
 - The top of the hair sits 34.54 mm above the highest Skin vertex near and 34.30 mm far. This excludes the accessory.
 - Only the Hair accessors and Trim and Metal index lists change in each GLB. The latter omit the head-mounted ornaments. The generator checks all other accessor payloads byte for byte.
-- The standalone After/crest.gd retains the removable feather fan, with a closer-fitting gold band. The two GLBs and this helper form one proposed revision.
-- The .txt templates become Godot scripts only in the standalone review. No gameplay or runtime asset changes are required to view the results.
+- The runtime crest.gd retains the removable feather fan with a closer-fitting gold band. The comparison copies it into After alongside the two rebuilt GLBs.

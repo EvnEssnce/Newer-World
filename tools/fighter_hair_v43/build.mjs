@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 const here=path.dirname(fileURLToPath(import.meta.url))
 const source = 'assets/characters/fighter_v4'
 function load(file) {
@@ -24,8 +25,13 @@ fs.mkdirSync(root,{recursive:true})
 for(const folder of ['After','Before','frames']) fs.mkdirSync(path.join(root,folder))
 fs.writeFileSync(path.join(root,'project.godot'),'config_version=5\n')
 fs.copyFileSync(path.join(here,'review.gd.txt'),path.join(root,'review.gd'))
-fs.copyFileSync(path.join(here,'crest.gd.txt'),path.join(out,'crest.gd'))
-fs.copyFileSync(path.join(source,'crest.gd'),path.join(root,'Before','crest.gd'))
+// The checkout now contains v4.3. Never feed it through the v4.2 recut again.
+const before=path.join(root,'Before')
+for(const name of ['crest.gd','Fighter_Female.glb','Fighter_Female_LOD1.glb']){
+ const data=execFileSync('git',['show','634e6b3:'+source+'/'+name],{maxBuffer:16*1024*1024})
+ fs.writeFileSync(path.join(before,name),data)
+}
+fs.copyFileSync(path.join(source,'crest.gd'),path.join(out,'crest.gd'))
 for(const folder of ['Before','After']){
  const dest=path.join(root,folder,'Textures')
  fs.mkdirSync(dest)
@@ -35,9 +41,8 @@ for(const folder of ['Before','After']){
 }
 for (const far of [false,true]) {
  const file='Fighter_Female'+(far?'_LOD1':'')+'.glb'
- const {doc,read}=load(path.join(source,file))
+ const {doc,read}=load(path.join(before,file))
  const parts=doc.meshes[0].primitives
- fs.copyFileSync(path.join(source,file),path.join(root,'Before',file))
  const {PI,sin,cos,exp}=Math
  const hair=parts[5], attrs=hair.attributes, changes=new Map()
  const head=doc.skins[0].joints.findIndex(i=>doc.nodes[i].name==='mixamorig:Head')
@@ -155,7 +160,7 @@ for (const far of [false,true]) {
  tail.writeUInt32LE(raw.length);tail.write('BIN',4)
  const dest=path.join(out,file)
  fs.writeFileSync(dest,Buffer.concat([header,meta,tail,raw]))
- const check=load(dest),original=load(path.join(source,file))
+ const check=load(dest),original=load(path.join(before,file))
  const bytes=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength)
  for(let i=0;i<doc.accessors.length;i++){
    if(!changes.has(i)&&!bytes(check.read(i)).equals(bytes(original.read(i))))throw Error('Changed payload')
