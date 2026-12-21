@@ -3,6 +3,10 @@
 // wind sway to vertex(): a separate shader, since even an unused sway branch
 // moved a few edge pixels on the still models.
 
+#ifdef SEE_THROUGH
+#include "res://game/maps/see_through.gdshaderinc"
+#endif
+
 // Master switch (the graphics preset's model_textures).
 uniform bool textures_on = false;
 // 0..1: how much of the vertex colour the textures take (1 = the vertex
@@ -112,6 +116,12 @@ vec3 tinted(sampler2D tex, vec2 uv, vec2 dx, vec2 dy, vec3 avg, vec3 tint) {
 }
 
 void fragment() {
+#ifdef SEE_THROUGH
+	if (see_through((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD,
+			PROJECTION_MATRIX, FRAGCOORD.xy)) {
+		discard;
+	}
+#endif
 	vec3 tint = COLOR.rgb;
 	vec3 albedo = tint;
 	vec3 dpx = dFdx(model_pos);

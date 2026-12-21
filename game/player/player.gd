@@ -253,11 +253,17 @@ var _spring_arm: SpringArm3D
 ## that keeps the shoulder and arm out of walls (_clear_arm_length).
 var _shoulder_offset := 0.0
 var _camera_probe: PhysicsShapeQueryParameters3D
+## The tree trunks' bodies, which the camera's casts leave out (CameraPass).
+var _camera_passes: Array[RID] = []
 const CAMERA_PROBE_RADIUS := 0.22
 var _camera: Camera3D
 ## camera.cfg [clearance]: meters the camera stays over the ground and water.
 var _ground_clearance := 0.0
 var _water_clearance := 0.0
+## camera.cfg [trees] see_through_radius (m): see see_through.gdshaderinc.
+var _see_through_radius := 0.0
+## Meters below the camera's orbit point the see-through line ends (the chest).
+const SEE_THROUGH_DROP := 0.8
 ## The map's Terrain (null on a map without one), found on the first frame.
 var _camera_terrain: Terrain
 var _camera_terrain_looked := false
@@ -936,6 +942,7 @@ func _setup_camera() -> void:
 	_camera.make_current()
 	_ground_clearance = Tuning.get_value("camera", "clearance", "ground")
 	_water_clearance = Tuning.get_value("camera", "clearance", "water")
+	_see_through_radius = Tuning.get_value("camera", "trees", "see_through_radius")
 
 
 ## Every frame, after the pivot moved: the camera at the spring arm's length
@@ -946,14 +953,18 @@ func _setup_camera() -> void:
 ## the ground, so the near plane cut through it, and now and then missed the
 ## terrain entirely and went to full length under it (a probe on Mirror Lake's
 ## shore: 8% of upward looks); and it only runs on physics ticks, so turning
-## the camera between ticks swung it at the old length. Drawing only.
+## the camera between ticks swung it at the old length. Tree trunks don't stop
+## it (CameraPass): the trees' shaders draw them see-through. Drawing only.
 func _place_camera() -> void:
-	var length := minf(_spring_arm.get_hit_length(), _clear_arm_length())
 	if not _camera_terrain_looked:
 		_camera_terrain_looked = true
+		_camera_passes = CameraPass.rids(get_tree())
+		for rid in _camera_passes:
+			_spring_arm.add_excluded_object(rid)
 		var world := get_node_or_null("/root/Main/World")
 		var map: GameMap = world.get("map") if world else null
 		_camera_terrain = map.terrain if map else null
+	var length := minf(_spring_arm.get_hit_length(), _clear_arm_length())
 	if is_instance_valid(_camera_terrain):
 		var shape := _camera_terrain.shape()
 		var offset := _camera_terrain.global_position.y
@@ -964,12 +975,18 @@ func _place_camera() -> void:
 				func(x: float, z: float) -> float:
 					return CameraClamp.floor_on(shape, offset, x, z, ground, water))
 	_camera.position = Vector3(0.0, 0.0, length)
+	# The middle of the body as the camera sees it: between the crosshair's
+	# line (the shoulder) and the player, at the chest.
+	var focus := (_spring_arm.global_position + _camera_pivot.global_position) / 2.0
+	focus.y -= SEE_THROUGH_DROP
+	RenderingServer.global_shader_parameter_set(&"see_through_focus",
+			Vector4(focus.x, focus.y, focus.z, _see_through_radius))
 
 
 ## Every frame: pulls the shoulder (the arm's origin, shoulder_offset right
 ## of the pivot) in when a wall stands beside the head, and returns how far
 ## the arm may reach from there before a wall (layer 1), so the camera never
-## sees through one. Standing against the palisade put the shoulder inside the
+## sees through one (tree trunks aside, CameraPass). Standing against the palisade put the shoulder inside the
 ## wall collider, where the spring arm's own cast found nothing and the
 ## camera went to full length behind the wall (Evan's 2026-12-21 playtest).
 ## A sphere a little larger than the near plane is swept, from the pivot to
@@ -984,7 +1001,7 @@ func _clear_arm_length() -> float:
 		ball.radius = CAMERA_PROBE_RADIUS
 		_camera_probe.shape = ball
 		_camera_probe.collision_mask = _spring_arm.collision_mask
-		_camera_probe.exclude = [get_rid()]
+		_camera_probe.exclude = [get_rid()] + _camera_passes
 	var pivot := _camera_pivot.global_position
 	var side := _camera_pivot.global_basis.x * _shoulder_offset
 	_camera_probe.transform = Transform3D(Basis.IDENTITY, pivot)

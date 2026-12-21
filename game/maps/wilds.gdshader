@@ -16,6 +16,7 @@ varying vec3 world;
 varying vec3 leaf_tint;
 uniform sampler2D spruce_map : filter_linear_mipmap, repeat_disable;
 uniform sampler2D leaf_map : filter_linear_mipmap, repeat_disable;
+#include "res://game/maps/see_through.gdshaderinc"
 void vertex(){
     local=VERTEX;
     leaf_tint=INSTANCE_CUSTOM.rgb;
@@ -43,6 +44,8 @@ float stone(vec3 p){
 void fragment(){
     vec3 c=COLOR.rgb;
     float kind=UV.y;
+    // Trees (bark, spruce, leaves) between the camera and the player; ours.
+    if(kind>0.15 && kind<0.75 && see_through(world,CAMERA_POSITION_WORLD,PROJECTION_MATRIX,FRAGCOORD.xy)){discard;}
     if(kind>0.38 && kind<0.75){
         vec4 leaf=kind<0.56 ? texture(spruce_map,UV2) : texture(leaf_map,UV2);
         if(leaf.a<0.28){discard;}

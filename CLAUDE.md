@@ -1505,6 +1505,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   shoulder (shrinking `_spring_arm.position.x`) then back along the arm; `_place_camera`
   uses the shorter of that and the SpringArm's hit length. AimRay still uses the full
   shoulder offset.
+- **Camera and trees** (2026-12-21): tree trunks collide in bodies of their own
+  (`MapDecor/Trunks`, `World/Gathering/Trunks`, `CameraPass.body`, group
+  `camera_passes`), still layer 1; only the camera's casts leave them out. Rocks and
+  everything else still stop it. Trees near the line from the camera to the player's
+  chest are dithered see-through (`see_through.gdshaderinc` in `wilds`, `harvest`,
+  `model_sway` and `model_tree` shaders; global shader parameter `see_through_focus`,
+  declared in project.godot, set by `Player._place_camera`; `camera.cfg [trees]
+  see_through_radius`); shadows and the minimap picture don't fade. A new tree shader
+  must include it, and new trunk colliders must go in a `CameraPass.body`.
 - **Ground cover** (2026-12-21): a region with `forest_share` in `data/regions.cfg` gets a
   `GroundCover` (`game/maps/ground_cover.gd`, `RegionRules.Region.cover`): forest from a
   150 m noise, groves from a 45 m one, thresholds sampled so the shares are exact over
