@@ -214,6 +214,10 @@ game/
   enemy/boss_shield.gd       BossShield: a boss's [shield] (warder_kind, status, break_text): warded
                              while a warder of its camp lives, broken for the rest of a fight once
                              they all fall, re-armed when it is IDLE. Pure, tested (test_boss_shield.gd).
+  enemy/boss_heat.gd         BossHeat: a boss's [heat] (damage, interval, growth_per_second, radius,
+                             group_relief, gear_score, text): burns everyone on its threat table in
+                             reach while it fights, armor against its own gear_score, no block or
+                             i-frames (`World._step_boss_heat`). Pure, tested (test_boss_heat.gd).
   enemy/boss_phases.gd       BossPhases: a boss's [phase_<n>] sections (at_health, add_kind/count/
                              radius/gear_score/lifetime/corpse_time/rewards, text), which fire at
                              what health (once each, `reset` re-arms), the adds' ids (`add_id`,
@@ -559,7 +563,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
                      hud (the bottom bar's and keybinds list's margins, the bar's min scale;
-                     `[quest_tracker]`: max quests/lines, width, margin, highlight time),
+                     `[quest_tracker]`: max quests/lines, width, margin, highlight time;
+                     `[enemy_label]`: how near an enemy's label shows, how long a dead one's stays),
                      graphics (drawing only: decor cells and view distances; the ground's
                      textures; grass; the lighting look and quality presets; SDFGI) (.cfg).
 design/              classes.md: class/weapon/ability design, then per-class implementation notes.
@@ -1488,7 +1493,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `phase_seconds()` (the kind's [attack] phases mapped onto the clip's own windup /
   active / recovery seconds), the drawn speed (signed for the Seer and Thornling, which
   back away) and walked distance. Animated glow (heat, eyes) is passed to
-  `set_base_emission` after posing. `lie_on_side()` is the four-legged death.
+  `set_base_emission` after posing. Four-legged bodies (Emberhart,
+  Thornling) call `tips_over()` instead: `looks/side_fall.gd` (SideFall, pure maths,
+  `tests/test_side_fall.gd`) tips the model onto its side with its lowest hull point on
+  the ground every frame, turns each leg as one rigid piece about its hip (Astra's leg
+  pieces are siblings, not a chain: never turn one alone) and twists the head until
+  the antlers rest on the ground. Flat ground assumed.
   `enemy_lod`: `assets/enemies/lod/enemy_lod.gd` (Astra's) swaps the Cragmaw, Emberhart
   and Thornling meshes for far ones by camera distance, keeping the material overrides.
   `tests/test_astra_art.gd`. Deaths (2026-12-21): `dead()` → `_collapse()` turns the
@@ -1505,6 +1515,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   shoulder (shrinking `_spring_arm.position.x`) then back along the arm; `_place_camera`
   uses the shorter of that and the SpringArm's hit length. AimRay still uses the full
   shoulder offset.
+- **Camera and trees** (2026-12-21): tree trunks collide in bodies of their own
+  (`MapDecor/Trunks`, `World/Gathering/Trunks`, `CameraPass.body`, group
+  `camera_passes`), still layer 1; only the camera's casts leave them out. Rocks and
+  everything else still stop it. Trees near the line from the camera to the player's
+  chest are dithered see-through (`see_through.gdshaderinc` in `wilds`, `harvest`,
+  `model_sway` and `model_tree` shaders; global shader parameter `see_through_focus`,
+  declared in project.godot, set by `Player._place_camera`; `camera.cfg [trees]
+  see_through_radius`); shadows and the minimap picture don't fade. A new tree shader
+  must include it, and new trunk colliders must go in a `CameraPass.body`.
 - **Ground cover** (2026-12-21): a region with `forest_share` in `data/regions.cfg` gets a
   `GroundCover` (`game/maps/ground_cover.gd`, `RegionRules.Region.cover`): forest from a
   150 m noise, groves from a 45 m one, thresholds sampled so the shares are exact over
@@ -1797,7 +1816,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   a hit on a blocker from within `arc` in front (`MeleeHitbox.is_in_front`) calls
   `take_blocked_hit`: costs the attack's `block_stamina_damage` instead of health
   (`damage_taken` fraction still applies). `breaks_block` attacks (heavy) or running out
-  of stamina = guard break: `guard_break_stagger`. Results `HIT_BLOCKED` /
+  of stamina = guard break: `guard_break_stagger`. An attack's optional `guard_damage`
+  is the fraction of its damage that still goes through a guard (Old Cinderhide: 0.5). Results `HIT_BLOCKED` /
   `HIT_GUARD_BROKEN`.
 - **Hits are server-only.** After each server sim step with a live hitbox, `Player` emits
   `attack_stepped`; `World._on_attack_stepped` tests `MeleeHitbox.hits` against every
@@ -2177,6 +2197,12 @@ charges are cross-class).
 
 ## Enemies
 
+- A dead enemy's label (name, GS, "Defeated") fades out `data/hud.cfg [enemy_label]
+  defeated_seconds` (3) after it falls, and never shows on a body already dead when it
+  comes into view (`Enemy.defeated_label_alpha`; client only). Any enemy's label shows only
+  within `show_distance` (10) m of the local player, fading in over `distance_fade`
+  (`Enemy.near_label_alpha`, `viewer_distance` set by `World._process`); the training
+  dummy's also while its damage readout is running. Hit numbers show at any distance.
 - Placed by `Marker3D`s under `World/Map/EnemySpawns` (level data; `metadata/kind` picks
   `data/enemy_<kind>.cfg`). The server spawns one `Enemy` per marker at startup with a
   negative id (`-1`, `-2`, ...), which is also its node name under `World/Enemies` and
@@ -2281,8 +2307,8 @@ charges are cross-class).
   IDLE or walking home, after `add_lifetime` s, and a dead add after `add_corpse_time`.
   `add_rewards=false` (Cinderhide's): no loot, XP or quest credit from adds.
   `SUMMARY enemy_kinds ... boss_phases= boss_adds= boss_adds_removed=` (no check).
-  **Old Cinderhide** (`cinderhide`, GS 195, 7000 health, a 110° 4.4 m guard-breaking
-  slam, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
+  **Old Cinderhide** (`cinderhide`, GS 195, 9500 health, a 110° 4.4 m guard-breaking,
+  launching slam that half goes through a guard, `[heat]` so an ungeared player can't solo it, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
   its own flat (`CinderhideCrown`) at (4, −152), ~23 m from the ridge Cragmaw, the last
   `EnemySpawns` marker of `ashvale.tscn`.
 - **Boss shield tied to living adds** (`BossShield`, an enemy file's `[shield]`; server):

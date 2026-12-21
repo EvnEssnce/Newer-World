@@ -165,6 +165,8 @@ var _boss_adds_removed := 0
 ## Hits a boss's shield took (BossShield) and shields broken (SUMMARY enemy_kinds).
 var _boss_shield_blocked := 0
 var _boss_shields_broken := 0
+var _boss_heat_burns := 0
+var _boss_heat_damage := 0.0
 ## Server: carried-item statuses applied or refreshed, and removed
 ## (CarriedStatus; SUMMARY loot_carry). Ticks between checks (loot.cfg [carried]).
 var _carry_applied := 0
@@ -613,6 +615,8 @@ func _process(delta: float) -> void:
 			if not player.is_local:
 				player.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
 		for enemy: Enemy in _enemies.get_children():
+			enemy.viewer_distance = INF if _local_player == null \
+					else enemy.global_position.distance_to(_local_player.global_position)
 			enemy.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
 		_step_view_fades(delta)
 	_show_due_hits(delta)
@@ -666,6 +670,7 @@ func _server_tick(delta: float) -> void:
 	_step_boss_adds()
 	_step_temporary_enemies()
 	_step_boss_shields()
+	_step_boss_heat()
 	if _tick % _carry_check_ticks == 0:
 		_step_carried_statuses()
 	for player: Player in _players.get_children():
@@ -1279,7 +1284,7 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 	if guarded:
 		var broke := target.state.take_blocked_hit(attack, target.params,
 				target.block_stamina_multiplier())
-		damage *= target.params.block_damage_taken
+		damage *= attack.through_guard(target.params.block_damage_taken)
 		result = HIT_GUARD_BROKEN if broke else HIT_BLOCKED
 		if broke:
 			_guard_breaks += 1
@@ -3044,6 +3049,52 @@ func _step_boss_shields() -> void:
 						loot.notify(peer, def.break_text)
 			if _verbose:
 				print("[server] enemy %d's shield broke" % boss.enemy_id)
+
+
+## Server, every tick after the enemies: bosses with a [heat] (BossHeat) burn
+## every living player on their threat table within its radius. Like damage over
+## time (no block, i-frames, parry or stagger), except that armor stops part of
+## it, against the heat's own gear score.
+func _step_boss_heat() -> void:
+	for boss: Enemy in _enemies.get_children():
+		var def := boss.params.heat
+		if def == null:
+			continue
+		var fighting := (not boss.dead and boss.brain.mode != EnemyBrain.Mode.IDLE
+				and boss.brain.mode != EnemyBrain.Mode.RETURN)
+		if not boss.heat.step(def, fighting):
+			continue
+		var burned: Array[Player] = []
+		for player: Player in _players.get_children():
+			var to := player.global_position - boss.global_position
+			if (not player.state.dead and boss.brain.threat.has(player.peer_id)
+					and Vector2(to.x, to.z).length() <= def.radius):
+				burned.append(player)
+		var seconds := boss.heat.ticks / float(Engine.physics_ticks_per_second)
+		var damage := def.damage_at(seconds, burned.size())
+		for player in burned:
+			_burn_player(boss, def, player, damage)
+
+
+## Server: one burn of `boss`'s heat on player (`raw` damage before armor).
+func _burn_player(boss: Enemy, def: BossHeat.Def, player: Player, raw: float) -> void:
+	if not boss.heat.warned.has(player.peer_id):
+		boss.heat.warned[player.peer_id] = true
+		if not def.text.is_empty():
+			loot.notify(player.peer_id, def.text)
+	var damage := (raw * (1.0 - GearScore.current().mitigation(player.gear.armor, def.gear_score))
+			* player.state.statuses.damage_taken_multiplier(player.params.statuses)
+			* player.damage_taken_multiplier() * _crowd_multiplier(player))
+	damage -= _absorb(player, damage)
+	player.health = maxf(0.0, player.health - damage)
+	_boss_heat_burns += 1
+	_boss_heat_damage += damage
+	_ember_from_damage(boss.enemy_id, player, damage)
+	var result := HIT_STATUS_DAMAGE
+	if player.health <= 0.0:
+		result = HIT_DEFEATED
+		_kill_player(player)
+	_send_hit(boss.enemy_id, player.peer_id, damage, result)
 
 
 ## Server: a hit (or damage over time, a zone pulse...) on a warded boss: its
@@ -5059,10 +5110,11 @@ func print_summary() -> void:
 			fall_resets += enemy.fall_resets
 			flees += enemy.brain.flees
 			corners += enemy.brain.corners
-		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d boss_phases=%d boss_adds=%d boss_adds_removed=%d boss_shield_blocked=%d boss_shields_broken=%d flees=%d cornered=%d" % [
+		print("SUMMARY enemy_kinds spawned=%s kills=%s camp_alerts=%d %s fall_resets=%d enemy_zone_casts=%d boss_phases=%d boss_adds=%d boss_adds_removed=%d boss_shield_blocked=%d boss_shields_broken=%d boss_heat_burns=%d boss_heat_damage=%.0f flees=%d cornered=%d" % [
 				_kind_counts(spawned), _kind_counts(_kills_by_kind), _camp_alerts,
 				_projectiles.enemy_summary(), fall_resets, _enemy_zone_casts, _boss_phases_fired,
 				_boss_adds_spawned, _boss_adds_removed, _boss_shield_blocked, _boss_shields_broken,
+				_boss_heat_burns, _boss_heat_damage,
 				flees, corners])
 		print("SUMMARY loot_carry applied=%d removed=%d" % [_carry_applied, _carry_removed])
 		enemy_navigation.print_summary()

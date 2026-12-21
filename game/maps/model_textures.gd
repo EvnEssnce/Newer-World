@@ -19,6 +19,10 @@ const SHADER := preload("res://game/maps/model.gdshader")
 ## The same with the wind sway (the trees' while [tree_sway] is on).
 const SWAY_SHADER := preload("res://game/maps/model_sway.gdshader")
 
+## The trees' while they stand still (see-through before the camera, as the
+## swaying one).
+const TREE_SHADER := preload("res://game/maps/model_tree.gdshader")
+
 ## A face's texture slot (MeshBuilder writes it in UV.x).
 enum Slot { NONE, BARK, LEAVES, STONE, WOOD, PLASTER, SHINGLES, METAL }
 ## Slot -> its name in [model_textures] (and the shader's uniforms).
@@ -50,7 +54,7 @@ static func material(sways: bool) -> ShaderMaterial:
 		_static_material = ShaderMaterial.new()
 		_static_material.shader = SHADER
 		_tree_material = ShaderMaterial.new()
-		_tree_material.shader = SHADER
+		_tree_material.shader = TREE_SHADER
 	if _version != Tuning.version:
 		_version = Tuning.version
 		_configure()
@@ -67,7 +71,7 @@ static func set_quality(textures: bool, sway: bool) -> void:
 	if _static_material == null:
 		return
 	_params["textures_on"] = textures and _loaded > 0 and bool(_value("model_textures", "enabled", false))
-	var tree_shader := SWAY_SHADER if sway and bool(_value("tree_sway", "enabled", false)) else SHADER
+	var tree_shader := SWAY_SHADER if sway and bool(_value("tree_sway", "enabled", false)) else TREE_SHADER
 	if _tree_material.shader != tree_shader:
 		_tree_material.shader = tree_shader
 	for m: ShaderMaterial in [_static_material, _tree_material]:

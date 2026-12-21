@@ -12,11 +12,11 @@ const VISUAL := "res://assets/enemies/emberhart/emberhart_visual.tscn"
 
 ## Astra's model (graphics.cfg [astra_art]), or null for the code-built look.
 var _astra: AstraCreature
-## Astra's stag: name label over its antlers, and lying on its side its chest
-## (this high over its hooves when standing) rests this high off the ground.
+## Astra's stag: name label over its antlers, its chest's height over its hooves
+## and how far its fur sinks into the ground as it lies dead (m).
 const ASTRA_LABEL := 3.7
 const ASTRA_CHEST := 1.05
-const ASTRA_SIDE := 0.4
+const ASTRA_SINK := 0.03
 
 
 const BODY_COLOR := Color(0.56, 0.2, 0.11)
@@ -51,6 +51,7 @@ func build() -> void:
 	var astra := AstraCreature.new()
 	if astra.attach(self, "emberhart", VISUAL, "Emberhart"):
 		_astra = astra
+		astra.tips_over(ASTRA_CHEST, ASTRA_SINK, ["Upper", "Shin", "Hoof"], "Neck", "Crown")
 		return
 	club_pivot.visible = false
 	# The barrel: the capsule laid along Z, slim and deep-chested.
@@ -101,7 +102,9 @@ func label_height() -> float:
 ## Lies on its side, legs out (the default lays it on its tail).
 func dead_pose() -> void:
 	if _astra:
-		_astra.lie_on_side(ASTRA_CHEST, ASTRA_SIDE)
+		# Its own fall (AstraCreature.tips_over) moves the model, not the pivot.
+		body_pivot.rotation = Vector3.ZERO
+		body_pivot.position.y = Enemy.BODY_HEIGHT / 2.0
 		_astra.dead()
 		return
 	body_pivot.rotation = Vector3(0.0, 0.0, PI / 2.0)

@@ -2,11 +2,15 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform float breeze : hint_range(0.,2.) = 0.72;
 varying vec3 local;
+varying vec3 world;
 uniform sampler2D spruce_map : filter_linear_mipmap, repeat_disable;
 uniform sampler2D leaf_map : filter_linear_mipmap, repeat_disable;
+// Ours: trees between the camera and the player fade (CameraPass).
+#include "res://game/maps/see_through.gdshaderinc"
 void vertex(){
     local=VERTEX;
     vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+    world=p;
     float shade=0.5+0.29*sin(MODEL_MATRIX[3].x*0.87+MODEL_MATRIX[3].z*0.94)+0.21*sin(dot(MODEL_MATRIX[3].xz,vec2(4.2,5.3)));
     if (UV.y>0.38){
         COLOR.rgb*=mix(vec3(0.66,0.83,0.89),vec3(1.22,1.12,0.92),shade);
@@ -29,6 +33,7 @@ float stone(vec3 p){
 void fragment(){
     vec3 c=COLOR.rgb;
     float kind=UV.y;
+    if(kind>0.15 && see_through(world,CAMERA_POSITION_WORLD,PROJECTION_MATRIX,FRAGCOORD.xy)){discard;}
     if(kind>0.38 && kind<0.75){
         vec4 leaf=kind<0.56 ? texture(spruce_map,UV2) : texture(leaf_map,UV2);
         if(leaf.a<0.28){discard;}
