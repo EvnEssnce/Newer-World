@@ -234,6 +234,31 @@ func test_a_full_log_offers_nothing() -> void:
 	assert_eq(rules.npc_mark("corra", 9), NpcDefs.MARK_NONE)
 
 
+func test_intermediate_visits_mark_only_open_objectives_without_complete_buttons() -> void:
+	var delivery := _objective("deliver", "tovin", 3)
+	delivery.item = "ore"
+	_quest("visit", [[_objective("talk", "oren"), _objective("kill", "husk")],
+			[delivery], [_objective("talk", "corra")]])
+	_quest("offer", [[_objective("kill", "husk")]]).giver = "oren"
+	rules.accept("visit", 1)
+	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_TURN_IN)
+	assert_eq(rules.turn_ins_to("oren").size(), 0)
+	assert_eq(rules.npc_options("oren", 1).size(), 1, "only the offer")
+	rules.on_talk("oren")
+	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_OFFER)
+	var bag := Inventory.new(3)
+	bag.add_stack("ore", 3, 2)
+	assert_eq(rules.npc_mark("tovin", 1, bag.count_of), NpcDefs.MARK_NONE, "future step")
+	rules.on_kill("husk")
+	assert_eq(rules.npc_mark("tovin", 1, bag.count_of), NpcDefs.MARK_TURN_IN)
+	bag.remove_count("ore", 1)
+	assert_eq(rules.npc_mark("tovin", 1, bag.count_of), NpcDefs.MARK_NONE)
+	bag.add_stack("ore", 1, 2)
+	rules.on_deliver("tovin", bag.count_of, {})
+	assert_eq(rules.npc_mark("tovin", 1, bag.count_of), NpcDefs.MARK_NONE)
+	assert_eq(rules.npc_mark("corra", 1), NpcDefs.MARK_TURN_IN)
+
+
 func test_marks_turn_in_outranks_offer() -> void:
 	_npc_quests()
 	assert_eq(rules.npc_mark("corra", 1), NpcDefs.MARK_OFFER)

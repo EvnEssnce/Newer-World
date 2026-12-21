@@ -137,6 +137,62 @@ func test_tracker_lines_cut_at_max_lines() -> void:
 	assert_eq(lines.size(), 2)
 
 
+func test_wrapped_tracker_has_a_bounded_height_before_container_layout() -> void:
+	var tracker := QuestTracker.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(tracker)
+	tracker._width = 260.0
+	var text := "Bring the Frostbark Logs to Hollis at the signal fire in Coldmarch Watch"
+	var rows := tracker._rows_for(text, false)
+	assert_true(rows > 1)
+	tracker._rebuild([{"kind": "title", "text": "The Last Signal"},
+			{"kind": "objective", "text": text, "done": false, "key": "signal/0/0"}])
+	var label: Label = tracker._objective_labels[0][0]
+	assert_eq(label.get_line_count(), rows)
+	assert_false(label.clip_text)
+	var line_height := ceilf(tracker.get_theme_default_font().get_height(QuestTracker.TITLE_SIZE))
+	var budget := (rows + 1) * (line_height + QuestTracker.SEPARATION) + 2 * QuestTracker.PADDING
+	assert_true(tracker.get_combined_minimum_size().y <= budget)
+	tracker.free()
+
+
+func test_tracker_budgets_wrapped_rows_including_live_timer() -> void:
+	rules.accept("cull", 1)
+	rules.accept("many", 1)
+	var ids := PackedStringArray(["cull", "many"])
+	var suffixes := {"cull/0/0": "52 s to hold"}
+	var measure := func(text: String, title: bool) -> int:
+		return 2 if text.ends_with("52 s to hold") or (title and text == "Many") else 1
+	var lines := QuestLogView.tracker_lines(rules, ids, 7, null, suffixes, measure)
+	assert_eq(lines[1]["text"], "Husks slain 0/3: 52 s to hold")
+	assert_eq(lines[4]["text"], "+3 more")
+	assert_eq(QuestLogView.tracker_lines(rules, ids, 5, null, suffixes, measure).size(), 2)
+	var short := QuestLogView.tracker_lines(rules, ids, 2, null, suffixes, measure)
+	assert_eq(short.size(), 2)
+	assert_eq(short[0]["text"], "Cull")
+	assert_eq(short[1]["text"], "+1 more")
+
+
+func test_three_tracked_quests_keep_the_last_title_when_objectives_wrap() -> void:
+	# Two objectives on the ridge and one each for Bram and the stag.
+	var ids := PackedStringArray(["ridge", "bram", "stag"])
+	_quest("ridge", [[_objective("kill", "cinderhide"), _objective("kill", "thornling")]])
+	_quest("bram", [[_objective("interact", "lantern_brazier")]])
+	_quest("stag", [[_objective("craft", "cured_leather")]])
+	for id in ids:
+		assert_eq(rules.accept(id, 1), "")
+	var measure := func(_text: String, title: bool) -> int:
+		return 1 if title else 2
+	var full := QuestLogView.tracker_lines(rules, ids, 16, null, {}, measure)
+	assert_eq(full.size(), 7)
+	assert_eq(full[5]["text"], "Stag")
+	assert_eq(full[6]["kind"], "objective")
+	assert_eq(full[6]["quest"], "stag")
+	var short := QuestLogView.tracker_lines(rules, ids, 10, null, {}, measure)
+	assert_eq(short.size(), 7)
+	assert_eq(short[5]["text"], "Stag")
+	assert_eq(short[6]["text"], "+1 more")
+
+
 func test_changed_keys_find_counters_that_rose() -> void:
 	rules.accept("forge", 1)
 	var before := QuestLogView.counters(rules)
