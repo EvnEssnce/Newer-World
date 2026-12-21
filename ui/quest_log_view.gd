@@ -118,11 +118,10 @@ static func tracked_ids(rules: QuestRules, untracked: PackedStringArray,
 	return ids
 
 
-## The tracker's lines for `ids`, at most `max_lines` in all: per quest
+## The tracker's lines for `ids`, at most `max_lines` wrapped rows in all: per quest
 ## {kind: "title", text, quest} then its current objectives {kind: "objective",
-## text, done, quest, key}; `key` = counter_key. A quest whose title and first
-## objective don't both fit is left out; one whose objectives are cut ends
-## with {kind: "more", text: "+N more"} in the last line's place.
+## text, done, quest, key}; `key` = counter_key. A title needs at least one
+## row below it. Use "+N more" when even the first objective won't fit.
 static func tracker_lines(rules: QuestRules, ids: PackedStringArray, max_lines: int,
 		npcs: NpcDefs = null, suffixes: Dictionary = {},
 		rows_for: Callable = Callable()) -> Array[Dictionary]:
@@ -147,9 +146,6 @@ static func tracker_lines(rules: QuestRules, ids: PackedStringArray, max_lines: 
 			var rows := int(rows_for.call(text, false)) if rows_for.is_valid() else 1
 			# Reserve a row for overflow when another objective follows.
 			if rows > room or (rows == room and i + 1 < lines.size()):
-				if i == 0 and rows > room:
-					out.pop_back()  # no orphan title
-					return out
 				out.append({"kind": "more", "text": "+%d more" % (lines.size() - i), "quest": id})
 				return out
 			out.append({"kind": "objective", "text": text, "done": lines[i]["done"],

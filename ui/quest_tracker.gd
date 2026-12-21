@@ -29,7 +29,7 @@ var _quests: QuestSystem
 var _column: VBoxContainer
 var _measure: Label
 var _max_quests := 3
-var _max_lines := 10
+var _max_lines := 16
 var _width := 260.0
 var _margin := 8.0
 var _highlight_ms := 1500

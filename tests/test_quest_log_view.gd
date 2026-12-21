@@ -166,7 +166,31 @@ func test_tracker_budgets_wrapped_rows_including_live_timer() -> void:
 	assert_eq(lines[1]["text"], "Husks slain 0/3: 52 s to hold")
 	assert_eq(lines[4]["text"], "+3 more")
 	assert_eq(QuestLogView.tracker_lines(rules, ids, 5, null, suffixes, measure).size(), 2)
-	assert_true(QuestLogView.tracker_lines(rules, ids, 2, null, suffixes, measure).is_empty())
+	var short := QuestLogView.tracker_lines(rules, ids, 2, null, suffixes, measure)
+	assert_eq(short.size(), 2)
+	assert_eq(short[0]["text"], "Cull")
+	assert_eq(short[1]["text"], "+1 more")
+
+
+func test_three_tracked_quests_keep_the_last_title_when_objectives_wrap() -> void:
+	# Two objectives on the ridge and one each for Bram and the stag.
+	var ids := PackedStringArray(["ridge", "bram", "stag"])
+	_quest("ridge", [[_objective("kill", "cinderhide"), _objective("kill", "thornling")]])
+	_quest("bram", [[_objective("interact", "lantern_brazier")]])
+	_quest("stag", [[_objective("craft", "cured_leather")]])
+	for id in ids:
+		assert_eq(rules.accept(id, 1), "")
+	var measure := func(_text: String, title: bool) -> int:
+		return 1 if title else 2
+	var full := QuestLogView.tracker_lines(rules, ids, 16, null, {}, measure)
+	assert_eq(full.size(), 7)
+	assert_eq(full[5]["text"], "Stag")
+	assert_eq(full[6]["kind"], "objective")
+	assert_eq(full[6]["quest"], "stag")
+	var short := QuestLogView.tracker_lines(rules, ids, 10, null, {}, measure)
+	assert_eq(short.size(), 7)
+	assert_eq(short[5]["text"], "Stag")
+	assert_eq(short[6]["text"], "+1 more")
 
 
 func test_changed_keys_find_counters_that_rose() -> void:

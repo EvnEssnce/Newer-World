@@ -90,7 +90,7 @@ tested and playtested). Each sub-item is roughly one session with one testable g
 
 ### Current focus (Evan, Dec 16): story, quests, their systems and NPCs
 
-**Quest guidance follow-up (Astra, `astra/quest-guidance` from `634e6b3`).** Q3–Q4 intermediate NPC markers and wrapped tracker rows built. Awaiting the §4 hand check.
+**Quest guidance follow-up (Astra, `astra/quest-guidance` from `634e6b3`).** Q3–Q4 intermediate NPC markers and wrapped tracker rows built. PR #6 review raised the limit to 16 wrapped rows and retained the title with a count when only one row remains below it. Awaiting the §4 hand check.
 
 **Evan, 2026-12-16, 5:12 PM:** "Can you also have the next few runs focus on storyline,
 quests, those systems, and some NPCs?" **Dev runs: take this list first**, before the
@@ -675,6 +675,8 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**PR #6 three-quest check.** Track The Ash on the Ridge step 3, The Lantern for Bram step 4 and Follow the Red Stag step 4. With enough vertical space all three should show in full. When the last title fits with only one row below it, expect "+1 more".
 
 **Quest guidance on `astra/quest-guidance` (replaces check 26 below).** In The Waking Core, check that Tovin shows a gold ? above his head and the corresponding gold mark on both maps once you have the brand. Talking should deliver it without a Complete button for that step. Check that the mark moves to Maera and Tovin can show an offer again. Check a long objective and a defend timer with pinned recipes visible. Text should wrap inside the panel, stay clear of the minimap and leave the whole objective available in J when space runs out.
 
@@ -3327,6 +3329,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Same thread, fix pass after Evan's hand playtest: slack-limbed falling deaths for Astra's creatures, `WingGround` keeps the Fighter wings above the floor in the Recall kneel and roll (and lifts the body in the roll), the camera shoulder and arm stop at walls (palisade), dust and a ring on the Cragmaw slam, and the exit leaks fixed (Astra creature controller no longer holds its look strongly; `StaticCaches` empties static caches on exit). 2080 tests pass (3 new in `test_exit_cleanup.gd`); a server and bot client run now exits with no leak errors. Results and hand checks in §4 |
 | — (thread) | 2026-12-21 | Same thread, denser Ashvale (Evan's direction): `GroundCover` (`game/maps/ground_cover.gd`, regions.cfg cover keys) fills a covered region's trees and rocks (`DecorScatter.scatter_cover`) and Astra's small plants (`Decor._build_plants`); 36 new tier 1 gather nodes placed by the cover; the zone rule in `design/world.md`. 2085 tests pass (5 new in `test_ground_cover.gd`); server and bot client run clean. Hand checks in §4 |
 | Astra | 2026-12-21 | `astra/quest-guidance` from `634e6b3`. Intermediate talk and ready delivery marks, wrapped tracker including timers. 2,088 unit tests passed with user data access (sandbox blocked settings writes). Standard smoke passed. First party run missed the ally check, unchanged rerun passed with 7 ignored hits. Checked Waking Core with replicated bag data and rendered the tracker at 1280×720 with three available heights. §4 check 26 awaits Evan. |
+| Astra | 2026-12-21 | PR #6 review follow-up on `astra/quest-guidance`. Reproduced the missing Red Stag title. Rendered all three quests at 16 rows and the third title with "+1 more" at 10. 2,089 unit tests and both smoke tests passed with zero prediction corrections. Hand check in §4. |
 
 ---
 
