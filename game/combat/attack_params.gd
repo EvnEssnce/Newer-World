@@ -26,6 +26,9 @@ var stagger_ticks := 0
 var block_stamina_damage := 0.0
 ## Always breaks a block, regardless of the blocker's stamina.
 var breaks_block := false
+## Fraction of its damage that goes through a raised guard, whether or not the
+## guard breaks (0 = only combat.cfg [block] damage_taken).
+var guard_damage := 0.0
 ## Fraction of normal movement speed while attacking.
 var move_multiplier := 0.0
 var shape := SHAPE_BOX
@@ -181,6 +184,12 @@ func releases_projectile_at(tick: int) -> bool:
 	return not projectile.is_empty() and tick == projectile_tick
 
 
+## The fraction of its damage a guard lets through, when the guard's own rule
+## (combat.cfg [block] damage_taken) lets through `block_damage_taken`.
+func through_guard(block_damage_taken: float) -> float:
+	return maxf(block_damage_taken, guard_damage)
+
+
 func total_ticks() -> int:
 	return recovery_start_tick() + recovery_ticks
 
@@ -239,6 +248,7 @@ func load_from(file: String, section: String, tps: float) -> void:
 	stagger_ticks = roundi(Tuning.get_value(file, section, "stagger") * tps)
 	block_stamina_damage = Tuning.get_value(file, section, "block_stamina_damage")
 	breaks_block = Tuning.get_value(file, section, "breaks_block")
+	guard_damage = Tuning.get_optional(file, section, "guard_damage", 0.0)
 	move_multiplier = Tuning.get_value(file, section, "move_multiplier")
 	shape = shape_from_name(Tuning.get_optional(file, section, "shape", "box"))
 	hitbox_range = Tuning.get_value(file, section, "range")

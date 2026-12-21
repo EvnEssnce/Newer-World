@@ -87,6 +87,8 @@ var gives_rewards := true
 ## enemy takes no damage (World._shielded_hit).
 var shield := BossShield.new()
 var warded := false
+## Server: a boss's heat (params.heat, BossHeat): how long this fight has lasted.
+var heat := BossHeat.new()
 ## Server: the player whose knockback is moving it and who has the Tempest
 ## Wings capstone (a wall hit stuns), or 0.
 var wall_stun_source := 0
