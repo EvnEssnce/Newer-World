@@ -274,12 +274,15 @@ func _build_trees() -> void:
 					items, "tree_view_distance", AstraArt.value("near_tree_distance", 45.0))
 		else:
 			_place("Trees%d" % variant, DecorMeshes.tree(variant), items, "tree_view_distance", true)
+	# The trunks' own body: the camera passes them (CameraPass), not the rocks.
+	var trunks := CameraPass.body("Trunks")
+	_add(trunks)
 	for t in trees:
 		var s := t.w
 		var collision := CollisionShape3D.new()
 		collision.shape = hex_prism(0.35 * s, 4.0 * s)
 		collision.position = Vector3(t.x, t.y + 1.6 * s, t.z)
-		_add(collision)
+		trunks.add_child(collision)
 
 
 func _build_rocks() -> void:

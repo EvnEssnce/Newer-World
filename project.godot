@@ -27,3 +27,10 @@ window/size/viewport_height=720
 [physics]
 
 common/physics_ticks_per_second=60
+
+[shader_globals]
+
+see_through_focus={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
