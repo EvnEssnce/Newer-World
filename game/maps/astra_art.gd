@@ -13,7 +13,7 @@ const HOLD := "res://assets/environment/ashvale_hold/"
 static var _meshes := {}
 
 
-## True if this machine draws `kit` ("hold", "wilds", "cragmaw") with Astra's
+## True if this machine draws `kit` (a key in [astra_art]: "hold", "cragmaw", "husk"...) with Astra's
 ## models: a client with a screen, outside the editor, with the kit switched on.
 static func wanted(kit: String) -> bool:
 	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":

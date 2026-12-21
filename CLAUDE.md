@@ -1481,6 +1481,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (fading in over `terrain_fade` m inside it) around `town_center` = the Plaza marker
   (`Terrain._set_ashvale_area` → `TerrainTextures.set_ashvale_area`); a zero rect
   (other maps, switch off) leaves the ground as before. Files now: Cragmaw v4, Hold v3.
+  Creatures (2026-12-21): `husk`, `cinder_seer`, `emberhart`, `thornling` (and
+  `cragmaw`) go through `looks/astra_creature.gd`: `attach()` hides the code parts and
+  mounts `assets/enemies/<kind>/<kind>_visual.tscn` (Astra's wrapper script) at the
+  feet, tints each of its materials, and `pose()` feeds `pose_seconds` with
+  `phase_seconds()` (the kind's [attack] phases mapped onto the clip's own windup /
+  active / recovery seconds), the drawn speed (signed for the Seer and Thornling, which
+  back away) and walked distance. Animated glow (heat, eyes) is passed to
+  `set_base_emission` after posing. `lie_on_side()` is the four-legged death.
+  `enemy_lod`: `assets/enemies/lod/enemy_lod.gd` (Astra's) swaps the Cragmaw, Emberhart
+  and Thornling meshes for far ones by camera distance, keeping the material overrides.
   `tests/test_astra_art.gd`.
 - **Which model and its materials** (2026-12-20): `data/graphics.cfg [character]`
   `model` (default the Y Bot, `CharacterModel.MODEL_PATH`, also the fallback when the

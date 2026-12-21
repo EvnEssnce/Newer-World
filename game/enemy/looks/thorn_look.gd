@@ -4,6 +4,19 @@ extends EnemyLook
 ## and a jaw that gapes during the windup and snaps shut in the bite. The body
 ## stretches forward a little in the bite (the lunge). Placeholder parts;
 ## cosmetic only.
+## With [astra_art] thornling on: Astra's Thornling (assets/enemies/thornling),
+## life size (not scaled down), with its far mesh past 16 m when enemy_lod is on.
+
+const AstraCreature := preload("res://game/enemy/looks/astra_creature.gd")
+const VISUAL := "res://assets/enemies/thornling/thornling_visual.tscn"
+
+## Astra's model (graphics.cfg [astra_art]), or null for the code-built look.
+var _astra: AstraCreature
+## Astra's Thornling lying on its side: its chest (this high over its paws when
+## standing) rests this high off the ground.
+const ASTRA_CHEST := 0.45
+const ASTRA_SIDE := 0.35
+
 
 const BODY_COLOR := Color(0.24, 0.32, 0.17)
 const THORN_COLOR := Color(0.36, 0.25, 0.13)
@@ -28,6 +41,10 @@ var _front: Node3D
 
 
 func build() -> void:
+	var astra := AstraCreature.new()
+	if astra.attach(self, "thornling", VISUAL, "Thornling", true):
+		_astra = astra
+		return
 	model.scale = Vector3.ONE * MODEL_SCALE
 	club_pivot.visible = false
 	# The capsule (axis along Y) laid along -Z: a long, low body.
@@ -83,11 +100,18 @@ func label_height() -> float:
 
 ## A four-legged body rolls onto its side (the default lays it on its tail).
 func dead_pose() -> void:
+	if _astra:
+		_astra.lie_on_side(ASTRA_CHEST, ASTRA_SIDE)
+		_astra.dead()
+		return
 	body_pivot.rotation = Vector3(0.0, 0.0, PI / 2.0)
 	body_pivot.position.y = Enemy.BODY_RADIUS
 
 
 func pose(attack_tick: float) -> void:
+	if _astra:
+		_astra.pose(AstraCreature.phase_seconds(self, attack_tick, 0.35, 0.15, 0.35))
+		return
 	var jaw := JAW_REST
 	var lunge := 0.0
 	var strike := strike_fraction(attack_tick)
@@ -128,3 +152,9 @@ func _add_thorn(position: Vector3, rotation: Vector3, length: float) -> void:
 	tip_part.mesh = tip
 	tip_part.position = Vector3(0.0, length * 0.85, 0.0)
 	pivot.add_child(tip_part)
+
+
+func apply_tint(telegraph: float, flash: bool, dead: bool, alpha := 1.0) -> void:
+	super.apply_tint(telegraph, flash, dead, alpha)
+	if _astra:
+		_astra.after_tint(flash, dead)

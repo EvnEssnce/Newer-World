@@ -3,6 +3,15 @@ extends EnemyLook
 ## orb in front of it. The orb swells and brightens through the windup, snaps
 ## forward and vanishes at the throw (the real orb is the projectile), then
 ## rekindles in its hands during the recovery. No club. Cosmetic only.
+## With [astra_art] cinder_seer on: Astra's Cinder Seer (assets/enemies/cinder_seer),
+## its held orb and lamp included (seer_orb_light switches the lamp).
+
+const AstraCreature := preload("res://game/enemy/looks/astra_creature.gd")
+const VISUAL := "res://assets/enemies/cinder_seer/cinder_seer_visual.tscn"
+
+## Astra's model (graphics.cfg [astra_art]), or null for the code-built look.
+var _astra: AstraCreature
+
 
 const ROBE_HEIGHT := 1.6
 ## The held orb's spot (body_pivot space) at rest, drawn in at the end of the
@@ -33,6 +42,11 @@ var _arms: Array[Node3D] = []
 
 
 func build() -> void:
+	var astra := AstraCreature.new()
+	if astra.attach(self, "cinder_seer", VISUAL, "", true):
+		_astra = astra
+		_astra.visual.set("orb_light", AstraArt.value("seer_orb_light", 1.0) > 0.5)
+		return
 	club_pivot.visible = false
 	# The capsule becomes a narrow torso inside the robe; the robe shares its
 	# material (and so its tint: telegraph red, hit flash, dead grey).
@@ -109,6 +123,9 @@ func label_height() -> float:
 
 
 func pose(attack_tick: float) -> void:
+	if _astra:
+		_astra.pose(AstraCreature.phase_seconds(self, attack_tick, 0.8, 0.1, 0.5))
+		return
 	var pos := ORB_REST
 	var size := ORB_SCALE_REST
 	var glow := GLOW_REST
@@ -144,3 +161,15 @@ func pose(attack_tick: float) -> void:
 	set_base_emission(_orb_material, ORB_COLOR, glow)
 	for a in _arms:
 		a.rotation.x = arm
+
+
+func apply_tint(telegraph: float, flash: bool, dead: bool, alpha := 1.0) -> void:
+	super.apply_tint(telegraph, flash, dead, alpha)
+	if _astra:
+		_astra.after_tint(flash, dead)
+
+
+func dead_pose() -> void:
+	super.dead_pose()
+	if _astra:
+		_astra.dead()

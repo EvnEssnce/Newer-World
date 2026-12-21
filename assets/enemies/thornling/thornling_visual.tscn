@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/enemies/thornling/Thornling.glb" id="1"]
+[ext_resource type="Script" path="res://assets/enemies/thornling/thornling_visual.gd" id="2"]
+
+[node name="ThornlingVisual" type="Node3D"]
+script = ExtResource("2")
+
+[node name="Asset" parent="." instance=ExtResource("1")]
+
+
+

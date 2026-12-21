@@ -64,6 +64,8 @@ func test_astra_art_off_without_a_screen() -> void:
 	assert_false(AstraArt.wanted("hold"), "headless: code-built")
 	assert_false(AstraArt.wanted("wilds"))
 	assert_false(AstraArt.wanted("cragmaw"))
+	for kit in ["husk", "cinder_seer", "emberhart", "thornling", "enemy_lod"]:
+		assert_false(AstraArt.wanted(kit), kit)
 
 
 func test_cragmaw_slam_follows_the_attack_phases() -> void:
@@ -81,3 +83,34 @@ func test_cragmaw_slam_follows_the_attack_phases() -> void:
 	assert_almost(look.slam_seconds(81.0), 1.35, 0.001, "recovery starts at the impact pose")
 	assert_almost(look.slam_seconds(111.0), 1.85, 0.001)
 	assert_almost(look.slam_seconds(500.0), 2.35, 0.001, "held at the end")
+
+
+## Astra's creature clips run on the real [attack] timings of each kind: the
+## seconds into each clip match the server's windup, strike and recovery.
+func test_creature_clips_follow_each_kinds_attack() -> void:
+	var AstraCreature := load("res://game/enemy/looks/astra_creature.gd")
+	for kind: Array in [["husk", 0.6, 0.15, 0.6], ["seer", 0.8, 0.1, 0.5],
+			["hart", 0.75, 0.15, 0.55], ["thorn", 0.35, 0.15, 0.35]]:
+		var look := EnemyLook.for_kind(kind[0])
+		look.params = EnemyParams.for_kind(kind[0])
+		var a := look.params.attack
+		var tps := float(Engine.physics_ticks_per_second)
+		var w: float = kind[1]
+		var s: float = kind[2]
+		var r: float = kind[3]
+		assert_almost(a.windup_ticks / tps, w, 0.02, kind[0] + ": the clip's windup is the server's")
+		assert_almost(a.active_ticks / tps, s, 0.02, kind[0] + ": strike")
+		assert_almost(a.recovery_ticks / tps, r, 0.02, kind[0] + ": recovery")
+		assert_eq(AstraCreature.phase_seconds(look, -1.0, w, s, r), -1.0, kind[0])
+		assert_almost(AstraCreature.phase_seconds(look, a.windup_ticks / 2.0, w, s, r), w / 2.0, 0.02)
+		assert_almost(AstraCreature.phase_seconds(look, float(a.windup_ticks), w, s, r), w, 0.001,
+				kind[0] + ": the strike starts with the hit window")
+		assert_almost(AstraCreature.phase_seconds(look, float(a.windup_ticks + a.active_ticks), w, s, r),
+				w + s, 0.001, kind[0] + ": recovery starts as the hit window ends")
+
+
+func test_creature_models_and_far_meshes_exist() -> void:
+	for kind in ["husk", "cinder_seer", "emberhart", "thornling", "cragmaw"]:
+		assert_true(ResourceLoader.exists("res://assets/enemies/%s/%s_visual.tscn" % [kind, kind]), kind)
+	for species in ["Cragmaw", "Emberhart", "Thornling"]:
+		assert_true(ResourceLoader.exists("res://assets/enemies/lod/%sFar.glb" % species), species)

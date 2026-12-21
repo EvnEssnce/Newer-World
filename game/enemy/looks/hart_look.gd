@@ -4,6 +4,20 @@ extends EnemyLook
 ## with ember-lit tips and a pale tail. Its kick: it rears up during the windup
 ## (front legs folded high), then plunges forward striking down with them.
 ## Placeholder parts; cosmetic only.
+## With [astra_art] emberhart on: Astra's Emberhart v2 (assets/enemies/emberhart),
+## with its far mesh past 22 m when enemy_lod is on.
+
+const AstraCreature := preload("res://game/enemy/looks/astra_creature.gd")
+const VISUAL := "res://assets/enemies/emberhart/emberhart_visual.tscn"
+
+## Astra's model (graphics.cfg [astra_art]), or null for the code-built look.
+var _astra: AstraCreature
+## Astra's stag: name label over its antlers, and lying on its side its chest
+## (this high over its hooves when standing) rests this high off the ground.
+const ASTRA_LABEL := 3.7
+const ASTRA_CHEST := 1.05
+const ASTRA_SIDE := 0.4
+
 
 const BODY_COLOR := Color(0.56, 0.2, 0.11)
 const BELLY_COLOR := Color(0.78, 0.52, 0.36)
@@ -34,6 +48,10 @@ var _head: Node3D
 
 
 func build() -> void:
+	var astra := AstraCreature.new()
+	if astra.attach(self, "emberhart", VISUAL, "Emberhart"):
+		_astra = astra
+		return
 	club_pivot.visible = false
 	# The barrel: the capsule laid along Z, slim and deep-chested.
 	body.rotation = Vector3(PI / 2.0, 0.0, 0.0)
@@ -77,16 +95,23 @@ func base_color() -> Color:
 
 
 func label_height() -> float:
-	return 2.6
+	return ASTRA_LABEL if _astra else 2.6
 
 
 ## Lies on its side, legs out (the default lays it on its tail).
 func dead_pose() -> void:
+	if _astra:
+		_astra.lie_on_side(ASTRA_CHEST, ASTRA_SIDE)
+		_astra.dead()
+		return
 	body_pivot.rotation = Vector3(0.0, 0.0, PI / 2.0)
 	body_pivot.position.y = Enemy.BODY_RADIUS * 0.7
 
 
 func pose(attack_tick: float) -> void:
+	if _astra:
+		_astra.pose(AstraCreature.phase_seconds(self, attack_tick, 0.75, 0.15, 0.55))
+		return
 	var pitch := 0.0
 	var legs := 0.0
 	var head := 0.0
@@ -153,3 +178,9 @@ func _add_ember(parent: Node3D, at: Vector3) -> void:
 	part.mesh = mesh
 	part.position = at
 	parent.add_child(part)
+
+
+func apply_tint(telegraph: float, flash: bool, dead: bool, alpha := 1.0) -> void:
+	super.apply_tint(telegraph, flash, dead, alpha)
+	if _astra:
+		_astra.after_tint(flash, dead)

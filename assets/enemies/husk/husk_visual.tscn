@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/enemies/husk/Husk.glb" id="1"]
+[ext_resource type="Script" path="res://assets/enemies/husk/husk_visual.gd" id="2"]
+
+[node name="HuskVisual" type="Node3D"]
+script = ExtResource("2")
+
+[node name="Asset" parent="." instance=ExtResource("1")]
+
+
