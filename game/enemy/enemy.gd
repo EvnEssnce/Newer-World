@@ -89,6 +89,16 @@ var shield := BossShield.new()
 var warded := false
 ## Server: a boss's heat (params.heat, BossHeat): how long this fight has lasted.
 var heat := BossHeat.new()
+## Server: a boss's progress through its wing gates (params.wing_gates,
+## BossWingGates), or null; World._step_wing_gates runs it.
+var gates: BossWingGates = null
+## Server: where it was placed (home moves with it to a perch).
+var _placed_home := Vector3.ZERO
+## Server: a flight under way (fly_to): ticks since it left, -1 = none.
+var _flight_tick := -1
+var _flight_from := Vector3.ZERO
+var _flight_to := Vector3.ZERO
+var _aloft_ticks := 0
 ## Server: the player whose knockback is moving it and who has the Tempest
 ## Wings capstone (a wall hit stuns), or 0.
 var wall_stun_source := 0
@@ -168,6 +178,10 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		health = params.max_health
 		brain.wander_point = home
+		_placed_home = home
+		if params.wing_gates != null:
+			gates = BossWingGates.new()
+			gates.reset(params.wing_gates)
 		_fall_reset_height = Tuning.get_value("navigation", "enemies", "fall_reset_height")
 		_give_path()
 		_rng.randomize()
@@ -218,6 +232,9 @@ func server_step(targets: Dictionary, delta: float) -> void:
 	if dead:
 		return
 	status_damage = statuses.tick(status_defs)
+	if is_flying():
+		_step_flight()
+		return
 	brain.forced_target = statuses.forced_target(status_defs)
 	if brain.path != null:
 		brain.path.version = navigation.version
@@ -230,7 +247,7 @@ func server_step(targets: Dictionary, delta: float) -> void:
 		projectile_released.emit(self)
 	if not params.casts.is_empty():
 		_step_casts(targets)
-	desired = _apply_status_movement(desired)
+	desired = _stay_on_perch(_apply_status_movement(desired), targets.get(brain.target_id, home))
 	velocity.x = desired.x
 	velocity.z = desired.y
 	velocity.y = 0.0 if is_on_floor() else velocity.y - _gravity * delta
@@ -319,9 +336,94 @@ func _apply_status_movement(desired: Vector2) -> Vector2:
 	return desired * statuses.move_multiplier(status_defs)
 
 
+# --- Wing gates (server) ---
+
+## In the air, out of reach: circling until its lights burn, or on its way
+## down, up or across to a perch.
+func is_flying() -> bool:
+	return gates != null and (_flight_tick >= 0 or gates.stage == BossWingGates.Stage.ALOFT)
+
+
+## On its way somewhere (fly_to), not circling.
+func in_flight() -> bool:
+	return _flight_tick >= 0
+
+
+## Flies to `spot`, dropping whatever it was doing.
+func fly_to(spot: Vector3) -> void:
+	_flight_from = global_position
+	_flight_to = spot
+	_flight_tick = 0
+	velocity = Vector3.ZERO
+	force.stop()
+	if brain.mode != EnemyBrain.Mode.IDLE:
+		brain.stagger(1)  # ends a swing
+
+
+## Its fight is over with nobody left in it: healed, back where it was
+## placed (up in the air again if it starts there), every gate shut.
+func end_fight() -> void:
+	health = params.max_health
+	damaged_by.clear()
+	phases.reset()
+	statuses.clear()
+	home = _placed_home
+	casts = EnemyCasts.new()
+	brain = EnemyBrain.new()
+	brain.wander_point = home
+	_give_path()
+	gates.reset(params.wing_gates)
+	_aloft_ticks = 0
+	fly_to(_aloft_point() if gates.stage == BossWingGates.Stage.ALOFT else home)
+
+
+func _aloft_point() -> Vector3:
+	return BossWingGates.aloft_point(params.wing_gates, home, _aloft_ticks,
+			Engine.physics_ticks_per_second)
+
+
+func _step_flight() -> void:
+	var before := global_position
+	if _flight_tick >= 0:
+		_flight_tick += 1
+		global_position = BossWingGates.flight_point(_flight_from, _flight_to,
+				_flight_tick / float(params.wing_gates.flight_ticks))
+		if _flight_tick >= params.wing_gates.flight_ticks:
+			_flight_tick = -1
+	else:
+		_aloft_ticks += 1
+		global_position = _aloft_point()
+	var moved := Vector2(global_position.x - before.x, global_position.z - before.z)
+	if moved.length() > 0.01:
+		brain.yaw = PlayerState.yaw_for_direction(moved)
+
+
+## A boss with wing gates never walks off its perch: past roam_radius from
+## home only the way back is open to it. While its target can't be reached from
+## there (across the gap, down in it) it waits in the middle, so whoever glides
+## over has room to land.
+func _stay_on_perch(desired: Vector2, target: Vector3) -> Vector2:
+	if gates == null:
+		return desired
+	if gates.stage != BossWingGates.Stage.ALOFT and not BossWingGates.reaches(
+			params.wing_gates, home, target, params.attack_range):
+		var back := Vector2(home.x - global_position.x, home.z - global_position.z)
+		return back.normalized() * params.move_speed if back.length() > 0.5 else Vector2.ZERO
+	var out := Vector2(global_position.x - home.x, global_position.z - home.z)
+	if out.length() < params.wing_gates.roam_radius:
+		return desired
+	out = out.normalized()
+	return desired - out * maxf(0.0, desired.dot(out))
+
+
 func respawn() -> void:
 	dead = false
 	statuses.clear()
+	home = _placed_home
+	if gates != null:
+		gates.reset(params.wing_gates)
+		_flight_tick = -1
+		_aloft_ticks = 0
 	health = params.max_health
 	global_position = home
 	velocity = Vector3.ZERO

@@ -15,6 +15,19 @@ var air_jump_velocity_multiplier := 1.0
 ## Holding jump keeps jumping each time the player lands (the old behaviour);
 ## false = a ground jump needs a fresh press (PlayerState.jump_pressed).
 var jump_repeat_while_held := false
+
+# Glide ([glide]; PlayerState.step_glide)
+## The wing level that glides; 0 = nobody does.
+var glide_min_wing_level := 0
+var glide_speed := 8.0
+var glide_acceleration := 14.0
+var glide_fall_speed := 1.2
+var glide_braking := 40.0
+var glide_start_fall_speed := 1.0
+## Most ticks of gliding per time in the air.
+var glide_ticks := 120
+var glide_cooldown_ticks := 0
+var glide_in_combat := true
 var gravity := 0.0
 ## Radians per second.
 var turn_speed := 0.0
@@ -142,6 +155,15 @@ static func from_tuning() -> PlayerParams:
 	p.jump_velocity = Tuning.get_value("movement", "player", "jump_velocity")
 	p.air_jump_velocity_multiplier = Tuning.get_value("movement", "player", "air_jump_velocity_multiplier")
 	p.jump_repeat_while_held = Tuning.get_value("movement", "jump", "repeat_while_held")
+	p.glide_min_wing_level = Tuning.get_value("movement", "glide", "min_wing_level")
+	p.glide_speed = Tuning.get_value("movement", "glide", "speed")
+	p.glide_acceleration = Tuning.get_value("movement", "glide", "acceleration")
+	p.glide_fall_speed = Tuning.get_value("movement", "glide", "fall_speed")
+	p.glide_braking = Tuning.get_value("movement", "glide", "braking")
+	p.glide_start_fall_speed = Tuning.get_value("movement", "glide", "start_fall_speed")
+	p.glide_ticks = roundi(Tuning.get_value("movement", "glide", "duration") * tps)
+	p.glide_cooldown_ticks = roundi(Tuning.get_value("movement", "glide", "cooldown") * tps)
+	p.glide_in_combat = Tuning.get_value("movement", "glide", "in_combat")
 	p.gravity = Tuning.get_value("movement", "player", "gravity")
 	p.turn_speed = deg_to_rad(Tuning.get_value("movement", "player", "turn_speed"))
 

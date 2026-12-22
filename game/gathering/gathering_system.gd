@@ -237,6 +237,8 @@ func _physics_process(_delta: float) -> void:
 
 ## A player joined: every node's availability (1 = can be gathered).
 func add_player(peer: int) -> void:
+	if nodes.is_empty():
+		return  # an empty byte array would arrive as no argument at all
 	var states := PackedByteArray()
 	for node in nodes:
 		states.append(1 if node.is_available() else 0)
