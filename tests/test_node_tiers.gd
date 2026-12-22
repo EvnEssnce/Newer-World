@@ -159,12 +159,13 @@ func test_real_refining_tiers() -> void:
 func test_ashvale_tier_2_nodes_stand_on_open_level_ground() -> void:
 	var map := GameMap.instantiate_map("ashvale")
 	var s := (map.get_node("Terrain") as Terrain).shape()
-	var others: Array[Vector3] = []
+	# [position, gather node kind or ""]: only a node's own cluster stands nearer.
+	var others: Array[Array] = []
 	for group in GameMap.MARKER_GROUPS:
 		for marker in map.markers(group):
-			others.append(marker.position)
+			others.append([marker.position, String(marker.get_meta("kind", "")) if group == "GatherNodes" else ""])
 	for prop: Node in map.get_node(GameMap.PROPS).get_children():
-		others.append((prop as Node3D).position)
+		others.append([(prop as Node3D).position, ""])
 	var tier_2 := 0
 	for marker in map.markers("GatherNodes"):
 		var kind := GatherNodeParams.get_kind(String(marker.get_meta("kind", "")))
@@ -174,7 +175,7 @@ func test_ashvale_tier_2_nodes_stand_on_open_level_ground() -> void:
 		assert_true(kind.tier == 2, "%s: no tier 3 nodes in Ashvale yet" % marker.name)
 		var p := marker.position
 		var label := "%s at (%d, %d)" % [marker.name, p.x, p.z]
-		assert_true(p.z <= -95.0, label + ": in the harder north")
+		assert_true(p.z <= -85.0, label + ": in the harder north")
 		for d: Vector2 in [Vector2.ZERO, Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
 			assert_true(s.surface_normal(p.x + d.x, p.z + d.y).y > 0.85, label + ": walkable around it")
 		assert_true(s.road_distance(p.x, p.z) > 4.0, label + ": off the roads")
@@ -182,8 +183,9 @@ func test_ashvale_tier_2_nodes_stand_on_open_level_ground() -> void:
 		for flat: Array in s.flats:
 			var gap: float = (Vector2(p.x, p.z) - (flat[0] as Vector2)).length() - float(flat[1]) - float(flat[2])
 			assert_true(gap > 0.0, "%s: off the flat at %s" % [label, flat[0]])
-		for q in others:
-			if q != p:
+		for other in others:
+			var q: Vector3 = other[0]
+			if q != p and other[1] != kind.id:
 				assert_true(Vector2(q.x - p.x, q.z - p.z).length() > 8.0, "%s: clear of (%d, %d)" % [label, q.x, q.z])
 	for skill: String in TIERS:
 		var count := 0

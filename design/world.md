@@ -136,7 +136,7 @@ much of each and how thick (data/regions.cfg, `GroundCover`):
 
 | Zone | Forest | Groves | Open | Trees per ha (open / grove / forest) | Status |
 |---|---|---|---|---|---|
-| **Ashvale** | 17% | 50% | 33% | 3 / 110 / 260 | built 2026-12-21: 938 → 2,875 trees, 311 → 394 rocks; 36 new nodes (18 wood, 8 ore, 10 fiber) |
+| **Ashvale** | 17% | 50% | 33% | 3 / 110 / 260 | built 2026-12-21: 938 → 2,875 trees, 311 → 394 rocks; 36 new nodes (18 wood, 8 ore, 10 fiber); 2026-12-22: wood and fiber in clusters of 2 to 4 everywhere, 112 → 292 nodes on the map |
 | **Coldmarch** (proposed) | 35% | 45% | 20% | 3 / 120 / 300, mostly pine | more forest: frostbark and gloomsteel in the forests, silkreed in the few clearings |
 | **Sunfall Vale** (proposed) | 8% | 32% | 60% | 4 / 80 / 220, mostly broadleaf | more open: wide fields along the river for silkreed, groves along the banks, one or two woods |
 | Later zones | per zone | | | | Drowsmere: drowned groves and open water; Stillwood: nearly all forest; Emberwaste and the steppe: mostly open |
