@@ -203,6 +203,8 @@ func _is_connected(peer: int) -> bool:
 @rpc("authority", "call_remote", "reliable")
 func _receive_view(view: Dictionary) -> void:
 	_announce_changes(_view, view)
+	if view["invite_from"] != 0 and view["invite_from"] != _view["invite_from"]:
+		Sfx.play("invite")
 	_view = view
 	if not view["members"].is_empty():
 		_last_members = view["members"]

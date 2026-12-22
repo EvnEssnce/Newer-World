@@ -772,6 +772,7 @@ func _receive_drop(id: int, position: Vector3, item_data: Array) -> void:
 	visual.floating = drawn.y > position.y
 	visual.show_items(items, _db)
 	_seen[id] = [position, items, visual]
+	Sfx.loot_drop(items, _db, drawn)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -803,6 +804,7 @@ func _receive_equip_started(text: String, ticks: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_picked(item_data: Array) -> void:
+	Sfx.play("pickup")
 	for item in Inventory.items_from_array(item_data):
 		_picked_seen += 1
 		var text := ("+%d %s" % [item.count, item.display_name(_db)]) if item.count > 1 \
@@ -812,6 +814,7 @@ func _receive_picked(item_data: Array) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_notice(text: String) -> void:
+	Sfx.play("ui_notice")
 	if _hud:
 		_hud.add_feed_line(text, LootHud.NOTICE_COLOR)
 
@@ -824,15 +827,18 @@ func request_discard(uid: int) -> void:
 ## Client: asks the server to salvage a gear item in the bag (SalvageRules).
 func request_salvage(uid: int) -> void:
 	_request_salvage.rpc_id(1, uid)
+	Sfx.play("salvage")
 
 
 ## Client: asks to equip an inventory item in an equip slot (Equipment.SLOTS).
 func request_equip(uid: int, equip_slot: String) -> void:
 	_request_equip.rpc_id(1, uid, equip_slot)
+	Sfx.play("equip")
 
 
 func request_unequip(equip_slot: String) -> void:
 	_request_unequip.rpc_id(1, equip_slot)
+	Sfx.play("equip")
 
 
 ## Client: the local character's class, or null before the server's build arrives.

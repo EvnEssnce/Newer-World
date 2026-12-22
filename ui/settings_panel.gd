@@ -6,7 +6,9 @@ extends Control
 ## close, showing the meters from you to its rim),
 ## the graphics quality (Low / Medium / High, GraphicsQuality, applied to the
 ## map at once) and SDFGI global illumination (a checkbox, usable only on a
-## preset that allows it: High). Keys tab: every
+## preset that allows it: High). Sound tab: a volume for everything, music,
+## the wind, the world and the menus (AudioDirector), and a mute while another
+## window is in front. Keys tab: every
 ## InputActions.KEY_BINDINGS action with its two keys; click one, press a key
 ## or a side mouse button (Mouse 4 / 5) (Esc cancels; right click clears a
 ## second key, or either key of an action with no default key: the minimap
@@ -31,6 +33,10 @@ const FIXED_ROWS: Array[Array] = [
 	["Free the mouse, close panels", "Esc"],
 ]
 const NAME_WIDTH := 170.0
+const VOLUME_NAMES: Dictionary[String, String] = {
+	"master": "Everything", "music": "Music", "ambience": "Wind, water and fires",
+	"effects": "Combat and world", "menus": "Menus and dialogue",
+}
 const HINT_COLOR := Color(0.75, 0.75, 0.8)
 const VALUE_COLOR := Color(1.0, 0.92, 0.7)
 
@@ -48,6 +54,9 @@ var _quality: OptionButton
 var _quality_note: Label
 var _sdfgi_box: CheckBox
 var _sdfgi_note: Label
+## Volume name (PlayerSettings.VOLUMES) -> [HSlider, its percent Label].
+var _volume_rows: Dictionary[String, Array] = {}
+var _mute_box: CheckBox
 var _dragging := false
 var _hint: Label
 var _key_scroll: ScrollContainer
@@ -99,9 +108,10 @@ func _ready() -> void:
 	general.name = "General"
 	general.add_theme_constant_override(&"separation", 10)
 	tabs.add_child(general)
+	tabs.add_child(_build_sound_tab())
 	tabs.add_child(_build_keys_tab())
-	if LaunchArgs.get_value("settings-panel") == "keys":
-		tabs.current_tab = 1  # --settings-panel=keys, for screenshots
+	# --settings-panel=sound or =keys, for screenshots
+	tabs.current_tab = maxi(["general", "sound", "keys"].find(LaunchArgs.get_value("settings-panel")), 0)
 
 	var scale_row := HBoxContainer.new()
 	scale_row.add_theme_constant_override(&"separation", 10)
@@ -241,6 +251,69 @@ func _on_left_world(error: String, _characters: Array) -> void:
 	_leave_button.disabled = false
 	_leave_message.add_theme_color_override(&"font_color", ERROR_COLOR)
 	_leave_message.text = error
+
+
+## The Sound tab: a slider per volume (heard and saved at once), a
+## mute for when the game isn't in front, and Defaults.
+func _build_sound_tab() -> Control:
+	var tab := VBoxContainer.new()
+	tab.name = "Sound"
+	tab.add_theme_constant_override(&"separation", 10)
+	for key in PlayerSettings.VOLUMES:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 10)
+		tab.add_child(row)
+		var title := _label(VOLUME_NAMES[key], 15, Color.WHITE)
+		title.custom_minimum_size.x = NAME_WIDTH
+		row.add_child(title)
+		var slider := HSlider.new()
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slider.focus_mode = Control.FOCUS_NONE
+		slider.value_changed.connect(_on_volume_changed.bind(key))
+		row.add_child(slider)
+		var amount := _label("", 15, VALUE_COLOR)
+		amount.custom_minimum_size.x = 52
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(amount)
+		_volume_rows[key] = [slider, amount]
+	_mute_box = _check_box("Mute while the game isn't in front")
+	_mute_box.toggled.connect(func(on: bool) -> void:
+		_settings.mute_unfocused = on
+		_settings.save())
+	tab.add_child(_mute_box)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	tab.add_child(buttons)
+	var reset := Button.new()
+	reset.text = "Defaults"
+	reset.focus_mode = Control.FOCUS_NONE
+	reset.pressed.connect(func() -> void:
+		_settings.volumes.clear()
+		_settings.mute_unfocused = null
+		_settings.save()
+		_refresh_sound())
+	buttons.add_child(reset)
+	_refresh_sound()
+	return tab
+
+
+func _on_volume_changed(value: float, key: String) -> void:
+	_settings.volumes[key] = value
+	(_volume_rows[key][1] as Label).text = "%d%%" % roundi(value * 100.0)
+	_settings.save()
+	Sfx.volumes_changed()
+
+
+func _refresh_sound() -> void:
+	for key: String in _volume_rows:
+		var value := _settings.tuned_volume(key)
+		(_volume_rows[key][0] as HSlider).set_value_no_signal(value)
+		(_volume_rows[key][1] as Label).text = "%d%%" % roundi(value * 100.0)
+	_mute_box.set_pressed_no_signal(_settings.tuned_mute_unfocused())
+	Sfx.volumes_changed()
 
 
 ## The Keys tab: a scrolling list of every action's keys, a message line and

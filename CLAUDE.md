@@ -365,6 +365,14 @@ game/
                              choose RPCs, sessions per peer, hashes on worker threads; bot login;
                              player names for every machine (player_names.gd: PlayerNames, the
                              peer → name table and "Player N" fallback; pure, unit tested).
+  audio/                     All sound, client only (see "Sound"): audio_director.gd (AudioDirector,
+                             /root/Main/Audio: buses, voice pools, held loops, recording), sfx.gd
+                             (Sfx: the static calls game code makes, silent without a director),
+                             sound_defs.gd (SoundDefs: data/audio.cfg), world_sounds.gd (players,
+                             creatures, hits, zones, water and fires), attack_sounds.gd (when in an
+                             attack each sound falls), ui_sounds.gd (buttons, panels, dialogue,
+                             quests), music_rules.gd (which piece plays) + music_player.gd.
+                             Tests: tests/test_audio.gd.
   recall/recall_rules.gd     RecallRules: nearest town, start refusals, what interrupts a cast,
                              cooldown text, arrival point. Pure, unit tested. recall_system.gd:
                              World/Recall (RecallSystem; see "Recall" under "Networking model").
@@ -566,6 +574,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      guards, jumps, attacking on the move, gathering loops),
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
+                     audio (every sound: volumes, how each plays, which weapon, ability, shot,
+                     zone, creature and place makes which; music timing),
                      hud (the bottom bar's and keybinds list's margins, the bar's min scale;
                      `[quest_tracker]`: max quests/lines, width, margin, highlight time;
                      `[enemy_label]`: how near an enemy's label shows, how long a dead one's stays),
@@ -585,6 +595,8 @@ assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_b
                      guards: block_spear, block_dual; gathering: gather_chop,
                      gather_mine, gather_pick; recall_kneel_down/loop/up).
                      Exported (imported resources, `all_resources`); not in CodeVersion.
+                     audio/ (sfx, ambience, music, stings, npc; all .ogg, sources in
+                     audio/SOURCES.md; made by tools/audio/, CC0 or in code only).
 addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and Linux x86_64
                      and macOS (universal) binaries (`gdsqlite.gdextension` lists them). Other
                      platforms: copy their binaries from the release's addons.zip.
@@ -1725,6 +1737,38 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
 - **Another character:** any Mixamo auto-rigged model works as is (`MODEL_PATH`); a
   model with another rig needs Godot's BoneMap / SkeletonProfileHumanoid retarget on
   import (not set up).
+
+## Sound (client only)
+
+- **The sim never knows.** `AudioDirector` exists only on a client with a screen (or with
+  `--audio`), never on a server; `Sfx` does nothing without it. It reads what is drawn
+  (predicted/interpolated `PlayerState`, `Enemy.drawn_mode`, hits as `World._show_hit`
+  shows them), so a sound comes with its picture; nothing is sent, nothing returned.
+- **Everything is named in `data/audio.cfg`**: volumes, `[sounds]` (how one plays, only
+  where it differs), `[weapons]`, `[abilities]`, `[projectiles]`, `[zones]`, `[enemies]`,
+  `[npcs]`, `[feet]`, `[gathering]`, `[music]`, `[ambience]`. **A new weapon, ability, zone
+  or enemy kind needs a line there** (`{}` = silent on purpose): `tests/test_audio.gd`
+  fails without one, and for a name with no file. A sound's versions are
+  `assets/audio/sfx/<id>_1.ogg`, `_2`, ... picked at random, never twice in a row.
+- From game code: `Sfx.play(id)` (flat), `Sfx.play_at(id, position)`, `Sfx.sting(id)` (a
+  fanfare; the music dips). Loops: `AudioDirector.hold_loop(key, ...)` every frame while
+  it lasts.
+- **Buttons, tabs, sliders and `modal_ui` panels are heard by themselves**; a button's
+  metadata `sfx` names another sound, "" = none. An NPC's motif is
+  `assets/audio/npc/<id>.ogg`, else `[npcs]`' borrowed one, else `default`.
+- **Music** (`MusicRules`, pure): a place's piece plays once, then rests `gap_min..gap_max`
+  s; battle after `battle_after` s with something still fighting nearby; a kind with
+  `"boss": true` within `boss_range` brings the boss music at once.
+- Buses Music, Ambience, Effects, Menus into Master (limiter), made in code; the O
+  panel's Sound tab (`PlayerSettings.volumes`, `[sound]` in user://settings.cfg).
+- **Making sounds:** `tools/audio/` (Python, numpy; `fetch_packs.sh` once) writes every
+  file, the same each time: `python3 tools/audio/make_sfx.py hit_blade`. The repo is
+  public: only code-made or redistributable audio, recorded in `SOURCES.md`.
+- The dedicated server's export leaves `assets/audio` out.
+- `SUMMARY client=N audio played= kinds= stolen= missing=` (no check; the smoke test's
+  headless bots have no director). Measuring corrections with sound on: cap the bots'
+  frame rate (Godot's `--max-fps 60` before `--`), else several uncapped clients starve
+  the server on a small machine and it drops inputs, sound or not.
 
 ## Zones and summons (AREA, SUMMON)
 
@@ -3244,7 +3288,7 @@ still swings at its ally when no Husk is near, which the server ignores; see
 `PartySystem._bot_step`), `--verbose` (log positions every 2 s, server logs hits and
 refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
-opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=keys` on its Keys tab),
+opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=sound` or `=keys` on that tab), `--audio` (client: sound without a screen, and lists what was heard at the end; with `--verbose` each sound as it plays), `--audio-record=PATH` (client: everything heard, saved as a .wav at the end),
 `--ui-scale=F` (client: this UI scale for the run, not saved; e.g. 1.5 with Godot's
 `--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--quest-log-panel` (the J panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
