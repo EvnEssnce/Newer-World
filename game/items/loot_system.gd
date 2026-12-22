@@ -896,7 +896,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			crafting.close_panel()  # F closes the crafting panel it opened
 			return
 		if npcs and npcs.panel_open():
-			npcs.close_panel()  # and the dialogue it opened
+			npcs.advance_panel()  # the next line, or close the dialogue it opened
 			return
 		var local := local_player()
 		var node_id := gathering.target_node(local) if gathering else -1

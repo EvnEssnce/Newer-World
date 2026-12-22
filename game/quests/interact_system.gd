@@ -208,6 +208,8 @@ func finish_interact(player: Player) -> void:
 			loot.notify(peer, text)
 	if quests:
 		quests.on_interacted(peer, object_id)
+	if settings.notes.has(object_id) and loot.npcs:
+		loot.npcs.send_note(peer, settings.notes[object_id][0], settings.notes[object_id][1])
 	# A defend event's spot: the event starts (its objective may have just opened).
 	if defend:
 		defend.try_start(peer, object_id)

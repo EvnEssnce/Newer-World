@@ -12,6 +12,8 @@ extends RefCounted
 
 ## data/interactables.cfg sections [source_<object id>]: what a use hands out.
 const SOURCE_PREFIX := "source_"
+## [note_<object id>]: words to read once a use is done.
+const NOTE_PREFIX := "note_"
 
 ## Meters above the marker the crosshair test aims at (about a brazier's bowl).
 const AIM_HEIGHT := 0.8
@@ -46,6 +48,8 @@ class Settings:
 	## objective names it and the bag holds none), and the feed line as it does.
 	var sources: Dictionary = {}
 	var source_texts: Dictionary = {}
+	## [note_<object id>]: object id -> [title, PackedStringArray of lines].
+	var notes: Dictionary = {}
 
 	static func from_tuning() -> Settings:
 		var s := Settings.new()
@@ -63,6 +67,10 @@ class Settings:
 				var object_id := section.trim_prefix(SOURCE_PREFIX)
 				s.sources[object_id] = str(Tuning.get_value("interactables", section, "item"))
 				s.source_texts[object_id] = str(Tuning.get_optional("interactables", section, "text", ""))
+			elif section.begins_with(NOTE_PREFIX):
+				s.notes[section.trim_prefix(NOTE_PREFIX)] = [
+						str(Tuning.get_value("interactables", section, "title")),
+						PackedStringArray(Tuning.get_value("interactables", section, "lines"))]
 		return s
 
 	## What's wrong with these values ([] = fine).
@@ -83,6 +91,9 @@ class Settings:
 		for object_id: String in sources:
 			if str(sources[object_id]).is_empty():
 				problems.append("[%s%s] has no item" % [SOURCE_PREFIX, object_id])
+		for object_id: String in notes:
+			if notes[object_id][0].is_empty() or notes[object_id][1].is_empty():
+				problems.append("[%s%s] needs a title and lines" % [NOTE_PREFIX, object_id])
 		return problems
 
 

@@ -439,12 +439,7 @@ func _ready() -> void:
 	_box_mesh = _hitbox_debug.mesh as BoxMesh
 	_radial_mesh = CylinderMesh.new()
 	_build_phoenix_visuals()
-	_swap_weapon_model(_sword_pivot, "sword_model")
-	_swap_weapon_model(_shield_pivot, "shield_model")
-	_build_halberd_greataxe()
-	_build_hammer_model()
-	_build_assassin_models()
-	_build_ranger_models()
+	build_weapon_models()
 	_attach_to_body()
 	_beam = BeamVisual.new()
 	_model.add_child(_beam)
@@ -457,6 +452,24 @@ func _ready() -> void:
 	_update_label()
 	if is_local:
 		_setup_camera()
+
+
+## Client: every weapon's model under the roll pivot, hidden. NpcWeapons calls
+## it on a Player that never enters the tree, for an NPC's weapon.
+func build_weapon_models() -> void:
+	if _roll_pivot == null:  # not in the tree: the scene's own pivots
+		_roll_pivot = $Model/RollPivot
+		_sword_pivot = $Model/RollPivot/SwordPivot
+		_shield_pivot = $Model/RollPivot/ShieldPivot
+		_axe_right_pivot = $Model/RollPivot/AxeRightPivot
+		_axe_left_pivot = $Model/RollPivot/AxeLeftPivot
+		_spear_pivot = $Model/RollPivot/SpearPivot
+	_swap_weapon_model(_sword_pivot, "sword_model")
+	_swap_weapon_model(_shield_pivot, "shield_model")
+	_build_halberd_greataxe()
+	_build_hammer_model()
+	_build_assassin_models()
+	_build_ranger_models()
 
 
 ## Client: data/graphics.cfg [character] `key` (a model, e.g. Astra's Iron
@@ -473,6 +486,7 @@ func _swap_weapon_model(pivot: Node3D, key: String) -> void:
 		return
 	for child in pivot.get_children():
 		if child is MeshInstance3D:
+			pivot.remove_child(child)
 			child.queue_free()
 	pivot.add_child(scene.instantiate())
 
