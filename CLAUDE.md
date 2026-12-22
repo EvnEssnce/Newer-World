@@ -1003,7 +1003,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `World._credited_weapon`: the weapon out when it landed, "" during a Wing ability;
   `Progression.mastery_split`); **every tradeskill XP gain from a gather or craft gives
   character XP too** (`TradeskillSystem.xp_earned` → `on_tradeskill_xp`,
-  `[sources] tradeskill_xp_fraction` 0.6 of it, even at the skill's cap; developer's
+  `[sources] tradeskill_xp_fraction` 1.0 of it, even at the skill's cap; developer's
   rule: no action gives a specific XP without character XP).
   `grant` → server → owner `_receive_progress(dict)`, `_receive_xp(xp, mastery)` ("+50 XP
   +40 Spear" feed line), `_receive_level_up(weapon_id, from, to)` ("" = character);
@@ -1109,8 +1109,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   **Follow the Red Stag** (`red_stag`, Tovin's side quest after The Waking Core;
   tests/test_red_stag.gd): talk (taking it), reach the Emberhart meadow (−72, 150),
   kill 3 `hart` + skin 3 (one step, so skins between kills count), craft 1
-  `cured_leather`, hand in to Tovin (consumes 1): 300 XP, `skill_xp` 200 Skinning
-  (with its 0.6× character XP, like every tradeskill gain), 3 Cured Leather, and the
+  `cured_leather`, hand in to Tovin (consumes 1): 1800 XP, `skill_xp` 200 Skinning
+  (with its character XP, like every tradeskill gain), 3 Cured Leather, and the
   Strapped Padded recipes: a recipe's `requires_quest` (recipes.cfg, validated against
   quests.cfg) = `CraftingRules.learned_error` (pure) refuses it on the server
   (`CraftingSystem._craft_error`, `completed_quests(peer)`) and greys it in the Forge
@@ -3129,6 +3129,7 @@ powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # serve
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
 powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit tests
 powershell -ExecutionPolicy Bypass -File tools\roll_loot.ps1             # what a loot table drops over 50,000 kills
+powershell -ExecutionPolicy Bypass -File tools\pacing_report.ps1         # the level each quest leaves a player at, and quests they reach under level (run it after changing XP)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 48 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction and goes to Character select and back in (`--bot-reselect=2`)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Class assassin   # same, as Assassins (or -Class juggernaut / ranger / mage / paladin)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Party     # same bots in a party: 0 hits, debuffs, forced moves or projectile hits on each other, Husk fights (and Ember, Wings, a Rebirth, projectile hits) still happen

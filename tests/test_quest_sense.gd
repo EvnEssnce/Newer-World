@@ -210,7 +210,7 @@ func test_the_pull_at_frostfang_plays_through() -> void:
 	assert_eq(take, {"ash_grain_sheaf": 1})
 	r.turn_in("pull_at_frostfang", "sela")
 	assert_true(r.is_ready("pull_at_frostfang"))
-	assert_eq(quest.xp, 1400)
+	assert_eq(quest.xp, 3600)
 	assert_eq(quest.mastery_xp, 450)
 
 
