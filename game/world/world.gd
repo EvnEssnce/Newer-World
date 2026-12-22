@@ -128,6 +128,13 @@ var _lag_comp := true
 var _lag_max_rewind := 21
 var _lag_break_distance := 1.5
 var _histories: Dictionary[int, PositionHistory] = {}
+## Server, over every player (SUMMARY inputs): ticks one had no input to run
+## (its packets were late), inputs that never came, inputs dropped from a full
+## queue, and the longest queue.
+var _input_starved := 0
+var _input_lost := 0
+var _input_dropped := 0
+var _input_queue_max := 0
 var _lag_rewound_tests := 0
 var _lag_rewind_ticks := 0
 var _lag_rewind_ticks_max := 0
@@ -369,10 +376,18 @@ var enemy_navigation: EnemyNavigation
 # Client
 var _hud: Hud
 var _local_player: Player
+var _render_clock := RenderClock.new()
+## _render_clock's time this frame (-1 before the first snapshot).
 var _render_time := -1.0
+## Bots: how smooth the connection looks (NetFeel), or null; and the render
+## clock at its last frame.
+var _net_feel: NetFeel = null
+var _feel_time := 0.0
 var _interpolation_delay := 0.1
 ## Client: how far past its newest sample a remote body is drawn (s), and the
 ## fastest it carries on (m/s) (network.cfg [client], SnapshotGap).
+var _remote_smoothing := 0.0
+var _remote_snap_distance := 2.0
 var _extrapolate_max := 0.0
 var _extrapolate_max_speed := 0.0
 var _input_redundancy := 3
@@ -574,6 +589,11 @@ func _ready() -> void:
 		_spawn_enemies()
 	else:
 		_interpolation_delay = Tuning.get_value("network", "client", "interpolation_delay")
+		var clock_rate: int = Tuning.get_value("network", "server", "snapshot_rate")
+		_render_clock = RenderClock.new(_interpolation_delay,
+				Tuning.get_value("network", "client", "interpolation_extra_max"), 1.0 / clock_rate)
+		_remote_smoothing = Tuning.get_value("network", "client", "remote_smoothing")
+		_remote_snap_distance = Tuning.get_value("network", "client", "remote_snap_distance")
 		_extrapolate_max = Tuning.get_value("network", "client", "extrapolate_max")
 		_extrapolate_max_speed = Tuning.get_value("network", "client", "extrapolate_max_speed")
 		_view_fade_in = Tuning.get_value("network", "client", "view_fade_in")
@@ -591,6 +611,7 @@ func _ready() -> void:
 		_hit_display_sync = Tuning.get_value("network", "client", "hit_display_sync")
 		_hit_display_max_delay = Tuning.get_value("network", "client", "hit_display_max_delay")
 		_bot = LaunchArgs.has_flag("bot")
+		_net_feel = NetFeel.new() if _bot else null
 		Player.show_hitboxes = LaunchArgs.has_flag("hitboxes")
 		# The lighting and quality preset (data/graphics.cfg, PlayerSettings) on the
 		# map's environment, sun and the window's viewport: drawing, client only.
@@ -633,8 +654,12 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if multiplayer.is_server():
 		return
-	if _render_time >= 0.0:
-		_render_time += delta
+	if _render_clock.has_started():
+		_render_clock.step(Time.get_ticks_usec() / 1000000.0)
+		_render_time = _render_clock.time
+		if _net_feel:
+			_net_feel.note_clock(_render_time - _feel_time, delta)
+			_feel_time = _render_time
 		for player: Player in _players.get_children():
 			if not player.is_local:
 				player.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
@@ -642,6 +667,8 @@ func _process(delta: float) -> void:
 			enemy.viewer_distance = INF if _local_player == null \
 					else enemy.global_position.distance_to(_local_player.global_position)
 			enemy.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
+		if _net_feel:
+			_note_net_feel(delta)
 		_step_view_fades(delta)
 	_show_due_hits(delta)
 	_update_hud()
@@ -651,6 +678,17 @@ func _process(delta: float) -> void:
 		if _log_timer >= 2.0:
 			_log_timer = 0.0
 			print(_describe_players())
+
+
+## Bots: how smoothly everyone else was drawn this frame (SUMMARY net_feel).
+func _note_net_feel(delta: float) -> void:
+	for player: Player in _players.get_children():
+		if not player.is_local:
+			_net_feel.note_body(player.peer_id, player.global_position,
+					_render_time - player.newest_sample(), _extrapolate_max, delta)
+	for enemy: Enemy in _enemies.get_children():
+		_net_feel.note_body(enemy.enemy_id, enemy.global_position,
+				_render_time - enemy.newest_sample(), _extrapolate_max, delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -667,6 +705,8 @@ func _server_tick(delta: float) -> void:
 	for player: Player in _players.get_children():
 		if player.state.dead:
 			_server_dead_player(player)
+		if player.last_processed_seq > 0 and player.queued_inputs() == 0:
+			_input_starved += 1
 		player.server_process_inputs(_max_inputs_per_tick, delta)
 		if player.blessing_until_tick >= 0 and _tick >= player.blessing_until_tick:
 			player.blessing_until_tick = -1
@@ -1003,7 +1043,12 @@ func _submit_inputs(inputs: Array) -> void:
 		return
 	var player := _players.get_node_or_null(str(multiplayer.get_remote_sender_id())) as Player
 	if player:
+		var lost := player.inputs_lost
+		var dropped := player.inputs_dropped
 		player.server_queue_inputs(inputs, _max_input_buffer)
+		_input_lost += player.inputs_lost - lost
+		_input_dropped += player.inputs_dropped - dropped
+		_input_queue_max = maxi(_input_queue_max, player.queued_inputs())
 
 
 func _on_peer_left(peer_id: int) -> void:
@@ -4773,7 +4818,8 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 	_snapshots_received += 1
 	var states: Array = decoded[0]
 	var server_time := tick / float(Engine.physics_ticks_per_second)
-	_sync_render_clock(server_time)
+	# Everyone else is drawn a little behind the server, on a steady clock.
+	_render_clock.note_snapshot(server_time, Time.get_ticks_usec() / 1000000.0)
 	var my_id := multiplayer.get_unique_id()
 	var skipped := {}
 	for id in (decoded[2] as PackedInt32Array):
@@ -4813,6 +4859,8 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 			_departed_seen[player.peer_id] = _departed_seen.get(player.peer_id, 0.0) + player.distance_seen
 			_players.remove_child(player)
 			departed.append(player)
+			if _net_feel:
+				_net_feel.forget(player.peer_id)
 	_receive_enemy_states(server_time, decoded[1], skipped, arrived, departed)
 	_fade_view(arrived, departed)
 
@@ -4835,6 +4883,7 @@ func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dic
 			enemy.placed_gear_score = placed_gear_score(enemy_id)
 			enemy.title = placed_name(enemy_id)
 			enemy.position = state[2]
+			enemy.glide = RemoteGlide.new(_remote_smoothing, _remote_snap_distance)
 			_enemies.add_child(enemy)
 			arrived.append(enemy)
 		enemy.push_snapshot(server_time, state[2], state[3], state[4], state[5], state[7])
@@ -4847,6 +4896,8 @@ func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dic
 			_out_of_view += 1
 			_enemies.remove_child(enemy)
 			departed.append(enemy)
+			if _net_feel:
+				_net_feel.forget(enemy.enemy_id)
 
 
 ## Client, after a snapshot: the bodies that came into view fade in and the
@@ -5013,6 +5064,8 @@ func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
 	var accounts := get_node_or_null("../Accounts") as AccountService
 	if accounts:
 		player.body = accounts.body_of(peer_id)
+	if not local:
+		player.glide = RemoteGlide.new(_remote_smoothing, _remote_snap_distance)
 	_players.add_child(player)
 	if local:
 		_local_player = player
@@ -5022,16 +5075,6 @@ func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
 		print("[client %d] sees peer %d (body %s)" % [multiplayer.get_unique_id(), peer_id,
 				player.body if not player.body.is_empty() else "default"])
 	return player
-
-
-## Remote players are drawn at (latest server time - interpolation delay). The
-## clock runs on local time and is nudged toward the server's to absorb jitter.
-func _sync_render_clock(server_time: float) -> void:
-	var target := server_time - _interpolation_delay
-	if _render_time < 0.0 or absf(_render_time - target) > 0.25:
-		_render_time = target
-	else:
-		_render_time = lerpf(_render_time, target, 0.05)
 
 
 func _update_hud() -> void:
@@ -5253,6 +5296,8 @@ func print_summary() -> void:
 				_entry_bytes_max[0], _entry_bytes_max[1], _entry_bytes_max[2],
 				_hidden_players, _hidden_enemies, _rotated_snapshots, _skipped_entries,
 				_interest.longest_wait, _events_sent, _events_culled])
+		print("SUMMARY inputs starved_ticks=%d lost=%d dropped=%d queue_max=%d" % [
+				_input_starved, _input_lost, _input_dropped, _input_queue_max])
 		print("SUMMARY lag_comp enabled=%s rewound_tests=%d rewind_ticks_avg=%.1f rewind_ticks_max=%d saved_hits=%d" % [
 				_lag_comp, _lag_rewound_tests, _lag_rewind_ticks / maxf(1.0, _lag_rewound_tests),
 				_lag_rewind_ticks_max, _lag_saved_hits])
@@ -5287,6 +5332,12 @@ func print_summary() -> void:
 	for player: Player in _players.get_children():
 		if not player.is_local:
 			seen[player.peer_id] = seen.get(player.peer_id, 0.0) + player.distance_seen
+	if _net_feel:
+		print("SUMMARY client=%d net_feel %s clock_extra_ms=%d correction_max=%.2f server_moves=%d hair=%d" % [
+				multiplayer.get_unique_id(), _net_feel.summary(), roundi(_render_clock.extra() * 1000.0),
+				_local_player.worst_correction if _local_player else 0.0,
+				_local_player.expected_corrections if _local_player else 0,
+				_local_player.hair_corrections if _local_player else 0])
 	print("SUMMARY client=%d out_of_view=%d skipped_kept=%d" % [multiplayer.get_unique_id(),
 			_out_of_view, _skipped_kept])
 	print("SUMMARY client=%d hit_display sync=%s hits_received=%d hits_shown=%d held=%d capped=%d dropped=%d dropped_held=%d pending=%d hit_delay_avg_ms=%d hit_delay_max_ms=%d" % [

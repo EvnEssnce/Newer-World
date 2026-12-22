@@ -98,22 +98,25 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 
 ## Sets the body's own floor flag (is_on_floor(), which the next
 ## move_and_slide reads as "was on the floor" and so snaps down) to `on_floor`,
-## keeping its position and velocity unless a snap finds the floor. A client
+## keeping its position and velocity. A client
 ## calls it after a reconcile restores the server's position and state: the
 ## server's body always has the flag its state says (step() copies it), but
 ## the client's still had the one from a later predicted step, so a replay
 ## from in the air after the prediction had landed snapped to the floor ticks
 ## before the server did (a counted correction a few ticks later; the spawn is
-## 0.1 m up, so it happened right after joining).
+## 0.1 m up, so it happened right after joining). The snap that sets the flag
+## also settles the body by up to a tenth of a millimetre; it's put back, so the
+## replay starts exactly where the server was.
 static func match_floor_flag(body: CharacterBody3D, on_floor: bool) -> void:
 	if body.is_on_floor() == on_floor:
 		return
+	var at := body.global_transform
 	if on_floor:
 		body.apply_floor_snap()
+		body.global_transform = at
 		return
 	# Nothing clears the flag directly: a slide in floating mode resets it and
 	# never sets it; with no velocity it goes nowhere (and is undone anyway).
-	var at := body.global_transform
 	var velocity := body.velocity
 	body.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	body.velocity = Vector3.ZERO

@@ -14,8 +14,12 @@ extends RefCounted
 ## Optionally (graphics.cfg enemy_lod) the model swaps to Astra's lighter far
 ## meshes (assets/enemies/lod/enemy_lod.gd) past a camera distance per kind;
 ## the materials, pose and effects stay the same.
+##
+## Optionally (graphics.cfg enemy_merge) its parts are drawn as one mesh
+## (MergedParts): far fewer draw calls with many creatures in view.
 
 const SideFall := preload("res://game/enemy/looks/side_fall.gd")
+const MergedParts := preload("res://game/enemy/looks/merged_parts.gd")
 const LOD_SCRIPT := "res://assets/enemies/lod/enemy_lod.gd"
 ## Glow while a hit flash shows, for parts that aren't emissive on their own.
 const FLASH_ENERGY := 0.8
@@ -30,6 +34,8 @@ var lod: RefCounted
 ## The model swaps its own far meshes (a boss's update_distance(), e.g.
 ## Old Cinderhide, the Rime Warden) instead of enemy_lod.gd.
 var _own_lod := false
+## Draws the parts as one mesh, or null (each part draws itself).
+var _merged: MergedParts
 
 ## The look that owns this (held weakly: it holds us, so a strong reference
 ## both ways would keep every creature ever spawned alive, model and all).
@@ -113,6 +119,11 @@ func attach(look: EnemyLook, kit: String, scene_path: String, lod_species := "",
 		_bind_lod(lod_species)
 	elif lod_species == "" and AstraArt.wanted("enemy_lod") and visual.has_method("update_distance"):
 		_own_lod = true
+	# Not a model that swaps its own far meshes (the bosses): there's one of each.
+	if AstraArt.wanted("enemy_merge") and not visual.has_method("update_distance"):
+		var merged := MergedParts.new()
+		if merged.bind(visual, lod):
+			_merged = merged
 	return true
 
 
@@ -145,6 +156,8 @@ func pose(attack_seconds: float) -> void:
 	for m: StandardMaterial3D in _glow:
 		_look.set_base_emission(m, _glow[m][0], m.emission_energy_multiplier)
 	_update_lod()
+	if _merged:
+		_merged.sync()
 
 
 ## After EnemyLook.apply_tint: the hit flash also lights the parts that don't glow.
@@ -165,6 +178,8 @@ func dead() -> void:
 	else:
 		_collapse()
 	_update_lod()
+	if _merged:
+		_merged.sync()
 
 
 ## Called after the kind's dead pose was set this frame (lying down): instead

@@ -236,9 +236,20 @@ var roll_start := Vector3.ZERO
 var _was_rolling := false
 var _input_queue: Array[Array] = []
 var _last_queued_seq := 0
+## Server: inputs of this player's that never arrived (every packet holding
+## one was lost), and ones dropped because the queue was full. Each is a
+## correction on its client.
+var inputs_lost := 0
+var inputs_dropped := 0
 
 # Local client
 var corrections := 0
+## Corrections after a server event (a hit, a stagger, a status: not counted
+## in `corrections`), and the furthest an unexpected one moved the body (m).
+var expected_corrections := 0
+## Rewinds for a difference under RECONCILE_TOLERANCE, not counted either.
+var hair_corrections := 0
+var worst_correction := 0.0
 var _last_equipped := 0
 var _next_seq := 1
 var _pending_inputs: Array[Array] = []
@@ -277,6 +288,9 @@ var _snapshots: Array[Array] = []  # [server_time, pos, PlayerState]
 ## The last sample interpolate() dropped (before _snapshots[0]): with it, a
 ## body past its newest sample carries on (SnapshotGap).
 var _dropped: Array = []
+## Client: eases a remote player to where it really is after a gap in its
+## snapshots (set by World).
+var glide: RemoteGlide = null
 var distance_seen := 0.0
 ## The state currently being drawn (remote players only); the test bot reads it.
 var view_state := PlayerState.new()
@@ -611,8 +625,10 @@ func server_queue_inputs(inputs: Array, max_buffer: int) -> void:
 		if (seq <= _last_queued_seq or not move.is_finite() or not is_finite(aim_yaw)
 				or not is_finite(aim_pitch)):
 			continue
-		if verbose and seq != _last_queued_seq + 1 and _last_queued_seq > 0:
-			print("[server] peer %d inputs %d-%d never arrived" % [peer_id, _last_queued_seq + 1, seq - 1])
+		if seq != _last_queued_seq + 1 and _last_queued_seq > 0:
+			inputs_lost += seq - _last_queued_seq - 1
+			if verbose:
+				print("[server] peer %d inputs %d-%d never arrived" % [peer_id, _last_queued_seq + 1, seq - 1])
 		_input_queue.append([seq, move.limit_length(1.0), input[2] & PlayerState.ALL_BUTTONS,
 				aim_yaw, clampf(aim_pitch, -PI / 2.0, PI / 2.0), input[5]])
 		_last_queued_seq = seq
@@ -620,6 +636,12 @@ func server_queue_inputs(inputs: Array, max_buffer: int) -> void:
 		if verbose:
 			print("[server] peer %d input queue full, dropped input %d" % [peer_id, _input_queue[0][0]])
 		_input_queue.pop_front()
+		inputs_dropped += 1
+
+
+## Server: inputs waiting to be simulated.
+func queued_inputs() -> int:
+	return _input_queue.size()
 
 
 ## Runs at most max_per_tick queued inputs. With no input queued the player
@@ -856,13 +878,17 @@ func _reconcile(delta: float) -> void:
 	if _reconciled_seq != ack_seq:
 		_predictions.erase(_reconciled_seq)
 		_reconciled_seq = ack_seq
-	if (predicted != null and server_pos.distance_to(predicted[0]) < RECONCILE_TOLERANCE
-			and server_state.matches(predicted[1])):
+	var agrees: bool = (predicted != null
+			and server_pos.distance_to(predicted[0]) < RECONCILE_TOLERANCE
+			and server_state.matches(predicted[1]))
+	if agrees and server_pos == predicted[0]:
 		return
+	# Agreeing, but a hair off: taken over below all the same (uncounted, too
+	# small to see). Left alone, it grew to a few cm at the next corner.
 
 	# Seq 0 is just the initial sync to the spawn point, and server events (stagger,
 	# death, respawn) can't be predicted; only other disagreements are real errors.
-	var expected: bool = ack_seq == 0 or (predicted != null
+	var expected: bool = agrees or ack_seq == 0 or (predicted != null
 			and server_state.server_events != predicted[1].server_events)
 	if not expected:
 		corrections += 1
@@ -881,6 +907,12 @@ func _reconcile(delta: float) -> void:
 	for input in _pending_inputs:
 		PlayerMovement.step(self, state, input[1], input[2], input[3], params, delta, input[4])
 		_predictions[input[0]] = [global_position, state.copy()]
+	if agrees:
+		hair_corrections += 1
+	elif expected:
+		expected_corrections += 1
+	else:
+		worst_correction = maxf(worst_correction, global_position.distance_to(drawn_at))
 	# The model and camera glide from where they were drawn (CorrectionSmoothing).
 	if _smoothing:
 		_smoothing.add_jump(global_position - drawn_at)
@@ -1056,6 +1088,11 @@ func push_snapshot(server_time: float, pos: Vector3, state_data: Array) -> void:
 		_snapshots.pop_front()
 
 
+## The server time of its newest snapshot sample.
+func newest_sample() -> float:
+	return _snapshots[-1][0] if not _snapshots.is_empty() else INF
+
+
 ## `max_ahead`: seconds it may be drawn past its newest sample, carrying on at
 ## its last velocity if under `max_speed` m/s (a skipped or lost snapshot:
 ## SnapshotGap).
@@ -1089,10 +1126,17 @@ func interpolate(render_time: float, max_ahead := 0.0, max_speed := 0.0) -> void
 		if (from_state.is_attacking() and to_state.attack_serial == from_state.attack_serial
 				and to_state.attack_tick > from_state.attack_tick):
 			attack_tick = lerpf(from_state.attack_tick, to_state.attack_tick, weight)
-	elif render_time > from[0] and not _dropped.is_empty() \
+	elif render_time > from[0]:
+		var attack := from_state.current_attack(params)
+		if attack:
+			attack_tick = SnapshotGap.attack_tick(from[0], attack_tick, render_time, max_ahead,
+					attack.total_ticks(), Engine.physics_ticks_per_second)
+	if render_time > from[0] and _snapshots.size() < 2 and not _dropped.is_empty() \
 			and from_state.ticks_since_teleport(_dropped[2], params) < 0:
 		drawn_velocity = SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1])
 		new_pos = SnapshotGap.position(from[0], from[1], drawn_velocity, render_time, max_ahead, max_speed)
+	if glide:
+		new_pos = glide.step(new_pos, render_time, newest_sample())
 	distance_seen += global_position.distance_to(new_pos)
 	global_position = new_pos
 	view_state = from_state

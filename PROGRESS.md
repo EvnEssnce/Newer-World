@@ -678,6 +678,11 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
+**Smoother online fights and frame rate with many creatures (2026-12-22, branch `claude/project-thread-kjv7zp`).** Scripts changed, so everyone needs the same new build.
+1. **Frame rate:** stand where Cinder Seers and Husks are in view together and compare. On: `tools\run_local_test.ps1`. Off: add `-Tune 'graphics/astra_art/enemy_merge=false'`. Note the FPS in the same spot, looking the same way. The cloud has no graphics card: it counted 852 draw calls down to 144 for 6 Husks and 6 Seers, but the FPS gain is unmeasured.
+2. **Creatures look the same:** Husk, Seer, Thornling, Emberhart, Cragmaw and Gloamwarden walking, attacking, hit, dying and swapping to their far model. If one looks wrong, set `enemy_merge=false` in `data/graphics.cfg`.
+3. **Online with a friend:** other players and enemies should not jerk or jump back when the connection hiccups, and an enemy's wind-up should not freeze.
+
 **Separate quest conversations (Evan's playtest, 2026-12-21, branch `claude/project-thread-enb50g`).** Every player needs the new build. (a) In The Waking Core, carry the brand to Tovin: he lists "Continue: The Waking Core" beside his own quests, and the brand stays in your bag until you pick it. Each quest then shows its own name and text, and "Something else" goes back to the list. (b) When an NPC only has your current quest (Oren with the Ember-thorns), talking goes straight into it. (c) Read the 18 new mid-quest lines as you meet them (`says` in `data/quests.cfg`, drafts for Evan to change).
 
 **Less clutter on the bag, maps and HUD (2026-12-21, `claude/project-thread-3l69tz`; no save or network change, but the scripts changed, so everyone needs the same new build):**
@@ -3118,7 +3123,10 @@ Testing:
   its first drop (`LootSystem.bot_fetch_move`) and puts its first piece on right away.
   Still there: about 1 bot in 40 gets one 1-6 cm correction (cause unknown, both seen
   right beside a gather node's collider; within the ≤5).
-  In the 48 s runs of PRs 10-12 together: 4 of 56 bots, one each, 3-10 cm.
+  In the 48 s runs of PRs 10-12 together: 4 of 56 bots, one each, 3-10 cm. (2026-12-22:
+  put down to the two machines' physics settling a body under a millimetre apart, which a
+  crate's corner grows; the client now takes over such tiny differences at once, see
+  "Hair rewinds" in CLAUDE.md. 0 corrections in 16 bots since, not proven gone.)
 - The smoke test's former luck checks (guard hit, player/enemy knockback, death +
   respawn, bleed tick, gather) are now scheduled by the bot (session 53): a failure there
   is real. (Session 100: `-Bots 4` and `-Bots 6` pass on Linux: duel partners paired by
@@ -3381,6 +3389,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Why the party smoke test failed on and off (Evan's request), `claude/project-thread-45z0ln` from main `8605e78`: test-bot timing, not the game (§4 Known issues, Testing). Bots' schedule and run length count from joining (`World.bot_time`, `--quit-from-join`); scheduled ally swings, a walk to the first drop, the first gear on as soon as possible, no gear change before `--bot-recall`; `PartyRules.size_at_end`. 2106 unit tests pass (1 new). Main: 3 of 21 party runs failed; with this, `-Party` 8 of 8, default 16 of 16, `-Bots 4` 2 of 2, three at a time. Combined with the quest conversations (PR 10) and the bag/map/HUD (PR 11) and tested together at Evan's request: 5 of 24 default runs still failed on bots (Husks interrupting the duel's guard hit, dodges missed, a crowded schedule), so the pair retries a guard hit (`BOT_GUARD_RETRY_FROM`), a bot its missed dodges (`BOT_DODGE_RETRY_FROM`), and the run is 48 s (was 32). Then default 16 of 16, `-Party` 8 of 8, `-Bots 4` 2 of 2, 2,123 unit tests; conversations, tracker, maps and bag checked together in a client on Ashvale. Nothing to playtest. |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-enb50g` from main `8605e78`, Evan's playtest note that a new quest and a step of another quest at one NPC should be separate conversations (Evan picked a list of topics): `QuestRules.npc_options` per topic, `visits_to`, `on_visit`; `QuestSystem.visit` and pages; the quest's name as the dialogue's title; objective `says` with 18 lines written; a refused hand-in no longer shows the quest's thanks. 2109 unit tests pass (4 new), smoke and smoke -Party pass (Linux), 0 corrections. Walked Tovin's brand, list and First Iron offer in a running client. Hand check in §4 |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-3l69tz` from main `8605e78`, Evan's playtest: the bag in four sections with bigger rows in two columns (`InventoryPanel.by_section`), the maps down to nodes, stations, party and quest marks (`QuestTargets`, pure; `[minimap] show_nearby`, `[quest_targets] spawn_merge`), the gear box (`equipment_summary`) removed. Evan's follow-up: nodes above your gathering level are off both maps (`MapSource.node_shown`). 2,118 unit tests pass; smoke default and `-Party` pass, 0 corrections. Hand check in §4. |
+| — (thread) | 2026-12-22 | Evan's "lag and frame rate" item on `claude/project-thread-kjv7zp` from main `cc16a79`. Bots played through a UDP proxy with delay, jitter, loss and stalls (clean; 50, 75 and 110 ms each way). Before: 7-10 corrections per bot on the two worst levels (the server dropped inputs arriving in a bunch), the drawing clock running backwards and bodies jumping up to 1.3 m after a gap. Now 0 corrections at every level, the clock never runs back, jumps after a gap at most 0.21 m: `max_input_buffer` 30, `input_redundancy` 6, `RenderClock`, `RemoteGlide`, swings carried through gaps, `NetFeel` counters. Frame rate: `MergedParts` draws each of Astra's creatures as one mesh (852 to 144 draw calls for 12 in view on Forward+, pictures match), `apply_tint` skips unchanged materials. 2,142 unit tests pass (19 new); smoke default, `-Party` and `-Bots 4` pass. FPS gain and look need Evan's PC (§4) |
 
 ## 7. Costs
 
