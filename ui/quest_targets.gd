@@ -49,10 +49,24 @@ class Places:
 	var nodes: Array[Dictionary] = []
 	## Crafting stations (x, z).
 	var stations := PackedVector2Array()
+	## Each station's kind (data/stations.cfg), by the same index.
+	var station_kinds := PackedStringArray()
 	## x, z -> the region there (any value that compares; null = none).
 	var region_of := Callable()
 	## Item id -> how many the bag holds.
 	var held := Callable()
+
+
+## The stations where craft objective target `recipe_id` is made (a target that
+## names no recipe, any gear of a slot and tier: the Forge).
+static func stations_for(places: Places, recipe_id: String) -> PackedVector2Array:
+	var recipe := RecipeDefs.current().get_recipe(recipe_id)
+	var kind := recipe.station if recipe else "forge"
+	var out := PackedVector2Array()
+	for i in places.stations.size():
+		if i >= places.station_kinds.size() or places.station_kinds[i] == kind:
+			out.append(places.stations[i])
+	return out
 
 
 ## The places for quests `ids` (in that order) as seen from `from` (x, z).
@@ -106,7 +120,7 @@ static func _of(o: QuestDefs.Objective, defs: QuestDefs, places: Places, from: V
 						and o.target in [spawn["kind"], places.skinnable[spawn["kind"]]])
 			return animals if not animals.is_empty() else _nearest_node(places, o.target, from)
 		QuestDefs.CRAFT:
-			return _nearest(places.stations, from)
+			return _nearest(stations_for(places, o.target), from)
 	return []
 
 

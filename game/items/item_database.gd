@@ -15,7 +15,8 @@ const PRIMARY_STATS: PackedStringArray = ["weapon_power", "wing_power", "armor"]
 ## (crossed swords), ranged weapons (a bow), the armor slots, Wing
 ## Enhancements, then materials.
 const ICONS: PackedStringArray = ["melee", "ranged", "head", "chest", "legs", "wings",
-		"ore", "ingot", "log", "plank", "fiber", "cloth", "hide", "leather", "thorn", "brand", "clasp", "letter"]
+		"ore", "ingot", "log", "plank", "fiber", "cloth", "hide", "leather", "thorn", "brand", "clasp", "letter",
+		"fish", "meal"]
 const TABLE_PREFIX := "table_"
 
 
@@ -65,6 +66,9 @@ class ItemDef:
 	## (data/status_effects.cfg) the server keeps on whoever has it in the bag
 	## (CarriedStatus: the Frozen Heartcore's Heavy Cold); "" = none.
 	var carry_status := ""
+	## items.cfg `eat_status` (resources, optional): eating it (Meals) gives this
+	## status, one with meal=true; "" = not food.
+	var eat_status := ""
 	## items.cfg `lost_on_death` / `lost_on_recall` (resources only): the
 	## server takes every stack of it from the bag as its holder is defeated /
 	## arrives by Recall (LostItems: the Harvest Flame goes out), with the feed
@@ -251,6 +255,7 @@ static func from_tuning() -> ItemDatabase:
 		item.affix_weights = Tuning.get_optional("items", id, "affix_weights", {})
 		item.quest = Tuning.get_optional("items", id, "quest", false)
 		item.carry_status = str(Tuning.get_optional("items", id, "carry_status", ""))
+		item.eat_status = str(Tuning.get_optional("items", id, "eat_status", ""))
 		item.lost_on_death = bool(Tuning.get_optional("items", id, "lost_on_death", false))
 		item.lost_on_recall = bool(Tuning.get_optional("items", id, "lost_on_recall", false))
 		item.lost_text = str(Tuning.get_optional("items", id, "lost_text", ""))
@@ -384,6 +389,13 @@ func validate() -> PackedStringArray:
 				problems.append("item '%s': only resources can have a carry_status" % item.id)
 			elif StatusDefs.current().index_of(item.carry_status) < 0:
 				problems.append("item '%s': unknown carry_status '%s'" % [item.id, item.carry_status])
+		if not item.eat_status.is_empty():
+			var defs := StatusDefs.current()
+			var status := defs.get_def(defs.index_of(item.eat_status))
+			if not item.is_resource() or item.quest:
+				problems.append("item '%s': only plain resources can have an eat_status" % item.id)
+			elif status == null or not status.meal:
+				problems.append("item '%s': eat_status '%s' isn't a status with meal=true" % [item.id, item.eat_status])
 		if (item.lost_on_death or item.lost_on_recall) and not item.is_resource():
 			problems.append("item '%s': only resources can be lost_on_death/lost_on_recall" % item.id)
 		if item.icon_color.a > 0.0 and not item.is_resource():

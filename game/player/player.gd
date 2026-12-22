@@ -891,6 +891,21 @@ func drawn_position() -> Vector3:
 	return global_position + _draw_offset
 
 
+## Client: the way the drawn body faces (radians).
+func drawn_yaw() -> float:
+	return _model.rotation.y
+
+
+## Client: whether the body is drawn fishing (FishingLines), standing with its rod out.
+func drawn_fishing() -> bool:
+	return _tool_kind == "rod" and _tool_hand != null and _tool_hand.visible
+
+
+## Client: the drawn rod's tip, where its line leaves it.
+func rod_tip() -> Vector3:
+	return _tool.global_transform * ToolMeshes.ROD_TIP
+
+
 func get_camera_yaw() -> float:
 	return _camera_pivot.rotation.y if _camera_pivot else 0.0
 

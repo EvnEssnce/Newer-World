@@ -343,6 +343,8 @@ var tradeskills: TradeskillSystem
 var gathering: GatheringSystem
 ## World/Crafting: crafting stations and recipes (both sides; markers under World/Map/Stations).
 var crafting: CraftingSystem
+## World/Fishing: casting a line into ponds and streams (both sides).
+var fishing: FishingSystem
 ## World/Npcs: NPCs and dialogue (both sides; markers under World/Map/Npcs).
 var npcs: NpcSystem
 ## World/Interact: quest interactables (both sides; markers under World/Map/Interactables).
@@ -357,6 +359,8 @@ var trade: TradeSystem
 var progression: ProgressionSystem
 ## World/Quests: quests under way and done (both sides; server holds them).
 var quests: QuestSystem
+## World/Journal: places, lore pages and first-time bonuses (both sides).
+var journal: JournalSystem
 ## World/Saves (server only, else null): loading and saving characters.
 var saves: SaveService
 ## Projectiles (World/Projectiles, both sides).
@@ -531,6 +535,7 @@ func _ready() -> void:
 	gathering.time_multiplier_hook = _gather_time_multiplier
 	gathering.yield_bonus_hook = _gather_bonus_yield
 	_add_crafting_system()
+	_add_fishing_system()
 	_add_npc_system()
 	_add_recall_system()
 	_add_trade_system()
@@ -541,10 +546,12 @@ func _ready() -> void:
 	# Kills (World._damage_enemy), gathers and crafts (tradeskill XP) give XP; level-ups raise the tree
 	# points World/Builds allows (server).
 	gathering.gathered.connect(progression.on_gathered)
+	fishing.caught.connect(progression.on_gathered)
 	tradeskills.xp_earned.connect(progression.on_tradeskill_xp)
 	_builds.progression = progression
 	progression.points_changed.connect(_builds.on_points_changed)
 	_add_quest_system()
+	_add_journal_system()
 	_add_interact_system()
 	_add_defend_system()
 	if multiplayer.is_server():
@@ -609,6 +616,8 @@ func _ready() -> void:
 		_hud.setup_minimap(self, LaunchArgs.has_flag("map-panel"))
 		# The quest tracker and the quest log (J); --quest-log-panel opens the log, for screenshots.
 		_hud.setup_quests(quests, LaunchArgs.has_flag("quest-log-panel"))
+		# The journal (H) and its "Discovered" banner; --journal-panel opens it, for screenshots.
+		_hud.setup_journal(journal, LaunchArgs.has_flag("journal-panel"))
 		_mastery_panel = MasteryPanel.new()
 		_hud.add_child(_mastery_panel)
 		_mastery_panel.setup(_builds)
@@ -989,6 +998,7 @@ func _client_ready() -> void:
 	player.state.stamina = player.state.max_stamina(player.params)  # and stamina
 	tradeskills.add_player(peer_id, save)
 	quests.add_player(peer_id, save)  # after the bag and levels: a ready quest's rewards
+	journal.add_player(peer_id, save)
 	gathering.add_player(peer_id)
 	recall.send_cooldown(peer_id)  # a cooldown kept from an earlier visit: the HUD shows it
 	if saves:
@@ -2740,6 +2750,7 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 			loot.on_enemy_killed(enemy)
 			progression.on_enemy_killed(enemy)
 			quests.on_enemy_killed(enemy)
+			journal.on_enemy_killed(enemy)
 			gathering.on_enemy_killed(enemy)
 		_kindling(enemy)
 		if enemy.boss_id != 0:
@@ -3715,6 +3726,22 @@ func _add_crafting_system() -> void:
 	add_child(crafting)
 
 
+## World/Fishing must exist on the server and every client (RPCs by path). A
+## catch counts like a gather: tradeskill XP, quests and first-time bonuses.
+func _add_fishing_system() -> void:
+	fishing = FishingSystem.new()
+	fishing.name = "Fishing"
+	fishing.players = _players
+	fishing.loot = loot
+	fishing.tradeskills = tradeskills
+	fishing.map = map
+	fishing.time_multiplier_hook = _gather_time_multiplier
+	fishing.yield_bonus_hook = _gather_bonus_yield
+	loot.fishing = fishing
+	add_child(fishing)
+	fishing.caught.connect(tradeskills.on_gathered)
+
+
 ## World/Npcs must exist on the server and every client (RPCs by path).
 func _add_npc_system() -> void:
 	npcs = NpcSystem.new()
@@ -3763,6 +3790,7 @@ func _add_quest_system() -> void:
 	# Recipes a quest teaches (requires_quest) check its completion.
 	crafting.quests = quests
 	gathering.gathered.connect(quests.on_gathered)
+	fishing.caught.connect(quests.on_gathered)
 	crafting.crafted.connect(quests.on_crafted)
 	# A quest waiting for bag room for its reward tries again when the bag changes.
 	loot.save_changed.connect(quests.on_bag_changed)
@@ -3770,6 +3798,21 @@ func _add_quest_system() -> void:
 	loot.keeps_quest_item = quests.keeps_item
 	# Completed quests open loot tiers (LootRules).
 	loot.quests = quests
+
+
+## World/Journal must exist on the server and every client (RPCs by path). The
+## server's kills (_damage_enemy), gathers and crafts give first-time bonuses.
+func _add_journal_system() -> void:
+	journal = JournalSystem.new()
+	journal.name = "Journal"
+	journal.players = _players
+	journal.progression = progression
+	journal.map = map
+	add_child(journal)
+	if multiplayer.is_server():
+		gathering.gathered.connect(journal.on_gathered)
+		fishing.caught.connect(journal.on_gathered)
+		crafting.crafted.connect(journal.on_crafted)
 
 
 ## World/Interact must exist on the server and every client (RPCs by path).
@@ -3781,6 +3824,7 @@ func _add_interact_system() -> void:
 	interact.loot = loot
 	interact.quests = quests
 	interact.markers = map.group_node("Interactables")
+	interact.journal = journal
 	loot.interact = interact
 	add_child(interact)
 
@@ -3811,6 +3855,7 @@ func _add_save_service() -> void:
 	saves.tradeskills = tradeskills
 	saves.progression = progression
 	saves.quests = quests
+	saves.journal = journal
 	add_child(saves)
 	_builds.save_changed.connect(saves.mark_changed)
 	loot.save_changed.connect(saves.mark_changed)
@@ -3818,6 +3863,7 @@ func _add_save_service() -> void:
 	tradeskills.save_changed.connect(saves.mark_changed)
 	progression.save_changed.connect(saves.mark_changed)
 	quests.save_changed.connect(saves.mark_changed)
+	journal.save_changed.connect(saves.mark_changed)
 
 
 ## Server: writes everyone online to the database now (Main, at shutdown).
@@ -5231,8 +5277,10 @@ func print_summary() -> void:
 		tradeskills.print_summary()
 		progression.print_summary()
 		quests.print_summary()
+		journal.print_summary()
 		gathering.print_summary()
 		crafting.print_summary()
+		fishing.print_summary()
 		npcs.print_summary()
 		recall.print_summary()
 		interact.print_summary()
@@ -5264,8 +5312,10 @@ func print_summary() -> void:
 	tradeskills.print_client_summary()
 	progression.print_client_summary()
 	quests.print_client_summary()
+	journal.print_client_summary()
 	gathering.print_client_summary()
 	crafting.print_client_summary()
+	fishing.print_client_summary()
 	npcs.print_client_summary()
 	recall.print_client_summary()
 	interact.print_client_summary()

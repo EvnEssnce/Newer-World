@@ -556,6 +556,9 @@ func refresh() -> void:
 			status.text = "Requires %s %d   %.1f s each   +%d XP each" % [
 					skills.display_name(recipe.tradeskill), recipe.level,
 					recipe.craft_ticks / float(Engine.physics_ticks_per_second), recipe.xp]
+			var effect := Meals.item_text(db.items.get(recipe.output))
+			if not effect.is_empty():
+				status.text += "\n" + effect
 			status.add_theme_color_override(&"font_color", DETAIL_COLOR)
 		(row["quantity"] as Label).text = "x%d" % quantity
 		var pin := row["pin"] as Button

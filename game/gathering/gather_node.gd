@@ -6,7 +6,7 @@ extends RefCounted
 ## unit tested (tests/test_gathering.gd).
 
 ## What F does (interact_choice).
-enum Interact { PICKUP, GATHER, CRAFT, TALK, USE, SKIN }
+enum Interact { PICKUP, GATHER, CRAFT, TALK, USE, SKIN, FISH }
 
 ## Its index under World/Map/GatherNodes (what the network sends).
 var id := 0
@@ -60,7 +60,8 @@ func in_reach(from: Vector3, reach: float) -> bool:
 ## it means (station_id >= 0, CraftingStation.pick), else asks for a pickup
 ## (the server answers "nothing to pick up").
 static func interact_choice(loot_in_reach: bool, node_id: int, station_id: int = -1,
-		npc_targeted := false, use_targeted := false, body_targeted := false) -> Interact:
+		npc_targeted := false, use_targeted := false, body_targeted := false,
+		can_fish := false) -> Interact:
 	if loot_in_reach:
 		return Interact.PICKUP
 	if npc_targeted:
@@ -73,6 +74,8 @@ static func interact_choice(loot_in_reach: bool, node_id: int, station_id: int =
 		return Interact.SKIN
 	if station_id >= 0:
 		return Interact.CRAFT
+	if can_fish:
+		return Interact.FISH
 	return Interact.PICKUP
 
 

@@ -314,7 +314,14 @@ game/
                              ([defend_<id>] in quests.cfg: waves, clock, won/failed, wave
                              enemy ids; pure, tests/test_defend_event.gd); defend_system.gd:
                              World/Defend (see "Defend events" under "Quests").
+  fishing/                   FishingRules (pure), FishingSystem (World/Fishing), FishingLines
+                             (the drawn line and float); items/meals.gd: Meals, eating (pure).
   crafting/craft_progress.gd The Forge panel's progress maths, cancel rules, XP line text. Pure.
+  journal/journal_defs.gd    JournalDefs: data/journal.cfg (places, lore pages, first-time XP),
+                             validate(). journal.gd: Journal, what one character has found
+                             (pure). journal_system.gd: World/Journal (see "Journal" under
+                             "Networking model"). page_visual.gd: PageVisual, a page's post and
+                             paper (glows until read). tests/test_journal.gd.
   npcs/npc_defs.gd           NpcDefs: NPC definitions (data/npcs.cfg: name, role, lines, tint),
                              talk range/tolerance/aim angle, validate(), a dialogue's Dictionary
                              and options (`dialogue`, `clean_options`, `find_option`). npc.gd: Npc,
@@ -422,7 +429,12 @@ ui/                  connect_menu (client start screens: address, login/create a
                      ones "..."), rewards (XP, mastery XP, items with ItemIcon), a Track box and
                      Abandon (two clicks, 3 s) → `QuestSystem.request_abandon`; redraws on
                      `QuestSystem.local_changed`; made by `Hud.setup_quests` on a layer-2
-                     CanvasLayer; `--quest-log-panel`), quest_tracker (QuestTracker: right side,
+                     CanvasLayer; `--quest-log-panel`), journal_panel
+                     (H, `toggle_journal`: JournalPanel, `modal_ui`; places, lore pages and
+                     firsts over journal_view (JournalView, pure); opens on a page as it's
+                     read, not for `--bot`; `--journal-panel`), discovery_banner
+                     (DiscoveryBanner: "Discovered: <place>", under the region banner),
+                     quest_tracker (QuestTracker: right side,
                      in `LootHud.KEEP_CLEAR_GROUP`, the tracked quests' current objectives
                      "Husks slain 2/3", done ticked; every active quest tracked (accept order) up
                      to data/hud.cfg `[quest_tracker] max_quests` unless unticked in the log
@@ -556,6 +568,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      gear score, map colour, palettes, moods; the entering banner),
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
+                     fishing (casting, biting, which fish live where),
+                     journal (places to discover, lore pages, first-time bonuses and their XP),
                      npcs (NPCs: talk range, tolerance, aim angle, view distance; each
                      NPC's name, role, lines, tint), interactables (quest objects: range,
                      tolerance, aim angle, default cast time, pose, verb, combat rule),
@@ -1003,7 +1017,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `World._credited_weapon`: the weapon out when it landed, "" during a Wing ability;
   `Progression.mastery_split`); **every tradeskill XP gain from a gather or craft gives
   character XP too** (`TradeskillSystem.xp_earned` → `on_tradeskill_xp`,
-  `[sources] tradeskill_xp_fraction` 0.6 of it, even at the skill's cap; developer's
+  `[sources] tradeskill_xp_fraction` 1.0 of it, even at the skill's cap; developer's
   rule: no action gives a specific XP without character XP).
   `grant` → server → owner `_receive_progress(dict)`, `_receive_xp(xp, mastery)` ("+50 XP
   +40 Spear" feed line), `_receive_level_up(weapon_id, from, to)` ("" = character);
@@ -1109,8 +1123,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   **Follow the Red Stag** (`red_stag`, Tovin's side quest after The Waking Core;
   tests/test_red_stag.gd): talk (taking it), reach the Emberhart meadow (−72, 150),
   kill 3 `hart` + skin 3 (one step, so skins between kills count), craft 1
-  `cured_leather`, hand in to Tovin (consumes 1): 300 XP, `skill_xp` 200 Skinning
-  (with its 0.6× character XP, like every tradeskill gain), 3 Cured Leather, and the
+  `cured_leather`, hand in to Tovin (consumes 1): 1800 XP, `skill_xp` 200 Skinning
+  (with its character XP, like every tradeskill gain), 3 Cured Leather, and the
   Strapped Padded recipes: a recipe's `requires_quest` (recipes.cfg, validated against
   quests.cfg) = `CraftingRules.learned_error` (pure) refuses it on the server
   (`CraftingSystem._craft_error`, `completed_quests(peer)`) and greys it in the Forge
@@ -1238,6 +1252,41 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   open defend objective's event while none runs there (both sides: the server's
   `InteractSystem.server_wanted`, the client's `wanted_ids`). `SUMMARY interact requests= started= done= cancelled= refused= objects= items_given=`
   (server, no check), `SUMMARY client=N interact sent= done=`.
+- **Journal** (`World/Journal`, `JournalSystem`, both sides; `game/journal/`,
+  data/journal.cfg; never in snapshots): character XP paid once per character for each
+  place walked into (server position, every `[rules] check_interval` s), lore page read,
+  first kill of a kind (`World._damage_enemy`, kill credit), first gather/skin of a node
+  kind, first craft of a recipe (by gear tier; quest-only recipes none). Clients request
+  nothing here. Positions are x/z in the data file, not markers in the map scene; pages
+  reuse World/Interact (`JournalSystem.interactables()`, appended after the map's own, ids
+  `page:<id>`, wanted until read) and its lock. Server → owner `_receive_journal(dict)`
+  (join and each find) and `_receive_found(category, id, xp)`; the XP itself goes through
+  `ProgressionSystem.grant`. Saved inside the `progression` part under
+  `CharacterSave.JOURNAL_KEY` (no schema change; older builds ignore it). A new enemy or
+  node kind needs its line in `[firsts]`; a new region its places and pages (a test checks
+  Ashvale's pages stand in the open). `SUMMARY journal places= pages= kills= gathers=
+  crafts= xp= places_on_map= pages_on_map=`, `SUMMARY client=N journal found=` (no checks).
+- **Fishing** (`World/Fishing`, `FishingSystem`, both sides; `game/fishing/`,
+  data/fishing.cfg; never in snapshots): F facing water, last in F's order
+  (`Interact.FISH`), sends `_request_cast()`; the server finds the water from its own
+  position and aim (`FishingRules.cast_point`: ponds and streams, `cast_max` m), locks
+  the angler with the walk-only gather lock (`GATHER_ANIMS` "fish", the same length every
+  cast so it tells nothing) and picks a bite moment only it knows. F again =
+  `_request_pull()`: early or later than `hook_window` + `hook_grace` loses it, else a fish
+  by region and level goes in the bag and `caught` feeds tradeskills, progression, quests
+  and the journal like a gather. Server → owner `_receive_cast/_bite/_ended`.
+  `FishingLines` draws everyone's line and float from the drawn pose, nothing sent. The
+  test map has no water. `SUMMARY fishing casts= caught= early= missed= interrupted=
+  refused=` (no check). A new region needs fish weights; a new fish needs its item,
+  `node_xp` and `[firsts]` (tests/test_fishing.gd).
+- **Cooking and meals**: a `campfire` station (stations.cfg; seven on Ashvale's map, last
+  under `Stations`) and the "cooking" tradeskill, on the ordinary crafting path. A meal is
+  a resource with `eat_status` (items.cfg), a status with `meal=true`
+  (status_effects.cfg `status_meal_*`, 15 min, one at a time, cleared by defeat, not
+  saved). Eat in the bag → `LootSystem._request_eat(uid)` → `Meals.eat_error` (alive,
+  not busy, out of combat) → `Meals.eat`, a server event. Quests' and the map's station
+  marks go by the recipe's own station (`QuestTargets.stations_for`).
+  tests/test_cooking.gd.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +
   `drop_unknown_items`, logged) and rebuilds it through the normal paths:
@@ -2873,7 +2922,7 @@ reach, else talk to an NPC (within `[talk] range` and `aim_angle` of the crossha
 Forge's smith doesn't take F from the Forge), else gather a node, else use a station:
 nearest the crosshair within each; `GatherNode.interact_choice`; F also closes the
 dialogue or Forge panel it opened), P
-tradeskills, J quest log (J or Esc closes it; the quest tracker on the right is always on), G trade with the player at the crosshair (Y/N answer a request while no
+tradeskills, H journal (H or Esc closes it), J quest log (J or Esc closes it; the quest tracker on the right is always on), G trade with the player at the crosshair (Y/N answer a request while no
 party invite waits; the trade panel's Cancel or Esc ends it), I
 inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; it frees the mouse: left-drag pans, the wheel or = / - zoom it, Home re-centres; the minimap is always
 on, bottom right), B recall to the nearest town (stand still for the cast), F3 hitboxes, F1 shows/hides the keybinds list (bottom
@@ -3129,6 +3178,7 @@ powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # serve
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
 powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit tests
 powershell -ExecutionPolicy Bypass -File tools\roll_loot.ps1             # what a loot table drops over 50,000 kills
+powershell -ExecutionPolicy Bypass -File tools\pacing_report.ps1         # the level each quest leaves a player at, and quests they reach under level (run it after changing XP)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 48 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction and goes to Character select and back in (`--bot-reselect=2`)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Class assassin   # same, as Assassins (or -Class juggernaut / ranger / mage / paladin)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Party     # same bots in a party: 0 hits, debuffs, forced moves or projectile hits on each other, Husk fights (and Ember, Wings, a Rebirth, projectile hits) still happen
@@ -3246,7 +3296,7 @@ refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
 opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=keys` on its Keys tab),
 `--ui-scale=F` (client: this UI scale for the run, not saved; e.g. 1.5 with Godot's
-`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--quest-log-panel` (the J panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
+`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--quest-log-panel` (the J panel), `--journal-panel` (the H panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step, and `PerfStats` over

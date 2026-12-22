@@ -186,6 +186,8 @@ func test_ashvale_waters_keep_clear() -> void:
 		for node in points:
 			var p := node.position
 			var clearance := 6.0 if node.get_parent().name != GameMap.PROPS else 4.0
+			if node.get_meta("kind", "") == "campfire":
+				clearance = 1.0 # meant for the shore: only off the bank itself
 			if node is Palisade:
 				clearance = (node as Palisade).radius + 4.0
 			assert_true(s.shore_offset(i, p.x, p.z) > bank + clearance, "%s: clear of %s" % [label, node.name])
