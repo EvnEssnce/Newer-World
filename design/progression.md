@@ -110,8 +110,14 @@ levels cheaper (5,400 XP to 20, was 67,100) and raises quest XP:
 | Act 1's story and Ashvale's five side quests | level 5, Logging 1 | level 13, Logging 14 |
 | After Act 2's story and side quests | level 8 | level 20 |
 
-Still short for a player who skips the side quests: about 16,000 XP. Lowering Act 2's
-min_level to 12 would leave about 4,700. Evan's call.
+Still short for a player who skips the side quests: about 16,000 XP. Evan (2026-12-22): Act 2
+stays at level 15; side systems that also give character XP close the gap instead.
+
+**Side systems (Evan, 2026-12-22: both, discoveries first).** Built first: the journal
+(`data/journal.cfg`): places to discover, lore pages, and a bonus for the first of each enemy,
+gather and craft. A find is worth about a tenth of a level where it lies; all of Ashvale's
+together give 8,050 XP, so Act 1's story, its side quests and those finds reach level 15
+exactly, and the story and the finds alone reach 12. Next: cooking and fishing.
 
 **Rule of thumb for new quest XP:** a main story quest gives about one level at the level
 it's played at (level x 300), a zone's final quest about two, a side quest half to one (Act

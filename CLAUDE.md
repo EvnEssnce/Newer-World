@@ -315,6 +315,11 @@ game/
                              enemy ids; pure, tests/test_defend_event.gd); defend_system.gd:
                              World/Defend (see "Defend events" under "Quests").
   crafting/craft_progress.gd The Forge panel's progress maths, cancel rules, XP line text. Pure.
+  journal/journal_defs.gd    JournalDefs: data/journal.cfg (places, lore pages, first-time XP),
+                             validate(). journal.gd: Journal, what one character has found
+                             (pure). journal_system.gd: World/Journal (see "Journal" under
+                             "Networking model"). page_visual.gd: PageVisual, a page's post and
+                             paper (glows until read). tests/test_journal.gd.
   npcs/npc_defs.gd           NpcDefs: NPC definitions (data/npcs.cfg: name, role, lines, tint),
                              talk range/tolerance/aim angle, validate(), a dialogue's Dictionary
                              and options (`dialogue`, `clean_options`, `find_option`). npc.gd: Npc,
@@ -422,7 +427,12 @@ ui/                  connect_menu (client start screens: address, login/create a
                      ones "..."), rewards (XP, mastery XP, items with ItemIcon), a Track box and
                      Abandon (two clicks, 3 s) → `QuestSystem.request_abandon`; redraws on
                      `QuestSystem.local_changed`; made by `Hud.setup_quests` on a layer-2
-                     CanvasLayer; `--quest-log-panel`), quest_tracker (QuestTracker: right side,
+                     CanvasLayer; `--quest-log-panel`), journal_panel
+                     (H, `toggle_journal`: JournalPanel, `modal_ui`; places, lore pages and
+                     firsts over journal_view (JournalView, pure); opens on a page as it's
+                     read, not for `--bot`; `--journal-panel`), discovery_banner
+                     (DiscoveryBanner: "Discovered: <place>", under the region banner),
+                     quest_tracker (QuestTracker: right side,
                      in `LootHud.KEEP_CLEAR_GROUP`, the tracked quests' current objectives
                      "Husks slain 2/3", done ticked; every active quest tracked (accept order) up
                      to data/hud.cfg `[quest_tracker] max_quests` unless unticked in the log
@@ -556,6 +566,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      gear score, map colour, palettes, moods; the entering banner),
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
+                     journal (places to discover, lore pages, first-time bonuses and their XP),
                      npcs (NPCs: talk range, tolerance, aim angle, view distance; each
                      NPC's name, role, lines, tint), interactables (quest objects: range,
                      tolerance, aim angle, default cast time, pose, verb, combat rule),
@@ -1238,6 +1249,20 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   open defend objective's event while none runs there (both sides: the server's
   `InteractSystem.server_wanted`, the client's `wanted_ids`). `SUMMARY interact requests= started= done= cancelled= refused= objects= items_given=`
   (server, no check), `SUMMARY client=N interact sent= done=`.
+- **Journal** (`World/Journal`, `JournalSystem`, both sides; `game/journal/`,
+  data/journal.cfg; never in snapshots): character XP paid once per character for each
+  place walked into (server position, every `[rules] check_interval` s), lore page read,
+  first kill of a kind (`World._damage_enemy`, kill credit), first gather/skin of a node
+  kind, first craft of a recipe (by gear tier; quest-only recipes none). Clients request
+  nothing here. Positions are x/z in the data file, not markers in the map scene; pages
+  reuse World/Interact (`JournalSystem.interactables()`, appended after the map's own, ids
+  `page:<id>`, wanted until read) and its lock. Server → owner `_receive_journal(dict)`
+  (join and each find) and `_receive_found(category, id, xp)`; the XP itself goes through
+  `ProgressionSystem.grant`. Saved inside the `progression` part under
+  `CharacterSave.JOURNAL_KEY` (no schema change; older builds ignore it). A new enemy or
+  node kind needs its line in `[firsts]`; a new region its places and pages (a test checks
+  Ashvale's pages stand in the open). `SUMMARY journal places= pages= kills= gathers=
+  crafts= xp= places_on_map= pages_on_map=`, `SUMMARY client=N journal found=` (no checks).
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +
   `drop_unknown_items`, logged) and rebuilds it through the normal paths:
@@ -2873,7 +2898,7 @@ reach, else talk to an NPC (within `[talk] range` and `aim_angle` of the crossha
 Forge's smith doesn't take F from the Forge), else gather a node, else use a station:
 nearest the crosshair within each; `GatherNode.interact_choice`; F also closes the
 dialogue or Forge panel it opened), P
-tradeskills, J quest log (J or Esc closes it; the quest tracker on the right is always on), G trade with the player at the crosshair (Y/N answer a request while no
+tradeskills, H journal (H or Esc closes it), J quest log (J or Esc closes it; the quest tracker on the right is always on), G trade with the player at the crosshair (Y/N answer a request while no
 party invite waits; the trade panel's Cancel or Esc ends it), I
 inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; it frees the mouse: left-drag pans, the wheel or = / - zoom it, Home re-centres; the minimap is always
 on, bottom right), B recall to the nearest town (stand still for the cast), F3 hitboxes, F1 shows/hides the keybinds list (bottom
@@ -3247,7 +3272,7 @@ refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
 opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=keys` on its Keys tab),
 `--ui-scale=F` (client: this UI scale for the run, not saved; e.g. 1.5 with Godot's
-`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--quest-log-panel` (the J panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
+`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--quest-log-panel` (the J panel), `--journal-panel` (the H panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step, and `PerfStats` over

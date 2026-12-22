@@ -357,6 +357,8 @@ var trade: TradeSystem
 var progression: ProgressionSystem
 ## World/Quests: quests under way and done (both sides; server holds them).
 var quests: QuestSystem
+## World/Journal: places, lore pages and first-time bonuses (both sides).
+var journal: JournalSystem
 ## World/Saves (server only, else null): loading and saving characters.
 var saves: SaveService
 ## Projectiles (World/Projectiles, both sides).
@@ -545,6 +547,7 @@ func _ready() -> void:
 	_builds.progression = progression
 	progression.points_changed.connect(_builds.on_points_changed)
 	_add_quest_system()
+	_add_journal_system()
 	_add_interact_system()
 	_add_defend_system()
 	if multiplayer.is_server():
@@ -609,6 +612,8 @@ func _ready() -> void:
 		_hud.setup_minimap(self, LaunchArgs.has_flag("map-panel"))
 		# The quest tracker and the quest log (J); --quest-log-panel opens the log, for screenshots.
 		_hud.setup_quests(quests, LaunchArgs.has_flag("quest-log-panel"))
+		# The journal (H) and its "Discovered" banner; --journal-panel opens it, for screenshots.
+		_hud.setup_journal(journal, LaunchArgs.has_flag("journal-panel"))
 		_mastery_panel = MasteryPanel.new()
 		_hud.add_child(_mastery_panel)
 		_mastery_panel.setup(_builds)
@@ -989,6 +994,7 @@ func _client_ready() -> void:
 	player.state.stamina = player.state.max_stamina(player.params)  # and stamina
 	tradeskills.add_player(peer_id, save)
 	quests.add_player(peer_id, save)  # after the bag and levels: a ready quest's rewards
+	journal.add_player(peer_id, save)
 	gathering.add_player(peer_id)
 	recall.send_cooldown(peer_id)  # a cooldown kept from an earlier visit: the HUD shows it
 	if saves:
@@ -2740,6 +2746,7 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 			loot.on_enemy_killed(enemy)
 			progression.on_enemy_killed(enemy)
 			quests.on_enemy_killed(enemy)
+			journal.on_enemy_killed(enemy)
 			gathering.on_enemy_killed(enemy)
 		_kindling(enemy)
 		if enemy.boss_id != 0:
@@ -3772,6 +3779,20 @@ func _add_quest_system() -> void:
 	loot.quests = quests
 
 
+## World/Journal must exist on the server and every client (RPCs by path). The
+## server's kills (_damage_enemy), gathers and crafts give first-time bonuses.
+func _add_journal_system() -> void:
+	journal = JournalSystem.new()
+	journal.name = "Journal"
+	journal.players = _players
+	journal.progression = progression
+	journal.map = map
+	add_child(journal)
+	if multiplayer.is_server():
+		gathering.gathered.connect(journal.on_gathered)
+		crafting.crafted.connect(journal.on_crafted)
+
+
 ## World/Interact must exist on the server and every client (RPCs by path).
 ## A finished use counts toward the user's quests (QuestSystem.on_interacted).
 func _add_interact_system() -> void:
@@ -3781,6 +3802,7 @@ func _add_interact_system() -> void:
 	interact.loot = loot
 	interact.quests = quests
 	interact.markers = map.group_node("Interactables")
+	interact.journal = journal
 	loot.interact = interact
 	add_child(interact)
 
@@ -3811,6 +3833,7 @@ func _add_save_service() -> void:
 	saves.tradeskills = tradeskills
 	saves.progression = progression
 	saves.quests = quests
+	saves.journal = journal
 	add_child(saves)
 	_builds.save_changed.connect(saves.mark_changed)
 	loot.save_changed.connect(saves.mark_changed)
@@ -3818,6 +3841,7 @@ func _add_save_service() -> void:
 	tradeskills.save_changed.connect(saves.mark_changed)
 	progression.save_changed.connect(saves.mark_changed)
 	quests.save_changed.connect(saves.mark_changed)
+	journal.save_changed.connect(saves.mark_changed)
 
 
 ## Server: writes everyone online to the database now (Main, at shutdown).
@@ -5231,6 +5255,7 @@ func print_summary() -> void:
 		tradeskills.print_summary()
 		progression.print_summary()
 		quests.print_summary()
+		journal.print_summary()
 		gathering.print_summary()
 		crafting.print_summary()
 		npcs.print_summary()
@@ -5264,6 +5289,7 @@ func print_summary() -> void:
 	tradeskills.print_client_summary()
 	progression.print_client_summary()
 	quests.print_client_summary()
+	journal.print_client_summary()
 	gathering.print_client_summary()
 	crafting.print_client_summary()
 	npcs.print_client_summary()

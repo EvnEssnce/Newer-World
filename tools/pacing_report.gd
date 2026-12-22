@@ -10,7 +10,12 @@ extends Node
 ## gathering and Ember steps, so a real player is ahead of these numbers.
 ##
 ## Options (after "--"): --last=the_thaw (the main story's last quest: it and
-## everything it requires is "story", the rest is "side").
+## everything it requires is "story", the rest is "side"); --finds-before=last_signal
+## (the quest by which the journal's Ashvale finds are made in the last two walks:
+## its places and lore pages, and the first kill and gather of each kind there;
+## first crafts aren't counted).
+
+const FINDS := "(Ashvale's finds)"
 
 class Totals:
 	extends RefCounted
@@ -44,6 +49,9 @@ func _ready() -> void:
 			_defs.character.xp_to_reach(30), _skill_xp_to_reach(20)])
 	_walk("Main story only", story)
 	_walk("Main story and every side quest open at the time", _with_sides(story))
+	var before := LaunchArgs.get_value("finds-before", "last_signal")
+	_walk("Main story and Ashvale's finds", story, before)
+	_walk("Main story, side quests and Ashvale's finds", _with_sides(story), before)
 	get_tree().quit()
 
 
@@ -76,13 +84,16 @@ func _add_sides(max_level: int, story: PackedStringArray, order: PackedStringArr
 			order.append(id)
 
 
-func _walk(title: String, ids: PackedStringArray) -> void:
+func _walk(title: String, ids: PackedStringArray, finds_before := "") -> void:
 	print("\n%s\n%-24s %5s %7s %8s %6s   %s" % [title, "Quest", "needs", "reward", "actions",
 			"level", "tradeskills over level 1"])
 	var totals := Totals.new()
 	totals.progression = Progression.new(_defs)
 	totals.skills = Tradeskills.new(_skill_defs)
 	for id in ids:
+		if id == finds_before:
+			_gain(_ashvale_finds(), totals)
+			print("%-24s %5s %7d %8d %6d" % [FINDS, "", _ashvale_finds(), 0, totals.progression.level()])
 		var quest := _quests.get_quest(id)
 		var short := quest.min_level > totals.progression.level()
 		var arrived := totals.progression.level()
@@ -150,6 +161,25 @@ func _kill_xp(objective: QuestDefs.Objective) -> float:
 		sum += _params(spawn[0]).scaled_to(spawn[3]).kill_xp
 		count += 1
 	return sum / count if count > 0 else 0.0
+
+
+## XP of everything in the journal that Ashvale (its tier 1 region) holds.
+func _ashvale_finds() -> int:
+	var defs := JournalDefs.current()
+	var ashvale := RegionRules.for_map("ashvale").regions.filter(
+			func(r: RegionRules.Region) -> bool: return r.tier == 1)[0] as RegionRules.Region
+	var total := 0
+	for entry: JournalDefs.Entry in defs.places + defs.pages:
+		if entry.map == "ashvale" and ashvale.contains(entry.at):
+			total += entry.xp
+	for kind: String in defs.kill_xp:
+		if _has_low_spawn(kind):
+			total += defs.kill_xp[kind]
+	for id: String in defs.gather_xp:
+		var node := GatherNodeParams.get_kind(id)
+		if node.tier == 1 if node else _has_low_spawn(id):
+			total += defs.gather_xp[id]
+	return total
 
 
 func _has_low_spawn(kind: String) -> bool:

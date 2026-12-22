@@ -170,6 +170,24 @@ func setup_quests(quests: QuestSystem, open_log: bool) -> void:
 		panel.toggle()
 
 
+## The journal panel (H) and the "Discovered" banner; `open_journal` opens the
+## panel at once (--journal-panel, for screenshots).
+func setup_journal(journal: JournalSystem, open_journal: bool) -> void:
+	var banner := DiscoveryBanner.new()
+	banner.name = "DiscoveryBanner"
+	banner.setup(journal)
+	add_child(banner)
+	var layer := CanvasLayer.new()
+	layer.name = "Journal"
+	layer.layer = 2  # with the other panels
+	add_child(layer)
+	var panel := JournalPanel.new()
+	panel.setup(journal)
+	layer.add_child(panel)
+	if open_journal:
+		panel.toggle()
+
+
 ## The minimap and the full map (M) for `world`'s map (World calls it).
 ## `open_map`: open the full map at once (--map-panel, for screenshots).
 func setup_minimap(world: World, open_map: bool) -> void:
