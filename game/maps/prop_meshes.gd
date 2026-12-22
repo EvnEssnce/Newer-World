@@ -16,7 +16,7 @@ extends RefCounted
 ## blocks, a lean): at most OUTSIDE m.
 
 const KINDS: Array[String] = ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate",
-	"barrel", "fence", "stall", "sundial"]
+	"barrel", "fence", "stall", "sundial", "block", "ramp", "plank_ramp", "planks", "pole", "snag"]
 ## How far stone and posts go below the origin (slopes), m.
 const BURY := 0.3
 ## The most a model reaches past its box's sides, m.
@@ -81,6 +81,18 @@ static func build(kind: String, size: Vector3, seed_value: int) -> ArrayMesh:
 			_stall(b, size, seed_value)
 		"sundial":
 			_sundial(b, size)
+		"block":
+			_block(b, size)
+		"ramp":
+			_ramp(b, size, STONE)
+		"plank_ramp":
+			_ramp(b, size, WEATHERED)
+		"planks":
+			_planks(b, size)
+		"pole":
+			_pole(b, size)
+		"snag":
+			_snag(b, size)
 		_:
 			_crate(b, Vector3.ZERO, size)
 	return b.to_mesh()
@@ -709,6 +721,92 @@ static func sundial_blocks(size: Vector3) -> Array[AABB]:
 		blocks.append(AABB(Vector3(-w, bottom, -w), Vector3(w * 2.0, top - bottom, w * 2.0)))
 		bottom = top
 	return blocks
+
+
+# --- Blockout shapes -----------------------------------------------------------
+# Plain pieces for a zone's first layout (Drowsmere), each exactly its box, for
+# real models to replace later.
+
+## Meters: how thick a `planks` deck is, and how far apart its posts stand.
+const DECK := 0.3125
+const DECK_POST_SPACING := 4.0
+
+
+## A stone box (walls, floors, ledges): two courses of slightly different stone.
+static func _block(b: MeshBuilder, size: Vector3) -> void:
+	var foot := minf(size.y * 0.3, 1.2)
+	b.block(Vector3(0, foot / 2.0, 0), Vector3(size.x, foot, size.z), STONE_DARK)
+	b.block(Vector3(0, (size.y + foot) / 2.0, 0), Vector3(size.x, size.y - foot, size.z), STONE)
+
+
+## A ramp's six corners (local): level with its base at the back (+Z), rising
+## to the box's top at the front (-Z). Its collider and its model, snapped to
+## whole 1/Q m so every machine builds the same.
+static func ramp_hull(size: Vector3) -> PackedVector3Array:
+	var x := size.x / 2.0
+	var z := size.z / 2.0
+	return PackedVector3Array([_snap(Vector3(-x, 0, z)), _snap(Vector3(x, 0, z)),
+			_snap(Vector3(-x, 0, -z)), _snap(Vector3(x, 0, -z)),
+			_snap(Vector3(-x, size.y, -z)), _snap(Vector3(x, size.y, -z))])
+
+
+static func _ramp(b: MeshBuilder, size: Vector3, color: Color) -> void:
+	var p := ramp_hull(size)
+	var inside := Vector3(0, size.y * 0.25, -size.z * 0.2)
+	b.quad(p[2], p[3], p[5], p[4], color, inside)
+	b.quad(p[0], p[1], p[3], p[2], color, inside)
+	b.tri(p[0], p[2], p[4], color, inside)
+	b.tri(p[1], p[3], p[5], color, inside)
+	# The slope in strips, so it reads as steps or boards.
+	var strips := maxi(2, roundi(size.z / 0.8))
+	for i in strips:
+		var t0 := float(i) / strips
+		var t1 := float(i + 1) / strips
+		b.quad(p[0].lerp(p[4], t0), p[1].lerp(p[5], t0), p[1].lerp(p[5], t1), p[0].lerp(p[4], t1), color, inside)
+
+
+## The box a `planks` walkway collides as: its deck, at the top of its box.
+static func deck_block(size: Vector3) -> AABB:
+	return AABB(Vector3(-size.x / 2.0, size.y - DECK, -size.z / 2.0), Vector3(size.x, DECK, size.z))
+
+
+## A boardwalk: boards across its longer side on pairs of posts.
+static func _planks(b: MeshBuilder, size: Vector3) -> void:
+	var along_x := size.x > size.z
+	var length := maxf(size.x, size.z)
+	var width := minf(size.x, size.z)
+	var turn := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)) if along_x else Basis.IDENTITY
+	var boards := maxi(1, roundi(length / 0.6))
+	for i in boards:
+		var at := -length / 2.0 + (i + 0.5) * length / boards
+		b.box(turn * Vector3(0, size.y - DECK / 2.0, at), turn, Vector3(width, DECK, length / boards), WOODS[i % 3])
+	var posts := maxi(1, roundi(length / DECK_POST_SPACING))
+	for i in posts + 1:
+		var at := lerpf(-length / 2.0 + 0.2, length / 2.0 - 0.2, float(i) / posts)
+		for side: float in [-1.0, 1.0]:
+			var top := size.y - DECK
+			b.box(turn * Vector3(side * (width / 2.0 - 0.15), (top - BURY) / 2.0, at), turn,
+					Vector3(0.24, top + BURY, 0.24), WOOD_DARK)
+
+
+## A marker pole with a strip of cloth near its top.
+static func _pole(b: MeshBuilder, size: Vector3) -> void:
+	var r := minf(size.x, size.z) / 2.0
+	_prism(b, -BURY, size.y, r, r * 0.8, 6, WEATHERED, 0.0)
+	b.block(Vector3(r + 0.25, size.y - 0.4, 0), Vector3(0.5, 0.6, 0.05), CREAM)
+
+
+## A dead, drowned tree: a bare tapering trunk and a few broken branches.
+static func _snag(b: MeshBuilder, size: Vector3) -> void:
+	var r := minf(size.x, size.z) / 2.0
+	_prism(b, -BURY, size.y, r, r * 0.35, 6, WOOD_DARK, b.rng.randf() * TAU)
+	for i in 4:
+		var a := TAU * i / 4.0 + b.rng.randf_range(-0.6, 0.6)
+		var from := Vector3.UP * size.y * b.rng.randf_range(0.45, 0.85)
+		var out := Vector3(cos(a), b.rng.randf_range(0.3, 0.9), sin(a)) * b.rng.randf_range(0.5, 0.85)
+		var tip := from + out
+		tip.y = minf(tip.y, size.y)
+		b.cylinder(from, tip, r * 0.35, r * 0.12, 4, WOOD_DARK)
 
 
 # --- Helpers -------------------------------------------------------------------

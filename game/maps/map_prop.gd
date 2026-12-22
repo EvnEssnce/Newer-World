@@ -11,7 +11,7 @@ extends StaticBody3D
 ## flicker) and a warm light. GameMap sets it on the ground when the map loads.
 
 @export_enum("brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate", "barrel", "fence",
-		"stall", "sundial") var kind := "crate":
+		"stall", "sundial", "block", "ramp", "plank_ramp", "planks", "pole", "snag") var kind := "crate":
 	set(value):
 		kind = value
 		_queue_rebuild()
@@ -109,8 +109,9 @@ static func astra_model(prop_kind: String, prop_size: Vector3, model_meta: Strin
 ## The boxes a prop of `kind` collides as (local, origin at the middle of its
 ## base): the whole `size`, except a ruin wall, which follows its drawn broken
 ## top (`PropMeshes.ruin_wall_blocks`, whole 1/64 m: the same on every machine),
-## a ruin pillar, only its plinth (the rest is `hulls`), and a sundial its
-## plinth and shaft (`PropMeshes.sundial_blocks`).
+## a ruin pillar, only its plinth (the rest is `hulls`), a sundial its plinth
+## and shaft (`PropMeshes.sundial_blocks`), planks only their deck, and a ramp
+## none (`hulls`).
 static func colliders(prop_kind: String, prop_size: Vector3, seed_value: int) -> Array[AABB]:
 	if prop_kind == "ruin_wall":
 		return PropMeshes.ruin_wall_blocks(prop_size, seed_value)
@@ -119,16 +120,26 @@ static func colliders(prop_kind: String, prop_size: Vector3, seed_value: int) ->
 		return plinth
 	if prop_kind == "sundial":
 		return PropMeshes.sundial_blocks(prop_size)
+	if prop_kind in ["ramp", "plank_ramp"]:
+		var none: Array[AABB] = []
+		return none
+	if prop_kind == "planks":
+		var deck: Array[AABB] = [PropMeshes.deck_block(prop_size)]
+		return deck
 	var whole: Array[AABB] = [AABB(Vector3(-prop_size.x / 2.0, 0.0, -prop_size.z / 2.0), prop_size)]
 	return whole
 
 
 ## The convex hulls (hex prisms, local points) a prop collides as besides
 ## `colliders`: a ruin pillar's moulding, column and fallen drum
-## (`PropMeshes.ruin_pillar_hulls`, whole 1/64 m); none for other kinds.
+## (`PropMeshes.ruin_pillar_hulls`, whole 1/64 m) and a ramp's wedge
+## (`PropMeshes.ramp_hull`); none for other kinds.
 static func hulls(prop_kind: String, prop_size: Vector3, seed_value: int) -> Array[PackedVector3Array]:
 	if prop_kind == "ruin_pillar":
 		return PropMeshes.ruin_pillar_hulls(prop_size, seed_value)
+	if prop_kind in ["ramp", "plank_ramp"]:
+		var slope: Array[PackedVector3Array] = [PropMeshes.ramp_hull(prop_size)]
+		return slope
 	var none: Array[PackedVector3Array] = []
 	return none
 
