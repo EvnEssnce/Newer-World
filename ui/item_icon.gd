@@ -223,6 +223,16 @@ static func draw_glyph(ci: CanvasItem, icon: String, glyph: Color, back: Color) 
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(11, 13), Vector2(15, 6),
 					Vector2(21, 2), Vector2(19, 9), Vector2(13, 15)]), glyph)
 			ci.draw_line(Vector2(12, 14), Vector2(20, 3), dark, 0.8)  # the quill
+		"key":  # a ring, a shank and two teeth
+			ci.draw_circle(Vector2(7, 7), 4.0, glyph, false, 2.4)
+			ci.draw_line(Vector2(10, 10), Vector2(20, 20), glyph, 2.6)
+			ci.draw_line(Vector2(16, 16), Vector2(19, 13), glyph, 2.2)
+			ci.draw_line(Vector2(19, 19), Vector2(22, 16), glyph, 2.2)
+		"badge":  # a small shield with a flame cut in it
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(4, 3), Vector2(20, 3),
+					Vector2(20, 12), Vector2(12, 21), Vector2(4, 12)]), glyph)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(12, 5), Vector2(15, 11),
+					Vector2(12, 15), Vector2(9, 11)]), dark)
 		"letter":  # a folded letter with a wax seal
 			ci.draw_rect(Rect2(3, 6, 18, 13), glyph)
 			ci.draw_polyline(PackedVector2Array([Vector2(3, 6), Vector2(12, 13), Vector2(21, 6)]),

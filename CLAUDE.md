@@ -402,10 +402,14 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `HudLayout.fit_bar` moves left, then shrinks about the bottom centre,
                      to keep it `margin` clear of the `LootHud.KEEP_CLEAR_GROUP` boxes (the
                      minimap) at any window/UI scale; 1080p × 1.0 unchanged),
-                     dialogue_panel (DialoguePanel: an NPC's name, role, lines, option
-                     buttons ("!" offer in ember, "?" turn-in in gold) and Goodbye; a
-                     `modal_ui` card at the bottom centre, width min(640, window − 32);
-                     Esc, X, Goodbye, F or walking out of range close it),
+                     dialogue_panel (DialoguePanel: who speaks on a plate over a card at the
+                     bottom centre; what they say typed out in pieces of a few sentences
+                     (dialogue_beats.gd: DialogueBeats, pure, tested), a click or F goes on;
+                     the choices ("!" offer in ember, "?" turn-in in gold, Goodbye), the job
+                     and the reward come with the last piece; a "note" page has nobody
+                     speaking; signals `opened`, `line_shown`, `line_finished`, `closed(npc_id)`
+                     and `speaking` are for sound; data/hud.cfg `[dialogue]`; `modal_ui`; Esc,
+                     X, F on the last piece or walking out of range close it),
                      crafting_panel (the Forge: tabs Pinned + one per recipe skill
                      (`CraftingPanel.tabs_for`), Pin buttons; one width for every tab,
                      `CraftingPanel.panel_width` (480-960 px from the viewport, rows wrap;
@@ -870,6 +874,22 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (246, −303); `tests/test_npcs.gd` keeps them on level open
   ground, clear of spawn rings, nodes, the Forge, props, the palisade, water and decor);
   the test map's Maera at (−9.2, 15) beside its Forge.
+- **NPC looks and greetings**: npcs.cfg `class`, `weapon`, `body` (a firehawk with a whole
+  core has a class): `NpcVisual` draws the class's own body where graphics.cfg has one (else
+  the tinted placeholder) with its weapon in hand (`NpcWeapons`: the players' models, long
+  ones upright), and turns to whoever it talks to. `lines` are greetings, one a visit in
+  turn; `lines_after` {quest id: lines} replaces them once that quest is completed (the
+  last listed one done wins).
+- **Notes**: `NpcSystem.send_note(peer, title, lines)` shows words in the dialogue panel
+  (kept until a conversation under way closes): interactables.cfg `[note_<object id>]`
+  after a use, quests.cfg `letter_title`/`letter` once a quest completes.
+- **The world as a player's quests change it** (`World/StoryWorld`, `StoryWorld`, clients
+  with a screen only, drawing only): a `Terrain/Streams` node or a `head_gate` MapProp with
+  `metadata/after_quest` + `after_step` runs, or stands open, once the local player has
+  done that step; until then the bed is dry (`TerrainShape.set_stream_dry`,
+  `MapWater.set_stream_flow`) and the gate shut (`MapProp.set_open`). Collision never
+  changes. The Sunfall River waits for The River Comes Home. `metadata/on_stream` lets the
+  map tests accept something standing at a stream.
 - **Recall** (`World/Recall`, `RecallSystem`, both sides; towns are `Marker3D`s under
   `World/Map/Towns`, `metadata/name`, id = index): the recall key (B, `recall`) sends
   `_request_recall()` (no arguments: the server picks the town nearest the player,
@@ -1051,8 +1071,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `QuestSystem.npc_options` → `QuestRules.npc_options(npc, level, held, topic)` (pure,
   tested), one option per quest: hand-ins ("Complete: <name>", `complete:<quest>`), open
   talk objectives and deliveries whose items are held ("Continue: <name>",
-  `continue:<quest>`, `visits_to`), then offers ("Quest: <name>", `accept:<quest>`,
-  `offers_from`: `accept_error` is ""). Nothing moves until one is picked, except when a
+  `continue:<quest>`, `visits_to`), then offers ("Quest: <name>", `offer:<quest>`,
+  `offers_from`: `accept_error` is ""). **An offer is told before it is taken**: its page
+  has "I'll do it" (`accept:<quest>`) and "Not now" (`later`); a lone offer is told as the
+  talk starts; either answer ends the conversation when nothing else is waiting
+  (`page_hook` = `npc_page`: `quest`, `stage`, `ends`, and `hint`: what this NPC offers
+  from a higher level, `offers_later`). Nothing moves until one is picked, except when a
   single "Continue" is all the NPC has: `on_talked` goes straight into it.
   `option_chosen` → `_on_npc_option` → `accept` / `hand_in` / `visit` (that quest only,
   `QuestRules.on_visit`) sets the peer's page (`_pages`: quest id, lines): its name as
@@ -1192,6 +1216,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   **Quest-gated recipes**: recipes.cfg `quest` (a quest id): listed and craftable only
   while it's under way (`CraftingRules.listed`/`quest_error`; CraftingSystem `quests`),
   and only such a recipe may output a quest item (`RecipeDefs.validate`).
+  **The bridge chapter** (after `the_thaw`; tests/test_bridge_quests.gd): `the_river_comes_home`
+  (Tamsin; the head gate at (341, −246), Wyn, the named Seer `TheReeve` at the Millrace,
+  its key, defend `head_gate_flood`), `names_on_the_wall` (Sela; the named Husks
+  `EddaFrostholt`, `JorenPinewhistle`, `MarrecSnowden`, a badge each to Hollis) and, after the
+  river, `not_among_them` (Oren north → Tovin; marks at the Frostfang Stones and the great
+  brazier, Tovin's Half-Clasp, Oren's letter).
   **The Sundial's Long Shadow** (`sundial_long_shadow`, Elder Wyn, turn-in Wyn): reach
   the Sundial, 5 Sunfall Fields + 3 Millrace Husks, 10 Silkreed gathered + a Harvest
   Sheaf woven (`recipe_harvest_sheaf`, spinning 1, quest-gated), lay the sheaf and the
@@ -2631,7 +2661,7 @@ charges are cross-class).
   front step has an invisible ramp collider (`BuildingMeshes.step_ramp`, 1/64 m).
 - **Props** (session 75, `MapProp` + `PropMeshes`): every smaller prop under `Props`
   is a `MapProp`: `kind` (brazier, standing_stone, ruin_wall, ruin_pillar, crate,
-  barrel, fence, stall, sundial) and `size`, the box it collides as (origin at its base, front
+  barrel, fence, stall, sundial, head_gate) and `size`, the box it collides as (origin at its base, front
   −Z); the model stands in that box, reaching `PropMeshes.BURY` m below it for slopes
   and at most `OUTSIDE` m past its sides (awnings, fallen blocks), seeded by position.
   A brazier adds its fire (unshaded vertex colours, a flicker in `_process`) and an

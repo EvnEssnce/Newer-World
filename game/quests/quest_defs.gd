@@ -154,6 +154,9 @@ class Quest:
 	## the turn_in NPC says as it's handed in ("" = the summary / nothing).
 	var offer_text := ""
 	var complete_text := ""
+	## Something to read once it completes ("" and [] = nothing).
+	var letter_title := ""
+	var letter: PackedStringArray = []
 	## Quest ids to complete first.
 	var requires: PackedStringArray = []
 	## Character level needed to accept.
@@ -240,6 +243,8 @@ static func from_tuning() -> QuestDefs:
 		quest.turn_in = Tuning.get_optional("quests", section, "turn_in", "")
 		quest.offer_text = Tuning.get_optional("quests", section, "offer_text", "")
 		quest.complete_text = Tuning.get_optional("quests", section, "complete_text", "")
+		quest.letter_title = Tuning.get_optional("quests", section, "letter_title", "")
+		quest.letter = PackedStringArray(Tuning.get_optional("quests", section, "letter", []))
 		quest.requires = PackedStringArray(Tuning.get_optional("quests", section, "requires", []))
 		quest.min_level = Tuning.get_optional("quests", section, "min_level", 1)
 		quest.xp = Tuning.get_optional("quests", section, "xp", 0)

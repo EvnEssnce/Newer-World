@@ -1,7 +1,8 @@
 class_name NpcVisual
 extends Node3D
 ## One NPC as a client draws it (never built on the server): the players'
-## body (CharacterModel) standing idle in its tint, a nameplate with its name
+## body (CharacterModel) standing idle, its class's own body where there is one
+## and else the placeholder in its tint, its weapon in hand (NpcWeapons), a nameplate with its name
 ## and role over the head, and a floating quest mark (NpcSystem.mark_for:
 ## an ember diamond with "!" for something to offer, a gold one with "?" for
 ## something to turn in, nothing for ""). Drawing only: no collider. Hidden
@@ -19,6 +20,8 @@ const MARK_HEIGHT := 2.75
 const MARK_BOB := 0.08
 const MARK_BOB_SPEED := 2.2
 const MARK_TURN := 1.6
+## How quickly it turns to whoever it talks to and back (share left after 1 s).
+const TURN_EASE := 0.02
 
 var npc_id := ""
 var _body: CharacterModel
@@ -31,13 +34,22 @@ var _mark_material: StandardMaterial3D
 var _mark_state := ""
 var _view_distance := 120.0
 var _time := 0.0
+var _weapons: Array[NpcWeapons.Held] = []
+var _rest_yaw := 0.0
+## Who it is talking to (their position), or Vector3.INF.
+var _talker := Vector3.INF
 
 
 func setup(def: NpcDefs.NpcDef, view_distance: float) -> void:
 	npc_id = def.id
 	_view_distance = view_distance
+	_rest_yaw = rotation.y
 	_body = CharacterModel.new()
+	_body.body = "%s_%s" % [def.class_id, def.body] if not def.class_id.is_empty() else ""
 	add_child(_body)
+	_weapons = NpcWeapons.build(def.weapon)
+	for held in _weapons:
+		add_child(held.pivot)
 	var body := StandardMaterial3D.new()
 	body.albedo_color = def.tint
 	var joints := StandardMaterial3D.new()
@@ -100,6 +112,11 @@ func set_mark(state: String) -> void:
 	_mark_glyph.outline_modulate = color.darkened(0.75)
 
 
+## Turns it to someone standing at `at` (Vector3.INF = back to its own way).
+func talk_to(at: Vector3) -> void:
+	_talker = at
+
+
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var near := camera == null or camera.global_position.distance_to(global_position) <= _view_distance
@@ -107,7 +124,15 @@ func _process(delta: float) -> void:
 	if not near:
 		return
 	_time += delta
+	var yaw := _rest_yaw
+	if _talker.is_finite():
+		var way := _talker - global_position
+		if Vector2(way.x, way.z).length() > 0.1:
+			yaw = atan2(-way.x, -way.z)
+	rotation.y = lerp_angle(yaw, rotation.y, pow(TURN_EASE, delta))
 	_body.show_pick(_idle, 0.0)
+	for held in _weapons:
+		held.pivot.transform = NpcWeapons.placed(held.grip, _body.hand_transform(held.right), held.rest)
 	if _mark.visible:
 		_mark.position.y = MARK_HEIGHT + sin(_time * MARK_BOB_SPEED) * MARK_BOB
 		_mark.rotation.y = _time * MARK_TURN

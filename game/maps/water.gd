@@ -81,6 +81,16 @@ func rebuild() -> void:
 			and DisplayServer.get_name() != "headless")
 
 
+## Client: how far stream `i` has come up its bed (StoryWorld): 1 = running, 0 =
+## dry, between = a surface up to `depth` m lower.
+func set_stream_flow(i: int, flow: float, depth: float) -> void:
+	var surface := get_node_or_null("Stream%d" % i) as MeshInstance3D
+	if surface == null:
+		return
+	surface.visible = flow > 0.0
+	surface.position.y = (get_node(terrain_path) as Node3D).position.y - (1.0 - flow) * depth
+
+
 ## The water shader's material (shared by every pond), its uniforms set from
 ## data/graphics.cfg [water] again whenever the tuning moves (Tuning.version;
 ## not in the editor: the shader's defaults there).

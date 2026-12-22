@@ -90,6 +90,8 @@ tested and playtested). Each sub-item is roughly one session with one testable g
 
 ### Current focus (Evan, Dec 16): story, quests, their systems and NPCs
 
+**Story and dialogue in the game (2026-12-22, `claude/project-thread-irsobh`).** Built: the story document's Act 1 and 2 dialogue, a new dialogue window, NPC classes and weapons, and the three-quest bridge chapter between Acts 2 and 3. Next: Act 3 from Drowsmere. Needs its §4 hand check.
+
 **Quest guidance follow-up (Astra, `astra/quest-guidance` from `634e6b3`).** Q3–Q4 intermediate NPC markers and wrapped tracker rows built. PR #6 review raised the limit to 16 wrapped rows and retained the title with a count when only one row remains below it. Awaiting the §4 hand check.
 
 **Female Fighter hair v4.3.** Evan approved the comparison. Both female models and the fitted removable crest are integrated (PR #7). Claude reviewed it and Evan approved the look on 2026-12-21. The §4 in-game check is pending.
@@ -677,6 +679,16 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**The new dialogue and the bridge chapter (2026-12-22, branch `claude/project-thread-irsobh`; everyone needs the same new build).**
+1. **Dialogue window:** talk to anyone in Ashvale. Lines type out a few sentences at a time; F or a click goes on, a second press finishes a line early. A new quest is told first, then "I'll do it" or "Not now", with the job and reward shown. Speed, text size and width: `data/hud.cfg [dialogue]`.
+2. **Voices:** every Act 1 and 2 line is the story document's. Greetings take turns and change after key quests. After The Ash on the Ridge, below level 15, Oren says the north is too much for you yet and the window shows the level.
+3. **NPC looks:** each NPC holds its class's weapon and turns to you. Corra, Hesta and Sela use the Fighter's finished body; the others stay tinted placeholders until Astra's bodies are in.
+4. **The River Comes Home** (after The Thaw, from Tamsin): the Sunfall River is dry until you hold the open head gate for 60 s, then it runs. Per player: a friend who hasn't done it still sees it dry.
+5. **Names on the Wall** (Sela): three named Husks in any order, then all three badges to Hollis at once.
+6. **Not Among Them** (Oren at the Watch, after the river): marks at the Frostfang Stones, the brazier, Maera, Tovin; Oren's letter opens as you close Tovin's window.
+
+**Decisions for Evan from it:** the wording; each NPC's class, weapon and body (`data/npcs.cfg`); the bridge's rewards (Epic GS 285 weapon, Rare GS 275 legs, the half-clasp) and 4,000 XP each (the pacing thread's suggestion); that the brazier comes before Maera's line in Not Among Them; the found notes (the gate, the cores, Oren's letter: Claude's words, not in the story document). Maera says a shrine return costs you belongings: **the game doesn't do that yet**.
 
 **Separate quest conversations (Evan's playtest, 2026-12-21, branch `claude/project-thread-enb50g`).** Every player needs the new build. (a) In The Waking Core, carry the brand to Tovin: he lists "Continue: The Waking Core" beside his own quests, and the brand stays in your bag until you pick it. Each quest then shows its own name and text, and "Something else" goes back to the list. (b) When an NPC only has your current quest (Oren with the Ember-thorns), talking goes straight into it. (c) Read the 18 new mid-quest lines as you meet them (`says` in `data/quests.cfg`, drafts for Evan to change).
 
@@ -3381,6 +3393,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Why the party smoke test failed on and off (Evan's request), `claude/project-thread-45z0ln` from main `8605e78`: test-bot timing, not the game (§4 Known issues, Testing). Bots' schedule and run length count from joining (`World.bot_time`, `--quit-from-join`); scheduled ally swings, a walk to the first drop, the first gear on as soon as possible, no gear change before `--bot-recall`; `PartyRules.size_at_end`. 2106 unit tests pass (1 new). Main: 3 of 21 party runs failed; with this, `-Party` 8 of 8, default 16 of 16, `-Bots 4` 2 of 2, three at a time. Combined with the quest conversations (PR 10) and the bag/map/HUD (PR 11) and tested together at Evan's request: 5 of 24 default runs still failed on bots (Husks interrupting the duel's guard hit, dodges missed, a crowded schedule), so the pair retries a guard hit (`BOT_GUARD_RETRY_FROM`), a bot its missed dodges (`BOT_DODGE_RETRY_FROM`), and the run is 48 s (was 32). Then default 16 of 16, `-Party` 8 of 8, `-Bots 4` 2 of 2, 2,123 unit tests; conversations, tracker, maps and bag checked together in a client on Ashvale. Nothing to playtest. |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-enb50g` from main `8605e78`, Evan's playtest note that a new quest and a step of another quest at one NPC should be separate conversations (Evan picked a list of topics): `QuestRules.npc_options` per topic, `visits_to`, `on_visit`; `QuestSystem.visit` and pages; the quest's name as the dialogue's title; objective `says` with 18 lines written; a refused hand-in no longer shows the quest's thanks. 2109 unit tests pass (4 new), smoke and smoke -Party pass (Linux), 0 corrections. Walked Tovin's brand, list and First Iron offer in a running client. Hand check in §4 |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-3l69tz` from main `8605e78`, Evan's playtest: the bag in four sections with bigger rows in two columns (`InventoryPanel.by_section`), the maps down to nodes, stations, party and quest marks (`QuestTargets`, pure; `[minimap] show_nearby`, `[quest_targets] spawn_merge`), the gear box (`equipment_summary`) removed. Evan's follow-up: nodes above your gathering level are off both maps (`MapSource.node_shown`). 2,118 unit tests pass; smoke default and `-Party` pass, 0 corrections. Hand check in §4. |
+| — (thread) | 2026-12-22 | Thread session on `claude/project-thread-irsobh` from main `cc16a79`, Evan's item 1: the rewritten dialogue, `DialoguePanel` rebuilt (`DialogueBeats`, signals for sound), offers told before they're taken, story-aware greetings and level hints, NPC classes and weapons (`NpcWeapons`), the bridge chapter's three quests, notes and letters, a river and head gate that follow each player's quest (`StoryWorld`). 2,140 unit tests pass (17 new), smoke and smoke -Party pass (Linux), 0 corrections. Rendered the window, all ten NPCs and the gate dry and running. The bridge quests were walked through the rules, not played in a client. Hand check in §4 |
 
 ## 7. Costs
 
