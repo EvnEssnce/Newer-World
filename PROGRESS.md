@@ -1963,8 +1963,9 @@ with friends).
 friends** (Evan: "I'm planning to do a playtest with three friends next Wednesday at four
 o'clock."). The multiplayer checks are saved for it: snapshot rotation and event culling (event
 range), the login timeout, the session 85/87 checks, session 95's own throw seen twice at
-high ping, and Kindle Life with a party. Have `data/testing.cfg [class_change] enabled` off
-and a fresh `NewerWorld.zip` export ready before then.
+high ping, and Kindle Life with a party. `data/testing.cfg [class_change] enabled` is off
+since 2026-12-22 (for your own testing: `run_local_test.ps1 -Tune 'testing/class_change/enabled=true'`).
+Send friends a fresh `NewerWorld.zip`, exported from the code the server runs.
 
 - **Built (session 97, `claude/scheduled-2026-12-15-1809`, needs its hand check).** **No PvP in towns by default** (Evan's design decision, 2026-12-15): players can't hurt
   each other inside a town (Ashvale Hold, Coldmarch Watch, Lanternford, and any later
@@ -3381,6 +3382,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Why the party smoke test failed on and off (Evan's request), `claude/project-thread-45z0ln` from main `8605e78`: test-bot timing, not the game (§4 Known issues, Testing). Bots' schedule and run length count from joining (`World.bot_time`, `--quit-from-join`); scheduled ally swings, a walk to the first drop, the first gear on as soon as possible, no gear change before `--bot-recall`; `PartyRules.size_at_end`. 2106 unit tests pass (1 new). Main: 3 of 21 party runs failed; with this, `-Party` 8 of 8, default 16 of 16, `-Bots 4` 2 of 2, three at a time. Combined with the quest conversations (PR 10) and the bag/map/HUD (PR 11) and tested together at Evan's request: 5 of 24 default runs still failed on bots (Husks interrupting the duel's guard hit, dodges missed, a crowded schedule), so the pair retries a guard hit (`BOT_GUARD_RETRY_FROM`), a bot its missed dodges (`BOT_DODGE_RETRY_FROM`), and the run is 48 s (was 32). Then default 16 of 16, `-Party` 8 of 8, `-Bots 4` 2 of 2, 2,123 unit tests; conversations, tracker, maps and bag checked together in a client on Ashvale. Nothing to playtest. |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-enb50g` from main `8605e78`, Evan's playtest note that a new quest and a step of another quest at one NPC should be separate conversations (Evan picked a list of topics): `QuestRules.npc_options` per topic, `visits_to`, `on_visit`; `QuestSystem.visit` and pages; the quest's name as the dialogue's title; objective `says` with 18 lines written; a refused hand-in no longer shows the quest's thanks. 2109 unit tests pass (4 new), smoke and smoke -Party pass (Linux), 0 corrections. Walked Tovin's brand, list and First Iron offer in a running client. Hand check in §4 |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-3l69tz` from main `8605e78`, Evan's playtest: the bag in four sections with bigger rows in two columns (`InventoryPanel.by_section`), the maps down to nodes, stations, party and quest marks (`QuestTargets`, pure; `[minimap] show_nearby`, `[quest_targets] spawn_merge`), the gear box (`equipment_summary`) removed. Evan's follow-up: nodes above your gathering level are off both maps (`MapSource.node_shown`). 2,118 unit tests pass; smoke default and `-Party` pass, 0 corrections. Hand check in §4. |
+| — (thread) | 2026-12-22 | Playtest prep from main `cc16a79`, after Evan hand tested and approved everything up to PR 12: the in-game class change is off (`data/testing.cfg [class_change] enabled=false`); data only, so the code version stays `ca7676cb10e4`. 2,123 unit tests, smoke and smoke -Party pass (Linux), 0 corrections. |
 
 ## 7. Costs
 
