@@ -1,0 +1,272 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/maps/game_map.gd" id="1_map"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.3, 0.29, 0.3, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_ledge"]
+albedo_color = Color(0.45, 0.42, 0.38, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_ramp"]
+albedo_color = Color(0.36, 0.34, 0.33, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_color = Color(0.4, 0.37, 0.35, 1)
+roughness = 0.9
+
+[sub_resource type="BoxShape3D" id="Shape_Floor"]
+size = Vector3(90, 1, 130)
+
+[sub_resource type="BoxMesh" id="Mesh_Floor"]
+material = SubResource("Mat_floor")
+size = Vector3(90, 1, 130)
+
+[sub_resource type="BoxShape3D" id="Shape_WallNorth"]
+size = Vector3(92, 4, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_WallNorth"]
+material = SubResource("Mat_wall")
+size = Vector3(92, 4, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_WallSouth"]
+size = Vector3(92, 4, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_WallSouth"]
+material = SubResource("Mat_wall")
+size = Vector3(92, 4, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_WallEast"]
+size = Vector3(1, 4, 130)
+
+[sub_resource type="BoxMesh" id="Mesh_WallEast"]
+material = SubResource("Mat_wall")
+size = Vector3(1, 4, 130)
+
+[sub_resource type="BoxShape3D" id="Shape_WallWest"]
+size = Vector3(1, 4, 130)
+
+[sub_resource type="BoxMesh" id="Mesh_WallWest"]
+material = SubResource("Mat_wall")
+size = Vector3(1, 4, 130)
+
+[sub_resource type="BoxShape3D" id="Shape_StartLedge"]
+size = Vector3(16, 14, 12)
+
+[sub_resource type="BoxMesh" id="Mesh_StartLedge"]
+material = SubResource("Mat_ledge")
+size = Vector3(16, 14, 12)
+
+[sub_resource type="BoxShape3D" id="Shape_SecondLedge"]
+size = Vector3(10, 11, 8)
+
+[sub_resource type="BoxMesh" id="Mesh_SecondLedge"]
+material = SubResource("Mat_ledge")
+size = Vector3(10, 11, 8)
+
+[sub_resource type="BoxShape3D" id="Shape_ArenaLedge"]
+size = Vector3(28, 6, 28)
+
+[sub_resource type="BoxMesh" id="Mesh_ArenaLedge"]
+material = SubResource("Mat_ledge")
+size = Vector3(28, 6, 28)
+
+[sub_resource type="BoxShape3D" id="Shape_FarLedge"]
+size = Vector3(22, 3, 22)
+
+[sub_resource type="BoxMesh" id="Mesh_FarLedge"]
+material = SubResource("Mat_ledge")
+size = Vector3(22, 3, 22)
+
+[sub_resource type="BoxShape3D" id="Shape_StartRamp"]
+size = Vector3(29.529646, 0.5, 5)
+
+[sub_resource type="BoxMesh" id="Mesh_StartRamp"]
+material = SubResource("Mat_ramp")
+size = Vector3(29.529646, 0.5, 5)
+
+[sub_resource type="BoxShape3D" id="Shape_ArenaRamp"]
+size = Vector3(13.416408, 0.5, 5)
+
+[sub_resource type="BoxMesh" id="Mesh_ArenaRamp"]
+material = SubResource("Mat_ramp")
+size = Vector3(13.416408, 0.5, 5)
+
+[node name="WingTrial" type="Node3D"]
+script = ExtResource("1_map")
+metadata/_note = "A small map for trying the glide and the Ashwing Matriarch wing gates before Act 3 has its own (tools/try_wings.ps1): ledges to glide between, three mirrors, her ledge and the far one. Falling off is safe: ramps lead back up."
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 5)
+
+[node name="Collision" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("Shape_Floor")
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("Mesh_Floor")
+
+[node name="WallNorth" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -60.5)
+
+[node name="Collision" type="CollisionShape3D" parent="WallNorth"]
+shape = SubResource("Shape_WallNorth")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallNorth"]
+mesh = SubResource("Mesh_WallNorth")
+
+[node name="WallSouth" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 70.5)
+
+[node name="Collision" type="CollisionShape3D" parent="WallSouth"]
+shape = SubResource("Shape_WallSouth")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallSouth"]
+mesh = SubResource("Mesh_WallSouth")
+
+[node name="WallEast" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45.5, 2, 5)
+
+[node name="Collision" type="CollisionShape3D" parent="WallEast"]
+shape = SubResource("Shape_WallEast")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallEast"]
+mesh = SubResource("Mesh_WallEast")
+
+[node name="WallWest" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -45.5, 2, 5)
+
+[node name="Collision" type="CollisionShape3D" parent="WallWest"]
+shape = SubResource("Shape_WallWest")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallWest"]
+mesh = SubResource("Mesh_WallWest")
+
+[node name="StartLedge" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 56)
+
+[node name="Collision" type="CollisionShape3D" parent="StartLedge"]
+shape = SubResource("Shape_StartLedge")
+
+[node name="Mesh" type="MeshInstance3D" parent="StartLedge"]
+mesh = SubResource("Mesh_StartLedge")
+
+[node name="SecondLedge" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5, 34)
+
+[node name="Collision" type="CollisionShape3D" parent="SecondLedge"]
+shape = SubResource("Shape_SecondLedge")
+
+[node name="Mesh" type="MeshInstance3D" parent="SecondLedge"]
+mesh = SubResource("Mesh_SecondLedge")
+
+[node name="ArenaLedge" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 2)
+
+[node name="Collision" type="CollisionShape3D" parent="ArenaLedge"]
+shape = SubResource("Shape_ArenaLedge")
+
+[node name="Mesh" type="MeshInstance3D" parent="ArenaLedge"]
+mesh = SubResource("Mesh_ArenaLedge")
+
+[node name="FarLedge" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -36)
+
+[node name="Collision" type="CollisionShape3D" parent="FarLedge"]
+shape = SubResource("Shape_FarLedge")
+
+[node name="Mesh" type="MeshInstance3D" parent="FarLedge"]
+mesh = SubResource("Mesh_FarLedge")
+
+[node name="StartRamp" type="StaticBody3D" parent="."]
+transform = Transform3D(0.880471, 0.4741, 0, -0.4741, 0.880471, 0, 0, 0, 1, 20.881475, 6.779882, 56)
+
+[node name="Collision" type="CollisionShape3D" parent="StartRamp"]
+shape = SubResource("Shape_StartRamp")
+
+[node name="Mesh" type="MeshInstance3D" parent="StartRamp"]
+mesh = SubResource("Mesh_StartRamp")
+
+[node name="ArenaRamp" type="StaticBody3D" parent="."]
+transform = Transform3D(0.894427, 0.447214, 0, -0.447214, 0.894427, 0, 0, 0, 1, 19.888197, 2.776393, 2)
+
+[node name="Collision" type="CollisionShape3D" parent="ArenaRamp"]
+shape = SubResource("Shape_ArenaRamp")
+
+[node name="Mesh" type="MeshInstance3D" parent="ArenaRamp"]
+mesh = SubResource("Mesh_ArenaRamp")
+
+[node name="EnemySpawns" type="Node3D" parent="."]
+
+[node name="Matriarch" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 2)
+metadata/kind = "ashwing_matriarch"
+metadata/camp = "spire"
+metadata/gear_score = 390
+
+[node name="TrainingDummy" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 14, 59)
+metadata/kind = "dummy"
+
+[node name="PlayerSpawns" type="Node3D" parent="."]
+
+[node name="Start" type="Marker3D" parent="PlayerSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 14, 57)
+
+[node name="Arena" type="Marker3D" parent="PlayerSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 12)
+
+[node name="Towns" type="Node3D" parent="."]
+
+[node name="StartTown" type="Marker3D" parent="Towns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 14, 57)
+metadata/name = "the first ledge"
+metadata/safe_radius = 12.0
+
+[node name="WingLights" type="Node3D" parent="."]
+
+[node name="Mirror1" type="Marker3D" parent="WingLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 6, 8)
+metadata/id = "spire_mirror_1"
+metadata/name = "Brenna's Mirror"
+metadata/camp = "spire"
+metadata/look = "mirror"
+
+[node name="Mirror2" type="Marker3D" parent="WingLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 6, 8)
+metadata/id = "spire_mirror_2"
+metadata/name = "Brenna's Mirror"
+metadata/camp = "spire"
+metadata/look = "mirror"
+
+[node name="Mirror3" type="Marker3D" parent="WingLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -9)
+metadata/id = "spire_mirror_3"
+metadata/name = "Brenna's Mirror"
+metadata/camp = "spire"
+metadata/look = "mirror"
+
+[node name="BossPerches" type="Node3D" parent="."]
+
+[node name="FarPerch" type="Marker3D" parent="BossPerches"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -36)
+metadata/camp = "spire"
