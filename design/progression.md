@@ -116,8 +116,14 @@ stays at level 15; side systems that also give character XP close the gap instea
 **Side systems (Evan, 2026-12-22: both, discoveries first).** Built first: the journal
 (`data/journal.cfg`): places to discover, lore pages, and a bonus for the first of each enemy,
 gather and craft. A find is worth about a tenth of a level where it lies; all of Ashvale's
-together give 8,050 XP, so Act 1's story, its side quests and those finds reach level 15
-exactly, and the story and the finds alone reach 12. Next: cooking and fishing.
+together give 8,700 XP (650 of it first catches), so Act 1's story, its side quests and those finds reach level 15
+exactly, and the story and the finds alone reach 12.
+
+Built second: **fishing and cooking** (`data/fishing.cfg`, the cooking recipes). Six fish by
+region and level; six meals of 15 minutes, one at a time, that help recovery and a little in
+fights (at most +8% damage, -8% damage taken). Steady fishing is meant to match steady tier 1
+chopping, about 5,500 to 6,500 XP an hour (worked out from the timings, not played), so it's a
+choice, not the fastest way up.
 
 **Rule of thumb for new quest XP:** a main story quest gives about one level at the level
 it's played at (level x 300), a zone's final quest about two, a side quest half to one (Act

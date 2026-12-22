@@ -122,7 +122,7 @@ func xp_for(category: String, id: String, craft_tier := 0) -> int:
 
 
 ## What's wrong with the values ([] = fine). `kinds` and `nodes`: the enemy
-## kinds and the node kinds the game has.
+## kinds and the node kinds (gather nodes and fish) the game has.
 func validate(kinds: PackedStringArray, nodes: PackedStringArray) -> PackedStringArray:
 	var problems := PackedStringArray()
 	if check_interval <= 0.0 or read_time <= 0.0 or view_distance <= 0.0 or banner_hold <= 0.0 \

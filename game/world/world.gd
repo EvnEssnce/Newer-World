@@ -343,6 +343,8 @@ var tradeskills: TradeskillSystem
 var gathering: GatheringSystem
 ## World/Crafting: crafting stations and recipes (both sides; markers under World/Map/Stations).
 var crafting: CraftingSystem
+## World/Fishing: casting a line into ponds and streams (both sides).
+var fishing: FishingSystem
 ## World/Npcs: NPCs and dialogue (both sides; markers under World/Map/Npcs).
 var npcs: NpcSystem
 ## World/Interact: quest interactables (both sides; markers under World/Map/Interactables).
@@ -533,6 +535,7 @@ func _ready() -> void:
 	gathering.time_multiplier_hook = _gather_time_multiplier
 	gathering.yield_bonus_hook = _gather_bonus_yield
 	_add_crafting_system()
+	_add_fishing_system()
 	_add_npc_system()
 	_add_recall_system()
 	_add_trade_system()
@@ -543,6 +546,7 @@ func _ready() -> void:
 	# Kills (World._damage_enemy), gathers and crafts (tradeskill XP) give XP; level-ups raise the tree
 	# points World/Builds allows (server).
 	gathering.gathered.connect(progression.on_gathered)
+	fishing.caught.connect(progression.on_gathered)
 	tradeskills.xp_earned.connect(progression.on_tradeskill_xp)
 	_builds.progression = progression
 	progression.points_changed.connect(_builds.on_points_changed)
@@ -3722,6 +3726,22 @@ func _add_crafting_system() -> void:
 	add_child(crafting)
 
 
+## World/Fishing must exist on the server and every client (RPCs by path). A
+## catch counts like a gather: tradeskill XP, quests and first-time bonuses.
+func _add_fishing_system() -> void:
+	fishing = FishingSystem.new()
+	fishing.name = "Fishing"
+	fishing.players = _players
+	fishing.loot = loot
+	fishing.tradeskills = tradeskills
+	fishing.map = map
+	fishing.time_multiplier_hook = _gather_time_multiplier
+	fishing.yield_bonus_hook = _gather_bonus_yield
+	loot.fishing = fishing
+	add_child(fishing)
+	fishing.caught.connect(tradeskills.on_gathered)
+
+
 ## World/Npcs must exist on the server and every client (RPCs by path).
 func _add_npc_system() -> void:
 	npcs = NpcSystem.new()
@@ -3770,6 +3790,7 @@ func _add_quest_system() -> void:
 	# Recipes a quest teaches (requires_quest) check its completion.
 	crafting.quests = quests
 	gathering.gathered.connect(quests.on_gathered)
+	fishing.caught.connect(quests.on_gathered)
 	crafting.crafted.connect(quests.on_crafted)
 	# A quest waiting for bag room for its reward tries again when the bag changes.
 	loot.save_changed.connect(quests.on_bag_changed)
@@ -3790,6 +3811,7 @@ func _add_journal_system() -> void:
 	add_child(journal)
 	if multiplayer.is_server():
 		gathering.gathered.connect(journal.on_gathered)
+		fishing.caught.connect(journal.on_gathered)
 		crafting.crafted.connect(journal.on_crafted)
 
 
@@ -5258,6 +5280,7 @@ func print_summary() -> void:
 		journal.print_summary()
 		gathering.print_summary()
 		crafting.print_summary()
+		fishing.print_summary()
 		npcs.print_summary()
 		recall.print_summary()
 		interact.print_summary()
@@ -5292,6 +5315,7 @@ func print_summary() -> void:
 	journal.print_client_summary()
 	gathering.print_client_summary()
 	crafting.print_client_summary()
+	fishing.print_client_summary()
 	npcs.print_client_summary()
 	recall.print_client_summary()
 	interact.print_client_summary()

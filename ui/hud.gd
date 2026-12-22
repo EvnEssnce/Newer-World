@@ -529,7 +529,7 @@ func set_statuses(entries: Array) -> void:
 		var text: String = entry[0]
 		if entry[1] > 1:
 			text += " x%d" % entry[1]
-		text += "  %.1fs" % entry[2]
+		text += "  " + Meals.time_text(entry[2])
 		(chip.get_child(0) as Label).text = text
 		var style := chip.get_theme_stylebox("panel") as StyleBoxFlat
 		style.border_color = DEBUFF_BORDER if entry[3] else BUFF_BORDER

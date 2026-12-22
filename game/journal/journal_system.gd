@@ -194,7 +194,10 @@ func _receive_found(category: String, id: String, xp: int) -> void:
 static func first_line(category: String, id: String) -> String:
 	var ends := {JournalDefs.KILLS: "defeated", JournalDefs.GATHERS: "gathered",
 			JournalDefs.CRAFTS: "made"}
-	return "First %s %s" % [entry_name(category, id), ends.get(category, "found")]
+	var end: String = ends.get(category, "found")
+	if category == JournalDefs.GATHERS and FishingRules.current().has_fish(id):
+		end = "caught"
+	return "First %s %s" % [entry_name(category, id), end]
 
 
 ## The shown name of any entry.
@@ -207,7 +210,10 @@ static func entry_name(category: String, id: String) -> String:
 			return enemy_name(id)
 		JournalDefs.GATHERS:
 			var node := GatherNodeParams.get_kind(id)
-			return node.name if node else enemy_name(id)
+			if node:
+				return node.name
+			var item: ItemDatabase.ItemDef = ItemDatabase.current().items.get(id)
+			return item.name if item else enemy_name(id)  # a fish, or a skinned body
 		JournalDefs.CRAFTS:
 			var recipe := RecipeDefs.current().get_recipe(id)
 			return recipe.display_name(ItemDatabase.current()) if recipe else id

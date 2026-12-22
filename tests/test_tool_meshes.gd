@@ -38,7 +38,11 @@ func test_every_tool_is_held_at_its_grip_and_points_along_minus_z() -> void:
 		assert_true(box.has_point(Vector3.ZERO), label + " the grip is in the handle")
 		assert_almost(box.end.z, ToolMeshes.BUTT + 0.015, 0.002, label + " the butt just behind the fist")
 		assert_true(box.position.z < -0.3, label + " reaches out along -Z")
-		assert_true(box.position.z > -0.85, label + " a hand tool, not a polearm")
+		if kind == "rod":
+			assert_almost(box.position.z, ToolMeshes.ROD_TIP.z, 0.02, label + " reaches to where the line ties on")
+			assert_almost(box.end.y, ToolMeshes.ROD_TIP.y, 0.03, label + " curves up to it")
+		else:
+			assert_true(box.position.z > -0.85, label + " a hand tool, not a polearm")
 		assert_true(box.end.y > 0.15, label + " its head works on the +Y side")
 		assert_true(absf(box.position.x) < 0.04 and box.end.x < 0.04, label + " thin across X")
 

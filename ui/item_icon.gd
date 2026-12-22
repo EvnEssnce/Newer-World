@@ -228,6 +228,22 @@ static func draw_glyph(ci: CanvasItem, icon: String, glyph: Color, back: Color) 
 			ci.draw_polyline(PackedVector2Array([Vector2(3, 6), Vector2(12, 13), Vector2(21, 6)]),
 					dark, 1.0)  # the flap's fold
 			ci.draw_circle(Vector2(12, 13.5), 2.6, Color(0.7, 0.18, 0.15))  # the seal
+		"fish":  # a fish, its tail to the right
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(1.5, 12.5), Vector2(5, 8.5),
+					Vector2(10, 7), Vector2(15, 9), Vector2(17.5, 11.5), Vector2(22.5, 6.5),
+					Vector2(21.5, 12.5), Vector2(22.5, 18.5), Vector2(17.5, 13.5), Vector2(15, 16),
+					Vector2(10, 18), Vector2(5, 16.5)]), glyph)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(8, 7.2), Vector2(12, 3.5),
+					Vector2(14, 8.4)]), glyph.darkened(0.2))  # the back fin
+			ci.draw_arc(Vector2(5.5, 12.5), 3.4, -0.9, 0.9, 8, dark, 0.9)  # the gill
+			ci.draw_circle(Vector2(5, 11), 0.9, dark)
+		"meal":  # a steaming bowl
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(2, 12), Vector2(22, 12),
+					Vector2(20, 17.5), Vector2(16, 20.5), Vector2(8, 20.5), Vector2(4, 17.5)]), glyph)
+			ci.draw_rect(Rect2(1.5, 10.8, 21, 1.8), glyph.lightened(0.25))
+			for x: float in [8.0, 12.0, 16.0]:
+				ci.draw_polyline(PackedVector2Array([Vector2(x, 8.8), Vector2(x - 1.2, 6.8),
+						Vector2(x + 0.8, 5.0), Vector2(x - 0.4, 2.8)]), Color(glyph, 0.75), 1.1)
 		_:  # unknown: a question mark
 			ci.draw_string(ThemeDB.fallback_font, Vector2(7, 19), "?", HORIZONTAL_ALIGNMENT_LEFT,
 					-1, 18, glyph)

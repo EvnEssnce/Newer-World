@@ -20,7 +20,7 @@ var nodes: Array[GatherNode] = []
 var node_visuals := PackedStringArray()
 ## Each node's material tier (1-3; data/gathering.cfg `tier`), by node index.
 var node_tiers := PackedInt32Array()
-## [Vector2 x/z, name] per crafting station.
+## [Vector2 x/z, name, kind] per crafting station.
 var stations: Array[Array] = []
 ## The map's regions (data/regions.cfg; none on a map without any).
 var regions := RegionRules.new()
@@ -60,8 +60,10 @@ func setup(world: World) -> void:
 		var defs := RecipeDefs.current()
 		for station in world.crafting.stations:
 			var def: RecipeDefs.StationDef = defs.stations.get(station.kind)
-			stations.append([xz(station.position), def.name if def else station.kind.capitalize()])
+			stations.append([xz(station.position), def.name if def else station.kind.capitalize(),
+					station.kind])
 			_places.stations.append(xz(station.position))
+			_places.station_kinds.append(station.kind)
 	if world.npcs:
 		for npc in world.npcs.npcs:
 			_places.npcs[npc.id] = xz(npc.position)

@@ -71,6 +71,8 @@ func test_the_real_data() -> void:
 	var nodes := PackedStringArray()
 	for node in GatherNodeParams.all_kinds():
 		nodes.append(node.id)
+	for fish in FishingRules.current().fish:
+		nodes.append(fish.id)
 	var defs := JournalDefs.from_tuning()
 	assert_eq(Array(defs.validate(kinds, nodes)), [])
 	for node in nodes:

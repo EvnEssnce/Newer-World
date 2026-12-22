@@ -314,6 +314,8 @@ game/
                              ([defend_<id>] in quests.cfg: waves, clock, won/failed, wave
                              enemy ids; pure, tests/test_defend_event.gd); defend_system.gd:
                              World/Defend (see "Defend events" under "Quests").
+  fishing/                   FishingRules (pure), FishingSystem (World/Fishing), FishingLines
+                             (the drawn line and float); items/meals.gd: Meals, eating (pure).
   crafting/craft_progress.gd The Forge panel's progress maths, cancel rules, XP line text. Pure.
   journal/journal_defs.gd    JournalDefs: data/journal.cfg (places, lore pages, first-time XP),
                              validate(). journal.gd: Journal, what one character has found
@@ -566,6 +568,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      gear score, map colour, palettes, moods; the entering banner),
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
+                     fishing (casting, biting, which fish live where),
                      journal (places to discover, lore pages, first-time bonuses and their XP),
                      npcs (NPCs: talk range, tolerance, aim angle, view distance; each
                      NPC's name, role, lines, tint), interactables (quest objects: range,
@@ -1263,6 +1266,27 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   node kind needs its line in `[firsts]`; a new region its places and pages (a test checks
   Ashvale's pages stand in the open). `SUMMARY journal places= pages= kills= gathers=
   crafts= xp= places_on_map= pages_on_map=`, `SUMMARY client=N journal found=` (no checks).
+- **Fishing** (`World/Fishing`, `FishingSystem`, both sides; `game/fishing/`,
+  data/fishing.cfg; never in snapshots): F facing water, last in F's order
+  (`Interact.FISH`), sends `_request_cast()`; the server finds the water from its own
+  position and aim (`FishingRules.cast_point`: ponds and streams, `cast_max` m), locks
+  the angler with the walk-only gather lock (`GATHER_ANIMS` "fish", the same length every
+  cast so it tells nothing) and picks a bite moment only it knows. F again =
+  `_request_pull()`: early or later than `hook_window` + `hook_grace` loses it, else a fish
+  by region and level goes in the bag and `caught` feeds tradeskills, progression, quests
+  and the journal like a gather. Server → owner `_receive_cast/_bite/_ended`.
+  `FishingLines` draws everyone's line and float from the drawn pose, nothing sent. The
+  test map has no water. `SUMMARY fishing casts= caught= early= missed= interrupted=
+  refused=` (no check). A new region needs fish weights; a new fish needs its item,
+  `node_xp` and `[firsts]` (tests/test_fishing.gd).
+- **Cooking and meals**: a `campfire` station (stations.cfg; seven on Ashvale's map, last
+  under `Stations`) and the "cooking" tradeskill, on the ordinary crafting path. A meal is
+  a resource with `eat_status` (items.cfg), a status with `meal=true`
+  (status_effects.cfg `status_meal_*`, 15 min, one at a time, cleared by defeat, not
+  saved). Eat in the bag → `LootSystem._request_eat(uid)` → `Meals.eat_error` (alive,
+  not busy, out of combat) → `Meals.eat`, a server event. Quests' and the map's station
+  marks go by the recipe's own station (`QuestTargets.stations_for`).
+  tests/test_cooking.gd.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +
   `drop_unknown_items`, logged) and rebuilds it through the normal paths:
