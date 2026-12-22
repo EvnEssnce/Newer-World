@@ -3,6 +3,7 @@ extends MeshInstance3D
 const SURFACE = preload("harvest.gdshader")
 static var _cache := {}
 static var _surface: ShaderMaterial
+static var _tree_surface: ShaderMaterial
 
 static func geometry(key: String, far := false) -> ArrayMesh:
     var id := key+("_far" if far else "")
@@ -23,7 +24,10 @@ static func geometry(key: String, far := false) -> ArrayMesh:
         _surface.shader = SURFACE
         _surface.set_shader_parameter("spruce_map",preload("res://assets/environment/wilds/spruce.res"))
         _surface.set_shader_parameter("leaf_map",preload("res://assets/environment/wilds/leaf.res"))
-    result.surface_set_material(0,_surface)
+        # Ours: the trees' own copy, without the glowing resin.
+        _tree_surface = _surface.duplicate()
+        _tree_surface.set_shader_parameter("glint",0.0)
+    result.surface_set_material(0,_tree_surface if key.begins_with("wood") else _surface)
     _cache[id] = result
     return result
 

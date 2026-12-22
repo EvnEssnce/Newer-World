@@ -44,6 +44,9 @@ extends Node
 ## Server, after every successful gather (amount = what went into the bag).
 signal gathered(peer_id: int, skill_id: String, node_kind: String, amount: int)
 
+## Client: nodes checked per frame for their near or far model (300 nodes: all
+## of them about 4 times a second at 60 FPS).
+const VISUALS_PER_FRAME := 20
 ## Bot: looks for a node this close during its circling phase (m; it brings
 ## the materials for its trip to the Forge, CraftingSystem.bot_trip)...
 const BOT_SEARCH := 8.0
@@ -87,6 +90,8 @@ var _skin_reach_of := {}
 # Server
 var _tick := 0
 var _rng := RandomNumberGenerator.new()
+## The depleted nodes, waiting to grow back.
+var _empty: Array[GatherNode] = []
 var _verbose := false
 ## Peer -> [node id, health when last checked].
 var _active: Dictionary[int, Array] = {}
@@ -106,6 +111,8 @@ var _hides := 0
 var _bodies_made := 0
 # Client
 var _visuals: Array[GatherNodeVisual] = []
+## The next one to check for its near or far model (_process).
+var _next_visual := 0
 var _requests := 0
 var _updates_seen := 0
 ## Client: enemy ids of the bodies the server says we may skin.
@@ -207,12 +214,25 @@ func _build_colliders() -> void:
 		body.add_child(shape)
 
 
+## Client: a few nodes a frame pick their near or far model, so a map's
+## hundreds of nodes don't each run a script every frame.
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or _visuals.is_empty():
+		return
+	for i in mini(VISUALS_PER_FRAME, _visuals.size()):
+		_next_visual = (_next_visual + 1) % _visuals.size()
+		_visuals[_next_visual].update_distance(camera.global_position)
+
+
 func _physics_process(_delta: float) -> void:
 	if _is_client:
 		return
 	_tick += 1
-	for node in nodes:
+	for i in range(_empty.size() - 1, -1, -1):
+		var node := _empty[i]
 		if node.step(_tick, GatherNodeParams.get_kind(node.kind)):
+			_empty.remove_at(i)
 			_respawned += 1
 			_broadcast_state(node)
 	_prune_bodies()
@@ -340,6 +360,7 @@ func finish_gather(player: Player) -> void:
 		return  # bag full: the node keeps its charge
 	node.take(_tick, params)
 	if not node.is_available():
+		_empty.append(node)
 		_depleted += 1
 		_broadcast_state(node)
 	_gathers += 1
