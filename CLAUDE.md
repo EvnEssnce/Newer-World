@@ -124,6 +124,9 @@ game/
                      procedural mesh; openings/gate colliders unit tested; @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
                      prediction, interpolation, hit display; test bot.
+  world/wing_lights.gd       WingLights: braziers/mirrors a Wing ability lights (pure, tested);
+                             wing_light_system.gd: World/WingLights (`_receive_lights`);
+                             wing_light_visual.gd: their placeholder look.
   world/build_service.gd  World/Builds node: class/weapon/mastery/Wing requests (RPCs), validation.
   player/player.gd   One player; server/local/remote roles (see below), health, visuals
                      (incl. placeholder wings, the Rebirth fire and the Juggernaut
@@ -214,6 +217,9 @@ game/
   enemy/boss_shield.gd       BossShield: a boss's [shield] (warder_kind, status, break_text): warded
                              while a warder of its camp lives, broken for the rest of a fight once
                              they all fall, re-armed when it is IDLE. Pure, tested (test_boss_shield.gd).
+  enemy/boss_wing_gates.gd   BossWingGates: a boss's [wing_gates] (aloft until its wing lights burn, a fire
+                             only Wing abilities tear, the glide gap, the last cores). Pure, tested
+                             (tests/test_boss_wing_gates.gd; see "Wing gates" under "Enemies").
   enemy/boss_heat.gd         BossHeat: a boss's [heat] (damage, interval, growth_per_second, radius,
                              group_relief, gear_score, text): burns everyone on its threat table in
                              reach while it fights, armor against its own gear_score, no block or
@@ -542,7 +548,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      mastery (shared tree rules), mastery_<weapon>, wings_<class> (Wing
                      abilities), mastery_wings_<class> (Wing tree), ember (Ember + Rebirth),
                      loot (rarities + loot tables), items, affixes, perks (gear perks, perk chance per rarity), gear (gear score curve,
-                     armor, equip time), party, status_effects, projectiles, zones, navigation, gathering
+                     armor, equip time), party, status_effects, projectiles, zones, wing_lights, navigation, gathering
                      (node kinds), tradeskills (skills, XP curve, gathering effects),
                      recipes (refining/crafting recipes, [salvage]), stations (station kinds),
                      testing (test-only switches: the in-game class change, tradeskill join_xp,
@@ -1354,7 +1360,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   light_step (the light combo step, kept in `view_array()`: which swing to draw),
   combo_ticks (the combo window, owner-only), Wing cooldowns by pool index
   without trailing zeros]`
-  (`PACKED_WING_HEADER` = 24; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
+  (before the Wing cooldowns also wing_level and gliding (both in `view_array()`), glide_spent and
+  glide_cooldown (owner-only); `PACKED_WING_HEADER` = 28; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =
   ammo, a `PackedInt32Array` `[spent slot0, spent slot1, timer slot0, timer slot1,
   attack_ammo]` (Throwing Knives magazine; `attack_ammo` = knives a partial heavy took;
@@ -2047,6 +2054,22 @@ class's Wings, `World` helper blocks, `SUMMARY` counters and models) are in
 changing its weapons, Wings or the shared rules it names** (crits, heals and shields,
 charges are cross-class).
 
+## Wing level and gliding
+
+- **Wing level** = the tier of the worn Wing Enhancement (0-5), at least `testing.cfg [wings]
+  min_level` (`LootRules.wing_level`, set in `LootSystem._apply_gear`, a server event; synced to
+  everyone, so all players see each other's wing effect, `Player._show_wing_level`). **Level 3
+  first comes in Act 3:** loot.cfg `[unlock] wings_cap` (2) holds dropped Wing Enhancements at tier
+  2 until a quest with `unlocks_wing_tier` (quests.cfg; meant for 3.4) is completed.
+- **Glide** (`data/movement.cfg [glide]`; `PlayerState.can_glide`/`step_glide`,
+  `PlayerMovement.glide_fall`; predicted): from `min_wing_level` 3, holding jump while falling
+  sinks at `fall_speed` and steers at up to `speed`, for `duration` s per time in the air, then
+  `cooldown` s after landing. No Ember. Attacks, abilities, block, dodge, stagger, stun, root,
+  forced movement and death end it. `in_combat` allows it in a fight. Wings spread meanwhile.
+  Tests: tests/test_glide.gd.
+- **Try both** on `game/maps/wing_trial.tscn` (box-built like the test map):
+  `tools\try_wings.ps1` (its own database; an easier Matriarch unless `-Full`).
+
 ## Status effects
 
 - `data/status_effects.cfg`, one `[status_<id>]` each: `category` = **debuff** (never
@@ -2326,6 +2349,24 @@ charges are cross-class).
   launching slam that half goes through a guard, `[heat]` so an ungeared player can't solo it, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
   its own flat (`CinderhideCrown`) at (4, −152), ~23 m from the ridge Cragmaw, the last
   `EnemySpawns` marker of `ashvale.tscn`.
+- **Wing gates** (`BossWingGates`, an enemy file's `[wing_gates]`; server; Act 3's Ashwing
+  Matriarch, `enemy_ashwing_matriarch.cfg`, a placeholder look, no loot table, only on the trial
+  map `wing_trial`): `World._step_wing_gates` (after the boss shields). ALOFT: circles
+  untouchable until every `WingLights` marker of its `camp` burns, then lands. GROUNDED:
+  warded (`Enemy.warded`: hits only give threat and Ember) until any Wing ability started
+  within `reach` by a player of `wing_level` tears it for `open_time`; at `gap_at_health` it
+  flies to the `BossPerches` marker of its camp, warded again; weapons can't take it below
+  the next gate (`capped_damage`). FINISHING at `finish_at_health`: one more Wing ability
+  kills it. One player opens a gate for all. It stays within `roam_radius` of its perch and
+  waits in the middle while its target can't be reached from there (`reaches`); nobody left
+  within `abandon_range` for `abandon_time` = it starts over and its lights go out. Each point
+  is a status (`aloft`, `stolen_fire`, `fire_torn`, `cores_loose`), so nothing new in
+  snapshots. `SUMMARY wing_gates landed= torn= closed= gaps= last_cores= finished=`.
+  **Wing lights** (`World/Map/WingLights`: `metadata/id`, `name`, `camp`, `look` "brazier" or
+  "mirror"; data/wing_lights.cfg): lit by a Wing ability started beside them, out again after
+  `burn_time` unless their boss is down (`hold`). `WingLightSystem.lit(peer, id)` is for quests.
+  `SUMMARY wing_lights lights= lit= went_out=`. Map builders: gaps to glide, ~12-15 m with the
+  landing ~3 m lower (test `test_the_gaps_need_a_glide`), lights more than 2 x `reach` apart.
 - **Boss shield tied to living adds** (`BossShield`, an enemy file's `[shield]`; server):
   `World._step_boss_shields` (every tick after the enemies) counts the living enemies of
   `warder_kind` in the boss's camp; `BossShield.step` → `Enemy.warded`: warded while one
@@ -3124,6 +3165,7 @@ powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1          # ser
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -NoBot   # server + 2 player windows
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -Party   # the bot parties with you
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -Tune 'loot/table_husk/drop_chance=1','recall/recall/cooldown=5'   # --tune values for the server and both windows (also host_playtest.ps1; tools/tune_args.ps1 checks them: no spaces or quotes inside one)
+powershell -ExecutionPolicy Bypass -File tools\try_wings.ps1 -Class mage   # the glide and the Ashwing Matriarch on their trial map
 powershell -ExecutionPolicy Bypass -File tools\run_server.ps1            # headless server only
 powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # server + your window for friends over Tailscale (HOSTING.md)
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
