@@ -30,6 +30,9 @@ var min_normal_y := 0.8
 var spacing := 3.0
 ## Meters from the map's edge kept clear.
 var edge_margin := 6.0
+## The ground scatter() covers (no area = the whole map). A map that grows
+## keeps its old scatter by keeping this at the old bounds.
+var area_rect := Rect2()
 ## Rectangles scatter() leaves empty (regions placed by scatter_cover()).
 var skip_rects: Array[Rect2] = []
 
@@ -44,7 +47,7 @@ func scatter(shape: TerrainShape, seed_value: int, count: int, min_scale: float,
 	forest.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	forest.seed = seed_value
 	forest.frequency = 1.0 / maxf(forest_wavelength, 1.0)
-	var area := shape.bounds().grow(-edge_margin)
+	var area := (area_rect if area_rect.has_area() else shape.bounds()).grow(-edge_margin)
 	var out: Array[Vector4] = []
 	# What's placed, by grid square (spacing × max_scale wide: a neighbour that
 	# could be too near is in the 3 × 3 squares around), so a big map's
@@ -155,7 +158,10 @@ func allowed(shape: TerrainShape, x: float, z: float, scale: float,
 	if shape.road_distance(x, z, road_margin) < road_margin:
 		return false
 	var p := Vector2(x, z)
-	for flat: Array in shape.flats:
+	for i in shape.flats.size():
+		if shape.flat_strength(i) < 1.0:
+			continue
+		var flat: Array = shape.flats[i]
 		if (p - (flat[0] as Vector2)).length() < float(flat[1]) + float(flat[2]) * flat_margin:
 			return false
 	for i in shape.waters.size():

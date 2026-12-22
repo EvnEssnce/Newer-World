@@ -56,8 +56,8 @@ static func surface_triangles(shape: TerrainShape, index: int) -> PackedVector3A
 	var n := shape.cells()
 	var x0 := clampi(floori((centre.x - reach - o.x) / shape.cell), 0, n - 1)
 	var x1 := clampi(ceili((centre.x + reach - o.x) / shape.cell), 0, n - 1)
-	var z0 := clampi(floori((centre.y - reach - o.y) / shape.cell), 0, n - 1)
-	var z1 := clampi(ceili((centre.y + reach - o.y) / shape.cell), 0, n - 1)
+	var z0 := clampi(floori((centre.y - reach - o.y) / shape.cell), 0, shape.rows() - 1)
+	var z1 := clampi(ceili((centre.y + reach - o.y) / shape.cell), 0, shape.rows() - 1)
 	for iz in range(z0, z1 + 1):
 		for ix in range(x0, x1 + 1):
 			var cell := shape.cell_triangles(ix, iz)
@@ -96,8 +96,8 @@ static func stream_triangles(shape: TerrainShape, index: int) -> PackedVector3Ar
 	var n := shape.cells()
 	var x0 := clampi(floori((box.position.x - o.x) / shape.cell), 0, n - 1)
 	var x1 := clampi(floori((box.end.x - o.x) / shape.cell), 0, n - 1)
-	var z0 := clampi(floori((box.position.y - o.y) / shape.cell), 0, n - 1)
-	var z1 := clampi(floori((box.end.y - o.y) / shape.cell), 0, n - 1)
+	var z0 := clampi(floori((box.position.y - o.y) / shape.cell), 0, shape.rows() - 1)
+	var z1 := clampi(floori((box.end.y - o.y) / shape.cell), 0, shape.rows() - 1)
 	var heights := {}
 	for iz in range(z0, z1 + 1):
 		for ix in range(x0, x1 + 1):

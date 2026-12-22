@@ -48,8 +48,10 @@ extends StaticBody3D
 ## Markers under the map's EnemySpawns, GatherNodes, Stations, PlayerSpawns and Towns
 ## are snapped onto this ground when the map loads (GameMap).
 
-## Meters along each side.
+## Meters along x, and along z too unless `size_z` says otherwise.
 @export var size := 400.0
+## Meters along z (0 = square): a longer map keeps the same edge mountains.
+@export var size_z := 0.0
 ## The ground's centre (x, z; m): the map needn't be centred on the origin
 ## (Ashvale stays where it was while the world grows north).
 @export var center := Vector2.ZERO
@@ -60,8 +62,8 @@ extends StaticBody3D
 @export var noise_amplitude := 4.0
 ## Meters between noise hills (roughly).
 @export var noise_wavelength := 90.0
-## Meters from the centre (along x or z, whichever is farther) where the
-## edge mountains start, and their height.
+## Meters from the centre along x where the edge mountains start (the same
+## strip along every side of a map that isn't square), and their height.
 @export var edge_start := 165.0
 @export var edge_height := 40.0
 ## Meters: top of the invisible walls on the map's edge above the terrain's
@@ -102,6 +104,7 @@ func surface_height(x: float, z: float) -> float:
 func make_shape() -> TerrainShape:
 	var s := TerrainShape.new()
 	s.size = size
+	s.size_z = size_z
 	s.center = center
 	s.cell = cell
 	s.noise_seed = noise_seed
@@ -116,7 +119,8 @@ func make_shape() -> TerrainShape:
 		s.flats.append([Vector2(marker.position.x, marker.position.z),
 				float(marker.get_meta("radius", 10.0)), float(marker.get_meta("blend", 8.0)),
 				TerrainShape.quantize(marker.position.y) if marker.get_meta("fixed_height", false) else NAN,
-				String(marker.get_meta("ground", "grass"))])
+				String(marker.get_meta("ground", "grass")),
+				clampf(float(marker.get_meta("strength", 1.0)), 0.0, 1.0)])
 	for marker in _markers("Waters"):
 		s.waters.append([Vector2(marker.position.x, marker.position.z),
 				float(marker.get_meta("radius", 10.0)), float(marker.get_meta("depth", 1.0)),
@@ -193,15 +197,17 @@ func rebuild() -> void:
 	_add(mesh)
 	if boundary_wall_height > 0.0:
 		var half := size / 2.0
+		var depth := _shape.depth()
+		var half_z := depth / 2.0
 		var span := edge_wall_span()
 		var tall := span.y - span.x
 		var middle := Vector3(center.x, 0.0, center.y)
 		for side: Vector3 in [Vector3(half + 0.5, 0, 0), Vector3(-half - 0.5, 0, 0),
-				Vector3(0, 0, half + 0.5), Vector3(0, 0, -half - 0.5)]:
+				Vector3(0, 0, half_z + 0.5), Vector3(0, 0, -half_z - 0.5)]:
 			var wall := CollisionShape3D.new()
 			wall.name = "EdgeWall"
 			var box := BoxShape3D.new()
-			box.size = Vector3(1.0, tall, size + 2.0) if side.x != 0.0 \
+			box.size = Vector3(1.0, tall, depth + 2.0) if side.x != 0.0 \
 					else Vector3(size + 2.0, tall, 1.0)
 			wall.shape = box
 			wall.position = middle + side + Vector3.UP * (span.x + span.y) / 2.0

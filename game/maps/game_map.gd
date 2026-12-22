@@ -94,12 +94,14 @@ func _ready() -> void:
 
 
 ## Puts every marker of MARKER_GROUPS and every prop on the ground (with a
-## Terrain).
+## Terrain), except those with metadata/keep_y (an upper floor, a deck).
 func snap_markers() -> void:
 	if terrain == null:
 		return
 	for group_name in MARKER_GROUPS:
 		for marker in markers(group_name):
+			if marker.get_meta("keep_y", false):
+				continue
 			marker.position.y = terrain.surface_height(marker.position.x, marker.position.z)
 	var props := get_node_or_null(PROPS)
 	if props:
