@@ -57,7 +57,12 @@ core/
                      zones catching up a client). Pure, unit tested.
   correction_smoothing.gd  CorrectionSmoothing: the local player's drawn offset after a correction. Pure.
   snapshot_gap.gd    SnapshotGap: a remote body past its newest sample carries on at its last
-                     velocity for `[client] extrapolate_max` s (a skipped or lost snapshot). Pure.
+                     velocity for `[client] extrapolate_max` s (a skipped or lost snapshot); its
+                     swing carries on too (`attack_tick`). Pure.
+  render_clock.gd    RenderClock: the server time others are drawn at (see "Remote players"). Pure.
+  remote_glide.gd    RemoteGlide: eases a remote body to its true place after a snapshot gap. Pure.
+  net_feel.gd        NetFeel: a bot's count of what a player would see as lag (`SUMMARY
+                     client=N net_feel`). Pure. All three unit tested.
   camera_clamp.gd    CameraClamp: how far the camera may sit along its arm so it stays above the
                      terrain's exact heights and any water (camera.cfg [clearance]);
                      `Player._place_camera` runs it every frame after the spring arm. Pure, unit tested.
@@ -211,6 +216,8 @@ game/
                              with ember seams; rime_warden: the Cragmaw's look ×1.55, frosted, ice
                              spikes, a cold core in its chest; hart: the Emberhart, a red deer
                              with ember-tipped antlers that rears and kicks), Husk's if missing.
+  enemy/looks/merged_parts.gd  MergedParts: one of Astra's creatures drawn as one mesh, a bone per
+                             part (client; see "Astra's environment kits"). `merge` pure, tested.
   enemy/boss_shield.gd       BossShield: a boss's [shield] (warder_kind, status, break_text): warded
                              while a warder of its camp lives, broken for the rest of a fight once
                              they all fall, re-armed when it is IDLE. Pure, tested (test_boss_shield.gd).
@@ -615,6 +622,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
 - **Server**: queues inputs per player (validated, bounded by `max_input_buffer`) and
   simulates at most `max_inputs_per_tick` per tick. **One input = one sim step**; a
   player with no queued input doesn't move. That keeps server and client in lockstep.
+  `max_input_buffer` (30) holds the bunch that arrives after a connection hiccup: with 8
+  it dropped the oldest, one counted correction each. `input_redundancy` 6 = five packets
+  lost in a row lose nothing. `SUMMARY inputs starved_ticks= lost= dropped= queue_max=`.
 - **Server → each client**, `snapshot_rate` times per second, `World._receive_snapshot`
   (unreliable ordered, channel 2): `tick` and `NetCodec` bytes of `[players, enemies,
   skipped]` (`skipped`: a PackedInt32Array, see rotation below),
@@ -1296,8 +1306,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (`PlayerMovement.match_floor_flag`; a landed prediction's stale flag made a replay
   from the air snap early: the join-time corrections at seq 7–10, fixed 2026-12-16).
   Server-side teleports (respawn) should still land exactly on the ground.
+- **Hair rewinds**: from identical states the two machines' physics can still settle a body
+  up to 0.8 mm apart in height, which a slide along a crate's corner may grow to
+  centimetres. So `Player._reconcile` takes the server's position whenever it isn't
+  exactly equal; under `RECONCILE_TOLERANCE` (1 cm) it's uncounted (`hair=` on `net_feel`).
 - **Remote players**: drawn `interpolation_delay` seconds in the past, interpolated
-  between snapshots on a render clock synced to server ticks. Roll and i-frame visuals
+  between snapshots on a render clock synced to server ticks (`RenderClock`: the median
+  arrival of the last 40 snapshots, delayed up to `interpolation_extra_max` s more when
+  they come unevenly; it speeds up or slows down by at most 10%, never runs backwards, and
+  jumps only past 0.25 s). A body that was drawn past a gap glides to where it really is
+  (`RemoteGlide`, `[client] remote_smoothing`, `remote_snap_distance`). Roll and i-frame visuals
   come from the interpolated `PlayerState`. A teleport between two snapshots snaps
   instead of gliding (`PlayerState.ticks_since_teleport`). Past its newest sample (a
   rotated or lost snapshot) a remote player or enemy carries on at the last two samples'
@@ -1516,6 +1534,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the antlers rest on the ground. Flat ground assumed.
   `enemy_lod`: `assets/enemies/lod/enemy_lod.gd` (Astra's) swaps the Cragmaw, Emberhart
   and Thornling meshes for far ones by camera distance, keeping the material overrides.
+  `enemy_merge` (`looks/merged_parts.gd`, 2026-12-22; not the two bosses): every part was a
+  draw call per material and pass (12 Husks and Seers: 852 a frame on Forward+, now 144).
+  The parts stay, hidden, posed by Astra's scripts and SideFall as before; `sync()` copies
+  their places to the bones of one joined mesh (`Merged`, beside the model, never in it:
+  SideFall walks the model's meshes). A script that hides or shows a part at run time only
+  works for one that casts no shadow (the Seer's orb), which is left out. `EnemyLook.apply_tint`
+  skips materials whose tint didn't change: set colours only through `set_base_*`.
   `tests/test_astra_art.gd`. Deaths (2026-12-21): `dead()` → `_collapse()` turns the
   body over `fall_curve()` (fall, small bounce) and lets parts two or more levels under
   the model sag toward the ground (no bones, so no real ragdoll); `pose()` revives.
