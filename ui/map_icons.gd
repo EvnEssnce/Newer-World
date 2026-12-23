@@ -215,11 +215,17 @@ static func tier_pips(at: Vector2, size: float, tier: int) -> PackedVector2Array
 	return out
 
 
-## A crafting station: an anvil.
-static func draw_station(ci: CanvasItem, at: Vector2, size: float) -> void:
+## A crafting station: an anvil, or a campfire's flame.
+static func draw_station(ci: CanvasItem, at: Vector2, size: float, kind := "forge") -> void:
 	var r := size * 0.5
 	ci.draw_circle(at, r + 2.5, OUTLINE)
 	ci.draw_circle(at, r + 1.2, Color(0.2, 0.15, 0.1, 0.95))
+	if kind == "campfire":
+		ci.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.6, -r * 0.1),
+				at + Vector2(r * 0.5, r * 0.6), at + Vector2(-r * 0.5, r * 0.6),
+				at + Vector2(-r * 0.6, 0.0), at + Vector2(-r * 0.25, -r * 0.25)]), STATION)
+		ci.draw_line(at + Vector2(-r * 0.75, r * 0.8), at + Vector2(r * 0.75, r * 0.8), STATION, maxf(1.0, r * 0.25))
+		return
 	var anvil := PackedVector2Array([at + Vector2(-r * 0.85, -r * 0.45), at + Vector2(r * 0.85, -r * 0.45),
 			at + Vector2(r * 0.55, -r * 0.05), at + Vector2(r * 0.25, -r * 0.05),
 			at + Vector2(r * 0.45, r * 0.55), at + Vector2(-r * 0.45, r * 0.55),

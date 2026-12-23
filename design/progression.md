@@ -95,5 +95,37 @@ at the next region's recommended level (Ashvale 1-15, Coldmarch and Sunfall Vale
   tier's unlock (20 for tier 2 nodes and recipes) without a separate grind.
 Write down the numbers each time (a short table: per act, expected level, gear score and
 tradeskill levels at the end vs the next region's needs) and flag any gap in PROGRESS.md §4
-for Evan. Quest XP and rewards aren't built yet, so the first real check comes with them.
+for Evan. `tools/pacing_report.ps1` prints the levels part from data/ (quest rewards and only
+the kills, gathers and crafts the steps ask for; enemies met on the way come on top).
+
+**First real check (2026-12-22, a retune for Evan to try).** Before: Act 1's story left a
+player at level 4 and every quest in the game together at 8, against the 15 Act 2 asks for.
+The retune makes each character level cost 300 XP more than the last (31,500 to level 15, was
+128,000), makes a tradeskill point worth a character XP point (was 0.6), makes tradeskill
+levels cheaper (5,400 XP to 20, was 67,100) and raises quest XP:
+
+| Before Act 2 (needs level 15, Logging 20) | Was | Now |
+|---|---|---|
+| Act 1's story only | level 4 | level 10 |
+| Act 1's story and Ashvale's five side quests | level 5, Logging 1 | level 13, Logging 14 |
+| After Act 2's story and side quests | level 8 | level 20 |
+
+Still short for a player who skips the side quests: about 16,000 XP. Evan (2026-12-22): Act 2
+stays at level 15; side systems that also give character XP close the gap instead.
+
+**Side systems (Evan, 2026-12-22: both, discoveries first).** Built first: the journal
+(`data/journal.cfg`): places to discover, lore pages, and a bonus for the first of each enemy,
+gather and craft. A find is worth about a tenth of a level where it lies; all of Ashvale's
+together give 8,700 XP (650 of it first catches), so Act 1's story, its side quests and those finds reach level 15
+exactly, and the story and the finds alone reach 12.
+
+Built second: **fishing and cooking** (`data/fishing.cfg`, the cooking recipes). Six fish by
+region and level; six meals of 15 minutes, one at a time, that help recovery and a little in
+fights (at most +8% damage, -8% damage taken). Steady fishing is meant to match steady tier 1
+chopping, about 5,500 to 6,500 XP an hour (worked out from the timings, not played), so it's a
+choice, not the fastest way up.
+
+**Rule of thumb for new quest XP:** a main story quest gives about one level at the level
+it's played at (level x 300), a zone's final quest about two, a side quest half to one (Act
+2's story gives a little less, so it ends near level 20 with the Wing tree full).
 

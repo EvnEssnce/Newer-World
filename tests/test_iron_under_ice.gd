@@ -71,7 +71,7 @@ func test_the_rewards() -> void:
 		var quest := defs.get_quest(entry[0])
 		if quest == null:
 			continue
-		assert_eq(quest.xp, 900)
+		assert_eq(quest.xp, 2000)
 		assert_eq(quest.skill_xp, entry[1])
 		assert_eq(quest.items.size(), 1)
 		var reward := quest.items[0]

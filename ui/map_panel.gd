@@ -328,7 +328,7 @@ func _draw_map() -> void:
 		var name_size := font.get_string_size(station[1], HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(12 * text_k))
 		taken.append(Rect2(p, Vector2.ZERO).grow(station_size * 0.5))
 		taken.append(Rect2(p + Vector2(-name_size.x * 0.5, -station_size - 2.0 - name_size.y), name_size))
-		MapIcons.draw_station(c, p, station_size)
+		MapIcons.draw_station(c, p, station_size, station[2])
 		_text(c, font, p + Vector2(-100.0, -station_size - 2.0), station[1], roundi(12 * text_k),
 				STATION_TEXT, 200.0)
 	_draw_quest_targets(c, font, targets, at, k, text_k, taken)
@@ -411,6 +411,7 @@ func legend_entries() -> Array[String]:
 	if _source and _source.shows_tiered_nodes():
 		entries.append("Tier 2 node")
 	entries.append("Station")
+	entries.append("Campfire")
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
 	return entries
@@ -465,6 +466,7 @@ func _draw_legend(font: Font, rect: Rect2) -> void:
 			"Fiber": MapIcons.draw_node(self, icon, NODE_SIZE, "fiber", true)
 			"Tier 2 node": MapIcons.draw_node(self, icon + Vector2(0.0, 2.0), NODE_SIZE * 0.72, "ore", true, 2)
 			"Station": MapIcons.draw_station(self, icon, 11.0)
+			"Campfire": MapIcons.draw_station(self, icon, 11.0, "campfire")
 			"Region border": draw_dashed_line(icon + Vector2(-8.0, 0.0), icon + Vector2(8.0, 0.0),
 					Color(0.85, 0.85, 0.85, 0.85), REGION_BORDER_WIDTH, 4.0, true)
 		_text(self, font, Vector2(x + LEGEND_ICON, y + 5.0), entry, LEGEND_FONT_SIZE, TEXT_COLOR,

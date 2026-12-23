@@ -503,7 +503,7 @@ func summary(defs: StatusDefs) -> String:
 	var parts := PackedStringArray()
 	for e in entries:
 		var def := defs.get_def(e.status)
-		if def:
+		if def and not def.meal:
 			parts.append(def.display_name if e.stacks <= 1 else "%s x%d" % [def.display_name, e.stacks])
 	return ", ".join(parts)
 

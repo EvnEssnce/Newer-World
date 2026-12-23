@@ -55,7 +55,7 @@ func test_skinning_before_the_kills_are_done_still_counts() -> void:
 
 func test_rewards() -> void:
 	var quest := QuestDefs.from_tuning().get_quest("red_stag")
-	assert_eq(quest.xp, 300)
+	assert_eq(quest.xp, 1800)
 	assert_eq(quest.skill_xp, {"skinning": 200} as Dictionary[String, int])
 	assert_eq(quest.items.size(), 1)
 	assert_eq(quest.items[0].item_id, "cured_leather")

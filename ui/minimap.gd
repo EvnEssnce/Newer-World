@@ -252,7 +252,7 @@ func _draw() -> void:
 			continue
 		var p: Vector2 = at.call(station[0])
 		MapIcons.draw_station(self, centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square),
-				STATION_SIZE)
+				STATION_SIZE, station[2])
 	# Each quest's targets in sight, or its nearest one pinned to the rim.
 	for i in targets.size():
 		var p: Vector2 = at.call(targets[i].pos)

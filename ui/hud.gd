@@ -170,6 +170,24 @@ func setup_quests(quests: QuestSystem, open_log: bool) -> void:
 		panel.toggle()
 
 
+## The journal panel (H) and the "Discovered" banner; `open_journal` opens the
+## panel at once (--journal-panel, for screenshots).
+func setup_journal(journal: JournalSystem, open_journal: bool) -> void:
+	var banner := DiscoveryBanner.new()
+	banner.name = "DiscoveryBanner"
+	banner.setup(journal)
+	add_child(banner)
+	var layer := CanvasLayer.new()
+	layer.name = "Journal"
+	layer.layer = 2  # with the other panels
+	add_child(layer)
+	var panel := JournalPanel.new()
+	panel.setup(journal)
+	layer.add_child(panel)
+	if open_journal:
+		panel.toggle()
+
+
 ## The minimap and the full map (M) for `world`'s map (World calls it).
 ## `open_map`: open the full map at once (--map-panel, for screenshots).
 func setup_minimap(world: World, open_map: bool) -> void:
@@ -511,7 +529,7 @@ func set_statuses(entries: Array) -> void:
 		var text: String = entry[0]
 		if entry[1] > 1:
 			text += " x%d" % entry[1]
-		text += "  %.1fs" % entry[2]
+		text += "  " + Meals.time_text(entry[2])
 		(chip.get_child(0) as Label).text = text
 		var style := chip.get_theme_stylebox("panel") as StyleBoxFlat
 		style.border_color = DEBUFF_BORDER if entry[3] else BUFF_BORDER

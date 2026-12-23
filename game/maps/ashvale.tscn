@@ -4418,6 +4418,34 @@ metadata/kind = "forge"
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -41, 0, -697)
 metadata/kind = "forge"
 
+[node name="HoldCampfire" type="Marker3D" parent="Stations"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -4, 0, 118)
+metadata/kind = "campfire"
+
+[node name="MirrorLakeCampfire" type="Marker3D" parent="Stations"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -14, 0, -2)
+metadata/kind = "campfire"
+
+[node name="WillowPondCampfire" type="Marker3D" parent="Stations"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -92, 0, 140)
+metadata/kind = "campfire"
+
+[node name="WatchCampfire" type="Marker3D" parent="Stations"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -47, 0, -279)
+metadata/kind = "campfire"
+
+[node name="RimewaterCampfire" type="Marker3D" parent="Stations"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -92, 0, -343)
+metadata/kind = "campfire"
+
+[node name="LanternfordCampfire" type="Marker3D" parent="Stations"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 262, 0, -295)
+metadata/kind = "campfire"
+
+[node name="GoldmereCampfire" type="Marker3D" parent="Stations"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 150, 0, -269)
+metadata/kind = "campfire"
+
 [node name="PlayerSpawns" type="Node3D" parent="."]
 
 [node name="Town" type="Marker3D" parent="PlayerSpawns"]

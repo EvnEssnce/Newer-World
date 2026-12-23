@@ -25,6 +25,9 @@ extends Node
 ## lock runs out (Player.equip_finished) QuestSystem.on_interacted(peer, id)
 ## counts it. Refusals and cancels reach the feed (LootSystem.notify).
 ## SUMMARY interact requests= started= done= cancelled= refused= objects=.
+## Lore pages (World/Journal) are objects here too, after the markers' ones: a
+## page is wanted until its player has read it, and a finished use goes to
+## JournalSystem.on_read.
 ## --bot-interact (with --bot): once one of its quests wants an interactable
 ## within [rules] range, the bot stands still and uses it (bot_step, from
 ## World's bot input), once per object; `SUMMARY client=N interact sent= done=`.
@@ -41,6 +44,8 @@ var markers: Node
 ## World/Defend (defend events: a finished use at an event's spot starts it),
 ## or null. Set by World.
 var defend: DefendSystem
+## World/Journal (its lore pages are read like quest objects), or null. Set by World.
+var journal: JournalSystem
 
 var settings: QuestInteractable.Settings
 var objects: Array[QuestInteractable] = []
@@ -94,10 +99,8 @@ func _tuned() -> QuestInteractable.Settings:
 
 
 func _build_objects() -> void:
-	if markers == null:
-		return
 	var entries: Array = []
-	for marker in markers.get_children():
+	for marker in markers.get_children() if markers else []:
 		if marker is Marker3D:
 			entries.append([marker.name, str(marker.get_meta("id", "")),
 					(marker as Marker3D).global_position, str(marker.get_meta("name", "")),
@@ -106,6 +109,8 @@ func _build_objects() -> void:
 	objects = built[0]
 	for problem: String in built[1]:
 		push_error(problem)
+	if journal:
+		objects.append_array(journal.interactables())
 	for object in objects:
 		_by_id[object.id] = object
 
@@ -210,6 +215,8 @@ func finish_interact(player: Player) -> void:
 		quests.on_interacted(peer, object_id)
 	if settings.notes.has(object_id) and loot.npcs:
 		loot.npcs.send_note(peer, settings.notes[object_id][0], settings.notes[object_id][1])
+	if journal:
+		journal.on_read(peer, object_id)
 	# A defend event's spot: the event starts (its objective may have just opened).
 	if defend:
 		defend.try_start(peer, object_id)
@@ -218,14 +225,15 @@ func finish_interact(player: Player) -> void:
 
 ## Server: the interactable ids `peer` may use now (QuestRules.wanted_interactables:
 ## open interact targets, sources of items its quests want, defend spots with
-## no event running).
+## no event running), and the pages it hasn't read.
 func server_wanted(peer: int) -> PackedStringArray:
+	var pages := journal.unread_ids(journal.journal_of(peer)) if journal else PackedStringArray()
 	var rules := quests.quests_of(peer) if quests else null
 	if rules == null:
-		return PackedStringArray()
+		return pages
 	var bag := loot.bag_of(peer) if loot else null
 	return rules.wanted_interactables(_tuned().sources, bag.count_of if bag else Callable(),
-			defend.running_spots() if defend else PackedStringArray())
+			defend.running_spots() if defend else PackedStringArray()) + pages
 
 
 func print_summary() -> void:
@@ -235,12 +243,13 @@ func print_summary() -> void:
 
 # --- Client ---
 
-## Client: the interactable ids the local quests want now.
+## Client: the interactable ids the local quests want now, and the unread pages.
 func wanted_ids() -> PackedStringArray:
+	var pages := journal.unread_ids(journal.local) if journal else PackedStringArray()
 	if quests == null or quests.local == null:
-		return PackedStringArray()
+		return pages
 	return quests.local.wanted_interactables(_tuned().sources, _local_held,
-			defend.local_running_spots() if defend else PackedStringArray())
+			defend.local_running_spots() if defend else PackedStringArray()) + pages
 
 
 ## Client: how many of `item_id` the local bag holds (as last sent).

@@ -36,6 +36,60 @@ const TROUGH_AT := Vector3(1.0, 0.0, -0.42)
 
 const LEATHER := Color(0.16, 0.08, 0.04)
 const WATER := Color(0.03, 0.07, 0.09)
+const STEW := Color(0.3, 0.12, 0.03)
+
+
+## Where the Campfire's model stays, and its fire's middle.
+const CAMPFIRE_BOUNDS := AABB(Vector3(-0.75, -0.3, -0.75), Vector3(1.5, 1.85, 1.5))
+const CAMPFIRE_AT := Vector3(0.0, 0.06, 0.0)
+
+
+## The Campfire, without its flames: a ring of stones, crossed logs, and a pot
+## hanging from a tripod.
+static func campfire() -> ArrayMesh:
+	var b := MeshBuilder.new(4200)
+	b.palette_slots = PropMeshes.palette_slots()
+	var stones: Array[Color] = [PropMeshes.STONE, PropMeshes.STONE_DARK, PropMeshes.STONE_LIGHT]
+	for i in 9:
+		var a := TAU * i / 9.0
+		var size := Vector3(b.rng.randf_range(0.2, 0.26), b.rng.randf_range(0.16, 0.22), b.rng.randf_range(0.14, 0.18))
+		var at := Vector3(sin(a) * 0.46, size.y / 2.0 - 0.05, cos(a) * 0.46)
+		b.box(at, Basis(Vector3.UP, a + b.rng.randf_range(-0.2, 0.2)), size + Vector3(0, 0.1, 0), stones[i % 3])
+	for i in 4:  # logs leaning together over the fire
+		var a := TAU * i / 4.0 + 0.4
+		var foot := Vector3(sin(a) * 0.34, 0.03, cos(a) * 0.34)
+		b.cylinder(foot, Vector3(-sin(a) * 0.05, 0.27, -cos(a) * 0.05), 0.05, 0.04, 6, PropMeshes.WOOD_DARK)
+	var apex := Vector3(0, 1.42, 0)
+	for i in 3:
+		var a := TAU * i / 3.0
+		var foot := Vector3(sin(a) * 0.66, -BURY * 0.5, cos(a) * 0.66)
+		b.cylinder(foot, apex + (apex - foot) * 0.05, 0.028, 0.02, 5, PropMeshes.WOODS[1])
+	b.cylinder(apex, Vector3(0, 0.92, 0), 0.008, 0.008, 4, PropMeshes.IRON_DARK)  # the chain
+	# The pot: a round belly, a rim and the stew in it.
+	b.cylinder(Vector3(0, 0.5, 0), Vector3(0, 0.62, 0), 0.12, 0.21, 9, PropMeshes.IRON_DARK)
+	b.cylinder(Vector3(0, 0.62, 0), Vector3(0, 0.76, 0), 0.21, 0.18, 9, PropMeshes.IRON_DARK)
+	b.cylinder(Vector3(0, 0.76, 0), Vector3(0, 0.79, 0), 0.2, 0.2, 9, PropMeshes.IRON)
+	b.cylinder(Vector3(0, 0.79, 0), Vector3(0, 0.795, 0), 0.165, 0.165, 9, STEW)
+	for side: float in [-1.0, 1.0]:  # its handle up to the chain
+		b.cylinder(Vector3(side * 0.19, 0.78, 0), Vector3(0, 0.93, 0), 0.008, 0.008, 4, PropMeshes.IRON)
+	return b.to_mesh()
+
+
+## The Campfire's embers and flames (no slots: StationVisual's emissive material).
+static func campfire_coals() -> ArrayMesh:
+	var b := MeshBuilder.new(4201)
+	b.color_jitter = 0.2
+	for i in 9:
+		var a := b.rng.randf() * TAU
+		var r := b.rng.randf_range(0.0, 0.26)
+		_lump(b, CAMPFIRE_AT + Vector3(sin(a) * r, 0, cos(a) * r), b.rng.randf_range(0.06, 0.1),
+				PropMeshes.EMBER if i % 3 else PropMeshes.EMBER_DARK)
+	for i in 5:
+		var a := TAU * i / 5.0
+		var at := CAMPFIRE_AT + Vector3(sin(a) * 0.13, 0.04, cos(a) * 0.13)
+		b.cone(at, at + Vector3(-sin(a) * 0.06, b.rng.randf_range(0.26, 0.4), -cos(a) * 0.06), 0.075, 4,
+				PropMeshes.FLAME_LIGHT if i % 2 else PropMeshes.FLAME, b.rng.randf() * TAU)
+	return b.to_mesh()
 
 
 ## The Forge, without its coals.

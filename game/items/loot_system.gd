@@ -66,6 +66,9 @@ var npcs: NpcSystem
 ## World/Interact (client: F uses a quest interactable after an NPC, before
 ## nodes). Set by World.
 var interact: InteractSystem
+## World/Fishing (client: F casts a line when nothing else is there to do, and
+## pulls it in). Set by World.
+var fishing: FishingSystem
 ## Set by World (server): crafting levels for the loot tier unlock's crafting
 ## path (LootRules, loot.cfg [unlock] crafting_path).
 var tradeskills: TradeskillSystem
@@ -111,6 +114,7 @@ var _discards := 0
 ## Gear items salvaged (SalvageRules), and requests refused.
 var _salvaged := 0
 var _salvage_refused := 0
+var _meals_eaten := 0
 ## Server: items taken by LostItems (lose_items), by cause.
 var _lost_on_death := 0
 var _lost_on_recall := 0
@@ -203,6 +207,9 @@ func _process(_delta: float) -> void:
 		if items.size() > 1:
 			prompt += "  (+%d more)" % (items.size() - 1)
 		_hud.set_prompt(prompt, best.rarity_color(_db))
+	elif fishing and local and fishing.line_out:
+		_hud.set_prompt(fishing.prompt_text(local),
+				FishingSystem.BITE_COLOR if fishing.biting else FishingSystem.PROMPT_COLOR)
 	elif gathering and local and not local.state.is_equipping():
 		prompt = npcs.prompt_text(local) if npcs else ""
 		var color := NpcSystem.PROMPT_COLOR
@@ -214,10 +221,14 @@ func _process(_delta: float) -> void:
 			color = GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
 		if prompt.is_empty() and crafting and not crafting.panel_open():
 			prompt = crafting.prompt_text(local)
+		if prompt.is_empty() and fishing and not (crafting and crafting.panel_open()):
+			prompt = fishing.prompt_text(local)
+			color = FishingSystem.PROMPT_COLOR
 		_hud.set_prompt(prompt, color)
 	else:
 		_hud.set_prompt("", Color.WHITE)
-	if local and local.state.is_equipping():
+	# (No bar while fishing: how long a bite takes is a surprise.)
+	if local and local.state.is_equipping() and not (fishing and fishing.line_out):
 		_hud.set_equip_progress(_equip_text if not _equip_text.is_empty() else "Changing gear",
 				1.0 - local.state.equip_left / float(_equip_ticks))
 	else:
@@ -369,6 +380,28 @@ func _request_discard(uid: int) -> void:
 	_discards += 1
 	_send_inventory(peer)
 	_receive_notice.rpc_id(peer, "Discarded %s." % item.display_name(_db))
+
+
+## Eat (I panel): one of the bag's meal stack `uid` (Meals): its status goes on,
+## in place of any other meal's. Not in combat, defeated or busy.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_eat(uid: int) -> void:
+	var peer := _sender()
+	if peer == 0:
+		return
+	var player := players.get_node(str(peer)) as Player
+	var held := _inventories[peer].get_item(uid)
+	var def: ItemDatabase.ItemDef = _db.items.get(held.item_id) if held else null
+	var error := Meals.eat_error(def, player.state.dead, player.state.is_equipping(), player.state.combat_ticks)
+	if error.is_empty() and not Meals.eat(def, player.state, player.params):
+		error = "You can't eat that."
+	if not error.is_empty():
+		_receive_notice.rpc_id(peer, error)
+		return
+	_inventories[peer].remove_count(def.id, 1)
+	_meals_eaten += 1
+	_send_inventory(peer)
+	_receive_notice.rpc_id(peer, "Ate %s: %s." % [def.name, Meals.item_text(def)])
 
 
 ## Salvage (I panel): the bag's gear item `uid` back into part of its recipe's
@@ -743,10 +776,10 @@ func print_summary() -> void:
 	var rarities := PackedStringArray()
 	for id in _db.rarity_order:
 		rarities.append("%s:%d" % [id, _dropped_by_rarity.get(id, 0)])
-	print("SUMMARY loot kills_rolled=%d drops=%d items_dropped=%d pickups=%d items_picked=%d expired=%d full=%d discards=%d rarities=%s drop_spots_moved=%d drop_spots_fallback=%d salvaged=%d salvage_refused=%d" % [
+	print("SUMMARY loot kills_rolled=%d drops=%d items_dropped=%d pickups=%d items_picked=%d expired=%d full=%d discards=%d rarities=%s drop_spots_moved=%d drop_spots_fallback=%d salvaged=%d salvage_refused=%d meals_eaten=%d" % [
 			_kills_rolled, _drops, _items_dropped, _pickups, _items_picked, _expired,
 			_full_refusals, _discards, ",".join(rarities), _spots_moved, _spots_fallback,
-			_salvaged, _salvage_refused])
+			_salvaged, _salvage_refused, _meals_eaten])
 	print("SUMMARY gear equips=%d unequips=%d" % [_equips, _unequips])
 	print("SUMMARY loot_lost death=%d recall=%d" % [_lost_on_death, _lost_on_recall])
 
@@ -819,6 +852,11 @@ func _receive_notice(text: String) -> void:
 ## Client: asks the server to throw away an inventory item.
 func request_discard(uid: int) -> void:
 	_request_discard.rpc_id(1, uid)
+
+
+## Client: asks the server to eat one of a meal stack in the bag (Meals).
+func request_eat(uid: int) -> void:
+	_request_eat.rpc_id(1, uid)
 
 
 ## Client: asks the server to salvage a gear item in the bag (SalvageRules).
@@ -898,6 +936,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if npcs and npcs.panel_open():
 			npcs.advance_panel()  # the next line, or close the dialogue it opened
 			return
+		if fishing and fishing.line_out:
+			fishing.request_pull()
+			return
 		var local := local_player()
 		var node_id := gathering.target_node(local) if gathering else -1
 		var station_id := crafting.target_station(local) if crafting else -1
@@ -906,7 +947,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var object_id := interact.target_object(local) if interact else ""
 		var body_id := gathering.target_body(local) if gathering and node_id < 0 else 0
 		match GatherNode.interact_choice(loot_near, node_id, station_id, not npc_id.is_empty(),
-				not object_id.is_empty(), body_id != 0):
+				not object_id.is_empty(), body_id != 0,
+				fishing != null and fishing.can_cast(local)):
 			GatherNode.Interact.TALK:
 				npcs.request_talk(npc_id)
 			GatherNode.Interact.USE:
@@ -917,6 +959,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				gathering.request_skin(body_id)
 			GatherNode.Interact.CRAFT:
 				crafting.open_panel(station_id)
+			GatherNode.Interact.FISH:
+				fishing.request_cast()
 			_:
 				_request_pickup.rpc_id(1)
 	elif event.is_action_pressed(&"toggle_inventory"):
