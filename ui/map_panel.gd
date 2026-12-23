@@ -310,12 +310,12 @@ func _draw_map() -> void:
 	var targets := _source.quest_targets()
 	for target in targets:
 		MapIcons.draw_quest_area(c, at.call(target.pos), target.radius * scale)
-	for i in _source.nodes.size():
+	for icon in _source.node_icons:
+		var i := icon.ids[0]
 		if not _source.node_shown(i):
 			continue
-		var node := _source.nodes[i]
-		MapIcons.draw_node(c, at.call(MapSource.xz(node.position)), NODE_SIZE * k,
-				_source.node_visuals[i], node.is_available(), _source.node_tiers[i])
+		MapIcons.draw_node(c, at.call(icon.pos), NODE_SIZE * k,
+				_source.node_visuals[i], _source.icon_available(icon), _source.node_tiers[i])
 	# What the quests' names keep clear of: you, your party, the stations and their names.
 	var taken: Array[Rect2] = []
 	if local:

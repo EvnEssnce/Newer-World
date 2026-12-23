@@ -1571,6 +1571,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the map scatter (`DecorScatter.skip_rects`) and fills them with `scatter_cover` (trees,
   rocks; seeded, collide as before; none in the editor). Client-only `_build_plants`:
   Wilds v4 grass/daisy/amber by `*_plants`, reeds round ponds, 32 m cells, no shadows.
+  **Node clusters** (2026-12-22, `tools/gather_clusters.gd`): wood and fiber stand 2 to 4
+  together (wood among trees, fiber in the open; ore alone), 292 nodes in all, plain
+  markers written into the scene by the tool: `Godot --headless
+  res://tools/gather_clusters.tscn -- --map=ashvale [--ore=<kind>:<region>:<count>]
+  [--write]` (safe to run again: only lone markers grow). Both maps draw one icon per
+  cluster (`MapSource.node_icons`, data/minimap.cfg `[nodes] cluster_merge`). Trees don't
+  glow (harvest.gdshader `glint` 0 on wood; no motes). `GatheringSystem._process` picks a
+  few nodes' near or far model a frame; nodes aren't drawn past the `[decor]` view
+  distances. `tests/test_gather_clusters.gd`.
   Ashvale's 36 extra nodes (Wood12-29, Ore11-18, Fiber11-20) were placed once by the
   cover and are plain markers now. `tests/test_ground_cover.gd`.
 - **Exit cleanup** (2026-12-21): `Main._exit_tree` calls `StaticCaches.clear_all()`
@@ -2786,7 +2795,7 @@ charges are cross-class).
   in a stone circle (−75, −48, GS 150) and ×2 at ruins (123, −72, GS 155); Cragmaws ×1 on
   the north ridge (12, −130, GS 180) and ×2 in a hollow (−116, −121, GS 185); 21 enemies (+ Bram's Husk, GS 130, at the east Husk camp, and 4 Emberharts in the
   south-west meadows: 67 on the map);
-  40 gather nodes (10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
+  40 gather nodes at first (now clusters, see "Node clusters"; 10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
   and on hills; session 69 added the last 9; then 3 each of tier 2 gloomsteel,
   frostbark and silkreed near the Cragmaw camps, z -100..-148, F3); 4 waters (session 76): Mirror Lake
   (−32, −16, r 16) in the middle, ponds east (76, −80), under the north-east
