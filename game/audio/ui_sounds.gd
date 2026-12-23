@@ -5,16 +5,11 @@ extends Node
 ## sound, or "" for none. Panels in the modal_ui group and the full map are heard
 ## opening and closing. Child of AudioDirector.
 
-const MOTIF_AGAIN_MS := 45000
-const NOBODY := "-"
 const LISTED := &"sound_listed"
 
 var director: AudioDirector
 
 var _panels: Dictionary[int, bool] = {}
-## Who is talking, NOBODY while no dialogue is open ("" = a note or a letter).
-var _dialogue_npc := NOBODY
-var _motif_at: Dictionary[String, int] = {}
 var _quests: QuestSystem
 ## Quest id -> step, as last seen; null before the first state.
 var _quest_steps: Variant = null
@@ -61,7 +56,6 @@ func _watch_panels() -> void:
 	var opened := false
 	var closed := false
 	var seen: Dictionary[int, bool] = {}
-	var talking := false
 	for group: StringName in [&"modal_ui", MapPanel.GROUP]:
 		for node in get_tree().get_nodes_in_group(group):
 			var panel := node as CanvasItem
@@ -69,39 +63,20 @@ func _watch_panels() -> void:
 				continue
 			var shown := panel.is_visible_in_tree()
 			var id := panel.get_instance_id()
+			# The characters will speak for themselves: only a note or a letter
+			# (nobody talking) is heard opening and closing.
+			if panel is DialoguePanel and not (panel as DialoguePanel).npc_id.is_empty():
+				shown = false
 			seen[id] = shown
-			if shown and panel is DialoguePanel:
-				talking = true
-				_talk((panel as DialoguePanel).npc_id)
-			elif shown != _panels.get(id, false):
+			if shown != _panels.get(id, false):
 				opened = opened or shown
 				closed = closed or not shown
 	# One that went away with the World while open isn't heard.
 	_panels = seen
-	if not talking and _dialogue_npc != NOBODY:
-		_dialogue_npc = NOBODY
-		closed = false  # the dialogue's own closing is quiet: the talk just ends
 	if opened:
 		director.play("ui_open")
 	elif closed:
 		director.play("ui_close")
-
-
-## A dialogue with `npc_id` is open: their motif as it opens (not again if you
-## come straight back).
-func _talk(npc_id: String) -> void:
-	if npc_id == _dialogue_npc:
-		return
-	_dialogue_npc = npc_id
-	if npc_id.is_empty():
-		director.play("ui_open")
-		return
-	var now := Time.get_ticks_msec()
-	if now - _motif_at.get(npc_id, -MOTIF_AGAIN_MS) >= MOTIF_AGAIN_MS:
-		_motif_at[npc_id] = now
-		director.sting(SoundDefs.current().npc_motif(npc_id))
-	else:
-		director.play("dialogue_line")
 
 
 func _watch_quests() -> void:

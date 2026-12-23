@@ -5,9 +5,8 @@ extends TestCase
 
 func _rules() -> MusicRules:
 	var rules := MusicRules.new()
-	rules.battle_after = 3.0
-	rules.battle_linger = 4.0
-	rules.after_battle = 5.0
+	rules.boss_linger = 4.0
+	rules.after_boss = 5.0
 	rules.settle = 2.0
 	rules.arrive = 1.0
 	rules.gap_min = 10.0
@@ -16,10 +15,9 @@ func _rules() -> MusicRules:
 
 
 ## `seconds` of the same situation, in steps of 0.5 s.
-func _run(rules: MusicRules, seconds: float, place: String, in_combat := false,
-		boss := false) -> String:
+func _run(rules: MusicRules, seconds: float, place: String, boss := "") -> String:
 	for i in roundi(seconds * 2.0):
-		rules.step(0.5, place, in_combat, boss, false)
+		rules.step(0.5, place, boss, false)
 	return rules.playing
 
 
@@ -49,14 +47,6 @@ func test_everything_in_the_game_has_a_line() -> void:
 				section.trim_prefix("zone_")):
 			missing.append(section)
 	assert_eq(", ".join(missing), "")
-
-
-func test_every_npc_has_a_motif_file() -> void:
-	for section in Tuning.get_sections("npcs"):
-		if section.begins_with("npc_"):
-			var motif := SoundDefs.current().npc_motif(section.trim_prefix("npc_"))
-			assert_true(ResourceLoader.exists(SoundDefs.ROOT + motif + ".ogg"), motif)
-	assert_eq(SoundDefs.current().npc_motif("nobody_yet"), "npc/default")
 
 
 func test_a_sounds_line_overrides_the_defaults() -> void:
@@ -133,10 +123,10 @@ func test_hit_outcomes() -> void:
 
 func test_a_places_music_plays_then_rests() -> void:
 	var rules := _rules()
-	assert_eq(rules.step(0.5, "menu", false, false, false), "menu")
+	assert_eq(rules.step(0.5, "menu", "", false), "menu")
 	# Into the game: the menu's stops at once and the place's starts.
 	assert_eq(_run(rules, 3.0, "town"), "town")
-	assert_eq(rules.step(0.5, "town", false, false, true, 0.0), "")
+	assert_eq(rules.step(0.5, "town", "", true, 0.0), "")
 	assert_eq(_run(rules, 8.0, "town"), "")
 	assert_eq(_run(rules, 3.0, "town"), "town")
 
@@ -149,13 +139,14 @@ func test_a_border_crossed_briefly_changes_nothing() -> void:
 	assert_eq(_run(rules, 4.0, "ashvale"), "ashvale")
 
 
-func test_battle_music_waits_for_a_real_fight() -> void:
+func test_a_bosss_music_starts_at_once_and_lingers() -> void:
 	var rules := _rules()
 	_run(rules, 3.0, "ashvale")
-	assert_eq(_run(rules, 2.0, "ashvale", true), "ashvale")
-	assert_eq(_run(rules, 2.0, "ashvale", true), "battle")
-	assert_eq(_run(rules, 3.0, "ashvale"), "battle")  # lingers
-	assert_eq(_run(rules, 1.0, "ashvale", true), "battle")
+	assert_false(rules.fight)
+	assert_eq(rules.step(0.5, "ashvale", "miniboss", false), "miniboss")
+	assert_true(rules.fight)
+	assert_eq(_run(rules, 3.0, "ashvale"), "miniboss")  # lingers
+	assert_eq(_run(rules, 1.0, "ashvale", "miniboss"), "miniboss")
 	assert_eq(_run(rules, 4.5, "ashvale"), "")
 	assert_eq(_run(rules, 6.0, "ashvale"), "ashvale")
 
@@ -163,18 +154,23 @@ func test_battle_music_waits_for_a_real_fight() -> void:
 func test_leaving_a_fights_place_keeps_its_quiet() -> void:
 	var rules := _rules()
 	_run(rules, 3.0, "ashvale")
-	_run(rules, 5.0, "ashvale", true)
+	_run(rules, 5.0, "ashvale", "boss")
 	assert_eq(_run(rules, 4.5, "town"), "")
-	assert_eq(_run(rules, 3.0, "town"), "", "the 5 s after a battle, not the 1 s of a new place")
+	assert_eq(_run(rules, 3.0, "town"), "", "the 5 s after a boss, not the 1 s of a new place")
 	assert_eq(_run(rules, 4.0, "town"), "town")
 
 
-func test_a_boss_has_its_own_music_at_once() -> void:
+func test_the_start_screens_end_a_bosss_music() -> void:
 	var rules := _rules()
-	_run(rules, 3.0, "ashvale")
-	assert_eq(rules.step(0.5, "ashvale", true, true, false), "boss")
-	# Back to character select mid-fight: the menu's music, not the fight's.
+	_run(rules, 3.0, "ashvale", "boss")
 	assert_eq(_run(rules, 1.0, "menu"), "menu")
+
+
+func test_only_bosses_bring_music() -> void:
+	var defs := SoundDefs.current()
+	assert_eq(defs.boss_music("husk"), "")
+	assert_eq(defs.boss_music("cinderhide"), "miniboss")
+	assert_eq(defs.boss_music("rime_warden"), "boss")
 
 
 func test_quest_sounds() -> void:

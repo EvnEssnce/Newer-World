@@ -25,19 +25,23 @@ def sound(name, variants=1, loud=-16.0):
 
 # --- Building blocks ---
 
-BLADE = ([1, 2.32, 3.17, 4.41, 5.83, 7.29, 9.1], [0.5, 0.38, 0.3, 0.22, 0.16, 0.12, 0.08],
-         [0.5, 0.8, 1, 0.8, 0.6, 0.4, 0.3])
-PLATE = ([1, 1.52, 2.27, 2.91, 3.88, 5.2, 6.6], [0.35, 0.3, 0.22, 0.2, 0.14, 0.1, 0.07],
-         [1, 0.9, 0.7, 0.6, 0.5, 0.35, 0.2])
-BELL = ([0.5, 1, 1.19, 1.5, 2, 2.74, 3.76, 5.4], [2.6, 2.2, 1.6, 1.4, 1.2, 0.8, 0.5, 0.3],
-        [0.35, 1, 0.45, 0.4, 0.6, 0.3, 0.2, 0.12])
-ROCK = ([1, 1.37, 1.9, 2.6, 3.3, 4.7], [0.09, 0.07, 0.05, 0.04, 0.03, 0.02], [1, 0.8, 0.8, 0.6, 0.5, 0.4])
-WOOD = ([1, 1.72, 2.6, 3.9, 5.1], [0.07, 0.05, 0.035, 0.025, 0.015], [1, 0.7, 0.5, 0.35, 0.2])
-ICE = ([1, 1.41, 2.13, 2.87, 3.9, 5.3], [0.4, 0.33, 0.28, 0.2, 0.15, 0.1], [0.7, 0.9, 1, 0.8, 0.6, 0.4])
+# Struck things: (lowest and highest partial, how many, seconds the lowest rings,
+# how fast higher ones quieten). Many uneven, quickly damped partials: heard as
+# metal, stone or wood being struck. A few clear ones would be heard as a chime.
+BLADE = (1.0, 9.0, 44, 0.075, 0.5)
+PLATE = (0.7, 8.0, 44, 0.085, 0.7)
+ROCK = (0.5, 11.0, 60, 0.024, 0.8)
+WOOD = (0.6, 8.0, 48, 0.02, 0.9)
+ICE = (1.0, 8.0, 60, 0.03, 0.3)
 
 
 def ring(kind, base, length, seed):
-    return modal(length, base, *kind, seed=seed)
+    """Something struck. Never a clear note: see BLADE."""
+    low, high, count, tau, tilt = kind
+    r = rng(seed + 4000)
+    ratios = low * (high / low) ** ((np.arange(count) + r.uniform(0, 1, count)) / count)
+    return unit(modal(length, base, ratios, tau * (ratios / low) ** -0.45 * r.uniform(0.6, 1.2, count),
+                      ratios ** -tilt * r.uniform(0.4, 1, count), seed))
 
 
 def thud(freq, length=0.25, drop=0.45, tau=0.07):
@@ -64,14 +68,11 @@ def flames(length, seed, freqs, peak_at=0.25, snaps=45):
     return mix((unit(roar), 1), (body, 0.5))
 
 
-def chime(notes, gap, tau, seed=0, shine=0.3):
-    """Struck glass notes one after another. notes in Hz."""
-    parts = []
-    for i, f in enumerate(notes):
-        x = tone(tau * 5, f, tau) + shine * tone(tau * 5, f * 2.756, tau * 0.35) \
-            + shine * 0.6 * tone(tau * 5, f * 5.4, tau * 0.12) + 0.25 * tone(tau * 5, f * 2, tau * 0.6)
-        parts.append((x, 1, i * gap))
-    return mix(*parts)
+def breath(length, seed, freqs, peak_at=0.35):
+    """A warm exhale: air with a little body, for life magic and heals."""
+    air = whoosh(length, seed, freqs, peak_at, 1.6, 0.5)
+    low = whoosh(length, seed + 3, [f * 0.4 for f in freqs], peak_at, 0.9, 1.0)
+    return unit(mix((air, 0.7), (low, 0.8)))
 
 
 def harp(notes, gap, length=1.6, seed=0, bright=0.45):
@@ -217,16 +218,13 @@ def fire_cast(i):
 
 @sound("life_cast", 3, -19)
 def life_cast(i):
-    base = [hz(74), hz(76), hz(79)][i]
-    glow = chime([base, base * 1.5, base * 2], 0.05, 0.28, shine=0.15)
-    air = whoosh(0.7, i + 80, [1200, 3500, 5200], 0.35, 1.2)
-    return reverb(mix((unit(glow), 0.7), (air, 0.4)), 1.0, 0.25)
+    return mix((breath(0.8, i + 80, [700, 1900 + 200 * i, 1100]), 1), (grains(0.5, i + 81, 70, 2500, 9000, (0.003, 0.012)), 0.18),
+               (thud(120, 0.25, 0.7, 0.08), 0.35))
 
 
 @sound("holy_swing", 3, -18)
 def holy_swing(i):
-    base = [hz(69), hz(71), hz(74)][i]
-    return mix((swing_pole(i), 1), (unit(chime([base, base * 1.5], 0.04, 0.2, shine=0.2)), 0.25, 0.08))
+    return mix((swing_pole(i), 1), (flames(0.4, i + 90, [700, 1700, 800], 0.3, 40), 0.4, 0.06))
 
 
 @sound("beam_loop", 1, -22)
@@ -266,9 +264,8 @@ def hit_fire(i):
 
 @sound("hit_life", 3, -17)
 def hit_life(i):
-    base = [hz(62), hz(65), hz(67)][i]
-    return mix((unit(chime([base, base * 1.498, base * 3], 0.0, 0.16, shine=0.4)), 0.6), (puff(0.15, i, 1200, 6000, 0.04), 0.5),
-               (thud(120, 0.18, 0.5, 0.05), 0.8))
+    return mix((breath(0.35, i, [1500, 1000, 600], 0.08), 0.8), (puff(0.15, i, 900, 4500, 0.035), 0.5), (thud(120, 0.18, 0.5, 0.05), 0.9),
+               (unit(pitch(sfx("impact-medium-soft"), 1.0 + 0.06 * i)), 0.5))
 
 
 @sound("hit_frost", 3, -16)
@@ -304,8 +301,8 @@ def guard_break(i):
 
 @sound("parry", 3, -13)
 def parry(i):
-    return reverb(mix((ring(BLADE, 1320 + 110 * i, 1.2, i), 0.5), (ring(BLADE, 1986 + 110 * i, 0.9, i + 3), 0.28),
-                      (puff(0.03, i, 3000, 11000, 0.006), 0.8), (thud(180, 0.12, 0.5, 0.03), 0.5)), 0.9, 0.18, 8000)
+    return reverb(mix((ring(BLADE, 1150 + 110 * i, 0.5, i), 0.7), (ring(PLATE, 620 + 50 * i, 0.4, i + 3), 0.45), (puff(0.03, i, 3000, 11000, 0.006), 0.9),
+                      (whoosh(0.3, i + 5, [2600, 5200, 3000], 0.15, 1.6), 0.3), (thud(170, 0.14, 0.5, 0.035), 0.7)), 0.5, 0.1, 8000)
 
 
 @sound("evade", 2, -21)
@@ -315,8 +312,7 @@ def evade(i):
 
 @sound("absorb", 2, -18)
 def absorb(i):
-    return reverb(mix((unit(chime([hz(67 + 2 * i), hz(74 + 2 * i)], 0.02, 0.2, shine=0.35)), 0.6), (puff(0.2, i, 700, 3500, 0.05), 0.5),
-                      (thud(150, 0.2, 0.6, 0.06), 0.6)), 0.8, 0.2)
+    return mix((unit(pitch(sfx("impact-medium-soft"), 0.85 + 0.08 * i)), 0.9), (breath(0.4, i, [500, 900, 400], 0.12), 0.6), (thud(130, 0.22, 0.6, 0.07), 0.8))
 
 
 @sound("shielded", 2, -16)
@@ -326,16 +322,14 @@ def shielded(i):
 
 @sound("heal", 3, -20)
 def heal(i):
-    notes = [[74, 78, 81], [74, 79, 83], [76, 81, 86]][i]
-    return reverb(mix((unit(harp([hz(n) for n in notes], 0.06, 1.2, i, 0.3)), 0.7), (whoosh(0.7, i + 3, [900, 2400, 4200], 0.4), 0.3)), 1.2, 0.3)
+    return mix((breath(0.95, i + 3, [500, 1300 + 150 * i, 2100], 0.45), 1), (flames(0.8, i + 6, [300, 700, 500], 0.4, 18), 0.3))
 
 
 # --- Death and rebirth ---
 
 @sound("defeat", 1, -15)
 def defeat(_):
-    fall = mix(*[(unit(pluck(hz(n), 2.6, k, 0.6, 0.35)), 0.8, 0.28 * k) for k, n in enumerate([62, 57, 53, 50])])
-    return reverb(mix((thud(58, 1.0, 0.5, 0.3), 1), (unit(fall), 0.7), (flames(1.6, 5, [900, 420, 150], 0.05, 25), 0.35)), 2.2, 0.35)
+    return reverb(mix((thud(58, 1.0, 0.5, 0.3), 1), (unit(sfx("cinematic-slam-big")), 0.5), (breath(1.7, 7, [900, 420, 200], 0.12), 0.7), (flames(1.6, 5, [900, 420, 150], 0.05, 25), 0.45)), 1.6, 0.22)
 
 
 @sound("rebirth_burn", 1, -17)
@@ -350,14 +344,13 @@ def rebirth_burn(_):
 def rebirth_rise(_):
     call = voice(1.5, [620, 1250, 1500, 1180, 900], [(1700, 3, 1), (2900, 5, 0.7), (4300, 6, 0.35)], 4, 0.18, 0.02)
     call = env(call, [(0, 0), (0.08, 1), (0.9, 0.8), (1.5, 0)])
-    chord = mix(*[(unit(chime([hz(n)], 0, 0.8, shine=0.2)), 0.6, 0.03 * k) for k, n in enumerate([62, 69, 74, 78, 81])])
-    return reverb(mix((flames(1.6, 12, [500, 1500, 250], 0.06, 120), 1), (thud(60, 0.9, 0.4, 0.25), 1.2), (call, 0.28, 0.12), (unit(chord), 0.55, 0.05),
+    return reverb(mix((flames(1.6, 12, [500, 1500, 250], 0.06, 120), 1), (thud(60, 0.9, 0.4, 0.25), 1.2), (call, 0.28, 0.12),
                       (wing_flap(1), 0.8, 0.25), (wing_flap(2), 0.7, 0.6)), 2.4, 0.35)
 
 
 @sound("respawn", 1, -18)
 def respawn(_):
-    return reverb(mix((unit(harp([hz(n) for n in (50, 57, 62, 66, 69)], 0.09, 2.0, 2)), 0.8), (whoosh(1.2, 6, [300, 1200, 600], 0.4, 0.8, 1), 0.4)), 1.8, 0.3)
+    return reverb(mix((breath(1.5, 6, [300, 1100, 700], 0.4), 1), (flames(1.3, 8, [250, 700, 300], 0.35, 28), 0.5), (wing_flap(0), 0.45, 0.5)), 1.2, 0.18)
 
 
 # --- Abilities, wings and zones ---
@@ -374,9 +367,7 @@ def ability_spin(i):
 
 @sound("ability_buff", 3, -18)
 def ability_buff(i):
-    root = [50, 53, 55][i]
-    swell = sum(tone(0.9, hz(root + k)) * g for k, g in [(0, 0.6), (7, 0.5), (12, 0.45), (19, 0.2)])
-    return reverb(mix((env(swell, [(0, 0), (0.12, 1), (0.9, 0)]), 0.5), (flames(0.8, i + 60, [300, 1100, 500], 0.25, 40), 0.7), (thud(90, 0.3, 0.6, 0.1), 0.6)), 1.0, 0.2)
+    return mix((flames(0.9, i + 60, [300, 1100 + 120 * i, 500], 0.25, 40), 1), (breath(0.8, i + 63, [350, 800, 450], 0.25), 0.6), (thud(90, 0.3, 0.6, 0.1), 0.8))
 
 
 @sound("slam", 4, -13)
@@ -408,13 +399,13 @@ def fire_burst(i):
 
 @sound("frost_burst", 2, -15)
 def frost_burst(i):
-    crack = mix(*[(ring(ICE, 900 * 1.27 ** k, 0.7, i * 9 + k), 0.4, 0.05 * k) for k in range(5)])
-    return reverb(mix((unit(crack), 0.7), (thud(85, 0.4, 0.5, 0.11), 1), (grains(0.8, i, 200, 3000, 12000, (0.002, 0.01), 0.6), 0.6), (puff(0.8, i, 1500, 6000, 0.2), 0.25)), 1.2, 0.2, 9000)
+    crack = mix(*[(ring(ICE, 700 * 1.22 ** k, 0.3, i * 9 + k), 0.6, 0.045 * k) for k in range(5)])
+    return reverb(mix((unit(crack), 0.8), (thud(85, 0.4, 0.5, 0.11), 1), (grains(0.8, i, 200, 3000, 12000, (0.002, 0.01), 0.6), 0.6), (puff(0.8, i, 1500, 6000, 0.2), 0.3)), 0.7, 0.12, 9000)
 
 
 @sound("zone_life", 2, -18)
 def zone_life(i):
-    return reverb(unit(chime([hz(n + 2 * i) for n in (62, 69, 74, 76, 81)], 0.05, 0.5, shine=0.12)), 1.6, 0.4)
+    return reverb(mix((breath(1.6, i + 11, [400, 1200, 1700, 900], 0.3), 1), (grains(1.4, i + 12, 110, 2500, 8000, (0.004, 0.016), 0.5), 0.15)), 1.0, 0.18)
 
 
 @sound("zone_trap", 2, -19)
@@ -424,7 +415,7 @@ def zone_trap(i):
 
 @sound("trap_snap", 2, -14)
 def trap_snap(i):
-    return mix((unit(sfx("mechanical-latch-heavy")), 0.9), (ring(BLADE, 1150 + 90 * i, 0.4, i), 0.25, 0.03), (thud(130, 0.2, 0.5, 0.05), 0.8, 0.03))
+    return mix((env(unit(pitch(sfx("mechanical-latch-heavy"), 0.75)), [(0, 1), (0.05, 1), (0.16, 0)]), 0.8), (ring(BLADE, 900 + 90 * i, 0.3, i), 0.4, 0.03), (thud(130, 0.2, 0.5, 0.05), 0.8, 0.03))
 
 
 @sound("zone_wall", 2, -15)
@@ -571,12 +562,14 @@ def crag_death(i):
 
 @sound("warden_call", 2, -18)
 def warden_call(i):
-    return reverb(mix((ring(BELL, hz(50 + 3 * i), 2.6, i), 0.35), (whisper(1.2, i + 4, [((700, 500, 900), 1), ((1900, 2400, 1700), 0.7)]), 0.35)), 2.0, 0.35)
+    return reverb(mix((voice(1.5, [66, 82 + 6 * i, 70], [(340, 5, 1), (700, 6, 0.7), (1600, 6, 0.3)], i, 0.35, 0.02), 0.6),
+                      (whisper(1.4, i + 4, [((700, 500, 900), 1), ((1900, 2400, 1700), 0.7)]), 0.6), (grains(0.8, i, 90, 3500, 11000, (0.002, 0.008), 0.5), 0.2)), 1.4, 0.28)
 
 
 @sound("warden_attack", 2, -17)
 def warden_attack(i):
-    return reverb(mix((ring(BELL, hz(57 + 2 * i), 1.6, i), 0.3), (swing_pole(i), 0.8, 0.1), (grains(0.5, i, 60, 3500, 11000, (0.002, 0.008)), 0.3)), 1.2, 0.2)
+    word = env(voice(0.6, [90, 125 + 8 * i, 85], [(420, 5, 1), (900, 6, 0.8), (2100, 6, 0.4)], i + 5, 0.35, 0.02), [(0, 0), (0.08, 1), (0.35, 0.8), (0.6, 0)])
+    return reverb(mix((word, 0.7), (swing_pole(i), 0.8, 0.1), (grains(0.5, i, 80, 3500, 11000, (0.002, 0.008)), 0.4)), 0.9, 0.18)
 
 
 @sound("warden_hurt", 3, -18)
@@ -586,8 +579,8 @@ def warden_hurt(i):
 
 @sound("warden_death", 1, -16)
 def warden_death(i):
-    toll = pitch(ring(BELL, hz(50), 3.0, 4), 0.92)
-    return reverb(mix((toll, 0.5), (frost_burst(1), 0.6, 0.5)), 2.4, 0.35)
+    cry = env(voice(1.7, [130, 145, 95, 55], [(400, 5, 1), (850, 6, 0.8), (1900, 6, 0.4)], 4, 0.45, 0.03), [(0, 0), (0.1, 1), (0.9, 0.6), (1.7, 0)])
+    return reverb(mix((cry, 0.8), (frost_burst(1), 0.8, 0.55)), 1.6, 0.25)
 
 
 @sound("boss_roar", 2, -11)
@@ -599,12 +592,12 @@ def boss_roar(i):
 
 @sound("rime_roar", 1, -12)
 def rime_roar(_):
-    return reverb(mix((pitch(boss_roar(1), 0.9), 0.9), (unit(mix(*[(ring(ICE, 480 * 1.2 ** k, 1.0, k), 0.4, 0.13 * k) for k in range(7)])), 0.45)), 2.2, 0.25)
+    return reverb(mix((pitch(boss_roar(1), 0.9), 0.9), (unit(mix(*[(ring(ICE, 480 * 1.2 ** k, 0.3, k), 0.6, 0.13 * k) for k in range(7)])), 0.45)), 2.2, 0.25)
 
 
 @sound("boss_shield_break", 1, -11)
 def boss_shield_break(_):
-    return reverb(mix((frost_burst(0), 1), (guard_break(0), 0.7), (unit(sfx("cinematic-slam-big")), 0.8), (unit(chime([hz(n) for n in (86, 81, 77, 74, 69)], 0.07, 0.5)), 0.35, 0.1)), 2.0, 0.3)
+    return reverb(mix((frost_burst(0), 1), (guard_break(0), 0.7), (unit(sfx("cinematic-slam-big")), 0.8)), 2.0, 0.3)
 
 
 @sound("hart_call", 2, -17)
@@ -669,7 +662,7 @@ def anvil(i):
 @sound("craft_done", 1, -16)
 def craft_done(_):
     quench = env(puff(1.1, 3, 2200, 9500, 0.35, 0.02), [(0, 1), (1.1, 0)])
-    return reverb(mix((anvil(2), 0.8), (quench, 0.5, 0.18), (unit(harp([hz(n) for n in (62, 69, 74, 78)], 0.07, 1.4, 3)), 0.6, 0.25)), 1.2, 0.2)
+    return reverb(mix((anvil(2), 0.8), (quench, 0.7, 0.18)), 0.6, 0.1)
 
 
 @sound("salvage", 1, -18)
@@ -686,32 +679,32 @@ def ui_hover(_):
 
 @sound("ui_click", 2, -21)
 def ui_click(i):
-    return mix((ring(WOOD, 520 + 60 * i, 0.12, i), 0.8), (unit(sfx("click-tap-medium")), 0.6), (tone(0.12, hz(74), 0.03), 0.2))
+    return mix((ring(WOOD, 520 + 60 * i, 0.12, i), 0.8), (unit(sfx("click-tap-medium")), 0.6))
 
 
 @sound("ui_open", 1, -21)
 def ui_open(_):
-    return mix((unit(sfx("foley-paper-slide")), 0.45), (whoosh(0.3, 2, [700, 2200, 1500], 0.4), 0.4), (unit(harp([hz(62), hz(69)], 0.06, 0.8, 1, 0.3)), 0.4, 0.05))
+    return mix((unit(sfx("foley-paper-slide")), 0.45), (whoosh(0.3, 2, [700, 2200, 1500], 0.4), 0.4))
 
 
 @sound("ui_close", 1, -22)
 def ui_close(_):
-    return mix((unit(pitch(sfx("foley-paper-slide"), 0.85)), 0.45), (whoosh(0.25, 3, [1800, 900, 500], 0.25), 0.4), (unit(harp([hz(69), hz(62)], 0.05, 0.6, 1, 0.25)), 0.3))
+    return mix((unit(pitch(sfx("foley-paper-slide"), 0.85)), 0.45), (whoosh(0.25, 3, [1800, 900, 500], 0.25), 0.4))
 
 
 @sound("ui_error", 1, -20)
 def ui_error(_):
-    return mix((unit(pluck(hz(50), 0.5, 1, 0, 0.2)), 0.9), (unit(pluck(hz(51), 0.5, 2, 0, 0.2)), 0.7, 0.02), (ring(WOOD, 200, 0.15, 3), 0.5))
+    return mix((ring(WOOD, 170, 0.18, 3), 1), (ring(WOOD, 150, 0.18, 4), 0.8, 0.09), (thud(95, 0.15, 0.7, 0.04), 0.6), (thud(85, 0.15, 0.7, 0.04), 0.5, 0.09))
 
 
 @sound("ui_notice", 1, -22)
 def ui_notice(_):
-    return reverb(unit(harp([hz(74), hz(81)], 0.09, 1.0, 4, 0.3)), 0.8, 0.2)
+    return mix((unit(sfx("foley-paper-touch")), 0.7), (ring(WOOD, 480, 0.12, 5), 0.7), (ring(WOOD, 620, 0.12, 6), 0.6, 0.1))
 
 
 @sound("pickup", 3, -20)
 def pickup(i):
-    return mix((unit(pitch(sfx("foley-fabric-touch"), 1.0 + 0.1 * i)), 0.6), (unit(harp([hz(74 + [0, 2, 5][i])], 0, 0.5, i, 0.3)), 0.4, 0.03), (ring(WOOD, 420, 0.1, i), 0.4))
+    return mix((unit(pitch(sfx("foley-fabric-touch"), 1.0 + 0.1 * i)), 0.6), (ring(WOOD, 420, 0.1, i), 0.4))
 
 
 @sound("equip", 2, -18)
@@ -726,50 +719,50 @@ def loot_common(_):
 
 @sound("loot_rare", 1, -19)
 def loot_rare(_):
-    return reverb(mix((loot_common(0), 0.6), (unit(harp([hz(n) for n in (69, 74, 81)], 0.07, 1.2, 2, 0.4)), 0.7, 0.05)), 1.0, 0.25)
+    return mix((loot_common(0), 0.9), (flames(0.6, 21, [500, 1500, 700], 0.2, 45), 0.6, 0.04), (unit(sfx("money-coin-stack")), 0.35, 0.05))
 
 
 @sound("loot_epic", 1, -17)
 def loot_epic(_):
-    return reverb(mix((loot_common(0), 0.5), (unit(harp([hz(n) for n in (62, 69, 74, 78, 81, 86)], 0.07, 1.6, 3, 0.45)), 0.8, 0.05), (unit(chime([hz(86), hz(90)], 0.12, 0.4)), 0.2, 0.4)), 1.6, 0.3)
+    return reverb(mix((loot_common(0), 0.8), (flames(1.0, 23, [400, 1700, 500], 0.2, 70), 0.9, 0.04), (thud(80, 0.4, 0.5, 0.12), 0.8, 0.04), (wing_flap(1), 0.4, 0.2)), 0.8, 0.15)
 
 
 @sound("loot_legendary", 1, -14)
 def loot_legendary(_):
     call = env(voice(1.0, [800, 1400, 1250, 950], [(1800, 3, 1), (3000, 5, 0.6)], 9, 0.2, 0.02), [(0, 0), (0.08, 1), (1.0, 0)])
-    return reverb(mix((loot_epic(0), 0.8), (flames(1.6, 5, [400, 1600, 400], 0.15, 70), 0.55), (call, 0.2, 0.3), (thud(65, 0.7, 0.5, 0.2), 0.7), (unit(chime([hz(n) for n in (74, 78, 81, 86, 93)], 0.09, 0.8)), 0.4, 0.35)), 2.2, 0.35)
+    return reverb(mix((loot_epic(0), 0.7), (flames(1.6, 5, [400, 1600, 400], 0.15, 90), 1), (call, 0.25, 0.3), (thud(62, 0.8, 0.5, 0.22), 1), (wing_flap(2), 0.6, 0.35)), 1.6, 0.25)
 
 
 # --- Dialogue, quests and levels ---
 
 @sound("dialogue_line", 4, -24)
 def dialogue_line(i):
-    return mix((unit(pitch(sfx("foley-paper-touch"), 0.9 + 0.07 * i)), 0.5), (unit(pluck(hz([62, 64, 67, 69][i]), 0.6, i, 0.2, 0.25)), 0.4))
+    return unit(pitch(sfx("foley-paper-touch"), 0.9 + 0.07 * i))
 
 
 @sound("quest_accept", 1, -18)
 def quest_accept(_):
-    return reverb(mix((unit(sfx("writing-pen-tick")), 0.5), (unit(harp([hz(n) for n in (50, 57, 62, 69)], 0.1, 2.0, 3)), 0.9, 0.12)), 1.6, 0.3)
+    return reverb(mix((unit(sfx("writing-pen-tick")), 0.6), (unit(harp([hz(50), hz(57)], 0.12, 1.0, 3, 0.25)), 0.8, 0.1)), 0.8, 0.15)
 
 
 @sound("quest_step", 1, -20)
 def quest_step(_):
-    return reverb(unit(harp([hz(69), hz(74)], 0.1, 1.2, 5, 0.35)), 1.0, 0.25)
+    return mix((unit(sfx("writing-pen-tick")), 0.6), (unit(harp([hz(57)], 0, 0.8, 5, 0.25)), 0.7, 0.06))
 
 
 @sound("level_up_skill", 1, -18)
 def level_up_skill(_):
-    return reverb(mix((unit(harp([hz(n) for n in (67, 71, 74, 79)], 0.08, 1.5, 7, 0.4)), 0.9), (unit(chime([hz(91)], 0, 0.5)), 0.15, 0.3)), 1.4, 0.3)
+    return reverb(mix((unit(harp([hz(n) for n in (55, 62, 67)], 0.09, 1.0, 7, 0.25)), 0.9), (flames(0.7, 27, [400, 1200, 500], 0.25, 35), 0.4)), 0.7, 0.15)
 
 
 @sound("trade_done", 1, -18)
 def trade_done(_):
-    return mix((unit(sfx("money-coin-stack")), 0.6), (unit(harp([hz(69), hz(74), hz(78)], 0.08, 1.2, 6)), 0.6, 0.1))
+    return mix((unit(sfx("money-coin-stack")), 0.9), (unit(sfx("foley-fabric-touch")), 0.5, 0.12))
 
 
 @sound("invite", 1, -19)
 def invite(_):
-    return reverb(unit(harp([hz(n) for n in (74, 69, 74, 81)], 0.12, 1.2, 8, 0.4)), 1.2, 0.3)
+    return reverb(unit(harp([hz(57), hz(62)], 0.16, 1.0, 8, 0.25)), 0.8, 0.18)
 
 
 @sound("recall_loop", 1, -21)
@@ -781,7 +774,7 @@ def recall_loop(_):
 
 @sound("recall_arrive", 1, -16)
 def recall_arrive(_):
-    return reverb(mix((blink(1), 0.8), (wing_flap(0), 0.9, 0.2), (unit(harp([hz(n) for n in (50, 57, 62, 66, 74)], 0.05, 2.0, 4)), 0.7, 0.15)), 1.8, 0.3)
+    return reverb(mix((blink(1), 0.8), (wing_flap(0), 0.9, 0.2), (breath(1.0, 31, [900, 1500, 500], 0.2), 0.5, 0.1)), 1.2, 0.2)
 
 
 # --- Ambience ---
@@ -840,8 +833,7 @@ def amb_coldmarch(_):
     n = 48
     low = wide(lambda s: wind(n, s, [260, 420, 300, 520, 260], 0.09, 0.8, 2.0), 11)
     howl = wide(lambda s: wind(n, s, [620, 900, 560, 1050, 620], 0.12, 0.95, 14), 21)
-    ice = scatter(n, 5, 9, lambda s: ring(ICE, rng(s).uniform(1500, 3200), 0.8, s), 0.05)
-    return loop(mix((low, 0.8), (howl, 0.22), (reverb(ice, 2.0, 0.6)[:seconds(n)], 0.8)), 3)
+    return loop(mix((low, 0.8), (howl, 0.22)), 3)
 
 
 def cricket(seed):
@@ -876,14 +868,13 @@ def forge_loop(_):
 
 @sound("stream_loop", 1, -22)
 def stream_loop(_):
-    n, r = 12, rng(3)
-    x = [(band(noise(n, 25, 0.5), 400, 5000), 0.16)]
-    for _k in range(1100):
-        f = r.uniform(350, 1700)
-        d = r.uniform(0.02, 0.07)
-        b = tone(d, [f, f * r.uniform(1.1, 1.8)])
-        x.append((b * np.hanning(len(b)), r.uniform(0.03, 0.22), r.uniform(0, n - 0.1)))
-    return loop(mix(*x), 2)
+    """Running water: soft bands of noise, each swelling on its own. No single
+    bubbles: with a pitch of their own they are heard as frogs."""
+    n, parts = 14, []
+    for k, (low, high, gain, rate) in enumerate([(180, 520, 0.5, 1.2), (420, 1100, 0.55, 2.5), (900, 2300, 0.4, 4.0), (2000, 5200, 0.16, 6.0)]):
+        swell = band(rng(60 + k).standard_normal(seconds(n)), high=rate)
+        parts.append((unit(band(noise(n, 50 + k, 0.8), low, high)) * (1 + 0.28 * swell / np.std(swell)).clip(0.2, 2), gain))
+    return loop(mix(*parts), 2)
 
 
 @sound("lake_loop", 1, -25)

@@ -218,7 +218,7 @@ func hold_loop(key: String, id: String, at: Vector3, db := 0.0, reach := 0.0) ->
 	_place(loop.player, at, reach if reach > 0.0 else def.reach)
 
 
-## A fanfare or a character's motif: the music dips under it.
+## A fanfare: the music dips under it.
 func sting(id: String) -> void:
 	var def := _defs.get_def(id)
 	if def.files.is_empty():

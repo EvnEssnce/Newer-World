@@ -8,7 +8,7 @@ are all CC0 (public domain), so the repository can hold and pass on the results.
 |---|---|---|
 | `sfx/` | `make_sfx.py` | Synthesized in code; some layered with SFX Kit recordings |
 | `ambience/` | `make_sfx.py` | Synthesized in code only |
-| `music/`, `stings/`, `npc/` | `make_music.py` | Composed in code for this game, played by VSCO-2-CE and VCSL recordings and a plucked string synthesized in code |
+| `music/`, `stings/` | `make_music.py` | Composed in code for this game, played by VSCO-2-CE and VCSL recordings and a plucked string synthesized in code |
 
 Which SFX Kit recording each sound uses is in its function in `make_sfx.py`
 (every `sfx("<name>")`).

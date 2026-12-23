@@ -114,20 +114,13 @@ func enemy_pitch(kind: String) -> float:
 	return float(_enemy(kind).get("pitch", 1.0))
 
 
-func is_boss(kind: String) -> bool:
-	return bool(_enemy(kind).get("boss", false))
+## The [music] piece a boss or miniboss brings; "" = none, an ordinary creature.
+func boss_music(kind: String) -> String:
+	return str(_enemy(kind).get("music", ""))
 
 
 func _enemy(kind: String) -> Dictionary:
 	return _dict("enemies", kind if Tuning.has_value("audio", "enemies", kind) else "default")
-
-
-## A character's motif: their own file, one they borrow ([npcs]), else the default.
-func npc_motif(npc_id: String) -> String:
-	for id: String in [npc_id, str(_value("npcs", npc_id, ""))]:
-		if not id.is_empty() and ResourceLoader.exists("%snpc/%s.ogg" % [ROOT, id]):
-			return "npc/" + id
-	return "npc/default"
 
 
 ## The [music] piece or [ambience] loop of a place, else "other"'s.
@@ -170,14 +163,16 @@ func named_sounds() -> Dictionary[String, String]:
 		for key in Tuning.get_keys("audio", section):
 			var line := _dict(section, key)
 			for what: String in line:
-				if line[what] is String and not str(line[what]).is_empty():
+				if what == "music":
+					out["enemies.%s.music" % key] = "music/" + str(_value("music", line[what], "?"))
+				elif line[what] is String and not str(line[what]).is_empty():
 					out["%s.%s.%s" % [section, key, what]] = line[what]
 	for key in Tuning.get_keys("audio", "projectiles"):
 		if not str(_value("projectiles", key, "")).is_empty():
 			out["projectiles." + key] = str(_value("projectiles", key, ""))
 	for ground: String in WorldSounds.GROUND + ["water", "other"]:
 		out["feet." + ground] = footstep(ground)
-	for key: String in ["menu", "town", "ashvale", "coldmarch", "sunfall_vale", "other", "battle", "boss"]:
+	for key: String in ["menu", "town", "ashvale", "coldmarch", "sunfall_vale", "other", "miniboss", "boss"]:
 		out["music." + key] = "music/" + str(_value("music", key, "?"))
 	for key: String in ["ashvale", "coldmarch", "sunfall_vale", "other"]:
 		out["ambience." + key] = str(_value("ambience", key, "?"))

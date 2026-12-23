@@ -1,7 +1,7 @@
 class_name MusicPlayer
 extends Node
 ## Plays what MusicRules picks: crossfades between the piece of the place you're
-## in, the battle and boss music, dips under fanfares, and holds the region's
+## in and the bosses' music, dips under fanfares, and holds the region's
 ## wind and birds. Child of AudioDirector.
 
 const SILENT_DB := -60.0
@@ -31,8 +31,7 @@ func _ready() -> void:
 
 func _load_rules() -> void:
 	var defs := SoundDefs.current()
-	for key: String in ["battle_after", "battle_linger", "after_battle", "settle", "arrive",
-			"gap_min", "gap_max"]:
+	for key: String in ["boss_linger", "after_boss", "settle", "arrive", "gap_min", "gap_max"]:
 		_rules.set(key, defs.number("music", key, _rules.get(key)))
 
 
@@ -47,8 +46,7 @@ func _process(delta: float) -> void:
 	if sounds == null:
 		return
 	var defs := SoundDefs.current()
-	var wanted := _rules.step(delta, sounds.place(), sounds.in_combat(), sounds.near_boss(),
-			_finished, randf())
+	var wanted := _rules.step(delta, sounds.place(), sounds.boss_music(), _finished, randf())
 	_finished = false
 	if wanted != _now:
 		_change(wanted, defs)
@@ -68,7 +66,7 @@ func _process(delta: float) -> void:
 
 
 func _change(wanted: String, defs: SoundDefs) -> void:
-	var fight := wanted in ["battle", "boss"]
+	var fight := _rules.fight
 	if _playing:
 		var seconds := defs.number("music", "fight_fade" if fight else "fade_out", 3.0)
 		_fading.append([_playing, -SILENT_DB / maxf(seconds, 0.05)])

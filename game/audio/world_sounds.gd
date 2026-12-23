@@ -13,8 +13,6 @@ const CHEST := Vector3(0.0, 1.1, 0.0)
 const FEET := Vector3(0.0, 0.1, 0.0)
 ## A move this far in one frame (m) is a teleport or a respawn, not a step.
 const JUMP_AWAY := 4.0
-## Fighting a player counts as combat this long after the last hit (ms).
-const PVP_MS := 6000
 
 
 class PlayerWatch:
@@ -57,9 +55,7 @@ var _zones: Array[ZoneWatch] = []
 var _world: World
 var _region: RegionRules.Region
 var _town := false
-var _boss_near := false
-var _fighting := false
-var _last_pvp := -PVP_MS
+var _boss_music := ""
 var _search_in := 0.0
 ## Emitter kind -> where the nearest one stands (left out: none in reach).
 var _nearest: Dictionary[String, Vector3] = {}
@@ -85,18 +81,10 @@ func region_id() -> String:
 	return _region.id if _region else "other"
 
 
-## Whether you are in a fight worth music: hurt or hurting within the last
-## seconds, with something still fighting nearby.
-func in_combat() -> bool:
+## The [music] piece of the boss fighting near you; "" = none.
+func boss_music() -> String:
 	var local := _local()
-	if local == null or local.state.dead or local.state.combat_ticks <= 0:
-		return false
-	return _fighting or Time.get_ticks_msec() - _last_pvp < PVP_MS
-
-
-func near_boss() -> bool:
-	var local := _local()
-	return _boss_near and local != null and not local.state.dead
+	return "" if local == null or local.state.dead else _boss_music
 
 
 func quests() -> QuestSystem:
@@ -123,8 +111,7 @@ func _process(delta: float) -> void:
 		var player := node as Player
 		if player and not player.is_queued_for_deletion():
 			_watch_player(player, delta, defs, ear, heard)
-	_boss_near = false
-	_fighting = false
+	_boss_music = ""
 	for node in world.enemy_nodes():
 		var enemy := node as Enemy
 		if enemy and not enemy.is_queued_for_deletion():
@@ -150,7 +137,7 @@ func _enter(world: World) -> void:
 	_fires = PackedVector3Array()
 	_region = null
 	_town = false
-	_boss_near = false
+	_boss_music = ""
 	_shield_status = StatusDefs.current().index_of("rime_shield")
 	if world == null or world.map == null:
 		return
@@ -379,7 +366,7 @@ func _watch_anvil(state: PlayerState, delta: float, defs: SoundDefs) -> void:
 
 func _watch_enemy(enemy: Enemy, defs: SoundDefs, ear: Vector3, heard: float) -> void:
 	var at := enemy.global_position
-	var boss := defs.is_boss(enemy.kind)
+	var boss := not defs.boss_music(enemy.kind).is_empty()
 	var distance := at.distance_to(ear)
 	if distance > heard and not boss:
 		_enemies.erase(enemy.enemy_id)
@@ -388,9 +375,7 @@ func _watch_enemy(enemy: Enemy, defs: SoundDefs, ear: Vector3, heard: float) -> 
 	var watch: EnemyWatch = _enemies.get(enemy.enemy_id)
 	var fighting := not enemy.dead and is_fighting(enemy.drawn_mode)
 	if boss and fighting and distance <= defs.number("music", "boss_range", 55.0):
-		_boss_near = true
-	if fighting and enemy.drawn_mode != EnemyBrain.Mode.FLEE:
-		_fighting = true
+		_boss_music = defs.boss_music(enemy.kind)
 	if watch == null:
 		watch = EnemyWatch.new()
 		_enemies[enemy.enemy_id] = watch
@@ -432,9 +417,6 @@ func hit(attacker_id: int, target: Node3D, result: int) -> void:
 	var player := target as Player
 	var on_me := player != null and player.is_local
 	var mine := attacker_id == me or on_me
-	if attacker_id > 0 and player and attacker_id != player.peer_id and mine \
-			and result != World.HIT_HEALED:
-		_last_pvp = Time.get_ticks_msec()
 	var at := target.global_position + CHEST
 	var db := 0.0 if mine else defs.number("mix", "others", -5.0)
 	var outcome := outcome_sound(result, mine)
@@ -531,6 +513,8 @@ func _look_around(ear: Vector3, defs: SoundDefs) -> void:
 		return
 	var lake := Vector3.INF
 	for i in shape.waters.size():
+		if float(shape.waters[i][1]) < defs.number("ambience", "lake_min_radius", 40.0):
+			continue
 		var center: Vector2 = shape.waters[i][0]
 		var out := Vector2(ear.x, ear.z) - center
 		var shore := center + out.limit_length(float(shape.waters[i][1]) * 0.85)
