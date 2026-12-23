@@ -772,6 +772,8 @@ func _receive_quests(data: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_line(text: String, refused: bool) -> void:
 	_lines_seen += 1
+	if refused:
+		Sfx.play("ui_error")
 	var feed := _feed()
 	if feed:
 		feed.add_feed_line(text, REFUSED_COLOR if refused else QUEST_COLOR)

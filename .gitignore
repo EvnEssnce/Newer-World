@@ -27,3 +27,6 @@ Thumbs.db
 
 # The code version tools/export_client.ps1 writes for an export (CodeVersion)
 /code_version.txt
+
+# Python caches (tools/audio)
+__pycache__/

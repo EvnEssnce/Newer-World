@@ -319,7 +319,7 @@ func _build_settings_panel() -> void:
 	add_child(settings_layer)
 	_settings_panel = SettingsPanel.new()
 	settings_layer.add_child(_settings_panel)
-	if LaunchArgs.has_flag("settings-panel") or LaunchArgs.get_value("settings-panel") == "keys":
+	if LaunchArgs.has_flag("settings-panel") or not LaunchArgs.get_value("settings-panel").is_empty():
 		_settings_panel.toggle.call_deferred()
 
 

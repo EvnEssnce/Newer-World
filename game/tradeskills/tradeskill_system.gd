@@ -218,6 +218,7 @@ static func xp_line(skill_name: String, xp: int) -> String:
 @rpc("authority", "call_remote", "reliable")
 func _receive_level_up(skill: String, from_level: int, to_level: int) -> void:
 	_level_ups_seen += 1
+	Sfx.play("level_up_skill")
 	var text := "%s %d → %d" % [defs.display_name(skill), from_level, to_level]
 	var feed := _feed()
 	if feed:

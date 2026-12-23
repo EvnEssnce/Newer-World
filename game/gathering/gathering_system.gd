@@ -505,6 +505,8 @@ func _receive_node_state(node_id: int, available: bool) -> void:
 	if node_id >= 0 and node_id < nodes.size():
 		_updates_seen += 1
 		_set_available(node_id, available)
+		if not available:
+			Sfx.node_emptied(nodes[node_id])
 
 
 func _set_available(node_id: int, available: bool) -> void:

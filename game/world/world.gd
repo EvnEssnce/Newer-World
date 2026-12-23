@@ -2638,6 +2638,7 @@ func _receive_shock_ring(owner_id: int, center: Vector3, tick: int, speed: float
 	var visual := ShockRingVisual.new()
 	add_child(visual)
 	visual.setup(center, speed, max_radius, thickness, color, delay)
+	Sfx.play_at("shockwave", center, 0.0, delay)
 	if _verbose:
 		# The --screenshot-dir frame number, to find the ring in the frames.
 		print("[client] aftershock ring from %d (frame %d)" % [owner_id, Time.get_ticks_msec() / 250])
@@ -5215,6 +5216,7 @@ func _show_hit(attacker_id: int, target_id: int, damage: float, result: int, hel
 		return
 	_hits_shown += 1
 	target.show_hit(damage, result)
+	Sfx.hit(attacker_id, target, result)
 	if target_id < 0 and attacker_id == multiplayer.get_unique_id():
 		(target as Enemy).record_my_damage(damage, result)
 

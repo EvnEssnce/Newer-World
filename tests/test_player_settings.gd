@@ -134,3 +134,23 @@ func test_untracked_quests_round_trip() -> void:
 	assert_eq(PlayerSettings.load_from(PATH).untracked_quests, PackedStringArray(["husk_cull"]),
 			"non-strings ignored")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func test_volumes_round_trip() -> void:
+	var s := PlayerSettings.new()
+	assert_almost(s.volume_or("music", 0.6), 0.6)
+	s.volumes["music"] = 0.25
+	s.mute_unfocused = true
+	s.save(PATH)
+	var back := PlayerSettings.load_from(PATH)
+	assert_almost(back.volume_or("music", 0.6), 0.25)
+	assert_almost(back.volume_or("menus", 0.7), 0.7, 0.0001, "never moved: the default")
+	assert_eq(back.mute_unfocused, true)
+	var cfg := ConfigFile.new()
+	cfg.set_value("sound", "music", 7)
+	cfg.set_value("sound", "menus", "loud")
+	cfg.save(PATH)
+	back = PlayerSettings.load_from(PATH)
+	assert_almost(back.volume_or("music", 0.6), 1.0)
+	assert_almost(back.volume_or("menus", 0.7), 0.7, 0.0001, "a wrong type is ignored")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

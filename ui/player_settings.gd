@@ -3,16 +3,18 @@ extends RefCounted
 ## One machine's player settings (client only, never sent anywhere), kept in
 ## user://settings.cfg: the UI scale, whether the minimap turns with the
 ## camera, its shape (round or square), its zoom, the graphics preset, SDFGI (global
-## illumination, High only), rebound keys and the quests taken off the tracker.
+## illumination, High only), rebound keys, the volumes and the quests taken off the tracker.
 ## A setting the player never touched is null and falls back to the
 ## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate,
 ## square and radius; the graphics preset to data/graphics.cfg [quality] default,
-## SDFGI to its [sdfgi] enabled).
+## SDFGI to its [sdfgi] enabled; the volumes to data/audio.cfg [volume]).
 ## `current()` is the one copy everything reads; the settings panel (O,
 ## SettingsPanel) changes and saves it. Pure apart from load/save and
 ## `apply_ui_scale`, unit tested (tests/test_player_settings.gd).
 
 const PATH := "user://settings.cfg"
+## The Sound tab's sliders, as data/audio.cfg [volume] names them.
+const VOLUMES: Array[String] = ["master", "music", "ambience", "effects", "menus"]
 
 ## Multiplier for every 2D element (Window.content_scale_factor), or null.
 var ui_scale: Variant = null
@@ -31,6 +33,10 @@ var sdfgi: Variant = null
 ## other action keeps InputActions.KEY_BINDINGS; InputActions.merged() drops
 ## what's unknown or reserved.
 var key_overrides: Dictionary = {}
+## Volumes the player moved: a VOLUMES name -> 0..1 (data/audio.cfg [volume]).
+var volumes: Dictionary[String, float] = {}
+## Silent while another window is in front, or null (data/audio.cfg).
+var mute_unfocused: Variant = null
 ## Quests the player took off the quest tracker (QuestTracker; the quest log's
 ## Track box). Kept only while those quests are under way (QuestLogView.prune_untracked).
 var untracked_quests := PackedStringArray()
@@ -97,6 +103,20 @@ func sdfgi_or(default: bool) -> bool:
 	return bool(sdfgi) if sdfgi != null else default
 
 
+## A volume (0..1): the player's, else `default`.
+func volume_or(name: String, default: float) -> float:
+	return clampf(volumes.get(name, default), 0.0, 1.0)
+
+
+func tuned_volume(name: String) -> float:
+	return volume_or(name, float(Tuning.get_value("audio", "volume", name)))
+
+
+func tuned_mute_unfocused() -> bool:
+	return bool(mute_unfocused if mute_unfocused != null
+			else Tuning.get_value("audio", "volume", "mute_unfocused"))
+
+
 ## `value` on the slider's grid (lo + n × step) and within [lo, hi].
 static func snap_scale(value: float, lo: float, hi: float, step: float) -> float:
 	if hi < lo:
@@ -151,6 +171,10 @@ func save(path := PATH) -> void:
 		cfg.set_value("graphics", "preset", String(graphics_preset))
 	if sdfgi != null:
 		cfg.set_value("graphics", "sdfgi", bool(sdfgi))
+	for name in volumes:
+		cfg.set_value("sound", name, volumes[name])
+	if mute_unfocused != null:
+		cfg.set_value("sound", "mute_unfocused", bool(mute_unfocused))
 	for action: String in key_overrides:
 		cfg.set_value("keys", action, Array(key_overrides[action]))
 	if not untracked_quests.is_empty():
@@ -188,6 +212,14 @@ static func load_from(path := PATH) -> PlayerSettings:
 			if cfg.has_section_key("graphics", "sdfgi") else null
 	if gi is bool:
 		settings.sdfgi = gi
+	for name in VOLUMES:
+		var amount: Variant = cfg.get_value("sound", name) if cfg.has_section_key("sound", name) else null
+		if amount is float or amount is int:
+			settings.volumes[name] = clampf(float(amount), 0.0, 1.0)
+	var mute: Variant = cfg.get_value("sound", "mute_unfocused") \
+			if cfg.has_section_key("sound", "mute_unfocused") else null
+	if mute is bool:
+		settings.mute_unfocused = mute
 	if cfg.has_section("keys"):
 		for action in cfg.get_section_keys("keys"):
 			var keys: Variant = cfg.get_value("keys", action)
