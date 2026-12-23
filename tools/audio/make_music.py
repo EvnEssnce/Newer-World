@@ -1,7 +1,6 @@
 """Composes and renders the music: assets/audio/music (pieces for the menu, the
-town, each region, fights and bosses), the short stings in assets/audio/stings
-and the characters' motifs in assets/audio/npc. Played by recorded instruments
-from VSCO-2-CE and VCSL (CC0, fetch_packs.sh) and a plucked string made here.
+town, each region, minibosses and bosses) and the short stings in
+assets/audio/stings. Played by recorded instruments from VSCO-2-CE and VCSL (CC0, fetch_packs.sh) and a plucked string made here.
 
 Everything grows from one tune, the ember call (EMBER): a rising fifth that
 circles and comes home. Same output every run.
@@ -368,7 +367,7 @@ def drums(s, first, bars, gain, busy=True):
                 s.hit("timp_a", b * 4 + 3 + k * 0.25, gain * (0.3 + 0.1 * k))
 
 
-def battle():
+def miniboss():
     s = Score(126, 62, AEOLIAN, 32, 6)
     drive = [0, 0, 2, 0, 1, 0, 3, 1]
     a = [0, 0, 5, 6, 0, 0, 3, 4]
@@ -430,39 +429,38 @@ def sting(bpm, scale, seed, room=2.2, key=62):
     return Score(bpm, key, scale, 3, seed), room
 
 
+def ending(x, length, fade=0.7):
+    """x cut to `length` s, its last `fade` s dying away."""
+    x = x[:seconds(length)].copy()
+    n = seconds(fade)
+    x[-n:] *= (np.cos(np.linspace(0, np.pi / 2, n)) ** 2)[:, None]
+    return x
+
+
 def sting_level_up():
-    s, room = sting(100, MAJOR, 11)
-    for k, d in enumerate([0, 2, 4, 7, 9, 11]):
-        s.note("harp", s.step(d), k * 0.25, 2, 0.42)
-    s.tune("horn_loud", [(0, .75), (4, .75), (7, 3.5)], 0, 0.44)
-    s.pad("trombone", [0], 0.375, 0.16, 57)
-    s.pad("violin_loud", [0], 0.375, 0.2, 74)
-    s.bass("cello_loud", [0], 0.375, 0.3)
-    s.hit("boom", 1.5, 0.4)
-    s.hit("timp_a", 1.5, 0.35)
-    return s.render(False, room, 0.34)
+    s, room = sting(132, MAJOR, 11, 1.0)
+    s.tune("horn_loud", [(0, .5), (4, .5), (7, 1.75)], 0, 0.44)
+    s.pad("trombone", [0], 0.25, 0.16, 57, 3, 0.5)
+    s.bass("cello_loud", [0], 0.25, 0.3, -1, 0.5)
+    s.hit("boom", 1, 0.45)
+    s.hit("timp_a", 1, 0.35)
+    return ending(s.render(False, room, 0.2), 2.4)
 
 
 def sting_quest_complete():
-    s, room = sting(92, MAJOR, 12)
-    s.tune("horn", [(0, .75), (4, .25), (3, .5), (4, .5), (7, 3)], 0, 0.44)
-    s.arp("harp", [3], 0, 0.3, [0, 1, 2, 3], 64, 0.5)
-    s.pad("violin", [0], 0.5, 0.2, 73)
-    s.pad("cello", [0], 0.5, 0.24, 54)
-    s.note("harp", 74, 2, 2, 0.4)
-    s.note("harp", 81, 2.25, 2, 0.3)
-    s.hit("soft", 2, 0.4)
-    return s.render(False, room, 0.34)
+    s, room = sting(126, MAJOR, 12, 1.0)
+    s.tune("horn", [(4, .5), (3, .25), (4, .25), (7, 1.75)], 0, 0.44)
+    s.pad("cello", [0], 0.25, 0.26, 54, 3, 0.5)
+    s.hit("soft", 1, 0.4)
+    return ending(s.render(False, room, 0.2), 2.3)
 
 
 def sting_mastery_up():
-    s, room = sting(110, DORIAN, 13)
-    s.tune("trombone", [(0, .5), (4, 2)], 0, 0.3)
-    s.tune("horn", [(4, .5), (7, 2)], 0, 0.3)
-    for k, d in enumerate([4, 7, 9, 11]):
-        s.note("harp", s.step(d), 0.5 + k * 0.2, 2, 0.36)
+    s, room = sting(138, DORIAN, 13, 1.0)
+    s.tune("trombone", [(0, .5), (4, 1.25)], 0, 0.3)
+    s.tune("horn", [(4, .5), (7, 1.25)], 0, 0.3)
     s.hit("hit", 0.5, 0.35)
-    return s.render(False, room, 0.3)
+    return ending(s.render(False, room, 0.18), 1.8)
 
 
 def region(scale, key, seed, name):
@@ -511,43 +509,10 @@ def sting_boss_down():
     return s.render(False, room, 0.34)
 
 
-def npc(instrument, notes, bpm=88, scale=DORIAN, key=62, octave=0, under=None, gain=0.5):
-    """A character's few notes, heard as their conversation opens."""
-    s = Score(bpm, key, scale, 2, len(notes))
-    s.tune(instrument, notes, 0, gain, octave)
-    if under:
-        s.pad(under, [0], 0, 0.14, 53 if under != "violin" else 71)
-    return s.render(False, 1.8, 0.3)
-
-
-CAST = {
-    # Maera Dawnplume, keeper of the plaza's brazier: the ember call itself, warm.
-    "maera": lambda: npc("harp", EMBER[:4] + [(4, 1)], 92, MAJOR, 62, 0, "cello"),
-    # Tovin Coalhand, smith: short, square, low.
-    "tovin": lambda: npc("spic", [(0, .5), (0, .5), (4, 1), (3, .5), (0, 1)], 100, DORIAN, 50, 0, None, 0.75),
-    # Sergeant Corra Flintwing: a watch horn.
-    "corra": lambda: npc("horn", [(0, .75), (0, .25), (4, 2)], 96, MAJOR, 62),
-    # Archivist Oren Quillsong: a wondering piano, left open.
-    "oren": lambda: npc("piano", [(4, .5), (3, .5), (6, 1), (5, .5), (1, 1.5)], 84, DORIAN, 62, 1),
-    # Hesta Furrowell: a gentle country tune.
-    "hesta": lambda: npc("harp", [(4, .5), (2, .5), (1, .5), (2, .5), (0, 1.5)], 88, MAJOR, 67),
-    # Captain Sela Rimebright: thin cold strings and one horn note.
-    "sela": lambda: npc("horn", [(None, .5), (0, 1), (2, .5), (4, 1.5)], 76, AEOLIAN, 57, 0, "violin"),
-    # Hollis Brightbrand, of the signal fire: rising, then spent.
-    "hollis": lambda: npc("cello_loud", [(0, .5), (2, .5), (4, 1), (3, 1.5)], 84, AEOLIAN, 57),
-    # Tamsin Fordwell: skips like stones on the ford.
-    "tamsin": lambda: npc("harp", [(0, .5), (2, .25), (4, .75), (7, .5), (4, 1)], 112, MIXOLYDIAN, 67),
-    # Elder Wyn Haybright: old, slow, kind.
-    "wyn": lambda: npc("piano", [(2, 1), (1, .5), (0, .5), (-3, 2)], 72, MAJOR, 67, 0, "cello"),
-    # Anyone without a motif of their own.
-    "default": lambda: npc("harp", [(0, .5), (4, 1.5)], 88, DORIAN, 62),
-}
-
-PIECES = {"music/" + f.__name__: (f, -15.0, 5) for f in (menu, town, ashvale, coldmarch, sunfall, battle, boss)}
+PIECES = {"music/" + f.__name__: (f, -15.0, 5) for f in (menu, town, ashvale, coldmarch, sunfall, miniboss, boss)}
 PIECES.update({"stings/" + f.__name__[6:]: (f, -14.0, 5) for f in (
     sting_level_up, sting_quest_complete, sting_mastery_up, sting_boss_down,
     sting_region_ashvale, sting_region_coldmarch, sting_region_sunfall_vale)})
-PIECES.update({"npc/" + n: (f, -19.0, 4) for n, f in CAST.items()})
 
 
 def make(name):

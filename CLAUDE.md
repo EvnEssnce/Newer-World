@@ -626,7 +626,7 @@ assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_b
                      guards: block_spear, block_dual; gathering: gather_chop,
                      gather_mine, gather_pick; recall_kneel_down/loop/up).
                      Exported (imported resources, `all_resources`); not in CodeVersion.
-                     audio/ (sfx, ambience, music, stings, npc; all .ogg, sources in
+                     audio/ (sfx, ambience, music, stings; all .ogg, sources in
                      audio/SOURCES.md; made by tools/audio/, CC0 or in code only).
 addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and Linux x86_64
                      and macOS (universal) binaries (`gdsqlite.gdextension` lists them). Other
@@ -1874,11 +1874,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   fanfare; the music dips). Loops: `AudioDirector.hold_loop(key, ...)` every frame while
   it lasts.
 - **Buttons, tabs, sliders and `modal_ui` panels are heard by themselves**; a button's
-  metadata `sfx` names another sound, "" = none. An NPC's motif is
-  `assets/audio/npc/<id>.ogg`, else `[npcs]`' borrowed one, else `default`.
+  metadata `sfx` names another sound, "" = none. A conversation opens silently: every
+  character's lines will be voiced (Evan, 2026-12-23).
 - **Music** (`MusicRules`, pure): a place's piece plays once, then rests `gap_min..gap_max`
-  s; battle after `battle_after` s with something still fighting nearby; a kind with
-  `"boss": true` within `boss_range` brings the boss music at once.
+  s. **Ordinary fights have no music** (Evan); a kind with `"music": "miniboss"` or
+  `"boss"` in `[enemies]` brings that piece at once within `boss_range`.
+- **No chimes** (Evan): world sounds have no clear note in them. Struck things are `ring()`
+  (many quickly damped partials), magic is `breath()` and `flames()`; only quests,
+  level-ups and invitations play notes, short and low.
+- Only water of `[ambience] lake_min_radius` (40 m) or more laps like a lake; ponds are quiet.
 - Buses Music, Ambience, Effects, Menus into Master (limiter), made in code; the O
   panel's Sound tab (`PlayerSettings.volumes`, `[sound]` in user://settings.cfg).
 - **Making sounds:** `tools/audio/` (Python, numpy; `fetch_packs.sh` once) writes every
