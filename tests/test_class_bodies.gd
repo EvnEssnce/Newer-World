@@ -80,7 +80,12 @@ func test_female_fighter_crown_stays_low_across_lod_swap() -> void:
 ## The distance model swaps in past lod_distance + hysteresis and back inside
 ## lod_distance - hysteresis, keeping the body's materials and wing pose.
 func test_lod_swaps_with_hysteresis() -> void:
-	var body := _built("fighter_female")
+	for key in ["fighter_female", "ranger_male", "ranger_female"]:
+		_check_lod(key)
+
+
+func _check_lod(key: String) -> void:
+	var body := _built(key)
 	body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
 	assert_true(body.has_lod())
 	var names: Array[String] = []
