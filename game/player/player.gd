@@ -632,6 +632,19 @@ func server_process_inputs(max_per_tick: int, delta: float) -> void:
 		last_processed_seq = input[0]
 
 
+## The inventory payload is private to this client. Other bodies use the base
+## art for the weapon type in their public loadout.
+func show_ranger_equipment(worn: Equipment) -> void:
+	if _character == null or _character.ranger_pose == null:
+		return
+	var ids := []
+	for slot in ["weapon_1", "weapon_2"]:
+		var item := worn.get_item(slot)
+		if item:
+			ids.append(item.item_id)
+	_character.ranger_pose.equipped = ids
+
+
 ## Server: this player's snapshot entry for its own client (everything
 ## reconciliation needs). Other clients get get_view_snapshot().
 func get_snapshot() -> Array:
@@ -1321,6 +1334,8 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		_stand_anim = 0  # over, or cut short (moving, blocking, an attack...)
 	_attack_on_move = pick.attack_on_move
 	_character.contact = view.on_floor and not view.dead
+	if _character.ranger_pose != null:
+		_character.ranger_pose.prepare(view.weapon(params).model, attack, attack_tick)
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing, _drawn_gathering),
 			timing.upper_blend)
 	_drawn_gathering = pick.gathering
@@ -1801,6 +1816,8 @@ func _build_ranger_models() -> void:
 
 ## Shows the Longbow, Crossbow or Firebolts (hidden for other models).
 func _show_ranger(model: String, attack: AttackParams, attack_tick: float, lowered: float) -> void:
+	if _character.ranger_pose != null and model in ["longbow", "crossbow", "firebolts"]:
+		model = ""  # the fitted prop lives under the animated skeleton
 	_bow.visible = model == "longbow"
 	_crossbow.visible = model == "crossbow"
 	_wrap_right.visible = model == "firebolts"

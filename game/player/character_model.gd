@@ -59,6 +59,7 @@ var _wing_progress := 0.0
 ## finish after; null = none).
 var _wing_helper: Script
 var _pose_fix: RefCounted
+var ranger_pose: RefCounted
 ## Metres a roll keeps every body joint above the floor (limbs' thickness).
 const ROLL_FLESH := 0.16
 ## Lifts the folded wings out of the floor in low poses (WingGround), or null.
@@ -322,6 +323,9 @@ func _ready() -> void:
 		if pose_helper != null:
 			_pose_fix = pose_helper.new(skeleton,
 					Tuning.get_optional("graphics", section, "female", false) == true)
+		var ranger := _helper(section, "ranger_pose")
+		if ranger != null:
+			ranger_pose = ranger.new(skeleton, Tuning.get_optional("graphics", section, "female", false))
 		var crest_helper := _helper(section, "crest_helper")
 		if crest_helper != null:
 			var holder: Node3D = crest_helper.attach(skeleton)
@@ -528,6 +532,8 @@ func own_materials() -> Array[BaseMaterial3D]:
 ## each surface's own (NO_SHEEN = its own: hyper armor's shine passes one).
 ## Nothing with the code's flat materials (Player._show sets those).
 func show_look(tint: Color, sheen := NO_SHEEN, flash := 0.0) -> void:
+	if ranger_pose != null:
+		ranger_pose.set_alpha(tint.a)
 	# The wing effect's shader takes the same fade (dithered) and tint, and
 	# `flash` (1 = a hit) blends it toward the flash colour.
 	if _wing_fx != null:
@@ -589,6 +595,8 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 		_wing_ground.restore()  # after the pose fix, so put back first
 	if _pose_fix != null:
 		_pose_fix.restore()  # last frame's fix off before anything reads or poses
+	if ranger_pose != null:
+		ranger_pose.restore()
 	if not _lod_parts.is_empty() and is_inside_tree():
 		var camera := get_viewport().get_camera_3d()
 		if camera:
@@ -628,13 +636,16 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
 	straighten_spear_guard(timing)
 	_blend_from_held(delta, timing.restart_blend)
+	if ranger_pose != null:
+		ranger_pose.apply_pose(pick, timing, contact, _player.current_animation_position)
 	if _pose_fix != null:
 		# After the final pose: wing roots follow the back, feet meet the floor
 		# (the skeleton's y 0, the body's feet).
 		# The heavy swing's wind-up: the sword hand turns the blade clear of
 		# the folded wings (v4's fourth argument), by the clip's own time.
 		var windup := 0.0
-		if clip == PlayerAnimation.HEAVY and _pose_fix.has_method("heavy_weight"):
+		if ranger_pose == null and clip == PlayerAnimation.HEAVY \
+				and _pose_fix.has_method("heavy_weight"):
 			windup = _pose_fix.heavy_weight(_player.current_animation_position)
 		_pose_fix.finish(_wing_progress, contact and contact_clip(pick.clip) and pick.pitch == 0.0,
 				0.0, windup)

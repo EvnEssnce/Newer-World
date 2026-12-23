@@ -1439,6 +1439,14 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `Player._show_phoenix` drives them from its wing angle (0 = folded, always showing)
   and hides the code's box wings. `[character] sword_model`/`shield_model` replace the
   SwordPivot/ShieldPivot boxes with a model at the pivot's origin (its grip point).
+  Ranger v1.9 (`assets/characters/ranger_v19`) shares the Fighter feet and wing helpers.
+  The optional `ranger_pose` in graphics.cfg runs between clip blending and foot correction.
+  `Player` supplies the drawn weapon and attack tick. The pose maps the authored draw,
+  reload and cast to AttackParams.projectile_tick and total_ticks. ProjectileVisual takes
+  over at release. The server still owns every trajectory. The local inventory supplies
+  tier IDs. Other clients use base models for the replicated weapon type. The three wrap
+  scenes per sex contain only the fitted surfaces and rig from the studio exports.
+  See `tests/test_ranger_pose.gd` for gear changes, release, stride and cast checks.
   Tests: `test_class_bodies.gd` (every clip's tracks resolve on both Fighters).
   Handoff v2 (same day): files in `assets/characters/fighter_v2/` sharing one `Textures/`
   folder (weapons too); no `y_offset` (a "Ground" bone parents the Hips, 63 bones); the
