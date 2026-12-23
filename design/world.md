@@ -112,6 +112,9 @@ Notes:
   Lanternford at (240, −310), the Harvest Sundial at (255, −392), the Sunfall River into
   Goldmere, 7 tier 2 camps and 18 tier 2 nodes; `design/enemies.md`), and the name
   Emberwaste moves north-east to a full tier 3 zone when the map grows (decision 5).
+- **Drowsmere, first part (2026-12-22):** a first layout stands north of today's Coldmarch at
+  x -400..100, z -1000..-600 (500 x 400 m, a default Evan hasn't confirmed), not yet the
+  table's bounds. The land east of it (x 100..400) is kept for Emberwaste.
 - **Two landmarks per zone at least:** one tall enough to be seen from the zone's
   outpost and the pass into it (the design research's rule), and the Pyre Throne's fire
   visible from all of tier 4, so the goal is always on the horizon.

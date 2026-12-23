@@ -91,8 +91,10 @@ const FINE_MARGIN := 1.0
 ## (session 77). Roads, flats, rock, sand and beds keep theirs.
 const GRASS_SHADE := 0.76
 
-## Meters along each side.
+## Meters along x (and z, unless size_z is set).
 var size := 400.0
+## Meters along z when the map isn't square (0 = `size`); see rows().
+var size_z := 0.0
 ## The grid's centre (x, z; m). The edge mountains are measured from it.
 var center := Vector2.ZERO
 ## Meters per grid cell.
@@ -102,8 +104,8 @@ var noise_seed := 1
 var noise_amplitude := 4.0
 ## Meters between noise hills (roughly).
 var noise_wavelength := 90.0
-## Meters from the centre (along x or z, whichever is farther) where the edge
-## mountains start rising, and how high they get at the edge.
+## Meters from the centre along x where the edge mountains start rising (the
+## same strip along every side of a longer map), and how high they get at the edge.
 var edge_start := 170.0
 var edge_height := 40.0
 ## Ridges: [PackedVector2Array points (a line, m), height (m), width (m: from
@@ -119,7 +121,8 @@ var passes: Array = []
 var hills: Array = []
 ## Flat areas: [Vector2 centre, radius (m), blend (m of slope around it),
 ## height (m; NAN = the ground's own height at its centre, before any flat),
-## ground ("grass", "dirt" or "stone": its colour)].
+## ground ("grass", "dirt" or "stone": its colour), strength (optional,
+## 0..1, default 1: see flat_strength)].
 var flats: Array = []
 ## Roads (colour only): [PackedVector2Array points, width (m)].
 var roads: Array = []
@@ -178,11 +181,22 @@ var _stream_boxes: Array[Rect2] = []
 ## vertex heights, row by row (z, then x).
 var _fine := {}
 var _count := 0
+var _count_z := 0
 
 
 ## Cells along each side.
 func cells() -> int:
 	return maxi(1, roundi(size / cell))
+
+
+## Cells along z (cells() along x).
+func rows() -> int:
+	return maxi(1, roundi(depth() / cell))
+
+
+## Meters along z.
+func depth() -> float:
+	return size_z if size_z > 0.0 else size
 
 
 ## Computes every vertex height. Call after setting the fields (again after
@@ -207,6 +221,7 @@ func build() -> void:
 	_stream_edge.seed = noise_seed + 41
 	_stream_edge.frequency = 1.0 / STREAM_EDGE_WAVELENGTH
 	_count = cells() + 1
+	_count_z = rows() + 1
 	_road_grid.clear()
 	for r in roads.size():
 		var points: PackedVector2Array = roads[r][0]
@@ -253,8 +268,8 @@ func build() -> void:
 	_stream_boxes.clear()
 	for i in streams.size():
 		_build_stream(i)
-	_heights.resize(_count * _count)
-	for iz in _count:
+	_heights.resize(_count * _count_z)
+	for iz in _count_z:
 		for ix in _count:
 			var p := vertex_xz(ix, iz)
 			_heights[iz * _count + ix] = quantize(raw_height(p.x, p.y))
@@ -273,24 +288,24 @@ func vertex_xz(ix: int, iz: int) -> Vector2:
 
 ## The grid's lowest x/z corner (vertex (0, 0)).
 func origin() -> Vector2:
-	return center - Vector2(size, size) / 2.0
+	return center - Vector2(size, depth()) / 2.0
 
 
 ## The map's ground, x/z (m).
 func bounds() -> Rect2:
-	return Rect2(origin(), Vector2(size, size))
+	return Rect2(origin(), Vector2(size, depth()))
 
 
 ## Whether (x, z) is on the grid (its edges included).
 func has_point(x: float, z: float) -> bool:
 	var o := origin()
-	return x >= o.x and z >= o.y and x <= o.x + size and z <= o.y + size
+	return x >= o.x and z >= o.y and x <= o.x + size and z <= o.y + depth()
 
 
 ## Height of grid vertex (ix, iz) (after build()).
 func vertex_height(ix: int, iz: int) -> float:
 	ix = clampi(ix, 0, _count - 1)
-	iz = clampi(iz, 0, _count - 1)
+	iz = clampi(iz, 0, _count_z - 1)
 	return _heights[iz * _count + ix]
 
 
@@ -333,8 +348,15 @@ func _flattened(x: float, z: float) -> float:
 			continue
 		var d: float = (Vector2(x, z) - flat[0]).length()
 		var w := 1.0 - smooth((d - float(flat[1])) / maxf(float(flat[2]), 0.01))
-		h = lerpf(h, _levels[i], w)
+		h = lerpf(h, _levels[i], w * flat_strength(i))
 	return h
+
+
+## How far flat i pulls the ground to its level, 0..1. Under 1 it only softens
+## the ground (a fen's floor): no level place, so flat_at skips it and decor
+## grows on it.
+func flat_strength(i: int) -> float:
+	return float(flats[i][5]) if (flats[i] as Array).size() > 5 else 1.0
 
 
 ## Water i over ground `h` at (x, z): levelled out to its bank (blending back
@@ -710,8 +732,8 @@ func _mark_fine(i: int) -> void:
 	var n := cells()
 	var x0 := clampi(floori((box.position.x - o.x) / cell), 0, n - 1)
 	var x1 := clampi(floori((box.end.x - o.x) / cell), 0, n - 1)
-	var z0 := clampi(floori((box.position.y - o.y) / cell), 0, n - 1)
-	var z1 := clampi(floori((box.end.y - o.y) / cell), 0, n - 1)
+	var z0 := clampi(floori((box.position.y - o.y) / cell), 0, rows() - 1)
+	var z1 := clampi(floori((box.end.y - o.y) / cell), 0, rows() - 1)
 	for iz in range(z0, z1 + 1):
 		for ix in range(x0, x1 + 1):
 			var centre := vertex_xz(ix, iz) + Vector2(cell, cell) / 2.0
@@ -722,7 +744,7 @@ func _mark_fine(i: int) -> void:
 ## Whether cell (ix, iz) is split fine (false outside the grid).
 func is_fine(ix: int, iz: int) -> bool:
 	var n := cells()
-	if ix < 0 or iz < 0 or ix >= n or iz >= n:
+	if ix < 0 or iz < 0 or ix >= n or iz >= rows():
 		return false
 	return _fine.has(iz * n + ix)
 
@@ -851,9 +873,9 @@ static func _fan(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3,
 func edge_height_range(rings: int = 2) -> Vector2:
 	var low := INF
 	var high := -INF
-	for iz in _count:
+	for iz in _count_z:
 		for ix in _count:
-			if mini(mini(ix, iz), mini(_count - 1 - ix, _count - 1 - iz)) >= rings:
+			if mini(mini(ix, iz), mini(_count - 1 - ix, _count_z - 1 - iz)) >= rings:
 				continue
 			var h := _heights[iz * _count + ix]
 			low = minf(low, h)
@@ -876,7 +898,9 @@ func _unflattened(x: float, z: float) -> float:
 			continue
 		var d: float = (Vector2(x, z) - hill[0]).length()
 		h += float(hill[2]) * smooth(1.0 - d / maxf(float(hill[1]), 0.01))
-	var edge := maxf(absf(x - center.x), absf(z - center.y))
+	# How far out, as if the map were square: both ends of a longer map get
+	# the same mountains as its sides.
+	var edge := maxf(absf(x - center.x), absf(z - center.y) - (depth() - size) / 2.0)
 	var rise := smooth((edge - edge_start) / maxf(size / 2.0 - edge_start, 0.01))
 	var ridge := ridge_height(x, z)
 	if rise > 0.0 or ridge > 0.0:
@@ -929,9 +953,9 @@ static func _line_distance(points: PackedVector2Array, p: Vector2) -> float:
 func surface_height(x: float, z: float) -> float:
 	var o := origin()
 	var gx := clampf((x - o.x) / cell, 0.0, float(_count - 1))
-	var gz := clampf((z - o.y) / cell, 0.0, float(_count - 1))
+	var gz := clampf((z - o.y) / cell, 0.0, float(_count_z - 1))
 	var ix := mini(int(gx), _count - 2)
-	var iz := mini(int(gz), _count - 2)
+	var iz := mini(int(gz), _count_z - 2)
 	var fx := gx - ix
 	var fz := gz - iz
 	var h00: float
@@ -974,7 +998,7 @@ func surface_normal(x: float, z: float) -> Vector3:
 func faces() -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var n := cells()
-	for iz in n:
+	for iz in rows():
 		for ix in n:
 			if is_fine(ix, iz) or is_fine(ix - 1, iz) or is_fine(ix + 1, iz) \
 					or is_fine(ix, iz - 1) or is_fine(ix, iz + 1):
@@ -998,7 +1022,7 @@ func flat_at(x: float, z: float) -> int:
 	if not _flat_grid.is_empty():
 		for i: int in _flat_grid.get(Vector2i(floori(x / ROAD_GRID), floori(z / ROAD_GRID)), PackedInt32Array()):
 			var centre: Vector2 = flats[i][0]
-			if (Vector2(x, z) - centre).length() <= float(flats[i][1]):
+			if (Vector2(x, z) - centre).length() <= float(flats[i][1]) and flat_strength(i) >= 1.0:
 				return i
 		return -1
 	for i in flats.size():
@@ -1006,7 +1030,7 @@ func flat_at(x: float, z: float) -> int:
 		var r := float(flats[i][1])
 		if absf(x - centre.x) > r or absf(z - centre.y) > r:
 			continue
-		if (Vector2(x, z) - centre).length() <= r:
+		if (Vector2(x, z) - centre).length() <= r and flat_strength(i) >= 1.0:
 			return i
 	return -1
 

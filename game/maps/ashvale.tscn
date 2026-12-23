@@ -29,7 +29,7 @@ fog_depth_end = 420.0
 
 [node name="Ashvale" type="Node3D"]
 script = ExtResource("1_map")
-metadata/_note = "The world (build order 5.2, F6): 800 x 800 m, x -400..400, z -600..200. Ashvale, the first region (the 400 x 400 m blockout, z > -200), is the south; north (-Z) gets harder: Coldmarch (x < 100) and Sunfall Vale (x > 100, F9), both tier 2, past the ridge along Ashvale's old north edge (z = -200)."
+metadata/_note = "The world (build order 5.2, F6): 800 x 1200 m, x -400..400, z -1000..200. Ashvale, the first region (the 400 x 400 m blockout, z > -200), is the south; north (-Z) gets harder: Coldmarch (x < 100) and Sunfall Vale (x > 100, F9), both tier 2, past the ridge along Ashvale's old north edge (z = -200); then, past the ridge at z = -600, Drowsmere (x < 100, tier 3, Act 3) and empty closed land kept for Emberwaste (x > 100)."
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -42,7 +42,8 @@ directional_shadow_max_distance = 120.0
 [node name="Terrain" type="StaticBody3D" parent="."]
 script = ExtResource("2_terrain")
 size = 800.0
-center = Vector2(0, -200)
+size_z = 1200.0
+center = Vector2(0, -400)
 edge_start = 365.0
 
 [node name="Hills" type="Node3D" parent="Terrain"]
@@ -94,6 +95,15 @@ metadata/radius = 32.0
 [node name="RimeHollow" type="Marker3D" parent="Terrain/Hills"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -250, -5, -520)
 metadata/radius = 30.0
+
+[node name="WestKnoll" type="Marker3D" parent="Terrain/Hills"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -325, 8, -920)
+metadata/radius = 45
+metadata/_note = "Drowsmere: the Cragmaws' knoll, west of the mere."
+
+[node name="AshKnoll" type="Marker3D" parent="Terrain/Hills"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 6, -885)
+metadata/radius = 40
 
 [node name="Flats" type="Node3D" parent="Terrain"]
 
@@ -304,6 +314,28 @@ metadata/radius = 9
 metadata/blend = 10
 metadata/ground = "dirt"
 
+[node name="ReedhollowYard" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 2, -680)
+metadata/radius = 9
+metadata/blend = 6
+metadata/ground = "stone"
+metadata/fixed_height = true
+metadata/_note = "Drowsmere (Act 3): the outpost Reedhollow."
+
+[node name="Reedhollow" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 2, -680)
+metadata/radius = 24
+metadata/blend = 8
+metadata/fixed_height = true
+
+[node name="FenFloor" type="Marker3D" parent="Terrain/Flats"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 2.5, -800)
+metadata/radius = 125
+metadata/blend = 35
+metadata/strength = 0.85
+metadata/fixed_height = true
+metadata/_note = "Softens the ground round the mere toward the water's level (strength under 1: no level place, trees grow on it)."
+
 [node name="Waters" type="Node3D" parent="Terrain"]
 
 [node name="MirrorLake" type="Marker3D" parent="Terrain/Waters"]
@@ -364,6 +396,96 @@ metadata/depth = 1.1
 metadata/bank = 4.0
 metadata/blend = 14.0
 metadata/wobble = 0.22
+
+[node name="TheMere" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 2, -850)
+metadata/radius = 80
+metadata/depth = 1
+metadata/bank = 3
+metadata/blend = 8
+metadata/wobble = 0.1
+metadata/_note = "The mere round the Sunken Aerie. Waist deep, level from half way in: the Aerie stands on its bed (0.5 m)."
+metadata/fixed_height = true
+
+[node name="GroveFen1" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -101, 2, -699)
+metadata/radius = 18
+metadata/depth = 0.8
+metadata/bank = 3
+metadata/blend = 6
+metadata/wobble = 0.12
+metadata/_note = "The drowned grove: fens either side of the reed causeway, which runs on the bank between them."
+metadata/fixed_height = true
+
+[node name="GroveFen2" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -136, 2, -734)
+metadata/radius = 18
+metadata/depth = 0.8
+metadata/bank = 3
+metadata/blend = 6
+metadata/wobble = 0.12
+metadata/fixed_height = true
+
+[node name="GroveFen3" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -65, 2, -736)
+metadata/radius = 16
+metadata/depth = 0.8
+metadata/bank = 3
+metadata/blend = 6
+metadata/wobble = 0.12
+metadata/_note = "The shallows north of Reedhollow (side quest Lights over the Mere)."
+metadata/fixed_height = true
+
+[node name="EastFen" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42, 2, -782)
+metadata/radius = 16
+metadata/depth = 0.8
+metadata/bank = 3
+metadata/blend = 6
+metadata/wobble = 0.12
+metadata/fixed_height = true
+
+[node name="WestFen" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -288, 0, -755)
+metadata/radius = 20
+metadata/depth = 0.9
+metadata/bank = 3
+metadata/blend = 14
+metadata/wobble = 0.12
+
+[node name="SeerFen" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -305, 0, -835)
+metadata/radius = 14
+metadata/depth = 0.8
+metadata/bank = 3
+metadata/blend = 12
+metadata/wobble = 0.12
+
+[node name="MeadowFen" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -160, 2, -690)
+metadata/radius = 12
+metadata/depth = 0.7
+metadata/bank = 3
+metadata/blend = 6
+metadata/wobble = 0.12
+metadata/fixed_height = true
+
+[node name="PoolFen" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0, -822)
+metadata/radius = 12
+metadata/depth = 0.7
+metadata/bank = 3
+metadata/blend = 10
+metadata/wobble = 0.12
+
+[node name="HiddenPool" type="Marker3D" parent="Terrain/Waters"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, -912)
+metadata/radius = 10
+metadata/depth = 0.7
+metadata/bank = 3
+metadata/blend = 12
+metadata/wobble = 0.12
+metadata/_note = "The hidden pool by the Aerie (side quest Lights over the Mere)."
 
 [node name="Streams" type="Node3D" parent="Terrain"]
 
@@ -514,6 +636,28 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 100, 0, -200)
 [node name="P1" type="Marker3D" parent="Terrain/Ridges/NorthDivide"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 100, 0, -640)
 
+[node name="ThawRidge" type="Node3D" parent="Terrain/Ridges"]
+metadata/height = 40
+metadata/width = 35
+metadata/_note = "The world's old north edge, now a ridge between Coldmarch and Sunfall Vale (south) and the Act 3 land."
+
+[node name="P0" type="Marker3D" parent="Terrain/Ridges/ThawRidge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -440, 0, -600)
+
+[node name="P1" type="Marker3D" parent="Terrain/Ridges/ThawRidge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 440, 0, -600)
+
+[node name="EmberDivide" type="Node3D" parent="Terrain/Ridges"]
+metadata/height = 40
+metadata/width = 35
+metadata/_note = "Drowsmere's east side. The land past it is empty and closed: room for Emberwaste. Its pass goes at (100, -800), where the ash road stops."
+
+[node name="P0" type="Marker3D" parent="Terrain/Ridges/EmberDivide"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 0, -600)
+
+[node name="P1" type="Marker3D" parent="Terrain/Ridges/EmberDivide"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 0, -1040)
+
 [node name="Passes" type="Node3D" parent="Terrain"]
 
 [node name="NorthPass" type="Marker3D" parent="Terrain/Passes"]
@@ -551,6 +695,12 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 290, 0, -200)
 metadata/_note = "The road from Ashvale's east over the old north edge into Sunfall Vale."
 metadata/radius = 14.0
 metadata/blend = 36.0
+
+[node name="ThawPass" type="Marker3D" parent="Terrain/Passes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -100, 0, -600)
+metadata/radius = 14
+metadata/blend = 36
+metadata/_note = "The thawed north pass from Coldmarch into Drowsmere (quest 3.1)."
 
 [node name="Roads" type="Node3D" parent="Terrain"]
 
@@ -852,8 +1002,139 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 335, 0, -430)
 [node name="P3" type="Marker3D" parent="Terrain/Roads/EastFieldRoad"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 320, 0, -517)
 
+[node name="ReedRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/width = 4
+metadata/_note = "From Coldmarch's north Husks through the thawed pass to Reedhollow."
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/ReedRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -130, 0, -505)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/ReedRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -120, 0, -545)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/ReedRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -100, 0, -600)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/ReedRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94, 0, -640)
+
+[node name="P4" type="Marker3D" parent="Terrain/Roads/ReedRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -70, 0, -664)
+
+[node name="P5" type="Marker3D" parent="Terrain/Roads/ReedRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, -680)
+
+[node name="ReedCauseway" type="Node3D" parent="Terrain/Roads"]
+metadata/width = 4
+metadata/_note = "The bank through the drowned grove to the mere, then boardwalks to the Aerie."
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/ReedCauseway"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, -680)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/ReedCauseway"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -62, 0, -695)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/ReedCauseway"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -83, 0, -717)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/ReedCauseway"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -118, 0, -752)
+
+[node name="P4" type="Marker3D" parent="Terrain/Roads/ReedCauseway"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 0, -761)
+
+[node name="WestFenRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/width = 3.5
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/WestFenRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 0, -761)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/WestFenRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -190, 0, -748)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/WestFenRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -235, 0, -768)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/WestFenRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -256, 0, -810)
+
+[node name="P4" type="Marker3D" parent="Terrain/Roads/WestFenRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -262, 0, -850)
+
+[node name="P5" type="Marker3D" parent="Terrain/Roads/WestFenRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -256, 0, -890)
+
+[node name="P6" type="Marker3D" parent="Terrain/Roads/WestFenRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -240, 0, -925)
+
+[node name="ReedMeadowRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/width = 3
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/ReedMeadowRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -190, 0, -748)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/ReedMeadowRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -218, 0, -702)
+
+[node name="KnollRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/width = 3
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/KnollRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -256, 0, -890)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/KnollRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -300, 0, -905)
+
+[node name="AshRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/width = 4
+metadata/_note = "The old ash road east to Emberwaste (quest 3.4). It stops at a rockfall until that zone exists."
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/AshRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, -680)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/AshRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, -684)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/AshRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, -705)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/AshRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, -750)
+
+[node name="P4" type="Marker3D" parent="Terrain/Roads/AshRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 0, -785)
+
+[node name="P5" type="Marker3D" parent="Terrain/Roads/AshRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58, 0, -800)
+
+[node name="PoolRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/width = 3
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/PoolRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, -750)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/PoolRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -830)
+
+[node name="P2" type="Marker3D" parent="Terrain/Roads/PoolRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, -880)
+
+[node name="P3" type="Marker3D" parent="Terrain/Roads/PoolRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0, -908)
+
+[node name="LandingRoad" type="Node3D" parent="Terrain/Roads"]
+metadata/width = 3
+metadata/_note = "From the last landing of the glide ledges back to the road."
+
+[node name="P0" type="Marker3D" parent="Terrain/Roads/LandingRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -64, 0, -874.5)
+
+[node name="P1" type="Marker3D" parent="Terrain/Roads/LandingRoad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, -880)
+
 [node name="Decor" type="StaticBody3D" parent="."]
 script = ExtResource("3_decor")
+scatter_area = Rect2(-400, -600, 800, 800)
 tree_count = 2000
 rock_count = 620
 
@@ -1434,6 +1715,789 @@ kind = "fence"
 size = Vector3(5, 1.1, 0.16)
 metadata/clearance = 1.5
 
+[node name="ReedhollowHouse1" type="StaticBody3D" parent="Props"]
+script = ExtResource("4_building")
+transform = Transform3D(0.966, 0, 0.259, 0, 1, 0, -0.259, 0, 0.966, -35, 0, -662)
+size = Vector3(7, 3.5, 5.5)
+wall_color = Color(0.55, 0.5, 0.4, 1)
+roof_color = Color(0.42, 0.38, 0.22, 1)
+metadata/clearance = 7
+
+[node name="ReedhollowHouse2" type="StaticBody3D" parent="Props"]
+script = ExtResource("4_building")
+transform = Transform3D(0.259, 0, 0.966, 0, 1, 0, -0.966, 0, 0.259, -21, 0, -674)
+size = Vector3(6, 3.2, 5)
+wall_color = Color(0.55, 0.5, 0.4, 1)
+roof_color = Color(0.42, 0.38, 0.22, 1)
+metadata/clearance = 7
+
+[node name="NessasReedStore" type="StaticBody3D" parent="Props"]
+script = ExtResource("4_building")
+transform = Transform3D(-0.707, 0, 0.707, 0, 1, 0, -0.707, 0, -0.707, -25, 0, -694)
+size = Vector3(8, 3.8, 6)
+wall_color = Color(0.5, 0.47, 0.36, 1)
+roof_color = Color(0.46, 0.42, 0.25, 1)
+metadata/clearance = 7
+metadata/_note = "Nessa's reed store, where Vesk is held (quest 3.3)."
+
+[node name="ReedhollowBrazier" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, -680)
+kind = "brazier"
+size = Vector3(1.2, 1, 1.2)
+metadata/clearance = 7
+
+[node name="ReedhollowGate1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -66.5, 0, -660.5)
+kind = "pole"
+size = Vector3(0.3, 4, 0.3)
+metadata/clearance = 1.5
+metadata/_note = "Reedhollow's gate: where the reed road comes in (quest 3.1)."
+
+[node name="ReedhollowGate2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61.5, 0, -666.5)
+kind = "pole"
+size = Vector3(0.3, 4, 0.3)
+metadata/clearance = 1.5
+
+[node name="ReedhollowFence1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.707, 0, 0.707, 0, 1, 0, -0.707, 0, 0.707, -60, 0, -656)
+kind = "fence"
+size = Vector3(6, 1.1, 0.16)
+metadata/clearance = 1.5
+
+[node name="OrensTable" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 0, -692)
+kind = "crate"
+size = Vector3(1.8, 0.9, 0.9)
+metadata/clearance = 1.5
+metadata/_note = "Oren's table and his listening jars (quest 3.2)."
+
+[node name="ReedhollowBarrel" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.5, 0, -690.5)
+kind = "barrel"
+size = Vector3(0.75, 1.05, 0.75)
+metadata/clearance = 1.5
+
+[node name="PoleSocket1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -67.2, 0, -698.3)
+kind = "block"
+size = Vector3(0.6, 0.4, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="PoleSocket2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -89.2, 0, -720.8)
+kind = "block"
+size = Vector3(0.6, 0.4, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="PoleSocket3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -113.2, 0, -744.8)
+kind = "block"
+size = Vector3(0.6, 0.4, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="PoleSocket4" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -146, 0, -757)
+kind = "block"
+size = Vector3(0.6, 0.4, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="Causeway1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 0.25, -769)
+kind = "planks"
+size = Vector3(3, 1.8, 18)
+metadata/clearance = 3
+metadata/_note = "The broken causeway over the mere: boards on posts, waded in the gaps."
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="CausewayRamp1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -150, 0.55, -780.5)
+kind = "plank_ramp"
+size = Vector3(3, 1.5, 5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="CausewayRamp2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 0.55, -787.5)
+kind = "plank_ramp"
+size = Vector3(3, 1.5, 5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="Causeway2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 0.25, -795)
+kind = "planks"
+size = Vector3(3, 1.8, 10)
+metadata/clearance = 3
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="CausewayRamp3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -150, 0.55, -802.5)
+kind = "plank_ramp"
+size = Vector3(3, 1.5, 5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="AerieColumn1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -166, 0, -811)
+kind = "ruin_pillar"
+size = Vector3(1.4, 4.2, 1.4)
+metadata/clearance = 2
+metadata/wading = true
+
+[node name="AerieColumn2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -158, 0, -812)
+kind = "ruin_pillar"
+size = Vector3(1.4, 2.6, 1.4)
+metadata/clearance = 2
+metadata/wading = true
+
+[node name="AerieColumn3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -141, 0, -811)
+kind = "ruin_pillar"
+size = Vector3(1.4, 3.6, 1.4)
+metadata/clearance = 2
+metadata/wading = true
+
+[node name="AerieColumn4" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -133, 0, -812)
+kind = "ruin_pillar"
+size = Vector3(1.4, 4.6, 1.4)
+metadata/clearance = 2
+metadata/wading = true
+
+[node name="AerieColumn5" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -167, 0, -821)
+kind = "ruin_pillar"
+size = Vector3(1.4, 3, 1.4)
+metadata/clearance = 2
+metadata/wading = true
+
+[node name="AerieColumn6" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -157, 0, -822)
+kind = "ruin_pillar"
+size = Vector3(1.4, 4.8, 1.4)
+metadata/clearance = 2
+metadata/wading = true
+
+[node name="AerieColumn7" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -142, 0, -822)
+kind = "ruin_pillar"
+size = Vector3(1.4, 2.4, 1.4)
+metadata/clearance = 2
+metadata/wading = true
+
+[node name="AerieColumn8" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -134, 0, -821)
+kind = "ruin_pillar"
+size = Vector3(1.4, 3.8, 1.4)
+metadata/clearance = 2
+metadata/wading = true
+
+[node name="CourtyardWallWest" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -175, 0, -816)
+kind = "ruin_wall"
+size = Vector3(9, 2.6, 0.9)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="CourtyardWallEast" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -125, 0, -816)
+kind = "ruin_wall"
+size = Vector3(9, 2.2, 0.9)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="HallSouth1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -167.5, 0, -828.25)
+kind = "block"
+size = Vector3(10, 5.5, 1.5)
+metadata/clearance = 1.5
+metadata/_note = "The Aerie's drowned hall (quest 3.3): one doorway, no roof, a level floor 1 m under water with nothing on it."
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallSouth2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -157.5, 0, -828.25)
+kind = "block"
+size = Vector3(10, 7.5, 1.5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallSouth3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -142.5, 0, -828.25)
+kind = "block"
+size = Vector3(10, 7, 1.5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallSouth4" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -132.5, 0, -828.25)
+kind = "block"
+size = Vector3(10, 4, 1.5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallWest1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -171.75, 0, -835.5)
+kind = "block"
+size = Vector3(1.5, 4.5, 14)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallWest2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -171.75, 0, -849.5)
+kind = "block"
+size = Vector3(1.5, 6.5, 14)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallWest3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -171.75, 0, -864.5)
+kind = "block"
+size = Vector3(1.5, 8.5, 16)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallEast1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -128.25, 0, -835.5)
+kind = "block"
+size = Vector3(1.5, 3, 14)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallEast2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -128.25, 0, -849.5)
+kind = "block"
+size = Vector3(1.5, 5, 14)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallEast3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -128.25, 0, -864.5)
+kind = "block"
+size = Vector3(1.5, 8, 16)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallNorth1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -165.75, 0, -871.75)
+kind = "block"
+size = Vector3(13.5, 9, 1.5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="HallNorth2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -134.25, 0, -871.75)
+kind = "block"
+size = Vector3(13.5, 8.5, 1.5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="TowerWest" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -158.5, 0, -881)
+kind = "block"
+size = Vector3(1, 27, 18)
+metadata/clearance = 12
+metadata/_note = "The Sunken Aerie's tower: the zone's landmark."
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="TowerNorth1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -154, 0, -889.5)
+kind = "block"
+size = Vector3(8, 30, 1)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="TowerNorth2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -146, 0, -889.5)
+kind = "block"
+size = Vector3(8, 23, 1)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="TowerEast" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -141.5, 0, -883)
+kind = "block"
+size = Vector3(1, 17, 14)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="TowerSouthWest" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -154.75, 0, -872.5)
+kind = "block"
+size = Vector3(6.5, 24, 1)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="TowerSouthEast" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -144.75, 0, -872.5)
+kind = "block"
+size = Vector3(6.5, 13.5, 1)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="TowerDoorTop" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 4, -872.5)
+kind = "block"
+size = Vector3(3, 10, 1)
+metadata/clearance = 1.5
+metadata/_note = "Over the way up from the hall. Quest 3.3 closes this doorway until the three braziers burn; it stands open for now."
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="StairLanding1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -156.5, 0, -887.5)
+kind = "block"
+size = Vector3(3, 4.5, 3)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="StairLanding2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -143.5, 0, -887.5)
+kind = "block"
+size = Vector3(3, 8.5, 3)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="StairLanding3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -143.5, 12, -874.5)
+kind = "block"
+size = Vector3(3, 0.5, 3)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="Stair1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -156.5, 0.5, -881)
+kind = "ramp"
+size = Vector3(3, 4, 10)
+metadata/clearance = 1.5
+metadata/_note = "The drained stair: three flights round the tower's walls."
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="Stair2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -150, 4.5, -887.5)
+kind = "ramp"
+size = Vector3(3, 4, 10)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="Stair3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -143.5, 8.5, -881)
+kind = "ramp"
+size = Vector3(3, 4, 10)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="TopFloor" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -151.5, 12, -881)
+kind = "block"
+size = Vector3(13, 0.5, 16)
+metadata/clearance = 1.5
+metadata/_note = "The top room (quest 3.4), one storey up the stair."
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="LedgerStand" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -155, 12.5, -885)
+kind = "block"
+size = Vector3(0.9, 1, 0.9)
+metadata/clearance = 1.5
+metadata/_note = "The flooded ledger's stand (quest 3.4)."
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="GlideLedge0" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -140.5, 0, -874.5)
+kind = "block"
+size = Vector3(3, 12.5, 3)
+metadata/clearance = 1.5
+metadata/_note = "The glide course: from the top room east over two broken pillars to a landing. 13 m between ledges, 4 m lower each time: a glide makes it, a jump doesn't. Falling means wading back to the stair."
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="GlideLedge1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -123.5, 0, -874.5)
+kind = "block"
+size = Vector3(5, 8.5, 5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="GlideLedge2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -105.5, 0, -874.5)
+kind = "block"
+size = Vector3(5, 4.5, 5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="GlideLanding" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -86, 0, -874.5)
+kind = "block"
+size = Vector3(8, 2.05, 8)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="GlideLandingRamp" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -86, 0.5, -868)
+kind = "ramp"
+size = Vector3(3, 1.55, 5)
+metadata/clearance = 1.5
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="LandingWalk" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -73, 0.25, -874.5)
+kind = "planks"
+size = Vector3(18, 1.8, 3)
+metadata/clearance = 3
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="PoolStone1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -65, 0, -922)
+kind = "standing_stone"
+size = Vector3(1, 2.6, 1)
+metadata/clearance = 1.5
+
+[node name="PoolStone2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54, 0, -931)
+kind = "standing_stone"
+size = Vector3(0.9, 1.8, 0.9)
+metadata/clearance = 1.5
+
+[node name="PoolStone3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 0, -896)
+kind = "standing_stone"
+size = Vector3(1, 2.2, 1)
+metadata/clearance = 1.5
+
+[node name="AshRoadRockfall1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 62, 0, -797)
+kind = "block"
+size = Vector3(5, 3, 3)
+metadata/clearance = 1.5
+metadata/_note = "Closes the ash road until Emberwaste is built."
+
+[node name="AshRoadRockfall2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(0.966, 0, -0.259, 0, 1, 0, 0.259, 0, 0.966, 62, 0, -804)
+kind = "block"
+size = Vector3(4, 2, 4)
+metadata/clearance = 1.5
+
+[node name="DrownedTree1" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -104, 0, -693)
+kind = "snag"
+size = Vector3(0.5, 4, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree2" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -109, 0, -692)
+kind = "snag"
+size = Vector3(0.7, 7, 0.7)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree3" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -89, 0, -704)
+kind = "snag"
+size = Vector3(0.5, 6, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree4" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -111, 0, -710)
+kind = "snag"
+size = Vector3(0.5, 7, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree5" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90, 0, -694)
+kind = "snag"
+size = Vector3(0.5, 5, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree6" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -106, 0, -704)
+kind = "snag"
+size = Vector3(0.6, 7, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree7" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -132, 0, -724)
+kind = "snag"
+size = Vector3(0.5, 4, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree8" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -127, 0, -740)
+kind = "snag"
+size = Vector3(0.5, 6, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree9" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -123, 0, -731)
+kind = "snag"
+size = Vector3(0.7, 4, 0.7)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree10" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -142, 0, -724)
+kind = "snag"
+size = Vector3(0.5, 4, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree11" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -134, 0, -745)
+kind = "snag"
+size = Vector3(0.5, 4, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree12" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -133, 0, -734)
+kind = "snag"
+size = Vector3(0.6, 7, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree13" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -143, 0, -744)
+kind = "snag"
+size = Vector3(0.5, 5, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree14" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -79, 0, -732)
+kind = "snag"
+size = Vector3(0.5, 5, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree15" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59, 0, -733)
+kind = "snag"
+size = Vector3(0.7, 7, 0.7)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree16" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -73, 0, -744)
+kind = "snag"
+size = Vector3(0.7, 7, 0.7)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree17" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -71, 0, -725)
+kind = "snag"
+size = Vector3(0.6, 5, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree18" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -69, 0, -734)
+kind = "snag"
+size = Vector3(0.6, 5, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree19" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -777)
+kind = "snag"
+size = Vector3(0.7, 5, 0.7)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree20" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54, 0, -778)
+kind = "snag"
+size = Vector3(0.7, 7, 0.7)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree21" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -50, 0, -789)
+kind = "snag"
+size = Vector3(0.6, 5, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree22" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -44, 0, -777)
+kind = "snag"
+size = Vector3(0.7, 5, 0.7)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree23" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -273, 0, -763)
+kind = "snag"
+size = Vector3(0.5, 4, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree24" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -289, 0, -743)
+kind = "snag"
+size = Vector3(0.6, 6, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree25" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -287, 0, -757)
+kind = "snag"
+size = Vector3(0.7, 6, 0.7)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree26" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -297, 0, -761)
+kind = "snag"
+size = Vector3(0.6, 6, 0.6)
+metadata/clearance = 1.5
+metadata/wading = true
+
+[node name="DrownedTree27" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -302, 0, -765)
+kind = "snag"
+size = Vector3(0.5, 7, 0.5)
+metadata/clearance = 1.5
+metadata/wading = true
+
 [node name="EnemySpawns" type="Node3D" parent="."]
 
 [node name="HuskWest1" type="Marker3D" parent="EnemySpawns"]
@@ -1855,6 +2919,158 @@ metadata/camp = "emberhart_meadow"
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -68, 0, 144)
 metadata/kind = "hart"
 metadata/camp = "emberhart_meadow"
+
+[node name="DrownedGrove1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -92, 0, -744)
+metadata/kind = "husk"
+metadata/camp = "drowned_grove"
+metadata/gear_score = 305
+metadata/wading = true
+metadata/_note = "Drowsmere (Act 3): Husks wading in the drowned grove round the causeway (quest 3.1)."
+
+[node name="DrownedGrove2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -112, 0, -726)
+metadata/kind = "husk"
+metadata/camp = "drowned_grove"
+metadata/gear_score = 310
+metadata/wading = true
+
+[node name="DrownedGrove3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -126, 0, -749)
+metadata/kind = "husk"
+metadata/camp = "drowned_grove"
+metadata/gear_score = 315
+metadata/wading = true
+
+[node name="ReedMeadow1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -218, 0, -690)
+metadata/kind = "thorn"
+metadata/camp = "reed_meadow"
+metadata/gear_score = 320
+
+[node name="ReedMeadow2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -212, 0, -684)
+metadata/kind = "thorn"
+metadata/camp = "reed_meadow"
+metadata/gear_score = 320
+
+[node name="ReedMeadow3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -225, 0, -685)
+metadata/kind = "thorn"
+metadata/camp = "reed_meadow"
+metadata/gear_score = 320
+
+[node name="EastFen1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0, -762)
+metadata/kind = "husk"
+metadata/camp = "east_fen"
+metadata/gear_score = 320
+
+[node name="EastFen2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0, -768)
+metadata/kind = "husk"
+metadata/camp = "east_fen"
+metadata/gear_score = 325
+
+[node name="EastFen3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 0, -771)
+metadata/kind = "husk"
+metadata/camp = "east_fen"
+metadata/gear_score = 325
+
+[node name="AerieCourtyard1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -162, 0, -816)
+metadata/kind = "warden"
+metadata/camp = "aerie_courtyard"
+metadata/gear_score = 330
+metadata/wading = true
+metadata/_note = "Stand-ins for the Gloomwisps of quest 3.2 (not built yet)."
+
+[node name="AerieCourtyard2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -138, 0, -816)
+metadata/kind = "warden"
+metadata/camp = "aerie_courtyard"
+metadata/gear_score = 335
+metadata/wading = true
+
+[node name="MereSeers1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -268, 0, -846)
+metadata/kind = "seer"
+metadata/camp = "mere_seers"
+metadata/gear_score = 340
+metadata/_note = "The Cinder Seer camp of quest 3.2 (Vesk's)."
+
+[node name="MereSeers2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -273, 0, -852)
+metadata/kind = "seer"
+metadata/camp = "mere_seers"
+metadata/gear_score = 340
+
+[node name="MereSeers3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -267, 0, -857)
+metadata/kind = "seer"
+metadata/camp = "mere_seers"
+metadata/gear_score = 340
+
+[node name="HiddenPool1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -917)
+metadata/kind = "warden"
+metadata/camp = "hidden_pool"
+metadata/gear_score = 350
+metadata/_note = "Stand-ins for the Gloomwisp swarm of Lights over the Mere."
+
+[node name="HiddenPool2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22, 0, -912)
+metadata/kind = "warden"
+metadata/camp = "hidden_pool"
+metadata/gear_score = 350
+
+[node name="AerieTop1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -154, 12.5, -879)
+metadata/kind = "seer"
+metadata/camp = "aerie_top"
+metadata/gear_score = 355
+metadata/wading = true
+metadata/keep_y = true
+metadata/_note = "The top room's Seers (quest 3.4)."
+
+[node name="AerieTop2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -149, 12.5, -884)
+metadata/kind = "seer"
+metadata/camp = "aerie_top"
+metadata/gear_score = 360
+metadata/wading = true
+metadata/keep_y = true
+
+[node name="FenHusks1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -236, 0, -936)
+metadata/kind = "husk"
+metadata/camp = "fen_husks"
+metadata/gear_score = 365
+
+[node name="FenHusks2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -242, 0, -941)
+metadata/kind = "husk"
+metadata/camp = "fen_husks"
+metadata/gear_score = 365
+
+[node name="FenHusks3" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -230, 0, -941)
+metadata/kind = "husk"
+metadata/camp = "fen_husks"
+metadata/gear_score = 365
+
+[node name="WestKnoll1" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -318, 0, -915)
+metadata/kind = "crag"
+metadata/camp = "west_knoll"
+metadata/gear_score = 370
+
+[node name="WestKnoll2" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -327, 0, -924)
+metadata/kind = "crag"
+metadata/camp = "west_knoll"
+metadata/gear_score = 375
 
 [node name="GatherNodes" type="Node3D" parent="."]
 
@@ -3026,6 +4242,110 @@ metadata/kind = "gloomsteel"
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 274.0, 0, -239.0)
 metadata/kind = "gloomsteel"
 
+[node name="Cinderglass1" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -340, 0, -885)
+metadata/kind = "cinderglass"
+
+[node name="Cinderglass2" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -334, 0, -882)
+metadata/kind = "cinderglass"
+
+[node name="Cinderglass3" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -300, 0, -938)
+metadata/kind = "cinderglass"
+
+[node name="Cinderglass4" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -294, 0, -935)
+metadata/kind = "cinderglass"
+
+[node name="Cinderglass5" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, 0, -705)
+metadata/kind = "cinderglass"
+
+[node name="Cinderglass6" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, -702)
+metadata/kind = "cinderglass"
+
+[node name="Cinderglass7" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0, -865)
+metadata/kind = "cinderglass"
+
+[node name="Cinderglass8" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 0, -862)
+metadata/kind = "cinderglass"
+
+[node name="ScorchedCedar1" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -205, 0, -655)
+metadata/kind = "scorched_cedar"
+
+[node name="ScorchedCedar2" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -199, 0, -652)
+metadata/kind = "scorched_cedar"
+
+[node name="ScorchedCedar3" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -207, 0, -648)
+metadata/kind = "scorched_cedar"
+
+[node name="ScorchedCedar4" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -330, 0, -820)
+metadata/kind = "scorched_cedar"
+
+[node name="ScorchedCedar5" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -324, 0, -817)
+metadata/kind = "scorched_cedar"
+
+[node name="ScorchedCedar6" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -332, 0, -813)
+metadata/kind = "scorched_cedar"
+
+[node name="ScorchedCedar7" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, -925)
+metadata/kind = "scorched_cedar"
+
+[node name="ScorchedCedar8" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0, -922)
+metadata/kind = "scorched_cedar"
+
+[node name="ScorchedCedar9" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -918)
+metadata/kind = "scorched_cedar"
+
+[node name="Ashbloom1" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -178, 0, -712)
+metadata/kind = "ashbloom"
+
+[node name="Ashbloom2" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -172, 0, -709)
+metadata/kind = "ashbloom"
+
+[node name="Ashbloom3" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -180, 0, -705)
+metadata/kind = "ashbloom"
+
+[node name="Ashbloom4" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -790)
+metadata/kind = "ashbloom"
+
+[node name="Ashbloom5" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -787)
+metadata/kind = "ashbloom"
+
+[node name="Ashbloom6" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -783)
+metadata/kind = "ashbloom"
+
+[node name="Ashbloom7" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -234, 0, -903)
+metadata/kind = "ashbloom"
+
+[node name="Ashbloom8" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -228, 0, -900)
+metadata/kind = "ashbloom"
+
+[node name="Ashbloom9" type="Marker3D" parent="GatherNodes"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -236, 0, -896)
+metadata/kind = "ashbloom"
+
 [node name="Stations" type="Node3D" parent="."]
 
 [node name="Forge" type="Marker3D" parent="Stations"]
@@ -3038,6 +4358,10 @@ metadata/kind = "forge"
 
 [node name="LanternfordForge" type="Marker3D" parent="Stations"]
 transform = Transform3D(0.743, 0, -0.669, 0, 1, 0, 0.669, 0, 0.743, 228, 0, -303)
+metadata/kind = "forge"
+
+[node name="ReedhollowForge" type="Marker3D" parent="Stations"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -41, 0, -697)
 metadata/kind = "forge"
 
 [node name="PlayerSpawns" type="Node3D" parent="."]
@@ -3060,6 +4384,9 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -45, 0, -285)
 [node name="Lanternford" type="Marker3D" parent="PlayerSpawns"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
 
+[node name="Reedhollow" type="Marker3D" parent="PlayerSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, -680)
+
 [node name="Towns" type="Node3D" parent="."]
 
 [node name="AshvaleHold" type="Marker3D" parent="Towns"]
@@ -3074,6 +4401,11 @@ metadata/safe_radius = 30.0
 [node name="Lanternford" type="Marker3D" parent="Towns"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -310)
 metadata/name = "Lanternford"
+metadata/safe_radius = 30.0
+
+[node name="Reedhollow" type="Marker3D" parent="Towns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, -680)
+metadata/name = "Reedhollow"
 metadata/safe_radius = 30.0
 
 [node name="Npcs" type="Node3D" parent="."]
@@ -3181,3 +4513,84 @@ metadata/id = "sundial_foot"
 metadata/name = "the foot of the Harvest Sundial"
 metadata/verb = "Lay the harvest offering at"
 metadata/_note = "Side quest The Sundial's Long Shadow: the sheaf and flame are laid on the dial's north side (the calendar is on its south face); the rite's defence (quests.cfg [defend_harvest_rite]) is held round it."
+
+[node name="MarkerPole1" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -67.2, 0, -698.3)
+metadata/id = "marker_pole_1"
+metadata/name = "the causeway"
+metadata/verb = "Plant a marker pole on"
+metadata/wading = true
+metadata/_note = "Quest 3.1 The Reed Road: a spot for one of Nessa's four marker poles."
+
+[node name="MarkerPole2" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -89.2, 0, -720.8)
+metadata/id = "marker_pole_2"
+metadata/name = "the causeway"
+metadata/verb = "Plant a marker pole on"
+metadata/wading = true
+metadata/_note = "Quest 3.1 The Reed Road: a spot for one of Nessa's four marker poles."
+
+[node name="MarkerPole3" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -113.2, 0, -744.8)
+metadata/id = "marker_pole_3"
+metadata/name = "the causeway"
+metadata/verb = "Plant a marker pole on"
+metadata/wading = true
+metadata/_note = "Quest 3.1 The Reed Road: a spot for one of Nessa's four marker poles."
+
+[node name="MarkerPole4" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -146, 0, -757)
+metadata/id = "marker_pole_4"
+metadata/name = "the causeway"
+metadata/verb = "Plant a marker pole on"
+metadata/wading = true
+metadata/_note = "Quest 3.1 The Reed Road: a spot for one of Nessa's four marker poles. From here the Sunken Aerie is in full view."
+
+[node name="FloodedLedger" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -154, 12.5, -884)
+metadata/id = "flooded_ledger"
+metadata/name = "the flooded ledger"
+metadata/verb = "Take"
+metadata/keep_y = true
+metadata/wading = true
+metadata/_note = "Quest 3.4: on its stand in the Aerie's top room."
+
+[node name="WingLights" type="Node3D" parent="."]
+metadata/_note = "The three drowned braziers of quest 3.3, each lit by a Wing ability used within 6 m (14 m or more apart). Placed as plain markers: the code that reads this group comes with Act 3's wing abilities."
+
+[node name="DrownedBrazier1" type="Marker3D" parent="WingLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 0.5, -860)
+metadata/id = "drowned_brazier_1"
+metadata/name = "a drowned brazier"
+metadata/camp = "drowned_hall"
+
+[node name="DrownedBrazier2" type="Marker3D" parent="WingLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -159, 0.5, -843)
+metadata/id = "drowned_brazier_2"
+metadata/name = "a drowned brazier"
+metadata/camp = "drowned_hall"
+
+[node name="DrownedBrazier3" type="Marker3D" parent="WingLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -141, 0.5, -843)
+metadata/id = "drowned_brazier_3"
+metadata/name = "a drowned brazier"
+metadata/camp = "drowned_hall"
+
+[node name="StorySpots" type="Node3D" parent="."]
+metadata/_note = "Where Act 3's people stand, for whoever writes them in: nothing reads these. An NPC goes under Npcs once data/npcs.cfg has it."
+
+[node name="Nessa" type="Marker3D" parent="StorySpots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61, 0, -670)
+metadata/_note = "Nessa Reedwhistle, just inside Reedhollow's gate."
+
+[node name="Oren" type="Marker3D" parent="StorySpots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 0, -689.5)
+metadata/_note = "Oren Quillsong at his table (3.2)."
+
+[node name="Vesk" type="Marker3D" parent="StorySpots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -688)
+metadata/_note = "Vesk Duskember outside Nessa's reed store (3.3)."
+
+[node name="VeskSurrenders" type="Marker3D" parent="StorySpots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -262, 0, -852)
+metadata/_note = "Where Vesk kneels, in the Seer camp (3.2)."

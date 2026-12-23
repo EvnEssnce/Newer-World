@@ -12,6 +12,12 @@ const SIZES := {
 	"fence": Vector3(5.0, 1.1, 0.16),
 	"stall": Vector3(3.0, 2.6, 1.6),
 	"sundial": Vector3(3.2, 15.0, 3.2),
+	"block": Vector3(8.0, 5.0, 1.5),
+	"ramp": Vector3(3.0, 4.0, 10.0),
+	"plank_ramp": Vector3(3.0, 1.5, 5.0),
+	"planks": Vector3(3.0, 1.8, 18.0),
+	"pole": Vector3(0.3, 4.0, 0.3),
+	"snag": Vector3(0.6, 6.0, 0.6),
 }
 
 
@@ -179,6 +185,34 @@ func test_other_props_collide_as_their_whole_box() -> void:
 	assert_eq(boxes.size(), 1)
 	assert_eq(boxes[0], AABB(Vector3(-0.45, 0.0, -0.35), Vector3(0.9, 0.8, 0.7)))
 	assert_eq(MapProp.colliders("ruin_wall", Vector3(6, 2.4, 0.8), 4), PropMeshes.ruin_wall_blocks(Vector3(6, 2.4, 0.8), 4))
+
+
+## Planks collide as their deck only, along either axis: the water under them
+## stays open.
+func test_planks_collide_as_their_deck() -> void:
+	for size: Vector3 in [Vector3(3.0, 1.8, 18.0), Vector3(18.0, 1.8, 3.0)]:
+		var boxes := MapProp.colliders("planks", size, 4)
+		assert_eq(boxes.size(), 1)
+		assert_eq(boxes[0].size, Vector3(size.x, PropMeshes.DECK, size.z))
+		assert_almost(boxes[0].end.y, size.y, 0.0001, "its top is the box's top")
+		var drawn := _bounds(_vertices(PropMeshes.build("planks", size, 4)))
+		assert_almost(drawn.size.x, size.x, 0.01)
+		assert_almost(drawn.size.z, size.z, 0.01)
+
+
+## A ramp collides as the wedge it's drawn as: level with its base at +Z, at
+## its box's top at -Z, on whole 1/64 m.
+func test_ramps_collide_as_their_wedge() -> void:
+	for kind in ["ramp", "plank_ramp"]:
+		var size: Vector3 = SIZES[kind]
+		assert_true(MapProp.colliders(kind, size, 4).is_empty(), "no box")
+		var hulls := MapProp.hulls(kind, size, 4)
+		assert_eq(hulls.size(), 1)
+		assert_eq(hulls[0].size(), 6)
+		for p in hulls[0]:
+			assert_true(_whole_q(p.x) and _whole_q(p.y) and _whole_q(p.z), str(p))
+			assert_true(p.y == 0.0 or p.z == -size.z / 2.0, "the top edge is at the front")
+		assert_eq(_bounds(hulls[0]), _bounds(_vertices(PropMeshes.build(kind, size, 4))), "the drawn wedge")
 
 
 ## The sundial collides as its plinth (the whole footprint) and its shaft,

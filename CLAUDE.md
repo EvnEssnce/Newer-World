@@ -2857,6 +2857,30 @@ charges are cross-class).
   8 hour stones, seen from SunfallPass and DividePass; roads SundialRoad, ValeNorthRoad,
   MillRoad, EastFieldRoad. `tests/test_sunfall_vale.gd` (`RegionTestCase`, like Coldmarch;
   both pass roads see the Sundial). The session-90 tier 3 node kinds stay unplaced.
+- **Drowsmere** (Act 3's first zone, tier 3, first layout in simple shapes, `ashvale.tscn`,
+  north of Coldmarch: x -400..100, z -1000..-600, 500 x 400 m (a default, not confirmed by
+  Evan); one way in, `ThawPass` (-100, -600)): the world is now 800 x 1200 m (`Terrain`
+  `size` 800 along x, `size_z` 1200 along z, `center` (0, -400); `size_z` 0 = square);
+  x 100..400, z -1000..-600 is closed empty land kept for Emberwaste (behind `EmberDivide`,
+  a rockfall on `AshRoad`). Older ground, trees and rocks haven't moved
+  (`MapDecor.scatter_area` keeps the old scatter to the old square; new land uses
+  regions.cfg's ground cover). Outpost **Reedhollow** (-40, -680) (`Towns`, `PlayerSpawns`,
+  brazier, Forge, 3 houses); the reed causeway through the drowned grove, then a boardwalk
+  waded in its gaps, to the landmark, **the Sunken Aerie** in the mere (-150, -850, r 80):
+  courtyard, a level waist-deep hall 42 x 42 m, and a tower with a three-flight stair to a
+  room at 12.5 m and walls to 30 m; east of it a glide course (`GlideLedge0-2`,
+  `GlideLanding`: 13 m gaps, each 4 m lower; a plain jump falls short, the stair is the way
+  round). Camps GS 305-375 (Gloamwardens stand in for the unbuilt Gloomwisps in
+  `aerie_courtyard` and `hidden_pool`), 26 tier 3 nodes. For quests and wings to use, no code
+  behind them yet: `Interactables` `marker_pole_1..4` and `flooded_ledger`, `WingLights`
+  (`drowned_brazier_1..3`, camp `drowned_hall`), `StorySpots` (Nessa, Oren, Vesk; plain
+  markers). `metadata/wading = true` marks what stands in water, on a bank or indoors on
+  purpose (the map tests skip it); a marker with `metadata/keep_y` isn't snapped to the
+  ground (`GameMap`; the tower-top Seers). A flat's `metadata/strength` under 1 only softens
+  the ground toward its height (`FenFloor`), and decor still grows there. Blockout
+  `MapProp` kinds: `block`, `ramp`, `plank_ramp`, `planks`, `pole`, `snag` (each collides as
+  drawn). `tests/test_drowsmere.gd`. The server's navmesh bake at start went from ~4.9 to
+  ~7.0 s in the cloud (676 to 988 tiles).
 - **Minimap and full map (M)** (build order 5.2.3, client only: never sends anything, no
   `PlayerState`, not built on the server): `MapImage` renders `World/Map` once, 2
   frames after it loads, from straight above (orthographic, square around every

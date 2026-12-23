@@ -171,8 +171,10 @@ func test_ashvale_tier_2_nodes_stand_on_open_level_ground() -> void:
 		var kind := GatherNodeParams.get_kind(String(marker.get_meta("kind", "")))
 		if kind == null or kind.tier < 2:
 			continue
+		if marker.position.z < -600.0:  # Drowsmere's tier 3 (test_drowsmere.gd)
+			continue
 		tier_2 += 1
-		assert_true(kind.tier == 2, "%s: no tier 3 nodes in Ashvale yet" % marker.name)
+		assert_true(kind.tier == 2, "%s: no tier 3 nodes south of Drowsmere" % marker.name)
 		var p := marker.position
 		var label := "%s at (%d, %d)" % [marker.name, p.x, p.z]
 		assert_true(p.z <= -85.0, label + ": in the harder north")

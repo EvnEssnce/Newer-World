@@ -22,6 +22,11 @@ extends StaticBody3D
 ## Forests: noise above this (lower = more forest), and wood nodes pull
 ## forests around them.
 @export var forest_threshold := 0.12
+## The ground this scatter covers (x, z, width, depth; no area = the whole
+## map). The world map keeps its first 800 x 800 m here, so growing it north
+## left every older tree and rock where it was; new land uses a region's
+## ground cover (data/regions.cfg).
+@export var scatter_area := Rect2()
 @export_tool_button("Rebuild") var _rebuild_button := rebuild
 
 ## Gathering node kinds that stand in woods (forests grow around them).
@@ -51,6 +56,7 @@ func rebuild() -> void:
 	var shape := terrain.shape()
 	var scatter := DecorScatter.new()
 	scatter.threshold = forest_threshold
+	scatter.area_rect = scatter_area
 	var map := get_parent()
 	for group_name in GameMap.MARKER_GROUPS:
 		var group := map.get_node_or_null(group_name)
