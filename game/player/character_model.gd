@@ -637,7 +637,7 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	straighten_spear_guard(timing)
 	_blend_from_held(delta, timing.restart_blend)
 	if ranger_pose != null:
-		ranger_pose.apply_pose(pick, timing, contact, _player.current_animation_position)
+		ranger_pose.apply_pose(pick, timing, contact, _player.current_animation_position, delta, blend)
 	if _pose_fix != null:
 		# After the final pose: wing roots follow the back, feet meet the floor
 		# (the skeleton's y 0, the body's feet).

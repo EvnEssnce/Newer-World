@@ -79,7 +79,33 @@ func prepare(model: String, attack: AttackParams, tick: float):
 	special=attack!=null and not firing
 
 
-func apply_pose(pick: PlayerAnimation, timing: PlayerAnimation.Timing, grounded: bool, seconds: float):
+# X controls the torso, Y the pelvis and legs. Capture the duration on the
+# transition frame (roll exit and landing have their own blend times).
+var weights := Vector2.ZERO
+var _from := Vector2.ZERO
+var _target := Vector2.ZERO
+var _elapsed := 0.0
+var _duration := 0.0
+var _started := false
+
+
+func _ease(target: Vector2, delta: float, blend: float) -> void:
+	if not _started or target != _target:
+		_from = weights
+		_target = target
+		_elapsed = 0.0
+		_duration = blend if _started else 0.0
+		_started = true
+	_elapsed += delta
+	if _duration <= 0.0 or _elapsed >= _duration or blend <= 0.0:
+		_duration = 0.0
+		weights = target
+	else:
+		weights = _from.lerp(target, smoothstep(0.0, _duration, _elapsed))
+
+
+func apply_pose(pick: PlayerAnimation, timing: PlayerAnimation.Timing, grounded: bool,
+		seconds: float, delta: float, blend: float) -> void:
 	# Shared clips have no braid track. Add the approved subtle secondary swing.
 	if not male:
 		var hair=rig.find_bone("MantleHair")
@@ -89,10 +115,15 @@ func apply_pose(pick: PlayerAnimation, timing: PlayerAnimation.Timing, grounded:
 		var swing=Vector3(amount*sin(gait*2),0,amount*sin(gait-.55))
 		rig.set_bone_pose_rotation(hair,rig.get_bone_pose_rotation(hair)*Quaternion.from_euler(swing))
 	kind=TYPES.find(active)
-	if kind<0 or pick.gathering or pick.standing_up or pick.clip in [PlayerAnimation.DEATH, PlayerAnimation.ROLL]:
+	if kind < 0 or pick.gathering or pick.standing_up or pick.clip == PlayerAnimation.DEATH:
+		_started = false
 		return
-	var stride=PlayerAnimation.is_stride(pick.clip,timing)
-	var preserve=special or (not firing and (pick.upper!="" or (pick.clip!=PlayerAnimation.IDLE and not stride and pick.clip not in PlayerAnimation.JUMPS)))
+	var stride := PlayerAnimation.is_stride(pick.clip, timing)
+	var preserve := pick.clip == PlayerAnimation.ROLL or special or (not firing and (
+			pick.upper != "" or (pick.clip != PlayerAnimation.IDLE and not stride
+			and pick.clip not in PlayerAnimation.JUMPS)))
+	var target := Vector2(1.0, 0.0 if stride or not grounded else 1.0)
+	_ease(Vector2.ZERO if preserve else target, delta, blend)
 	var index=kind*3
 	for item in equipped:
 		var tier=ITEMS[kind].find(item)
@@ -100,39 +131,36 @@ func apply_pose(pick: PlayerAnimation, timing: PlayerAnimation.Timing, grounded:
 			index+=tier
 			break
 	if kind==2: get_item(ITEMS[kind][index%3])
-	# Keep guards, stagger and utility moves. Derive the prop grip from the
-	# ready pose, then move it with the clip's hand without overriding the clip.
-	if preserve:
-		if kind==2: return
-		var hand=16 if kind==0 else 39
-		var animated=rig.get_bone_global_pose(hand)
-		fit(index,0.)
-		carried_item.transform=animated*rig.get_bone_global_pose(hand).affine_inverse()*carried_item.transform
-		for bone in saved: rig.set_bone_pose(bone,saved[bone])
-		saved.clear()
+	# Wraps are skinned directly to the animated hands.
+	if kind == 2 and weights.x == 0.0:
 		return
-	var moving=stride or not grounded
-	var hip=pos(1)
-	fit(index,cycle)
-	if moving:
-		# Keep the animated pelvis and feet. Move the solved spine and prop together.
-		var pos_at_stance=pos(1)
-		var spine=rig.get_bone_global_pose(10)
-		for i in range(1,10): rig.set_bone_pose(i,saved[i])
-		var offset=hip-pos_at_stance
-		spine.origin+=offset
-		rig.set_bone_global_pose(10,spine)
-		if carried_item: carried_item.position+=offset
-		if plume: plume.position=offset
-	else:
-		if plume: plume.position=Vector3.ZERO
-		if not firing:
-			# Keep idle breathing without breaking two-handed contact.
-			var breath=Vector3.UP*.004*sin(seconds*TAU/2.53)
-			var chest=rig.get_bone_global_pose(10)
-			chest.origin+=breath
-			rig.set_bone_global_pose(10,chest)
-			if carried_item: carried_item.position+=breath
+	fit(index, 0.0 if preserve else cycle)
+	var hand := 16 if kind == 0 else 39
+	var solved_hand := rig.get_bone_global_pose(hand)
+	var hip := rig.get_bone_global_pose(1).origin
+	var spine := rig.get_bone_global_pose(10)
+	# Ease the legs first. Keep the solved chest orientation independent of
+	# the animated hip rotation so a stride cannot twist the aim.
+	for i in range(1, 10):
+		var animated: Transform3D = saved[i]
+		rig.set_bone_pose(i, animated.interpolate_with(rig.get_bone_pose(i), weights.y))
+	spine.origin += rig.get_bone_global_pose(1).origin - hip
+	if not firing:
+		spine.origin.y += weights.y * 0.004 * sin(seconds * TAU / 2.53)
+	rig.set_bone_global_pose(10, spine)
+	if weights.x < 1.0:
+		for i in saved:
+			if i < 10: continue
+			var animated: Transform3D = saved[i]
+			rig.set_bone_pose(i, animated.interpolate_with(rig.get_bone_pose(i), weights.x))
+	# Keep the grip in hand space through the entire crossfade, including rolls.
+	var final_hand := rig.get_bone_global_pose(hand)
+	if carried_item:
+		carried_item.transform = final_hand * solved_hand.affine_inverse() * carried_item.transform
+	if plume:
+		plume.position = final_hand.origin - solved_hand.origin
+	if weights.x == 0.0:
+		saved.clear()
 
 
 func get_item(key):

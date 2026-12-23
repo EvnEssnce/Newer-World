@@ -76,3 +76,55 @@ func test_firebolt_flight_uses_feather() -> void:
 	assert_true(visual._body.mesh.get_surface_count() > 0)
 	assert_almost((visual.basis * visual._body.basis.z).dot(Vector3.RIGHT), 1.0, 0.001)
 	visual.free()
+
+
+func test_roll_keeps_each_weapon_and_eases_out_over_roll_blend() -> void:
+	for key in ["ranger_male", "ranger_female"]:
+		var body := CharacterModel.new()
+		body.body = key
+		body._ready()
+		var pose: Pose = body.ranger_pose
+		var pick := PlayerAnimation.new()
+		var timing := PlayerAnimation.tuned()
+		for family in 3:
+			pose.prepare(Pose.TYPES[family], null, -1.0)
+			pick.clip = PlayerAnimation.IDLE
+			body.show_pick(pick, 0.0)
+			var item: Node3D = pose.slots[Pose.ITEMS[family][0]]
+			var hand := 16 if family == 0 else 39
+			var rig := body.skeleton
+			var grip := rig.get_bone_global_pose(hand).affine_inverse() * item.transform
+			pick.clip = PlayerAnimation.ROLL
+			body.show_pick(pick, 0.0)
+			assert_true(item.visible)
+			assert_eq(pose.weights, Vector2.ZERO)
+			if family < 2:
+				assert_true(item.transform.is_equal_approx(rig.get_bone_global_pose(hand) * grip))
+			pose.restore()
+			pick.clip = PlayerAnimation.IDLE
+			pose.apply_pose(pick, timing, true, 0.0, 0.05, 0.2)
+			assert_true(pose.weights.x > 0.0 and pose.weights.x < 0.5)
+			pose.restore()
+			pose.apply_pose(pick, timing, true, 0.0, 0.05, 0.08)
+			assert_eq(pose.weights, Vector2(0.5, 0.5))
+			pose.restore()
+			pose.apply_pose(pick, timing, true, 0.0, 0.11, 0.08)
+			assert_eq(pose.weights, Vector2.ONE)
+			for clip in [PlayerAnimation.RUN, PlayerAnimation.BLOCK, PlayerAnimation.STAGGER]:
+				pose.restore()
+				pick.clip = clip
+				pose.apply_pose(pick, timing, true, 0.0, 0.05, 0.1)
+				assert_eq(pose.weights.y, 0.5)
+				assert_eq(pose.weights.x, 1.0 if clip == PlayerAnimation.RUN else 0.5)
+				assert_false(rig.get_bone_pose(1).is_equal_approx(pose.saved[1]))
+				pose.restore()
+				pick.clip = PlayerAnimation.IDLE
+				pose.apply_pose(pick, timing, true, 0.0, 0.1, 0.1)
+		body.free()
+
+
+func test_ranger_skin_map_budget() -> void:
+	for sex in ["Male", "Female"]:
+		for channel in ["Normal", "ORM"]:
+			var texture: Texture2D = load(Pose.ROOT + sex + "/Maps/Complexion" + channel + ".png")
+			assert_true(texture.get_width() <= 2048 and texture.get_height() <= 2048)
