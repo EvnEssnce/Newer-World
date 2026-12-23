@@ -190,6 +190,8 @@ var _boss_shield_blocked := 0
 var _boss_shields_broken := 0
 var _boss_heat_burns := 0
 var _boss_heat_damage := 0.0
+## BossWingGates event -> times (SUMMARY wing_gates).
+var _wing_gate_events: Dictionary[String, int] = {}
 ## Server: carried-item statuses applied or refreshed, and removed
 ## (CarriedStatus; SUMMARY loot_carry). Ticks between checks (loot.cfg [carried]).
 var _carry_applied := 0
@@ -374,6 +376,8 @@ var saves: SaveService
 var _projectiles: ProjectileSystem
 ## World/Zones: ground zones and summons (the AREA and SUMMON tags).
 var zones: ZoneSystem
+## World/WingLights: braziers and mirrors only Wing abilities light.
+var wing_lights: WingLightSystem
 ## World/EnemyNav (server only, else null): the walkable area enemies path on.
 var enemy_navigation: EnemyNavigation
 
@@ -542,6 +546,7 @@ func _ready() -> void:
 	tradeskills.name = "Tradeskills"
 	add_child(tradeskills)
 	loot.tradeskills = tradeskills
+	_add_wing_lights()
 	_add_gathering_system()
 	# Gathering feeds tradeskills (server): XP per gather; the skill's level shortens
 	# the gather time and can add a bonus unit.
@@ -743,6 +748,7 @@ func _server_tick(delta: float) -> void:
 	_step_boss_adds()
 	_step_temporary_enemies()
 	_step_boss_shields()
+	_step_wing_gates()
 	_step_boss_heat()
 	if _tick % _carry_check_ticks == 0:
 		_step_carried_statuses()
@@ -1034,6 +1040,7 @@ func _client_ready() -> void:
 	_players.add_child(player)
 	_builds.send_build(player)
 	loot.add_player(peer_id, save)
+	wing_lights.send_to(peer_id)
 	player.health = player.max_health()  # saved gear can raise it
 	player.state.stamina = player.state.max_stamina(player.params)  # and stamina
 	tradeskills.add_player(peer_id, save)
@@ -1188,6 +1195,9 @@ func strike_enemy(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 		attack: AttackParams, enemy: Enemy, damage_scale: float, on_hit: Callable,
 		execute := Vector2.ZERO) -> bool:
 	if enemy.warded:
+		if enemy.gates != null and not enemy.is_flying():
+			# Striking a ward only Wing abilities open still builds the Ember for one.
+			_ember_from_damage(attacker_id, null, attack.damage * damage_scale)
 		_shielded_hit(enemy, attacker_id, attack.damage * damage_scale)
 		return false
 	var was_staggered := enemy.brain.mode == EnemyBrain.Mode.STAGGERED
@@ -2786,11 +2796,16 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 	if enemy.warded and damage > 0.0:
 		_shielded_hit(enemy, attacker_id, damage)
 		return false
+	if enemy.gates != null and enemy.gates.stage == BossWingGates.Stage.GROUNDED:
+		damage = enemy.gates.capped_damage(enemy.params.wing_gates, damage, enemy.health,
+				enemy.params.max_health)
 	var killed := enemy.take_hit(damage, stagger_ticks, attacker_id, _credited_weapon(attacker_id))
 	if killed:
 		enemy.respawn_at_tick = _tick + enemy.params.respawn_ticks
 		_enemy_kills += 1
 		_kills_by_kind[enemy.kind] = _kills_by_kind.get(enemy.kind, 0) + 1
+		if enemy.gates != null:
+			wing_lights.put_out(enemy.camp)
 		if enemy.gives_rewards:
 			loot.on_enemy_killed(enemy)
 			progression.on_enemy_killed(enemy)
@@ -3182,9 +3197,109 @@ func _burn_player(boss: Enemy, def: BossHeat.Def, player: Player, raw: float) ->
 ## the boss turns on whoever strikes it.
 func _shielded_hit(enemy: Enemy, attacker_id: int, damage: float) -> void:
 	_boss_shield_blocked += 1
-	if attacker_id > 0:
+	if attacker_id > 0 and not enemy.is_flying():
 		enemy.brain.add_threat(attacker_id, damage * enemy.params.threat_per_damage, enemy.params)
 	_send_hit(attacker_id, enemy.enemy_id, 0.0, HIT_SHIELDED)
+
+
+## Server, every tick: each boss with [wing_gates] (BossWingGates): lands once
+## its lights burn, flies to its perch, closes its ward, starts over when
+## nobody fights it; `warded` and its status follow.
+func _step_wing_gates() -> void:
+	for boss: Enemy in _enemies.get_children():
+		if boss.gates == null or boss.dead:
+			continue
+		var def := boss.params.wing_gates
+		if not boss.in_flight():
+			var lit := def.lights and wing_lights.rules.all_lit(boss.camp)
+			for event in boss.gates.step(def, lit, boss.health / boss.params.max_health):
+				_wing_gate_event(boss, event)
+			if boss.gates.abandoned(def, _is_fought(boss, def.abandon_range)):
+				wing_lights.put_out(boss.camp)
+				boss.end_fight()
+		boss.warded = boss.is_flying() or boss.gates.warded(def)
+		var wanted := boss.gates.status(def)
+		for key: String in def.statuses:
+			var id: String = def.statuses[key]
+			var index := boss.status_defs.index_of(id)
+			if id == wanted:
+				# Kept on; refreshed when half its time has run.
+				var full := boss.status_defs.get_def(index).duration_ticks
+				if boss.statuses.ticks_left(index) * 2 < full:
+					boss.statuses.apply(boss.status_defs, index, 1, full, 0)
+			elif boss.statuses.has(index):
+				boss.statuses.remove(index)
+
+
+## Whether a living player on `boss`'s threat table is within `distance` m of it.
+func _is_fought(boss: Enemy, distance: float) -> bool:
+	for peer: int in boss.brain.threat.threat.keys():
+		var player := _player_by_id(peer)
+		if player and not player.state.dead \
+				and _flat_distance(player.global_position, boss.global_position) <= distance:
+			return true
+	return false
+
+
+func _wing_gate_event(boss: Enemy, event: String) -> void:
+	var def := boss.params.wing_gates
+	_wing_gate_events[event] = _wing_gate_events.get(event, 0) + 1
+	match event:
+		BossWingGates.LANDED:
+			wing_lights.hold(boss.camp)
+			boss.fly_to(boss.home)
+			# Everyone around is in the fight, the nearest first.
+			var near: Array = []
+			for player: Player in _players.get_children():
+				var distance := _flat_distance(player.global_position, boss.home)
+				if not player.state.dead and distance <= def.abandon_range:
+					near.append([distance, player.peer_id])
+			near.sort()
+			for entry: Array in near:
+				boss.brain.alert(entry[1], boss.params)
+				boss.brain.add_threat(entry[1], 0.001, boss.params)
+		BossWingGates.GAP:
+			for perch in map.markers("BossPerches"):
+				if perch.get_meta("camp", "") == boss.camp:
+					boss.home = perch.global_position
+					boss.fly_to(boss.home)
+					break
+	_tell_fighters(boss, def.texts.get(event, ""))
+	if _verbose:
+		print("[server] enemy %d wing gate: %s" % [boss.enemy_id, event])
+
+
+## A feed line to everyone on `boss`'s threat table.
+func _tell_fighters(boss: Enemy, text: String) -> void:
+	if text.is_empty():
+		return
+	for peer: int in boss.brain.threat.threat.keys():
+		if _player_by_id(peer):
+			loot.notify(peer, text)
+
+
+## Server: player started a Wing ability: it lights the wing lights beside
+## them and works on every boss with wing gates in reach.
+func _wing_gates_used(player: Player) -> void:
+	wing_lights.server_wing_used(player)
+	for boss: Enemy in _enemies.get_children():
+		if boss.gates == null or boss.dead or boss.is_flying():
+			continue
+		var def := boss.params.wing_gates
+		var was_closed := boss.gates.torn_left == 0
+		var result := boss.gates.wing_used(def, player.state.wing_level,
+				_flat_distance(player.global_position, boss.global_position))
+		match result:
+			BossWingGates.TOO_WEAK:
+				loot.notify(player.peer_id, def.texts.get(result, ""))
+			BossWingGates.TORN:
+				if was_closed:
+					boss.brain.add_threat(player.peer_id, 0.001, boss.params)
+					_wing_gate_event(boss, result)
+			BossWingGates.FINISHED:
+				_wing_gate_event(boss, result)
+				boss.warded = false
+				_damage_enemy(boss, boss.health, 0, player.peer_id, HIT_DAMAGED)
 
 
 ## Server, every loot.cfg [carried] check_interval: a player whose bag holds an
@@ -3597,6 +3712,7 @@ func _on_wing_started(player: Player) -> void:
 	var wing := player.state.current_ability(player.params)
 	_wing_uses += 1
 	_ember_spent += player.state.ember_cost_of(wing)
+	_wing_gates_used(player)
 	if _verbose:
 		print("[server] peer %d uses wing %s (ember %.0f left)" % [player.peer_id, wing.id,
 				player.state.ember])
@@ -3706,6 +3822,16 @@ func _add_party_system() -> void:
 	party.name = "Party"
 	party.players = _players
 	add_child(party)
+
+
+## World/WingLights must exist on the server and every client (RPCs by path).
+func _add_wing_lights() -> void:
+	wing_lights = WingLightSystem.new()
+	wing_lights.name = "WingLights"
+	wing_lights.markers = map.group_node("WingLights")
+	wing_lights.players = _players
+	wing_lights.loot = loot
+	add_child(wing_lights)
 
 
 ## World/Zones must exist on the server and every client (RPCs by path).
@@ -5320,6 +5446,11 @@ func print_summary() -> void:
 		_print_force_summary()
 		_print_ember_summary()
 		_print_juggernaut_summary()
+		wing_lights.print_summary()
+		print("SUMMARY wing_gates landed=%d torn=%d closed=%d gaps=%d last_cores=%d finished=%d" % [
+				_wing_gate_events.get(BossWingGates.LANDED, 0), _wing_gate_events.get(BossWingGates.TORN, 0),
+				_wing_gate_events.get(BossWingGates.WARD_CLOSED, 0), _wing_gate_events.get(BossWingGates.GAP, 0),
+				_wing_gate_events.get(BossWingGates.LAST_CORES, 0), _wing_gate_events.get(BossWingGates.FINISHED, 0)])
 		zones.print_summary()
 		_projectiles.print_summary()
 		loot.print_summary()

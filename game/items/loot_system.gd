@@ -261,6 +261,7 @@ func add_player(peer: int, save: CharacterSave = null) -> void:
 				bag.add(item)
 				bag.capacity -= 1
 			print("[server] peer %d: saved %s can't be worn now, back in the bag" % [peer, item.describe(_db)])
+	if player and player.build:
 		_apply_gear(player)
 	_send_inventory(peer)
 
@@ -316,6 +317,7 @@ func _unlocked_tiers(peers: Array[int]) -> Dictionary[int, Dictionary]:
 	var weapon_skill: String = Tuning.get_optional("loot", "unlock", "weapon_skill", "weaponsmithing")
 	var armor_skill: String = Tuning.get_optional("loot", "unlock", "armor_skill", "armoring")
 	var crafting_path: bool = Tuning.get_optional("loot", "unlock", "crafting_path", false)
+	var wings_cap: int = Tuning.get_optional("loot", "unlock", "wings_cap", 0)
 	var start_levels := TradeskillDefs.current().tier_start_level
 	for peer in peers:
 		var rules := quests.quests_of(peer) if quests else null
@@ -326,7 +328,8 @@ func _unlocked_tiers(peers: Array[int]) -> Dictionary[int, Dictionary]:
 			var levels := {weapon_skill: tradeskills.level(peer, weapon_skill),
 					armor_skill: tradeskills.level(peer, armor_skill)}
 			crafting = LootRules.unlocked_tiers(levels, weapon_skill, armor_skill, start_levels)
-		result[peer] = LootRules.player_tiers(from_quests, kept, crafting)
+		result[peer] = LootRules.player_tiers(from_quests, kept, crafting, wings_cap,
+				LootRules.wing_quest_tier(rules.completed, rules.defs) if rules else 1)
 	return result
 
 
@@ -546,8 +549,13 @@ func finish_equip(player: Player) -> void:
 		_receive_notice.rpc_id(peer, "Equipped %s." % item.display_name(_db))
 		if _verbose:
 			print("[server] loot: %d equipped %s in %s" % [peer, item.describe(_db), equip_slot])
+	var level_before := player.state.wing_level
 	_apply_gear(player)
 	_send_inventory(peer)
+	var glides_from := player.params.glide_min_wing_level
+	if glides_from > 0 and level_before < glides_from and player.state.wing_level >= glides_from:
+		_receive_notice.rpc_id(peer, "Your wings can carry you: hold %s while falling to glide."
+				% InputActions.key_token("jump"))
 
 
 ## Server (gathering): how many more of resource `item_id` fit in `peer`'s bag.
@@ -690,12 +698,16 @@ func weapons_changed(player: Player) -> void:
 
 ## Server: the gear totals the combat numbers use, max health (current
 ## health never goes above it) and the stamina stats the sim needs
-## (PlayerState.set_gear_stamina, a server event when they change).
+## (PlayerState.set_gear_stamina, a server event when they change), and the
+## wing level (LootRules.wing_level: the worn Wing Enhancement's tier).
 func _apply_gear(player: Player) -> void:
 	var stats := _equipment[player.peer_id].stats(_db, GearScore.current().average_weights)
 	player.gear = stats
 	player.bonus_max_health = stats.bonus("max_health")
 	player.state.set_gear_stamina(stats.stamina_milli(), stats.stamina_regen_pm(), player.params)
+	var wings := _equipment[player.peer_id].get_item("wings")
+	player.state.set_wing_level(LootRules.wing_level(_db.items.get(wings.item_id) if wings else null,
+			Tuning.get_optional("testing", "wings", "min_level", 0)))
 	player.health = minf(player.health, player.max_health())
 
 
@@ -820,10 +832,6 @@ func _receive_inventory(item_data: Array, slots: int, worn: Dictionary) -> void:
 	inventory = Inventory.items_from_array(item_data)
 	capacity = slots
 	equipment = Equipment.from_dict(worn)
-	var local := local_player()
-	if local:
-		var wings := equipment.get_item("wings")
-		local.show_wing_enhancement(wings.item_id if wings else "")
 	if _panel:
 		_panel.refresh()
 

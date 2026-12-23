@@ -178,6 +178,9 @@ class Quest:
 	## Completing it opens loot of tiers up to this for the character (a
 	## zone's final quest; LootRules.quest_tier); 0 = none.
 	var unlocks_loot_tier := 0
+	## Completing it opens Wing Enhancement drops up to this tier, past loot.cfg
+	## [unlock] wings_cap (LootRules.wing_quest_tier); 0 = none.
+	var unlocks_wing_tier := 0
 
 	func step(index: int) -> Step:
 		return steps[index] if index >= 0 and index < steps.size() else null
@@ -250,6 +253,7 @@ static func from_tuning() -> QuestDefs:
 		quest.xp = Tuning.get_optional("quests", section, "xp", 0)
 		quest.mastery_xp = Tuning.get_optional("quests", section, "mastery_xp", 0)
 		quest.unlocks_loot_tier = Tuning.get_optional("quests", section, "unlocks_loot_tier", 0)
+		quest.unlocks_wing_tier = Tuning.get_optional("quests", section, "unlocks_wing_tier", 0)
 		quest.requires_skills = skill_levels_from(Tuning.get_optional("quests", section,
 				"requires_skills", {}))
 		quest.skill_xp = skill_levels_from(Tuning.get_optional("quests", section, "skill_xp", {}))
@@ -412,6 +416,8 @@ func validate() -> PackedStringArray:
 			problems.append("%s min_level must be at least 1" % where)
 		if quest.unlocks_loot_tier < 0:
 			problems.append("%s unlocks_loot_tier can't be negative" % where)
+		if quest.unlocks_wing_tier < 0:
+			problems.append("%s unlocks_wing_tier can't be negative" % where)
 		if quest.xp < 0 or quest.mastery_xp < 0:
 			problems.append("%s rewards can't be negative" % where)
 		for reward in quest.items:

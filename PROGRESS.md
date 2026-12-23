@@ -92,6 +92,11 @@ tested and playtested). Each sub-item is roughly one session with one testable g
 
 **Story and dialogue in the game (2026-12-22, `claude/project-thread-irsobh`).** Built: the story document's Act 1 and 2 dialogue, a new dialogue window, NPC classes and weapons, and the three-quest bridge chapter between Acts 2 and 3. Next: Act 3 from Drowsmere. Needs its §4 hand check.
 
+**Act 3 wing abilities, first version (`claude/project-thread-efuf1u`, 2026-12-22).** Level 3
+wings, the glide and a boss that only Wing abilities beat are built and playable on a trial map.
+Left: put the Matriarch in Emberwaste with quest 3.5 (loot table, balance for a geared group),
+quests 3.3 to 3.5 (`WingLightSystem.lit`, `unlocks_wing_tier=3` on 3.4), Astra's art (§4).
+
 **Quest guidance follow-up (Astra, `astra/quest-guidance` from `634e6b3`).** Q3–Q4 intermediate NPC markers and wrapped tracker rows built. PR #6 review raised the limit to 16 wrapped rows and retained the title with a count when only one row remains below it. Awaiting the §4 hand check.
 
 **Female Fighter hair v4.3.** Evan approved the comparison. Both female models and the fitted removable crest are integrated (PR #7). Claude reviewed it and Evan approved the look on 2026-12-21. The §4 in-game check is pending.
@@ -712,6 +717,15 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 **The journal: places, lore pages and first-time bonuses (2026-12-22, same branch and PR as the level retune below).** Scripts changed: every player needs the new build. (a) Walk into Mirror Lake or the West Shrine: a "Discovered" banner and 250 XP, once. (b) Lore pages are glowing papers on posts (eight in Ashvale, ten in the north): F reads one (1 s), the page opens, and the glow goes out. (c) H opens the journal: what you've found, what's left. (d) The first Husk, first ore, first craft of each recipe pay extra, with a feed line. (e) Relog: finds stay found. (f) **Read the 18 pages (`text` in `data/journal.cfg`): drafts for Evan to change.** (g) With the side quests and most finds you should reach level 15 about when The Last Signal opens. Existing characters start with an empty journal and get everything they pass.
 
 **Levels keep pace with the story (2026-12-22, branch `claude/project-thread-y80pjv`; data only, plus `tools/pacing_report.ps1`).** Restart the server; best with a new character. (a) The Waking Core takes you to level 2, and each Act 1 story quest gives about a level; note your level as you finish The Ash on the Ridge (expect 10 to 12). (b) Do Ashvale's five side quests: expect 14 to 15 and Logging about 14. (c) Cut pines until Logging 20: does it drag? (d) A gather's character XP now equals its tradeskill XP (25 for a usual ore). Old characters keep their levels; XP into the current level is cut to fit the new curve.
+
+**Act 3 wing abilities (2026-12-22, `claude/project-thread-efuf1u`, after Wednesday's playtest).** Run `powershell -ExecutionPolicy Bypass -File tools\try_wings.ps1` (add `-Class mage` and so on).
+1. **Glide:** jump off the first ledge and hold Space while falling. You should reach the second ledge easily, then the big one. Judge the speed, the sinking and how it ends when you let go or dodge.
+2. **Mirrors:** use any Wing ability (Z or C) beside each of the three mirrors. The bird circling above comes down when all three burn.
+3. **The fight:** hits show "Shielded" until a Wing ability tears her fire (20 s). At half health she flies to the far ledge: glide after her. At a tenth one more Wing ability ends it.
+4. Try a second class, then `-Level 2`: no glide, and her fire doesn't tear.
+5. With another player: you see each other's wing effect and spread wings.
+
+**What Astra needs to supply for it:** (1) wing effect tiers for the other five classes' bodies (only the Fighters have them; the rest glow in the placeholder wings), (2) a glide pose or clip and a wing trail, (3) the Ashwing Matriarch: model with circling, landing, sweep, take-off and death, and her looks with the stolen fire on, torn and with the last cores shaking loose, (4) Brenna's mirror and the drowned brazier, cold and lit, (5) effects for tearing the fire and the finish, (6) her ledge breaking away as she leaves it.
 
 **Separate quest conversations (Evan's playtest, 2026-12-21, branch `claude/project-thread-enb50g`).** Every player needs the new build. (a) In The Waking Core, carry the brand to Tovin: he lists "Continue: The Waking Core" beside his own quests, and the brand stays in your bag until you pick it. Each quest then shows its own name and text, and "Something else" goes back to the list. (b) When an NPC only has your current quest (Oren with the Ember-thorns), talking goes straight into it. (c) Read the 18 new mid-quest lines as you meet them (`says` in `data/quests.cfg`, drafts for Evan to change).
 
@@ -2406,6 +2420,15 @@ Each with what the developer said and the fix agreed on the call.
 
 Say "keep" or what to change.
 
+- **Decisions needed from Evan (Act 3 wing abilities, 2026-12-22)** (defaults built; `data/movement.cfg [glide]`, `data/enemy_ashwing_matriarch.cfg [wing_gates]`, `data/loot.cfg [unlock]`):
+  - **Level 3 wings** follow the Wing Enhancement you wear (tier 3, Kindled), or become a permanent unlock from quest 3.4?
+  - **Gliding in a fight** is allowed (the boss's gap needs it). The story draft said only out of combat.
+  - **Glide feel:** hold Space while falling, 8 m/s, up to 2 s, 1 s before the next, no Ember cost.
+  - **Boss gates** open to any Wing ability of any class; tearing her fire and the finish need level 3 wings, the mirrors any wings. One player opens a gate for the whole group.
+  - **Torn fire** lasts 20 s, so a player alone with slow Wing cooldowns (Mage) isn't locked out for long.
+  - **Tier 3 wings don't drop** before quest 3.4, even with tier 3 loot unlocked by The Thaw.
+  - **Power:** level 3 gives the glide and the boss gates; damage comes only from the item's own stats. Add more?
+
 - **Decisions needed from Evan (session 105)** (quests and NPCs; values in `data/quests.cfg`, `data/npcs.cfg`, `data/hud.cfg`; story choices in `design/quests.md` "Choices for Evan (pacing)"):
   - **Finale chain:** (a) the second half of act 5, after chain 5 (default: act 5 has 10 main
     quests and less side time than act 4), (b) an epilogue of ~2 h after the five acts, or
@@ -3426,6 +3449,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-22 | Thread session on `claude/project-thread-y80pjv` from main `cc16a79`, Evan's ask that levels keep up with the story. Data only: character curve 300 x L (was 400 x L^1.5), tradeskill curve base 8 (was 100), 1.0 character XP per tradeskill XP (was 0.6), quest XP raised (rule of thumb in `design/progression.md`), Logging XP on Husks on the Road and The Lantern for Bram. New `tools/pacing_report.ps1` prints the level each quest leaves a player at. Act 2's level 15 kept. 2,123 unit tests, solo and party smoke passed (one party bot had 1 correction, the known one). Needs its hand check (§4). |
 | — (thread) | 2026-12-22 | Same thread and branch, after Evan's "both, discoveries first" and "keep level 15": the journal (`game/journal/`, `data/journal.cfg`, H): 28 places, 18 lore pages, first-time bonuses for enemies, gathers and recipes, saved inside the progression part (no schema change). Ashvale's finds are worth 8,050 XP, so story + side quests + finds = level 15. 2,130 unit tests, solo and party smoke passed with 0 corrections. Needs its hand check (§4). |
 | — (thread) | 2026-12-22 | Same thread and branch: fishing (`game/fishing/`, `data/fishing.cfg`), cooking at campfires and meals (`game/items/meals.gd`). 2,147 unit tests, solo and party smoke pass, 0 corrections. Caught, cooked and ate a Silverfin with a test player at Mirror Lake; bite times, XP per hour and meal strength not played by hand |
+| — (thread) | 2026-12-22 | Thread session on `claude/project-thread-efuf1u` from main `cc16a79`: Act 3 wing abilities, first version. Wing level from the worn Wing Enhancement shown to everyone, the level 3 glide (predicted), wing lights, the Ashwing Matriarch's wing gates, trial map `wing_trial` and `tools/try_wings.ps1`. 2,156 unit tests pass; smoke default and `-Party` pass on Linux. A scripted client beat her (with lowered health and damage) as each of the six classes, 0 corrections. Hand check in §4. |
 
 ## 7. Costs
 

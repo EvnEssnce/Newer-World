@@ -130,6 +130,11 @@ const REBIRTH_FIRE_HEIGHT := 2.6
 ## Wing angle (radians, up from horizontal) folded and fully spread.
 const WING_FOLDED := -0.9
 const WING_SPREAD := 0.5
+## Glow of the code's placeholder wings, and more per wing level.
+const WING_GLOW := 1.5
+const WING_GLOW_PER_LEVEL := 1.2
+## Seconds the wings take to spread for a glide and to fold after it.
+const GLIDE_SPREAD_TIME := 0.18
 
 ## Shows attack hitboxes on all players. Toggled with F3.
 static var show_hitboxes := false
@@ -308,6 +313,14 @@ var _radial_mesh: CylinderMesh
 ## Placeholder phoenix visuals, built in code (client): two wing pivots and
 ## the Rebirth's fire column.
 var _wing_pivots: Array[Node3D] = []
+var _wing_material: StandardMaterial3D
+## The wing level whose look is on (_show_wing_level).
+var _drawn_wing_level := 0
+## --wing-fx=N: every player's look, whatever their level; -1 = their own.
+var _wing_fx_override := -1
+## How far the wings are out for a glide (0..1), and when that was last drawn (ms).
+var _glide_spread := 0.0
+var _glide_drawn_msec := 0
 var _rebirth_fire: MeshInstance3D
 var _rebirth_mesh: CylinderMesh
 ## Drawn rebirthing last frame (the burst ring starts when it ends).
@@ -432,10 +445,10 @@ func _ready() -> void:
 	_character.position = Vector3.DOWN * BODY_HEIGHT / 2.0  # feet on the ground
 	_roll_pivot.add_child(_character)
 	_character.set_materials(_material, _joint_material)
-	# Astra's wing effect on every Fighter at one tier, for a look (drawing only).
+	# One wing effect tier on everyone, for a look (drawing only).
 	var wing_fx := LaunchArgs.get_value("wing-fx")
 	if wing_fx.is_valid_int():
-		_character.set_wing_tier(wing_fx.to_int())
+		_wing_fx_override = wing_fx.to_int()
 	if _character.shows_own_materials():
 		# The model's own textures: the code's colours tint them (multiplied,
 		# CharacterModel.show_look), so the resting colour is white.
@@ -738,12 +751,17 @@ func set_level_bonus(points: int) -> void:
 	health = minf(health, max_health())
 
 
-## Client, drawing only: the effect of the Wing Enhancement `item_id` this
-## player wears ("" = none) on its own wings (LootSystem: the local player's).
-## A --wing-fx=N look wins.
-func show_wing_enhancement(item_id: String) -> void:
-	if _character != null and not LaunchArgs.get_value("wing-fx").is_valid_int():
-		_character.show_wing_enhancement(item_id)
+## Client, drawing only: the look of wing level `level` (the drawn state's
+## wing_level, so every player's): Astra's effect on a body with its own wings,
+## a brighter glow on the code's placeholder wings. A --wing-fx=N look wins.
+func _show_wing_level(level: int) -> void:
+	if _wing_fx_override >= 0:
+		level = _wing_fx_override
+	if level == _drawn_wing_level:
+		return
+	_drawn_wing_level = level
+	_character.set_wing_tier(level)
+	_wing_material.emission_energy_multiplier = WING_GLOW + WING_GLOW_PER_LEVEL * level
 
 
 ## Server: this player's snapshot entry for other clients: what drawing it
@@ -2040,10 +2058,11 @@ static func _greataxe_pose(attack: AttackParams, attack_type: int, ability_id: S
 
 func _build_phoenix_visuals() -> void:
 	var wing_material := StandardMaterial3D.new()
+	_wing_material = wing_material
 	wing_material.albedo_color = WING_COLOR
 	wing_material.emission_enabled = true
 	wing_material.emission = Color(WING_COLOR, 1.0)
-	wing_material.emission_energy_multiplier = 1.5
+	wing_material.emission_energy_multiplier = WING_GLOW
 	wing_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for side in [-1.0, 1.0]:
 		var pivot := Node3D.new()
@@ -2092,6 +2111,11 @@ func _show_phoenix(view: PlayerState, attack: AttackParams, attack_tick: float) 
 				Tuning.get_value("animations", "jump", "air_jump_flap"), 0.01)
 		if flap >= 1.0:
 			_flap_start_msec = -1
+	_show_wing_level(view.wing_level)
+	var now := Time.get_ticks_msec()
+	_glide_spread = move_toward(_glide_spread, 1.0 if view.gliding else 0.0,
+			(now - _glide_drawn_msec) / 1000.0 / GLIDE_SPREAD_TIME)
+	_glide_drawn_msec = now
 	var rebirth := view.rebirth_progress(params)
 	var wing_angle := WING_FOLDED
 	var wings_out := false
@@ -2105,6 +2129,9 @@ func _show_phoenix(view: PlayerState, attack: AttackParams, attack_tick: float) 
 	elif flap >= 0.0 and flap < 1.0:
 		wings_out = true
 		wing_angle = lerpf(WING_FOLDED, WING_SPREAD, sin(flap * PI))
+	elif _glide_spread > 0.0:
+		wings_out = true
+		wing_angle = lerpf(WING_FOLDED, WING_SPREAD, _glide_spread)
 	# A body with wings of its own (Astra's Fighter) always shows them, folded
 	# at rest and spread as the code's would be; the code's stay hidden.
 	var own_wings := _character.has_wings()
