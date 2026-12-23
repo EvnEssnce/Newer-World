@@ -685,6 +685,15 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
+**The combined test version (PRs 14 to 20 together, 2026-12-23, `claude/project-thread-5wai0i`).** For Evan to try after the 2026-12-23 playtest, before anything merges; everyone needs the same new build. `tools\try_combined.ps1` keeps its characters in their own database; `-Wings 3` lets you glide. Each piece's own list is below. What only the combination can show:
+1. **From a new character:** the story with the new XP, journal finds, fishing and gathering clusters. Does Act 1 end near level 10 to 15, and does it feel right?
+2. **Drowsmere with wings** (`-Wings 3`): the tower's glide course east (let go of jump over a ledge, or you fly past it), and the three drowned braziers in the hall, each lit by a Wing ability (Z or C) beside it.
+3. **The Sunfall River** is dry and silent until The River Comes Home, and can't be fished until then.
+4. **Sound:** campfires crackle and have no anvil; the Matriarch and her feathers borrow other creatures' sounds; Drowsmere borrows Coldmarch's music and wind.
+5. **Fish in Drowsmere** (Claude's pick): Mudwhisker, Silverfin and, more often than elsewhere, Lanternjaw. The mere's shore is shallow: wade a few steps in to cast.
+
+**Still missing between the pieces:** the journal has no places or lore pages in Drowsmere and no first-defeat bonus for the Matriarch; the glide has no sound of its own.
+
 **Smoother online fights and frame rate with many creatures (2026-12-22, branch `claude/project-thread-kjv7zp`).** Scripts changed, so everyone needs the same new build.
 1. **Frame rate:** stand where Cinder Seers and Husks are in view together and compare. On: `tools\run_local_test.ps1`. Off: add `-Tune 'graphics/astra_art/enemy_merge=false'`. Note the FPS in the same spot, looking the same way. The cloud has no graphics card: it counted 852 draw calls down to 144 for 6 Husks and 6 Seers, but the FPS gain is unmeasured.
 2. **Creatures look the same:** Husk, Seer, Thornling, Emberhart, Cragmaw and Gloamwarden walking, attacking, hit, dying and swapping to their far model. If one looks wrong, set `enemy_merge=false` in `data/graphics.cfg`.
@@ -3461,6 +3470,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-22 | Thread session on `claude/project-thread-efuf1u` from main `cc16a79`: Act 3 wing abilities, first version. Wing level from the worn Wing Enhancement shown to everyone, the level 3 glide (predicted), wing lights, the Ashwing Matriarch's wing gates, trial map `wing_trial` and `tools/try_wings.ps1`. 2,156 unit tests pass; smoke default and `-Party` pass on Linux. A scripted client beat her (with lowered health and damage) as each of the six classes, 0 corrections. Hand check in §4. |
 | — (thread) | 2026-12-22 | Thread session on `claude/project-thread-trmuu4` from main `cc16a79`, Evan's "Audio, which is something we haven't touched at all": the first sound and music. `game/audio/` (client only, reads what is drawn, sends nothing), `data/audio.cfg`, 279 sounds and loops, 7 music pieces, 7 fanfares (`assets/audio/`, made by `tools/audio/` from code and CC0 packs, `SOURCES.md`), a Sound tab in O. 2,143 unit tests, solo and party smoke passed; bots with sound on and capped at 60 fps had 0 corrections. Not heard by anyone yet: measured only. The dedicated server's export now leaves `assets/audio` out. Next: Evan's ear (§4), a louder/quieter pass. |
 | — (thread) | 2026-12-23 | Evan's first listen (the page): no chimes in world sounds (about 50 kinds remade: `ring` has no clear note, `breath` for magic), no battle music (the piece is `miniboss`, Old Cinderhide's), quest complete and level up about 2 s, streams quieter and without pitched bubbles, lapping only from 40 m lakes, no character motifs (lines will be voiced). |
+| — (thread) | 2026-12-23 | **PRs 14 to 20 combined into one test version** on `claude/project-thread-5wai0i` from main `cc16a79`, at Evan's request; not for merging before Evan's try. Conflicts were lists both sides added to; `ashvale.tscn` was checked node by node (gather nodes: PR 15's, then PR 17's). Fixed between the pieces: fish for Drowsmere; the drowned braziers' look; the Carter's Slate moved off a new fiber node; sounds for the Matriarch and her feathers, music and wind for Drowsmere; campfires no longer sound like forges; the dry Sunfall River is silent. New test flies the glide course with the real movement. Smoke default and `-Party` pass, 0 corrections; two bots on Ashvale 0 corrections. Known: a bot against the trial map's south wall can get one 2 cm correction, on PR 18 alone too. `tools/try_combined.ps1` not run on Windows. Hand check in §4 |
 
 ## 7. Costs
 

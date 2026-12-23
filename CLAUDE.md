@@ -3352,6 +3352,7 @@ powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -Party   # the
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -Tune 'loot/table_husk/drop_chance=1','recall/recall/cooldown=5'   # --tune values for the server and both windows (also host_playtest.ps1; tools/tune_args.ps1 checks them: no spaces or quotes inside one)
 powershell -ExecutionPolicy Bypass -File tools\try_wings.ps1 -Class mage   # the glide and the Ashwing Matriarch on their trial map
 powershell -ExecutionPolicy Bypass -File tools\run_server.ps1            # headless server only
+powershell -ExecutionPolicy Bypass -File tools\try_combined.ps1 -Wings 3  # server + your window on their own database, level 3 wings for all
 powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # server + your window for friends over Tailscale (HOSTING.md)
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
 powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit tests
