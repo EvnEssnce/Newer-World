@@ -120,6 +120,8 @@ var drawn_mode: int = EnemyBrain.Mode.IDLE
 ## The last sample interpolate() dropped (before _snapshots[0]): with it, a
 ## body past its newest sample carries on (SnapshotGap).
 var _dropped: Array = []
+## Client: eases it to where it really is after a gap in its snapshots (set by World).
+var glide: RemoteGlide = null
 var _status_text := ""
 ## Client: seconds (Time) it was first drawn dead (-1 = alive): its name label
 ## goes out a while after (defeated_label_alpha()).
@@ -410,6 +412,11 @@ func push_snapshot(server_time: float, pos: Vector3, yaw: float, mode: int, atta
 		_snapshots.pop_front()
 
 
+## The server time of its newest snapshot sample.
+func newest_sample() -> float:
+	return _snapshots[-1][0] if not _snapshots.is_empty() else INF
+
+
 ## `max_ahead`: seconds it may be drawn past its newest sample, carrying on at
 ## its last velocity if under `max_speed` m/s (a skipped or lost snapshot:
 ## SnapshotGap).
@@ -429,9 +436,14 @@ func interpolate(render_time: float, max_ahead := 0.0, max_speed := 0.0) -> void
 		yaw = lerp_angle(from[2], to[2], weight)
 		if from[4] >= 0 and to[4] > from[4]:
 			attack_tick = lerpf(from[4], to[4], weight)
-	elif render_time > from[0] and not _dropped.is_empty() and not from[5]:
-		pos = SnapshotGap.position(from[0], from[1],
-				SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1]), render_time, max_ahead, max_speed)
+	elif render_time > from[0] and not from[5]:
+		attack_tick = SnapshotGap.attack_tick(from[0], attack_tick, render_time, max_ahead,
+				params.attack.total_ticks(), Engine.physics_ticks_per_second)
+		if not _dropped.is_empty():
+			pos = SnapshotGap.position(from[0], from[1],
+					SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1]), render_time, max_ahead, max_speed)
+	if glide:
+		pos = glide.step(pos, render_time, newest_sample())
 	global_position = pos
 	dead = from[5]
 	drawn_mode = from[3]
