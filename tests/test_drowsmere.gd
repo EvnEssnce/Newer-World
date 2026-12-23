@@ -136,3 +136,68 @@ func test_the_glide_ledges_need_a_glide() -> void:
 		assert_true(from.position.y + from.size.y - to.position.y - to.size.y >= 2.4, "%s is lower" % id)
 		from = to
 	map.free()
+
+
+## The course flown with the real movement and tuning: level 3 wings carry a
+## player who runs, jumps and holds jump from ledge to ledge; without them the
+## first gap can't be crossed.
+func test_level_3_wings_fly_the_glide_course() -> void:
+	var map := GameMap.instantiate_map("ashvale")
+	var props := map.get_node(GameMap.PROPS)
+	var course := Node3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(course)
+	var ledges: Array[MapProp] = []
+	for id in ["GlideLedge0", "GlideLedge1", "GlideLedge2", "GlideLanding"]:
+		var prop := props.get_node(id) as MapProp
+		ledges.append(prop)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = prop.size
+		shape.shape = box
+		var ledge := StaticBody3D.new()
+		ledge.add_child(shape)
+		ledge.position = prop.position + Vector3.UP * prop.size.y / 2.0
+		course.add_child(ledge)
+	assert_eq(_fly(course, ledges, 3), 3, "ledges reached with level 3 wings")
+	assert_eq(_fly(course, ledges, 2), 0, "ledges reached with level 2 wings")
+	course.free()
+	map.free()
+
+
+## How many ledges past the first a player running east reaches, jumping at
+## each edge, holding jump across the gap and letting go over the next ledge.
+func _fly(course: Node3D, ledges: Array[MapProp], wing_level: int) -> int:
+	var params := PlayerParams.from_tuning()
+	var state := PlayerState.new()
+	state.stamina = params.max_stamina
+	state.set_wing_level(wing_level)
+	var body := CharacterBody3D.new()
+	body.collision_layer = 2
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.8
+	shape.shape = capsule
+	shape.position.y = 0.9
+	body.add_child(shape)
+	course.add_child(body)
+	body.position = ledges[0].position + Vector3(-1.0, ledges[0].size.y + 0.05, 0.0)
+	var reached := 0
+	for tick in 60 * 20:
+		var next := ledges[mini(reached + 1, ledges.size() - 1)]
+		var over_next := body.position.x > next.position.x - next.size.x / 2.0 + 0.5
+		var buttons := 0 if state.on_floor or over_next else PlayerState.BUTTON_JUMP
+		if state.on_floor:
+			for i in range(reached, ledges.size()):
+				if absf(body.position.y - ledges[i].position.y - ledges[i].size.y) < 0.2 \
+						and absf(body.position.x - ledges[i].position.x) < ledges[i].size.x / 2.0 + 0.5:
+					reached = i
+			if reached == ledges.size() - 1:
+				break
+			if body.position.x > ledges[reached].position.x + ledges[reached].size.x / 2.0 - 0.3:
+				buttons = PlayerState.BUTTON_JUMP
+		PlayerMovement.step(body, state, Vector2.ZERO if over_next and not state.on_floor else Vector2.RIGHT, buttons, 0.0, params, 1.0 / 60.0)
+		if body.position.y < 0.0:
+			break
+	body.free()
+	return reached
