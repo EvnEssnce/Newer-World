@@ -16,7 +16,8 @@ extends RefCounted
 ## blocks, a lean): at most OUTSIDE m.
 
 const KINDS: Array[String] = ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate",
-	"barrel", "fence", "stall", "sundial", "block", "ramp", "plank_ramp", "planks", "pole", "snag"]
+	"barrel", "fence", "stall", "sundial", "block", "ramp", "plank_ramp", "planks", "pole", "snag",
+	"head_gate"]
 ## How far stone and posts go below the origin (slopes), m.
 const BURY := 0.3
 ## The most a model reaches past its box's sides, m.
@@ -41,6 +42,7 @@ const EMBER := Color(0.95, 0.3, 0.04)
 const FLAME := Color(1.0, 0.5, 0.08)
 const FLAME_LIGHT := Color(1.0, 0.78, 0.25)
 const ASH_STONE := Color(0.4, 0.38, 0.35)
+const ASH_SHEAF := Color(0.24, 0.23, 0.2)
 const GOLD := Color(0.78, 0.5, 0.1)
 const GOLD_DARK := Color(0.46, 0.27, 0.05)
 const GOODS := [Color(0.55, 0.06, 0.04), Color(0.25, 0.45, 0.1), Color(0.75, 0.5, 0.08),
@@ -93,6 +95,8 @@ static func build(kind: String, size: Vector3, seed_value: int) -> ArrayMesh:
 			_pole(b, size)
 		"snag":
 			_snag(b, size)
+		"head_gate":
+			_head_gate(b, size)
 		_:
 			_crate(b, Vector3.ZERO, size)
 	return b.to_mesh()
@@ -570,6 +574,59 @@ static func _fence(b: MeshBuilder, size: Vector3) -> void:
 			var from := Vector3(xs[i] - 0.03, y, 0)
 			var to := Vector3(xs[i + 1] + 0.03, y + rng.randf_range(-0.05, 0.05), 0)
 			_beam(b, from, to, Vector3(0.1, 0.07, 0.0), WOODS[rng.randi() % WOODS.size()])
+
+
+## How much of a head gate's height its leaf covers, and how far it lifts (m).
+const LEAF_HEIGHT := 0.5
+const LEAF_LIFT := 0.55
+
+
+## A head gate across a stream (the water runs along X, the gate stands along
+## Z): two heavy posts, a cross beam and the windlass that lifts the leaf
+## (head_gate_leaf, a mesh of its own).
+static func _head_gate(b: MeshBuilder, size: Vector3) -> void:
+	var post := 0.42
+	var h := size.y
+	for side in [-1.0, 1.0]:
+		var z: float = side * (size.z - post) / 2.0
+		b.block(Vector3(0, (h - BURY) / 2.0, z), Vector3(post, h + BURY, post), WOOD_DARK)
+		b.block(Vector3(0, 0.25, z), Vector3(size.x, 0.5, post + 0.2), STONE)
+		b.block(Vector3(0, h * 0.62, z), Vector3(post + 0.06, 0.14, post + 0.06), IRON)
+	_beam(b, Vector3(0, h - 0.3, -size.z / 2.0), Vector3(0, h - 0.3, size.z / 2.0),
+			Vector3(0.34, 0.34, 0.0), WOODS[0])
+	# The windlass over the beam: a drum and a spoked wheel on the front.
+	b.cylinder(Vector3(0, h - 0.62, -0.8), Vector3(0, h - 0.62, 0.8), 0.13, 0.13, 8, WEATHERED)
+	for i in 4:
+		var turn := Basis(Vector3.BACK, PI * i / 4.0)
+		b.box(Vector3(0, h - 0.62, 0.86), turn, Vector3(0.86, 0.07, 0.07), WOODS[1])
+	for z in [-0.7, 0.7]:
+		b.cylinder(Vector3(0, h * LEAF_HEIGHT - 0.1, z), Vector3(0, h - 0.62, z), 0.03, 0.03, 5, IRON)
+
+
+## The leaf that stops the water: planks and iron bands; `jammed` = packed with
+## ash and grey sheaves against its upstream side (+X).
+static func head_gate_leaf(size: Vector3, seed_value: int, jammed: bool) -> ArrayMesh:
+	var b := MeshBuilder.new(seed_value + 3)
+	b.palette_slots = palette_slots()
+	var rng := b.rng
+	var width := size.z - 0.9
+	var h := size.y * LEAF_HEIGHT
+	var planks := 7
+	for i in planks:
+		var w := width / planks
+		var z := -width / 2.0 + w * (i + 0.5)
+		b.block(Vector3(0, (h - BURY) / 2.0, z), Vector3(0.12, h + BURY - rng.randf_range(0.0, 0.08), w - 0.02),
+				WOODS[rng.randi() % WOODS.size()])
+	for y in [0.25, h - 0.2]:
+		b.block(Vector3(0, y, 0), Vector3(0.18, 0.1, width), IRON)
+	if jammed:
+		for i in 26:
+			var at := Vector3(rng.randf_range(0.15, 0.55), 0, rng.randf_range(-0.46, 0.46) * width)
+			at.y = rng.randf_range(0.0, h - (at.x - 0.1))
+			var way := Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3), 1.0).normalized()
+			b.cylinder(at - way * 0.38, at + way * 0.38, 0.13, 0.07, 6,
+					ASH_SHEAF if rng.randf() < 0.75 else CREAM.darkened(0.5))
+	return b.to_mesh()
 
 
 ## A market stall: four posts, a counter with a planked front, a striped cloth

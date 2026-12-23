@@ -89,6 +89,9 @@ func check_level_open_ground(region_id: String, min_markers: int) -> void:
 			assert_true(s.surface_normal(p.x + d.x, p.z + d.y).y > 0.85, label + ": level ground around it")
 		assert_true(s.shore_distance(p.x, p.z) > 6.0, label + ": out of the water")
 		for i in s.streams.size():
+			if marker.has_meta("on_stream"):  # it belongs there (the head gate): only on the bank
+				assert_true(s.stream_offset(i, p.x, p.z) > float(s.streams[i][3]), label + ": off stream %d's bank" % i)
+				continue
 			assert_true(s.stream_offset(i, p.x, p.z) > 6.0, label + ": out of stream %d" % i)
 		for prop: Node in map.get_node(GameMap.PROPS).get_children():
 			var body := prop as Node3D

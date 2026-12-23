@@ -143,16 +143,23 @@ func make_shape() -> TerrainShape:
 			var points := _line(road)
 			if points.size() >= 2:
 				s.roads.append([points, float(road.get_meta("width", 4.0))])
+	for stream in stream_nodes():
+		s.streams.append([_line(stream), float(stream.get_meta("width", 3.0)),
+				float(stream.get_meta("depth", 0.45)), float(stream.get_meta("bank", 2.0)),
+				float(stream.get_meta("blend", 5.0)), float(stream.get_meta("wobble", 0.3))])
+	s.build()
+	return s
+
+
+## The Streams nodes in the order of the shape's streams.
+func stream_nodes() -> Array[Node]:
+	var out: Array[Node] = []
 	var streams := get_node_or_null("Streams")
 	if streams:
 		for stream: Node in streams.get_children():
-			var points := _line(stream)
-			if points.size() >= 2:
-				s.streams.append([points, float(stream.get_meta("width", 3.0)),
-						float(stream.get_meta("depth", 0.45)), float(stream.get_meta("bank", 2.0)),
-						float(stream.get_meta("blend", 5.0)), float(stream.get_meta("wobble", 0.3))])
-	s.build()
-	return s
+			if _line(stream).size() >= 2:
+				out.append(stream)
+	return out
 
 
 ## The x/z of a road's or stream's markers, in order (map coordinates).

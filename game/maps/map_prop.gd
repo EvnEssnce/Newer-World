@@ -11,7 +11,8 @@ extends StaticBody3D
 ## flicker) and a warm light. GameMap sets it on the ground when the map loads.
 
 @export_enum("brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate", "barrel", "fence",
-		"stall", "sundial", "block", "ramp", "plank_ramp", "planks", "pole", "snag") var kind := "crate":
+		"stall", "sundial", "block", "ramp", "plank_ramp", "planks", "pole", "snag",
+		"head_gate") var kind := "crate":
 	set(value):
 		kind = value
 		_queue_rebuild()
@@ -26,6 +27,8 @@ static var _fire_material: StandardMaterial3D
 var _built: Array[Node] = []
 var _fire: Node3D
 var _light: OmniLight3D
+## A head gate's leaf, shut and jammed, and open.
+var _leaves: Array[MeshInstance3D] = []
 var _time := 0.0
 
 
@@ -45,6 +48,7 @@ func rebuild() -> void:
 	_built.clear()
 	_fire = null
 	_light = null
+	_leaves.clear()
 	for part in colliders(kind, size, style_seed()):
 		var collision := CollisionShape3D.new()
 		var box := BoxShape3D.new()
@@ -72,6 +76,14 @@ func rebuild() -> void:
 		model.mesh = PropMeshes.build(kind, size, style_seed())
 		model.mesh.surface_set_material(0, _lit())
 	_add(model)
+	if kind == "head_gate":
+		for jammed in [true, false]:
+			var leaf := MeshInstance3D.new()
+			leaf.mesh = PropMeshes.head_gate_leaf(size, style_seed(), jammed)
+			leaf.mesh.surface_set_material(0, _lit())
+			leaf.visible = jammed
+			_leaves.append(leaf)
+			_add(leaf)
 	set_process(kind == "brazier")
 	if kind == "brazier" and astra_mesh:
 		_add_light()
@@ -83,6 +95,14 @@ func rebuild() -> void:
 		_fire.position = Vector3.UP * size.y
 		_add(_fire)
 		_add_light()
+
+
+## Draws a head gate `amount` open (0..1): the leaf lifts and what jammed it is
+## gone. Drawing only (StoryWorld): it stops a body either way.
+func set_open(amount: float) -> void:
+	for i in _leaves.size():
+		_leaves[i].visible = (i == 0) == (amount <= 0.0)
+		_leaves[i].position.y = amount * PropMeshes.LEAF_LIFT
 
 
 func _add_light() -> void:

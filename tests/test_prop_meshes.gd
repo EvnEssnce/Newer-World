@@ -18,6 +18,7 @@ const SIZES := {
 	"planks": Vector3(3.0, 1.8, 18.0),
 	"pole": Vector3(0.3, 4.0, 0.3),
 	"snag": Vector3(0.6, 6.0, 0.6),
+	"head_gate": Vector3(0.8, 2.6, 7.0),
 }
 
 
@@ -55,7 +56,7 @@ func test_every_kind_stands_in_its_box() -> void:
 
 
 func test_stone_and_posts_reach_below_the_ground() -> void:
-	for kind in ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "fence", "stall", "sundial"]:
+	for kind in ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "fence", "stall", "sundial", "head_gate"]:
 		var box := _bounds(_vertices(PropMeshes.build(kind, SIZES[kind], 3)))
 		assert_almost(box.position.y, -PropMeshes.BURY, 0.06, kind)
 

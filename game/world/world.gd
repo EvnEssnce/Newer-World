@@ -3805,6 +3805,12 @@ func _add_quest_system() -> void:
 	quests.tradeskills = tradeskills
 	quests.npcs = npcs
 	add_child(quests)
+	if not multiplayer.is_server() and DisplayServer.get_name() != "headless":
+		var story := StoryWorld.new()
+		story.name = "StoryWorld"
+		story.quests = quests
+		story.map = map
+		add_child(story)
 	# Recipes a quest teaches (requires_quest) check its completion.
 	crafting.quests = quests
 	gathering.gathered.connect(quests.on_gathered)

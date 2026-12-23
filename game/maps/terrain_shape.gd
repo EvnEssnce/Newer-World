@@ -150,6 +150,8 @@ var waters: Array = []
 ## to the natural ground. Keep them off flats and markers and apart from each
 ## other; roads may cross them (fords; a test checks Ashvale's).
 var streams: Array = []
+## Streams with no water for now (set_stream_dry), by index.
+var _dry_streams: Dictionary[int, bool] = {}
 
 var _noise: FastNoiseLite
 var _detail: FastNoiseLite
@@ -715,9 +717,18 @@ func water_height_at(x: float, z: float) -> float:
 	if pond >= 0:
 		return water_surface(pond)
 	var stream := drawn_stream_at(x, z)
-	if stream >= 0:
+	if stream >= 0 and not _dry_streams.has(stream):
 		return stream_surface(stream, x, z)
 	return NAN
+
+
+## Client: stream `i`'s bed is dry for this player now (StoryWorld): no water
+## surface over it. The ground is the same either way.
+func set_stream_dry(i: int, dry: bool) -> void:
+	if dry:
+		_dry_streams[i] = true
+	else:
+		_dry_streams.erase(i)
 
 
 ## Marks every cell a stream's channel or bank (+ FINE_MARGIN) may reach as fine.

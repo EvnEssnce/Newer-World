@@ -563,6 +563,8 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -112, 0, 136)
 
 [node name="SunfallRiver" type="Node3D" parent="Terrain/Streams"]
 metadata/_note = "Sunfall Vale's river, from the east mountains past Lanternford's ford into Goldmere."
+metadata/after_quest = "the_river_comes_home"
+metadata/after_step = 6
 metadata/width = 3.6
 metadata/depth = 0.5
 metadata/bank = 2.0
@@ -2498,6 +2500,26 @@ size = Vector3(0.5, 7, 0.5)
 metadata/clearance = 1.5
 metadata/wading = true
 
+[node name="HeadGateFrame" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 341, 0, -246)
+kind = "head_gate"
+size = Vector3(0.8, 2.6, 7)
+metadata/clearance = 8
+metadata/after_quest = "the_river_comes_home"
+metadata/after_step = 5
+metadata/on_stream = true
+metadata/_note = "The Sunfall River's head gate: shut and jammed until this player unlocks it (StoryWorld)."
+
+[node name="LostMarker" type="StaticBody3D" parent="Props"]
+script = ExtResource("6_prop")
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -22, 0, -403)
+kind = "standing_stone"
+size = Vector3(0.9, 3.2, 0.9)
+metadata/clearance = 3
+metadata/_note = "The dark marker Sela's three soldiers were sent to relight (Names on the Wall)."
+
+
 [node name="EnemySpawns" type="Node3D" parent="."]
 
 [node name="HuskWest1" type="Marker3D" parent="EnemySpawns"]
@@ -3071,6 +3093,38 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -327, 0, -924)
 metadata/kind = "crag"
 metadata/camp = "west_knoll"
 metadata/gear_score = 375
+
+[node name="TheReeve" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 181, 0, -493)
+metadata/kind = "seer"
+metadata/name = "The Reeve"
+metadata/camp = "millrace"
+metadata/gear_score = 285
+metadata/_note = "Quest The River Comes Home: keeps the tallies and the head gate key at the Millrace."
+
+[node name="EddaFrostholt" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -170, 0, -267)
+metadata/kind = "husk"
+metadata/name = "Edda Frostholt"
+metadata/camp = "frostgate_husks"
+metadata/gear_score = 265
+metadata/_note = "Quest Names on the Wall: one of Sela's three lost soldiers, each at another camp."
+
+[node name="JorenPinewhistle" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -126, 0, -510)
+metadata/kind = "husk"
+metadata/name = "Joren Pinewhistle"
+metadata/camp = "north_husks"
+metadata/gear_score = 275
+
+[node name="MarrecSnowden" type="Marker3D" parent="EnemySpawns"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -20, 0, -400)
+metadata/kind = "husk"
+metadata/name = "Marrec Snowden"
+metadata/camp = "lost_marker"
+metadata/gear_score = 265
+metadata/_note = "Quest Names on the Wall: alone by the marker stone the three were sent to relight."
+
 
 [node name="GatherNodes" type="Node3D" parent="."]
 
@@ -4594,3 +4648,33 @@ metadata/_note = "Vesk Duskember outside Nessa's reed store (3.3)."
 [node name="VeskSurrenders" type="Marker3D" parent="StorySpots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -262, 0, -852)
 metadata/_note = "Where Vesk kneels, in the Seer camp (3.2)."
+
+[node name="HeadGateMarks" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 339, 0, -251.6)
+metadata/id = "head_gate_marks"
+metadata/on_stream = true
+metadata/name = "the head gate"
+metadata/verb = "Search"
+metadata/_note = "Quest The River Comes Home: what jams the gate, and the tally cuts ([note_head_gate_marks])."
+
+[node name="HeadGate" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 342.5, 0, -251.6)
+metadata/id = "head_gate"
+metadata/on_stream = true
+metadata/name = "the head gate"
+metadata/verb = "Unlock"
+metadata/_note = "Quest The River Comes Home: the key opens it; [defend_head_gate_flood] is held here."
+
+[node name="HeartcoreMarks" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 5.5, 0, -332.5)
+metadata/id = "heartcore_marks"
+metadata/name = "the marks on the heartcore"
+metadata/verb = "Take a rubbing of"
+metadata/_note = "Quest Not Among Them: the thawed heartcore still lies in the Frostfang Stones."
+
+[node name="BrazierCores" type="Marker3D" parent="Interactables"]
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -1.8, 0, 105)
+metadata/id = "brazier_cores"
+metadata/name = "the cores in the great brazier"
+metadata/verb = "Look at"
+metadata/_note = "Quest Not Among Them: the cores brought home from Cinderhide ([note_brazier_cores])."
