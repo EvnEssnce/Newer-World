@@ -194,3 +194,14 @@ func test_sfx_is_silent_without_a_director() -> void:
 	Sfx.hit(1, null, World.HIT_DAMAGED)
 	Sfx.zone(null, null, 0)
 	Sfx.volumes_changed()
+
+
+## A river that hasn't come back yet (StoryWorld) makes no sound: WorldSounds
+## leaves dry streams out.
+func test_a_dry_stream_is_told_apart() -> void:
+	var shape := TerrainShape.new()
+	assert_false(shape.is_stream_dry(0))
+	shape.set_stream_dry(0, true)
+	assert_true(shape.is_stream_dry(0))
+	shape.set_stream_dry(0, false)
+	assert_false(shape.is_stream_dry(0))

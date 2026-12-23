@@ -731,6 +731,11 @@ func set_stream_dry(i: int, dry: bool) -> void:
 		_dry_streams.erase(i)
 
 
+## Client: whether stream `i` is dry for this player now.
+func is_stream_dry(i: int) -> bool:
+	return _dry_streams.has(i)
+
+
 ## Marks every cell a stream's channel or bank (+ FINE_MARGIN) may reach as fine.
 func _mark_fine(i: int) -> void:
 	var points: PackedVector2Array = streams[i][0]

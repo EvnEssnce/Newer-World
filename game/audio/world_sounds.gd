@@ -15,6 +15,8 @@ const FEET := Vector3(0.0, 0.1, 0.0)
 const JUMP_AWAY := 4.0
 ## Fighting a player counts as combat this long after the last hit (ms).
 const PVP_MS := 6000
+## Meters from a forge within which work at a station rings on its anvil.
+const FORGE_NEAR := 5.0
 
 
 class PlayerWatch:
@@ -370,8 +372,10 @@ func _watch_anvil(state: PlayerState, delta: float, defs: SoundDefs) -> void:
 	_next_blow -= delta
 	if _next_blow <= 0.0:
 		_next_blow = defs.number("gathering", "anvil_every", 0.85)
-		var station := _nearest_station(_local().drawn_position())
-		if station.is_finite():
+		var here := _local().drawn_position()
+		var station := _nearest_station("forge", here)
+		# Cooking at a campfire has no anvil.
+		if station.is_finite() and station.distance_to(here) <= FORGE_NEAR:
 			director.play_at("anvil", station + CHEST)
 
 
@@ -523,8 +527,10 @@ func _look_around(ear: Vector3, defs: SoundDefs) -> void:
 	var recall := _world.get_node_or_null(^"Recall") as RecallSystem
 	_town = recall != null and recall.safe_town_at(ear) >= 0
 	_nearest.clear()
-	_consider("fire", nearest_of(_fires, ear), ear, defs)
-	_consider("forge", _nearest_station(ear), ear, defs)
+	var campfire := _nearest_station("campfire", ear)
+	_consider("fire", nearest_of(_fires + PackedVector3Array([campfire]) if campfire.is_finite() else _fires, ear),
+			ear, defs)
+	_consider("forge", _nearest_station("forge", ear), ear, defs)
 	var terrain: Array = WaterLevel.terrain_of(_world)
 	var shape: TerrainShape = terrain[0]
 	if shape == null:
@@ -540,6 +546,8 @@ func _look_around(ear: Vector3, defs: SoundDefs) -> void:
 	_consider("lake", lake, ear, defs)
 	var stream := Vector3.INF
 	for i in shape.streams.size():
+		if shape.is_stream_dry(i):  # the Sunfall River before its head gate opens
+			continue
 		var near := shape.stream_nearest(i, ear.x, ear.z)
 		if near.x < 60.0:
 			var on_it := shape.stream_point(i, near.y)
@@ -564,10 +572,12 @@ static func nearest_of(spots: PackedVector3Array, to: Vector3) -> Vector3:
 	return best
 
 
-func _nearest_station(to: Vector3) -> Vector3:
+## The nearest station of `kind` (data/stations.cfg), or INF.
+func _nearest_station(kind: String, to: Vector3) -> Vector3:
 	var crafting := _world.get_node_or_null(^"Crafting") as CraftingSystem
 	var spots := PackedVector3Array()
 	if crafting:
 		for station in crafting.stations:
-			spots.append(station.position)
+			if station.kind == kind:
+				spots.append(station.position)
 	return nearest_of(spots, to)

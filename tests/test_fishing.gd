@@ -104,14 +104,19 @@ func test_every_water_on_the_map_can_be_fished() -> void:
 		var found := 0
 		for k in 16:
 			var out := Vector2.from_angle(TAU * k / 16.0)
-			# Walk out from the middle to the first dry ground, then face back.
-			var at := centre
-			while not is_nan(shape.water_height_at(at.x, at.y)):
-				at += out * 0.5
-			at += out
-			var feet := Vector3(at.x, shape.surface_height(at.x, at.y), at.y)
-			if real.cast_point(shape, 0.0, feet, PlayerState.yaw_for_direction(-out)) != FishingRules.NOWHERE:
-				found += 1
+			# Walk in from outside to the first water, step back, then face it
+			# (from outside: Drowsmere's mere has islands in the middle).
+			var at := centre + out * (shape.water_reach(i) + 4.0)
+			while is_nan(shape.water_height_at(at.x, at.y)) and at.distance_to(centre) > 1.0:
+				at -= out * 0.5
+			at += out * 1.5
+			# A shore that shelves gently (the mere) may take a few steps into the shallows.
+			for step in 5:
+				var from := at - out * 2.0 * step
+				var feet := Vector3(from.x, shape.surface_height(from.x, from.y), from.y)
+				if real.cast_point(shape, 0.0, feet, PlayerState.yaw_for_direction(-out)) != FishingRules.NOWHERE:
+					found += 1
+					break
 		assert_true(found >= 12, "pond %d: fishable from %d of 16 sides" % [i, found])
 	# The town square: no water whichever way you face.
 	for k in 8:
