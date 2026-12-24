@@ -11,15 +11,10 @@ extends Node3D
 const NAME_COLOR := Color(1.0, 0.86, 0.55)
 const ROLE_COLOR := Color(0.82, 0.8, 0.74)
 const OFFER_COLOR := Color(1.0, 0.5, 0.12)
-const TURN_IN_COLOR := Color(1.0, 0.84, 0.25)
 ## Meters above the feet: the name, the role under it, the mark's middle.
 const NAME_HEIGHT := 2.25
 const ROLE_HEIGHT := 2.07
 const MARK_HEIGHT := 2.75
-## The mark's bob (m, per second) and turn (radians per second).
-const MARK_BOB := 0.08
-const MARK_BOB_SPEED := 2.2
-const MARK_TURN := 1.6
 ## How quickly it turns to whoever it talks to and back (share left after 1 s).
 const TURN_EASE := 0.02
 
@@ -28,12 +23,9 @@ var _body: CharacterModel
 var _idle := PlayerAnimation.new()
 var _name: Label3D
 var _role: Label3D
-var _mark: Node3D
-var _mark_glyph: Label3D
-var _mark_material: StandardMaterial3D
+var _mark: QuestMark
 var _mark_state := ""
 var _view_distance := 120.0
-var _time := 0.0
 var _weapons: Array[NpcWeapons.Held] = []
 var _rest_yaw := 0.0
 ## Who it is talking to (their position), or Vector3.INF.
@@ -58,8 +50,10 @@ func setup(def: NpcDefs.NpcDef, view_distance: float) -> void:
 	_name = _label(def.name, 32, NAME_COLOR, NAME_HEIGHT)
 	_role = _label(def.role, 22, ROLE_COLOR, ROLE_HEIGHT)
 	_role.visible = not def.role.is_empty()
-	_build_mark()
-	set_mark("")
+	_mark = QuestMark.new()
+	_mark.height = MARK_HEIGHT
+	_mark.visible = false
+	add_child(_mark)
 
 
 func _label(text: String, font_size: int, color: Color, height: float) -> Label3D:
@@ -74,42 +68,16 @@ func _label(text: String, font_size: int, color: Color, height: float) -> Label3
 	return label
 
 
-## A small double cone (a diamond) and a glyph over it.
-func _build_mark() -> void:
-	_mark = Node3D.new()
-	_mark.position.y = MARK_HEIGHT
-	add_child(_mark)
-	var b := MeshBuilder.new()
-	b.cone(Vector3.ZERO, Vector3.UP * 0.22, 0.13, 4, Color.WHITE)
-	b.cone(Vector3.ZERO, Vector3.DOWN * 0.22, 0.13, 4, Color.WHITE)
-	var diamond := MeshInstance3D.new()
-	diamond.mesh = b.to_mesh()
-	diamond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_mark_material = StandardMaterial3D.new()
-	_mark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	diamond.material_override = _mark_material
-	_mark.add_child(diamond)
-	_mark_glyph = Label3D.new()
-	_mark_glyph.font_size = 56
-	_mark_glyph.outline_size = 12
-	_mark_glyph.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_mark_glyph.position.y = 0.42
-	_mark.add_child(_mark_glyph)
-
-
 ## Shows the quest mark for `state` (NpcDefs.MARK_*; "" hides it).
 func set_mark(state: String) -> void:
-	if state == _mark_state and _mark.visible == not state.is_empty():
+	if state == _mark_state:
 		return
 	_mark_state = state
 	_mark.visible = state == NpcDefs.MARK_OFFER or state == NpcDefs.MARK_TURN_IN
-	if not _mark.visible:
-		return
-	var color := OFFER_COLOR if state == NpcDefs.MARK_OFFER else TURN_IN_COLOR
-	_mark_material.albedo_color = color
-	_mark_glyph.text = "!" if state == NpcDefs.MARK_OFFER else "?"
-	_mark_glyph.modulate = color
-	_mark_glyph.outline_modulate = color.darkened(0.75)
+	if state == NpcDefs.MARK_OFFER:
+		_mark.set_look(OFFER_COLOR, "!")
+	elif state == NpcDefs.MARK_TURN_IN:
+		_mark.set_look(QuestMark.GOLD, "?")
 
 
 ## Turns it to someone standing at `at` (Vector3.INF = back to its own way).
@@ -123,7 +91,6 @@ func _process(delta: float) -> void:
 	visible = near
 	if not near:
 		return
-	_time += delta
 	var yaw := _rest_yaw
 	if _talker.is_finite():
 		var way := _talker - global_position
@@ -133,6 +100,3 @@ func _process(delta: float) -> void:
 	_body.show_pick(_idle, 0.0)
 	for held in _weapons:
 		held.pivot.transform = NpcWeapons.placed(held.grip, _body.hand_transform(held.right), held.rest)
-	if _mark.visible:
-		_mark.position.y = MARK_HEIGHT + sin(_time * MARK_BOB_SPEED) * MARK_BOB
-		_mark.rotation.y = _time * MARK_TURN

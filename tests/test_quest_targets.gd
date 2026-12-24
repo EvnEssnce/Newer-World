@@ -108,11 +108,30 @@ func test_crafting_marks_the_nearest_station_and_ember_nothing() -> void:
 	assert_eq(_find(["a"]), [Vector2(30, 0)])
 
 
-func test_a_split_pull_is_left_to_its_sense_arcs() -> void:
+func test_a_place_marks_an_objective_with_none_of_its_own() -> void:
+	_spawn("dummy", Vector2(-13, 0))
+	_take("a", [{"kind": "ember", "at_least": 75, "place": {"enemy": "dummy"}}])
+	_take("b", [{"kind": "rebirth", "place": {"npc": "smith"}}])
+	_take("c", [{"kind": "ember", "settle_to": 50, "place": {"x": 7.0, "z": 8.0, "radius": 4.0}}])
+	assert_eq(_find(["a", "b", "c"]), [Vector2(-13, 0), Vector2(5, 5), Vector2(7, 8)])
+
+
+func test_the_next_story_quest_marks_its_giver() -> void:
+	var first := defs.add_quest("first")
+	first.main = true
+	first.giver = "smith"
+	first.min_level = 15
+	assert_eq(QuestTargets.next_main(rules, places)[0].pos, Vector2(5, 5), "whatever its level")
+	assert_true(QuestTargets.next_main(rules, places)[0].main)
+	rules.active["first"] = QuestRules.Active.new()
+	assert_eq(QuestTargets.next_main(rules, places).size(), 0, "under way: its own objectives")
+
+
+func test_a_split_pull_marks_where_to_go() -> void:
 	_take("a", [{"kind": "reach", "x": 4.0, "z": 4.0, "radius": 3.0,
 			"sense": [{"x": 4.0, "z": 4.0}, {"x": -50.0, "z": 0.0}]}])
 	_take("b", [{"kind": "reach", "x": 8.0, "z": 8.0, "radius": 3.0, "sense": {"x": 8.0, "z": 8.0}}])
-	assert_eq(_find(["a", "b"]), [Vector2(8, 8)])
+	assert_eq(_find(["a", "b"]), [Vector2(4, 4), Vector2(8, 8)])
 
 
 ## Every step of every quest that has somewhere to go marks at least one place
@@ -147,9 +166,17 @@ func test_every_real_quest_step_is_marked_on_ashvale() -> void:
 			entry.step = index
 			entry.counts.resize(quest.steps[index].objectives.size())
 			rules.active = {id: entry}
-			var placeless := true
-			for objective in quest.steps[index].objectives:
-				placeless = placeless and (objective.kind in [QuestDefs.EMBER, QuestDefs.REBIRTH]
-						or objective.sense.size() > 1)
-			assert_eq(QuestTargets.find(rules, [id], places, START).is_empty(), placeless,
+			assert_false(QuestTargets.find(rules, [id], places, START).is_empty(),
 					"%s step %d" % [id, index + 1])
+	# From a new character to the end of the story, something is always marked.
+	rules = QuestRules.new(defs)
+	var story := PackedStringArray()
+	while not rules.next_main().is_empty():
+		var next := QuestTargets.next_main(rules, places)
+		assert_eq(next.size(), 1, rules.next_main())
+		story.append(rules.next_main())
+		rules.completed.append(rules.next_main())
+	assert_eq(story[0], "waking_core")
+	assert_eq(story[-1], "not_among_them")
+	assert_eq(story.size(), defs.order.size() - Array(defs.order).filter(
+			func(id: String) -> bool: return not defs.quests[id].main).size(), "every main quest once")

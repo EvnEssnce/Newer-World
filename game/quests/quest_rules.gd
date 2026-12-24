@@ -141,6 +141,29 @@ func ready_ids() -> PackedStringArray:
 	return ids
 
 
+## The active main story quests, in accept order.
+func active_main() -> PackedStringArray:
+	var ids := PackedStringArray()
+	for id in active:
+		if defs.has_quest(id) and defs.get_quest(id).main:
+			ids.append(id)
+	return ids
+
+
+## Where the main story goes on while none of it is under way: the first main
+## quest (data order) not completed whose prerequisites are. Its level may still
+## be too high (the player should know what they're levelling for). "" = a main
+## quest is under way, or the story is done.
+func next_main() -> String:
+	if not active_main().is_empty():
+		return ""
+	for id in defs.order:
+		var quest := defs.quests[id]
+		if quest.main and not completed.has(id) and Array(quest.requires).all(is_completed):
+			return id
+	return ""
+
+
 ## Moves a ready quest to completed; returns it (its rewards are the
 ## caller's to grant), or null if it isn't ready.
 func complete(id: String) -> QuestDefs.Quest:
@@ -392,6 +415,19 @@ func wants(kind: String) -> bool:
 			if step.objectives[i].kind == kind and active[id].counts[i] < step.objectives[i].count:
 				return true
 	return false
+
+
+## The unfinished objectives of the active quests' current steps, accept order.
+func open_objectives() -> Array[QuestDefs.Objective]:
+	var out: Array[QuestDefs.Objective] = []
+	for id in active:
+		var step := _current_step(id)
+		if step == null:
+			continue
+		for i in step.objectives.size():
+			if active[id].counts[i] < step.objectives[i].count:
+				out.append(step.objectives[i])
+	return out
 
 
 ## The targets of every unfinished objective of `kind` in the active quests'

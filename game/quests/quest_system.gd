@@ -711,9 +711,13 @@ func print_summary() -> void:
 func npc_mark(npc_id: String) -> String:
 	if local == null:
 		return NpcDefs.MARK_NONE
+	return local.npc_mark(npc_id, local_level(), _local_held)
+
+
+## Client: the local character's level, as last sent.
+func local_level() -> int:
 	var progress := progression.local if progression else null
-	return local.npc_mark(npc_id, progress.level() if progress else Progression.START_LEVEL,
-			_local_held)
+	return progress.level() if progress else Progression.START_LEVEL
 
 
 func _local_held(item_id: String) -> int:

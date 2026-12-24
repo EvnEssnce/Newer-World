@@ -684,6 +684,13 @@ func _tilt(staggered: bool) -> float:
 	return _launch.step(delta, staggered, height, rest, LaunchPose.tuned())
 
 
+## Client: a body lying on the ground that is no enemy of the server's (a
+## quest's fallen Husk, QuestMarks): call every frame.
+func show_as_body() -> void:
+	dead = true
+	_show(rotation.y, false, -1.0)
+
+
 ## attack_tick is fractional for smooth swings; -1 when not swinging.
 func _show(yaw: float, staggered: bool, attack_tick: float) -> void:
 	_model.rotation.y = yaw
