@@ -224,7 +224,7 @@ func _fill_details(quest: QuestDefs.Quest, stage: String) -> void:
 	var rewards := QuestLogView.reward_lines(quest, ItemDatabase.current())
 	if not rewards.is_empty():
 		_details.add_child(_detail(("Reward: %s" if offer else "Received: %s") % ", ".join(rewards),
-				NpcVisual.TURN_IN_COLOR))
+				QuestMark.GOLD))
 
 
 static func _detail(text: String, color: Color) -> Label:
@@ -306,7 +306,7 @@ func _option_button(option: Dictionary) -> Button:
 			color = NpcVisual.OFFER_COLOR
 		NpcDefs.KIND_TURN_IN:
 			prefix = "? "
-			color = NpcVisual.TURN_IN_COLOR
+			color = QuestMark.GOLD
 	var button := _button(prefix + str(option.get("text", "")), color)
 	var id := str(option.get("id", ""))
 	button.pressed.connect(func() -> void: option_pressed.emit(id))

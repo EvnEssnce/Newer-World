@@ -352,7 +352,8 @@ func _draw_map() -> void:
 
 
 ## The gold marks where the tracked quests send you. A quest's name goes on its
-## mark nearest you in the part shown, where it doesn't cover another name.
+## mark nearest you in the part shown, where it doesn't cover another name; the
+## main story quest's always right under its mark, whatever is there.
 func _draw_quest_targets(c: Control, font: Font, targets: Array[QuestTargets.Target], at: Callable,
 		k: float, text_k: float, taken: Array[Rect2]) -> void:
 	var half := QUEST_SIZE * k * 0.5
@@ -362,16 +363,18 @@ func _draw_quest_targets(c: Control, font: Font, targets: Array[QuestTargets.Tar
 		if Rect2(Vector2.ZERO, c.size).has_point(p):
 			shown.append(target)
 			taken.append(Rect2(p, Vector2.ZERO).grow(half))
-			MapIcons.draw_quest_target(c, p, QUEST_SIZE * k)
+			MapIcons.draw_quest_target(c, p,
+					QUEST_SIZE * k * (MapIcons.MAIN_QUEST_SCALE if target.main else 1.0))
 	var local := _source.local_player()
 	var me := MapSource.xz(local.global_position) if local else Vector2.ZERO
 	var font_size := roundi(12 * text_k)
+	var story: Array[Rect2] = []
 	for i in shown.size():
 		if not QuestTargets.is_nearest(shown, i, me):
 			continue
 		var quest := _source.quest_name(shown[i].quest_id)
 		var text := font.get_string_size(quest, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var box := MinimapMath.free_label(at.call(shown[i].pos), half + 1.0, text, taken)
+		var box := MinimapMath.free_label(at.call(shown[i].pos), half + 1.0, text, story if shown[i].main else taken)
 		taken.append(box)
 		_text(c, font, box.position + Vector2(-10.0, font.get_ascent(font_size)), quest, font_size,
 				QUEST_TEXT, box.size.x + 20.0)

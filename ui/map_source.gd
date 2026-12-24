@@ -144,7 +144,8 @@ func shows_tiered_nodes() -> bool:
 
 
 ## Where the quests the tracker shows (ticked in the quest log, up to its
-## max_quests) send you now (QuestTargets), looked up a few times a second.
+## max_quests) and the main story, always (the next quest's giver while none is
+## under way), send you now (QuestTargets), looked up a few times a second.
 func quest_targets() -> Array[QuestTargets.Target]:
 	var now := Time.get_ticks_msec()
 	if now - _targets_msec < TARGETS_REFRESH_MS:
@@ -157,14 +158,18 @@ func quest_targets() -> Array[QuestTargets.Target]:
 	for i in nodes.size():
 		_places.nodes[i]["available"] = nodes[i].is_available()
 	var rules := _world.quests.local
-	_targets = QuestTargets.find(rules, QuestLogView.tracked_ids(rules,
+	_targets = QuestTargets.find(rules, QuestLogView.map_ids(rules,
 			PlayerSettings.current().untracked_quests, _max_quests), _places, xz(local.global_position))
+	_targets.append_array(QuestTargets.next_main(rules, _places))
 	return _targets
 
 
-## Quest `id`'s name.
+## Quest `id`'s name, with the level it needs while yours is too low to take it.
 func quest_name(id: String) -> String:
-	return QuestDefs.current().get_quest(id).name
+	var quest := QuestDefs.current().get_quest(id)
+	if not _world.quests.local.is_active(id) and _world.quests.local_level() < quest.min_level:
+		return "%s (level %d)" % [quest.name, quest.min_level]
+	return quest.name
 
 
 ## The sense points (x, z) of this client's open quest objectives

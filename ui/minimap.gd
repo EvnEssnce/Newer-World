@@ -258,7 +258,8 @@ func _draw() -> void:
 		var p: Vector2 = at.call(targets[i].pos)
 		if MinimapMath.inside_frame(p - centre, inner - PIN_INSET, square) or QuestTargets.is_nearest(targets, i, me):
 			MapIcons.draw_quest_target(self,
-					centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square), QUEST_SIZE)
+					centre + MinimapMath.clamp_to_frame(p - centre, inner - PIN_INSET, square),
+					QUEST_SIZE * (MapIcons.MAIN_QUEST_SCALE if targets[i].main else 1.0))
 	for player in _source.other_players():
 		var party := _source.in_party(local.peer_id, player.peer_id)
 		var p: Vector2 = at.call(MapSource.xz(player.global_position))

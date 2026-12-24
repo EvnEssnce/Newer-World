@@ -23,7 +23,7 @@ func test_each_gathering_clip_holds_its_tool() -> void:
 	assert_eq(ToolMeshes.kind_for_gather_anim(PlayerState.gather_anim_index("recall")), "",
 			"the recall kneel holds no tool")
 	for anim in range(1, PlayerState.GATHER_ANIMS.size()):
-		if PlayerState.GATHER_ANIMS[anim] == "recall":
+		if PlayerState.GATHER_ANIMS[anim] in ["recall", "kneel"]:  # empty hands
 			continue
 		assert_true(ToolMeshes.kind_for_gather_anim(anim) in ToolMeshes.KINDS,
 				PlayerState.GATHER_ANIMS[anim])

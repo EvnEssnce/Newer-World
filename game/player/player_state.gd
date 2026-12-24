@@ -183,7 +183,7 @@ var gather_ticks := 0
 
 ## gather_anim values by name (data/gathering.cfg `animation`, data/recall.cfg
 ## `animation`): index 0 is none. Append only (the index is synced).
-const GATHER_ANIMS: Array[String] = ["", "chop", "mine", "pick", "recall", "fish"]
+const GATHER_ANIMS: Array[String] = ["", "chop", "mine", "pick", "recall", "fish", "kneel"]
 
 # Build flags the server puts into the sim (CharacterBuild.apply_to_state)
 ## Bit per weapon slot: with that weapon out, light and heavy attacks don't
