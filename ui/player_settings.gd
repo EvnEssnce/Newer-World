@@ -25,6 +25,9 @@ var minimap_square: Variant = null
 ## The minimap's radius in meters (its zoom: one of data/minimap.cfg
 ## zoom_steps), or null (data/minimap.cfg radius).
 var minimap_radius: Variant = null
+## Whether the area of your own attacks is drawn (AttackAreaVisual), or null
+## (data/combat.cfg [attack_area] enabled).
+var attack_areas: Variant = null
 ## The graphics quality preset ("low", "medium", "high": GraphicsQuality), or null.
 var graphics_preset: Variant = null
 ## SDFGI on or off (GraphicsQuality: only where the preset allows it), or null.
@@ -58,6 +61,10 @@ func ui_scale_or(default: float, lo: float, hi: float, step: float) -> float:
 
 func minimap_rotate_or(default: bool) -> bool:
 	return bool(minimap_rotate) if minimap_rotate != null else default
+
+
+func attack_areas_or(default: bool) -> bool:
+	return bool(attack_areas) if attack_areas != null else default
 
 
 func minimap_square_or(default: bool) -> bool:
@@ -167,6 +174,8 @@ func save(path := PATH) -> void:
 		cfg.set_value("minimap", "square", bool(minimap_square))
 	if minimap_radius != null:
 		cfg.set_value("minimap", "radius", float(minimap_radius))
+	if attack_areas != null:
+		cfg.set_value("combat", "attack_areas", bool(attack_areas))
 	if graphics_preset != null:
 		cfg.set_value("graphics", "preset", String(graphics_preset))
 	if sdfgi != null:
@@ -204,6 +213,10 @@ static func load_from(path := PATH) -> PlayerSettings:
 			if cfg.has_section_key("minimap", "radius") else null
 	if (radius is float or radius is int) and float(radius) > 0.0:
 		settings.minimap_radius = float(radius)
+	var areas: Variant = cfg.get_value("combat", "attack_areas") \
+			if cfg.has_section_key("combat", "attack_areas") else null
+	if areas is bool:
+		settings.attack_areas = areas
 	var preset: Variant = cfg.get_value("graphics", "preset") \
 			if cfg.has_section_key("graphics", "preset") else null
 	if preset is String and GraphicsQuality.PRESETS.has(preset):

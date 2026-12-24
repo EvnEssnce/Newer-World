@@ -45,6 +45,7 @@ var _scale_slider: HSlider
 var _scale_label: Label
 var _rotate_box: CheckBox
 var _square_box: CheckBox
+var _areas_box: CheckBox
 ## Slider values index the zoom steps from the farthest (0, left) to the
 ## closest (right); _zoom_steps is closest first (MinimapMath.zoom_steps).
 var _zoom_slider: HSlider
@@ -146,6 +147,10 @@ func _ready() -> void:
 	_square_box = _check_box("Square minimap")
 	_square_box.toggled.connect(_on_square_toggled)
 	general.add_child(_square_box)
+
+	_areas_box = _check_box("Show the area your attacks hit")
+	_areas_box.toggled.connect(_on_areas_toggled)
+	general.add_child(_areas_box)
 
 	_zoom_steps = PlayerSettings.tuned_zoom_steps()
 	var zoom_row := HBoxContainer.new()
@@ -544,6 +549,7 @@ func _refresh() -> void:
 	_scale_label.text = _percent(_scale_slider.value)
 	_rotate_box.set_pressed_no_signal(_settings.minimap_rotate_or(_data_rotate()))
 	_square_box.set_pressed_no_signal(_settings.minimap_square_or(_data_square()))
+	_areas_box.set_pressed_no_signal(_settings.attack_areas_or(_data_areas()))
 	_refresh_zoom()
 	_quality.select(GraphicsQuality.PRESETS.find(GraphicsQuality.current_preset()))
 	_quality_note.text = GraphicsQuality.renderer_note()
@@ -605,6 +611,11 @@ func _on_square_toggled(on: bool) -> void:
 	_settings.save()
 
 
+func _on_areas_toggled(on: bool) -> void:
+	_settings.attack_areas = on
+	_settings.save()
+
+
 func _on_quality_selected(index: int) -> void:
 	_settings.graphics_preset = GraphicsQuality.PRESETS[index]
 	_settings.save()
@@ -627,6 +638,7 @@ func _reset() -> void:
 	_settings.ui_scale = null
 	_settings.minimap_rotate = null
 	_settings.minimap_square = null
+	_settings.attack_areas = null
 	_settings.minimap_radius = null
 	_settings.graphics_preset = null
 	_settings.sdfgi = null
@@ -639,6 +651,10 @@ func _reset() -> void:
 
 static func _data_rotate() -> bool:
 	return bool(Tuning.get_value("minimap", "minimap", "rotate"))
+
+
+static func _data_areas() -> bool:
+	return bool(Tuning.get_value("combat", "attack_area", "enabled"))
 
 
 static func _data_square() -> bool:

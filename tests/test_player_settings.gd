@@ -44,6 +44,9 @@ func test_save_load() -> void:
 	assert_eq(empty.ui_scale, null, "untouched settings stay unset")
 	assert_eq(empty.minimap_rotate, null)
 	assert_eq(empty.minimap_square, null)
+	assert_eq(empty.attack_areas, null)
+	assert_true(empty.attack_areas_or(true), "the data default")
+	s.attack_areas = false
 	s.ui_scale = 1.35
 	s.minimap_rotate = false
 	s.minimap_square = true
@@ -52,6 +55,7 @@ func test_save_load() -> void:
 	assert_eq(back.ui_scale, 1.35)
 	assert_eq(back.minimap_rotate, false)
 	assert_eq(back.minimap_square, true)
+	assert_false(back.attack_areas_or(true), "the player's choice wins")
 	var missing := PlayerSettings.load_from("user://no_such_settings.cfg")
 	assert_eq(missing.ui_scale, null)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

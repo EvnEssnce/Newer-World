@@ -1208,7 +1208,7 @@ func strike_enemy(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 			* _backstab_scale(attacker_id, attack, backstab)
 			* _marked_scale(attacker_id, attack, enemy.statuses, enemy.status_defs, null)
 			* _hunted_scale(attacker_id, enemy.statuses, enemy.status_defs)
-			* _execute_scale(execute, attack, enemy.health / enemy.params.max_health, attacker_id)
+			* _execute_scale(execute, attack, enemy.health / enemy.max_health, attacker_id)
 			* enemy.statuses.damage_taken_multiplier(enemy.status_defs))
 	_enemy_damaged += 1
 	_ember_from_damage(attacker_id, null, damage)
@@ -1783,7 +1783,8 @@ func _brace_counter(attacker_id: int, target: Player) -> void:
 		var enemy := _enemies.get_node_or_null(str(attacker_id)) as Enemy
 		if enemy == null or enemy.dead or enemy.statuses.stagger_immune(enemy.status_defs):
 			return
-		enemy.brain.stagger(ticks)
+		if not enemy.stagger(ticks):
+			return
 	_brace_staggers += 1
 	if _verbose:
 		print("[server] peer %d's Brace staggers %d" % [target.peer_id, attacker_id])
@@ -2819,7 +2820,7 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 		elif enemy.temporary:
 			enemy.despawn_at_tick = _tick + enemy.corpse_ticks
 	elif not enemy.params.phases.is_empty():
-		for phase in enemy.phases.step(enemy.params.phases, enemy.health / enemy.params.max_health):
+		for phase in enemy.phases.step(enemy.params.phases, enemy.health / enemy.max_health):
 			_call_adds(enemy, phase)
 	_send_hit(attacker_id, enemy.enemy_id, damage, HIT_DEFEATED if killed else alive_result)
 	return killed
@@ -3213,7 +3214,7 @@ func _step_wing_gates() -> void:
 		var def := boss.params.wing_gates
 		if not boss.in_flight():
 			var lit := def.lights and wing_lights.rules.all_lit(boss.camp)
-			for event in boss.gates.step(def, lit, boss.health / boss.params.max_health):
+			for event in boss.gates.step(def, lit, boss.health / boss.max_health):
 				_wing_gate_event(boss, event)
 			if boss.gates.abandoned(def, _is_fought(boss, def.abandon_range)):
 				wing_lights.put_out(boss.camp)
@@ -3405,15 +3406,23 @@ func _on_enemy_projectile(enemy: Enemy) -> void:
 
 
 ## Server: an enemy's [cast_<id>] is due (EnemyCasts): its zone goes down at
-## its feet, owned by the enemy (ZoneSystem: an enemy's "ally" zone reaches
+## its feet, its target's or everyone's it fights, owned by the enemy (ZoneSystem: an enemy's "ally" zone reaches
 ## enemies, its "hostile" one players).
 func _on_enemy_zone_cast(enemy: Enemy, zone_kind: String) -> void:
-	var at := enemy.global_position
-	if EnemyCasts.placement(enemy.params.casts, zone_kind) == EnemyCasts.AT_TARGET \
-			and _enemy_view.has(enemy.brain.target_id):
-		at = _enemy_view[enemy.brain.target_id]
-	if zones.server_spawn(zone_kind, enemy.enemy_id, at, enemy.brain.yaw) != null:
-		_enemy_zone_casts += 1
+	var spots := PackedVector3Array([enemy.global_position])
+	match EnemyCasts.placement(enemy.params.casts, zone_kind):
+		EnemyCasts.AT_TARGET:
+			if _enemy_view.has(enemy.brain.target_id):
+				spots[0] = _enemy_view[enemy.brain.target_id]
+		EnemyCasts.AT_EVERYONE:
+			spots.clear()
+			for id: int in _enemy_view:
+				if enemy.brain.threat.has(id):
+					spots.append(_enemy_view[id])
+			spots = EnemyCasts.apart(spots, ZoneParams.get_kind(zone_kind).radius)
+	for at in spots:
+		if zones.server_spawn(zone_kind, enemy.enemy_id, at, enemy.brain.yaw) != null:
+			_enemy_zone_casts += 1
 
 
 ## Server: brings a dead player back with full health at a random point
@@ -5066,6 +5075,7 @@ func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dic
 			_enemies.add_child(enemy)
 			arrived.append(enemy)
 		enemy.push_snapshot(server_time, state[2], state[3], state[4], state[5], state[7])
+		enemy.max_health = state[9] if state.size() > 9 else enemy.params.max_health
 		enemy.set_health(state[6])
 		enemy.set_statuses(state[8])
 	for enemy: Enemy in _enemies.get_children():

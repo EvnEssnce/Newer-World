@@ -176,6 +176,12 @@ game/
                              unit tested. `World.aim_point(player)` (server, during the physics step).
   combat/beam_visual.gd      Client look of a beam attack (`beam_color`), drawn along the aim line: core, sheath, orb,
                              tip glow; from the predicted/interpolated PlayerState (`Player._show`).
+  combat/attack_area_visual.gd  AttackAreaVisual: the area the local player's own melee swing or
+                             ability reaches, drawn along the ground (client, own attacks only;
+                             combat.cfg [attack_area], the O panel's "Show the area your attacks
+                             hit" = `PlayerSettings.attack_areas`): `outline` = the hitbox (box,
+                             circle, cone), fills in the windup, bright in a hit window, fades;
+                             none for throws and aimed beams. Pure parts tested (test_attack_area.gd).
   combat/shock_ring.gd       ShockRing: an expanding ground ring (Earthshaker): growth, swept band,
                              hit once. Pure logic, unit tested. shock_ring_visual.gd: its look
                              (band + ridge; also Upheaval's dust puff).
@@ -237,8 +243,10 @@ game/
                              `boss_of`, `phase_of`), their circle. Pure, tested (test_boss_phases.gd).
   enemy/enemy_casts.gd       EnemyCasts: an enemy's zone casts ([cast_<id>] in its file: zone, when
                              "in_combat"/"target_near", range, cooldown, first_after); one enemy's
-                             timers; `at` "self"/"target" (`placement`: the Rime Warden's frost
-                             rings land at its target's feet, `World._enemy_view`). Enemy.zone_cast
+                             timers; `at` "self"/"target"/"everyone" (`placement`: the Rime Warden's frost
+                             rings land at its target's feet, `World._enemy_view`; Old
+                             Cinderhide's eruptions under each player on its threat table,
+                             `apart`: players standing together share one). Enemy.zone_cast
                              → World → ZoneSystem.server_spawn (owner = the
                              enemy id; `ZoneSystem.reaches`: an enemy's "ally" zone reaches enemies,
                              "hostile" players). Pure, unit tested (tests/test_enemy_casts.gd).
@@ -2509,7 +2517,19 @@ charges are cross-class).
   **Old Cinderhide** (`cinderhide`, GS 195, 9500 health, a 110° 4.4 m guard-breaking,
   launching slam that half goes through a guard, `[heat]` so an ungeared player can't solo it, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
   its own flat (`CinderhideCrown`) at (4, −152), ~23 m from the ridge Cragmaw, the last
-  `EnemySpawns` marker of `ashvale.tscn`.
+  `EnemySpawns` marker of `ashvale.tscn`. It also casts `cinder_eruption` (everyone) and
+  `cinder_stomp` (around itself, target near), and has `[group] health_per_player` 0.9:
+  each player past the first in `damaged_by` adds that share of max health
+  (`Enemy.join_group`; health grows with it, back in `heal_full`). **Read a boss's max from
+  `Enemy.max_health`, not `params.max_health`**; the snapshot entry carries it as a 10th
+  value only once it has grown.
+- **Uninterruptible swings** (`[ai] uninterruptible`: Cinderhide, Rime Warden, Matriarch;
+  server): from a swing's windup to the end of its recovery (`Enemy.is_swing_protected`)
+  staggers, stuns and pushes are refused; damage and other statuses land, and between swings
+  everything works. A player's stagger on an enemy goes through `Enemy.stagger`, never
+  `brain.stagger`. `tests/test_boss_swings.gd`.
+- **Warning circles on slopes:** the "meteor" and "burst" zone looks (burst = no falling
+  stone) are tilted along the ground and raised over bumps (`ZoneSystem.lying_on`, drawing only).
 - **Wing gates** (`BossWingGates`, an enemy file's `[wing_gates]`; server; Act 3's Ashwing
   Matriarch, `enemy_ashwing_matriarch.cfg`, a placeholder look, no loot table, only on the trial
   map `wing_trial`): `World._step_wing_gates` (after the boss shields). ALOFT: circles
