@@ -1470,6 +1470,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   spikes, e.g. while several clients start at once; enough to defeat input
   redundancy, so the server skips inputs ("never arrived" in `--verbose`) and clients
   get corrections that feel like lag.
+- **A silent peer is dropped after `[server] silence_timeout` s** (network.cfg, 20;
+  `Net._allow_long_silence`, both directions). ENet's own 5 s threw clients out while
+  Ashvale loaded (~7.5 s on Evan's PC, no packets answered meanwhile).
 - Players don't collide with each other (layer 2, mask 1). The world is layer 1.
 - **All simulated state lives in `PlayerState`** (plus position/velocity). If something
   affects the sim and isn't in `to_array()`, reconciliation will break. Anything that
@@ -1712,6 +1715,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   Measure with `tools\fps_tour.ps1` (`-Compare` old against new, `-Detail` the cost of each
   part, `-Shots`; `tools/fps_tour.gd`: fixed spots, no server, drawn off screen at `-Size`).
   Its cloud numbers (lavapipe) are only good against each other, run alone.
+- **Drawing-code cost per frame** (2026-12-24): on a fast graphics card the client's
+  scripts can hold the frame rate back, so nothing walks all nodes, NPCs or quests every
+  frame: F's prompt (`LootSystem.PROMPT_INTERVAL`), NPC quest marks (`NpcSystem.
+  MARKS_INTERVAL`) and the bottom bar's fit (`Hud.FIT_INTERVAL`) run on short timers, the
+  HUD's texts once per physics tick (`World._hud_tick`), and an NPC outside the camera's
+  view holds its pose (`NpcVisual.in_view`; past 20 m it moves at 20 a second).
 - **Exit cleanup** (2026-12-21): `Main._exit_tree` calls `StaticCaches.clear_all()`
   (`core/static_caches.gd`), which empties the static vars of loaded scripts under
   res://game, core and assets (read from source, so a no-op without it). New static

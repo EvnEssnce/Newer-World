@@ -6,7 +6,8 @@ extends Node3D
 ## and role over the head, and a floating quest mark (NpcSystem.mark_for:
 ## an ember diamond with "!" for something to offer, a gold one with "?" for
 ## something to turn in, nothing for ""). Drawing only: no collider. Hidden
-## (and not animated) past data/npcs.cfg [look] view_distance from the camera.
+## (and not animated) past data/npcs.cfg [look] view_distance from the camera,
+## and holding still while no part of it is in the camera's view.
 
 const NAME_COLOR := Color(1.0, 0.86, 0.55)
 const ROLE_COLOR := Color(0.82, 0.8, 0.74)
@@ -17,6 +18,15 @@ const ROLE_HEIGHT := 2.07
 const MARK_HEIGHT := 2.75
 ## How quickly it turns to whoever it talks to and back (share left after 1 s).
 const TURN_EASE := 0.02
+## A ball around the body, weapon and mark (its middle's height, its radius, m):
+## outside the camera's view, nothing of it shows.
+const BALL_HEIGHT := 1.4
+const BALL_RADIUS := 2.2
+## Past FAR_FROM m from the camera the idle pose moves on every FAR_INTERVAL s
+## instead of every frame (a body's pose costs far more than drawing it, and at
+## that distance breathing in place looks the same).
+const FAR_FROM := 20.0
+const FAR_INTERVAL := 0.05
 
 var npc_id := ""
 var _body: CharacterModel
@@ -26,6 +36,8 @@ var _role: Label3D
 var _mark: QuestMark
 var _mark_state := ""
 var _view_distance := 120.0
+## Seconds since the pose last moved on.
+var _held := 0.0
 var _weapons: Array[NpcWeapons.Held] = []
 var _rest_yaw := 0.0
 ## Who it is talking to (their position), or Vector3.INF.
@@ -85,12 +97,29 @@ func talk_to(at: Vector3) -> void:
 	_talker = at
 
 
+## True if any of a ball is inside `planes` (Camera3D.get_frustum: they face
+## outward). Pure.
+static func in_view(center: Vector3, radius: float, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		if plane.distance_to(center) > radius:
+			return false
+	return true
+
+
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var near := camera == null or camera.global_position.distance_to(global_position) <= _view_distance
 	visible = near
 	if not near:
 		return
+	if camera and not in_view(global_position + Vector3.UP * BALL_HEIGHT, BALL_RADIUS, camera.get_frustum()):
+		return  # its shadow may still show: it keeps the pose
+	_held += delta
+	if camera and _held < FAR_INTERVAL \
+			and camera.global_position.distance_to(global_position) > FAR_FROM:
+		return
+	delta = _held
+	_held = 0.0
 	var yaw := _rest_yaw
 	if _talker.is_finite():
 		var way := _talker - global_position

@@ -214,8 +214,12 @@ void fragment() {
 	vec3 dpy = dFdy(world_pos);
 	// The pond shore: shares of bed, sand and land at this pixel, and how damp
 	// the land is.
-	float h = shore_height + shore_jitter * (2.0 * value_noise(world_pos.xz * 0.6) - 1.0);
 	float soft = max(shore_soften, 0.001);
+	float h = shore_height;
+	// Higher than the noise can bring any band: dry land, whatever it says.
+	if (h - shore_jitter < max(shore_damp_above, shore_sand_above + max(soft, 0.01))) {
+		h += shore_jitter * (2.0 * value_noise(world_pos.xz * 0.6) - 1.0);
+	}
 	float bed = 1.0 - smoothstep(shore_bed_below - soft, shore_bed_below + soft, h);
 	float sand = (1.0 - bed) * (1.0 - smoothstep(shore_sand_above - soft, shore_sand_above + soft, h));
 	float land = 1.0 - bed - sand;

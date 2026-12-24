@@ -35,6 +35,10 @@ const BOT_PICKUP_INTERVAL_MS := 500
 ## edge (where its position and the server's can disagree) isn't asked for.
 const BOT_PICKUP_REACH := 0.8
 
+## Client: seconds between two looks at what F would use here (it goes through
+## every node, station and shore: too much for every frame).
+const PROMPT_INTERVAL := 0.06
+
 ## Bot: equips only in these parts of its 8 s cycle (World.bot_phase): the
 ## first second of its fight turn (it's often still walking up; a Juggernaut's
 ## long recoveries can fill a shorter window), and as the circling starts, so
@@ -128,6 +132,8 @@ var capacity := 0
 var equipment := Equipment.new()
 var _equip_text := ""
 var _equip_ticks := 1
+## Client: seconds until the use prompt is worked out again.
+var _prompt_in := 0.0
 var _bot_next_equip_msec := 0
 var _bot_last_phase := 0.0
 ## Drop id -> [position: Vector3, items: Array[Item], visual: LootDropVisual].
@@ -186,7 +192,7 @@ func _physics_process(_delta: float) -> void:
 			_receive_drop_removed.rpc_id(drop.owner, drop.id)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _is_client:
 		return
 	var local := local_player()
@@ -206,26 +212,18 @@ func _process(_delta: float) -> void:
 		prompt = "[%s] Pick up %s" % [InputActions.key_label(&"pickup"), best.display_name(_db)]
 		if items.size() > 1:
 			prompt += "  (+%d more)" % (items.size() - 1)
+		_prompt_in = 0.0
 		_hud.set_prompt(prompt, best.rarity_color(_db))
 	elif fishing and local and fishing.line_out:
 		_hud.set_prompt(fishing.prompt_text(local),
 				FishingSystem.BITE_COLOR if fishing.biting else FishingSystem.PROMPT_COLOR)
 	elif gathering and local and not local.state.is_equipping():
-		prompt = npcs.prompt_text(local) if npcs else ""
-		var color := NpcSystem.PROMPT_COLOR
-		if prompt.is_empty() and interact:
-			prompt = interact.prompt_text(local)
-			color = QuestSystem.QUEST_COLOR
-		if prompt.is_empty():
-			prompt = gathering.prompt_text(local)
-			color = GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
-		if prompt.is_empty() and crafting and not crafting.panel_open():
-			prompt = crafting.prompt_text(local)
-		if prompt.is_empty() and fishing and not (crafting and crafting.panel_open()):
-			prompt = fishing.prompt_text(local)
-			color = FishingSystem.PROMPT_COLOR
-		_hud.set_prompt(prompt, color)
+		_prompt_in -= delta
+		if _prompt_in <= 0.0:
+			_prompt_in = PROMPT_INTERVAL
+			_show_use_prompt(local)
 	else:
+		_prompt_in = 0.0
 		_hud.set_prompt("", Color.WHITE)
 	# (No bar while fishing: how long a bite takes is a surprise.)
 	if local and local.state.is_equipping() and not (fishing and fishing.line_out):
@@ -235,6 +233,25 @@ func _process(_delta: float) -> void:
 		_hud.set_equip_progress("", 0.0)
 	if _bot and local:
 		_bot_equip(local)
+
+
+## Client: the prompt for what F would use here (a person, a quest object, a
+## node or body, a station, the water), in F's order.
+func _show_use_prompt(local: Player) -> void:
+	var prompt := npcs.prompt_text(local) if npcs else ""
+	var color := NpcSystem.PROMPT_COLOR
+	if prompt.is_empty() and interact:
+		prompt = interact.prompt_text(local)
+		color = QuestSystem.QUEST_COLOR
+	if prompt.is_empty():
+		prompt = gathering.prompt_text(local)
+		color = GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
+	if prompt.is_empty() and crafting and not crafting.panel_open():
+		prompt = crafting.prompt_text(local)
+	if prompt.is_empty() and fishing and not (crafting and crafting.panel_open()):
+		prompt = fishing.prompt_text(local)
+		color = FishingSystem.PROMPT_COLOR
+	_hud.set_prompt(prompt, color)
 
 
 # --- Server ---
