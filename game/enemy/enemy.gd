@@ -39,6 +39,9 @@ var title := ""
 ## kill/quest_drop objectives' `marker` filter).
 var marker_name := ""
 var params: EnemyParams
+## Its max health now: params.max_health, or more for a boss whose [group]
+## health grew with the players fighting it. Clients copy it from snapshots.
+var max_health := 0.0
 ## Its camp: where it wanders, returns to and respawns.
 var home := Vector3.ZERO
 ## Server: the camp it fights with (its marker's metadata/camp; "" = alone).
@@ -177,8 +180,9 @@ func _ready() -> void:
 	if placed_gear_score >= 0:
 		params = params.scaled_to(placed_gear_score)
 	_gravity = PlayerParams.current().gravity
+	max_health = params.max_health
 	if multiplayer.is_server():
-		health = params.max_health
+		health = max_health
 		brain.wander_point = home
 		_placed_home = home
 		if params.wing_gates != null:
@@ -260,8 +264,8 @@ func server_step(targets: Dictionary, delta: float) -> void:
 		respawn()  # fell off the map: back at its camp, full health
 		return
 	if brain.arrived_home:
-		health = params.max_health
 		damaged_by.clear()
+		heal_full()
 		phases.reset()
 	if params.reset_ticks > 0 and _ticks_since_damage < params.reset_ticks:
 		_ticks_since_damage += 1
@@ -277,6 +281,8 @@ func server_step(targets: Dictionary, delta: float) -> void:
 ## the damage (damaged_by). Returns true if it killed the enemy.
 func take_hit(damage: float, stagger_ticks: int, attacker_id: int, weapon_id := "") -> bool:
 	if damage > 0.0 and attacker_id > 0:
+		if not damaged_by.has(attacker_id):
+			join_group(damaged_by.size() + 1)
 		var by_weapon: Dictionary = damaged_by.get_or_add(attacker_id, {})
 		by_weapon[weapon_id] = by_weapon.get(weapon_id, 0.0) + minf(damage, health)
 	health = maxf(0.0, health - damage)
@@ -289,8 +295,39 @@ func take_hit(damage: float, stagger_ticks: int, attacker_id: int, weapon_id := 
 		return true
 	brain.add_threat(attacker_id, damage * params.threat_per_damage, params)
 	if not statuses.stagger_immune(status_defs):
-		brain.stagger(roundi(stagger_ticks * params.stagger_multiplier))
+		stagger(roundi(stagger_ticks * params.stagger_multiplier))
 	return false
+
+
+## Server: a boss's swing under way (windup to the end of its recovery) that
+## nothing may cut short (params.uninterruptible).
+func is_swing_protected() -> bool:
+	return params.uninterruptible and brain.is_attacking()
+
+
+## Server: a player's stagger, stun or push stops it acting for `ticks`.
+## Refused (false) in a protected swing.
+func stagger(ticks: int) -> bool:
+	if is_swing_protected():
+		return false
+	brain.stagger(ticks)
+	return true
+
+
+## Server: `fighters` players are in this fight now: its health and max health
+## grow together (EnemyParams.max_health_for), so the fraction left stays the same.
+func join_group(fighters: int) -> void:
+	var grown := params.max_health_for(fighters)
+	if grown == max_health:
+		return
+	health *= grown / max_health
+	max_health = grown
+
+
+## Server: full health for a fresh fight (its kind's own max again).
+func heal_full() -> void:
+	max_health = params.max_health
+	health = max_health
 
 
 ## Server: healer_id healed target_id by `amount`: if it has threat on the
@@ -304,12 +341,15 @@ func on_heal(target_id: int, healer_id: int, amount: float) -> void:
 ## staggers the brain for its duration (the same STAGGERED state as a hit
 ## stagger); a taunt (forces_target) puts the source at the top of its threat
 ## (the target itself is forced in server_step while it lasts). Refused
-## (false) while dead or immune (StatusEffects.refuses).
+## (false) while dead or immune (StatusEffects.refuses), and a stun in a
+## protected swing.
 func apply_status(index: int, stacks: int, duration_ticks: int, source: int,
 		max_stacks: int = 0) -> bool:
+	var def := status_defs.get_def(index)
+	if def != null and def.stuns and is_swing_protected():
+		return false
 	if dead or not statuses.apply(status_defs, index, stacks, duration_ticks, source, max_stacks):
 		return false
-	var def := status_defs.get_def(index)
 	if def.stuns:
 		brain.stagger(statuses.ticks_left(index))
 	if def.forces_target:
@@ -365,8 +405,8 @@ func fly_to(spot: Vector3) -> void:
 ## Its fight is over with nobody left in it: healed, back where it was
 ## placed (up in the air again if it starts there), every gate shut.
 func end_fight() -> void:
-	health = params.max_health
 	damaged_by.clear()
+	heal_full()
 	phases.reset()
 	statuses.clear()
 	home = _placed_home
@@ -426,11 +466,11 @@ func respawn() -> void:
 		gates.reset(params.wing_gates)
 		_flight_tick = -1
 		_aloft_ticks = 0
-	health = params.max_health
+	damaged_by.clear()
+	heal_full()
 	global_position = home
 	velocity = Vector3.ZERO
 	force.stop()
-	damaged_by.clear()
 	var old := brain
 	casts = EnemyCasts.new()
 	phases.reset()
@@ -454,12 +494,12 @@ func _give_path() -> void:
 ## back to full health and its spot, forgetting who hit it (like a Husk that
 ## walks home). Statuses run out on their own.
 func _reset() -> void:
-	health = params.max_health
+	damaged_by.clear()
+	heal_full()
 	global_position = home
 	velocity = Vector3.ZERO
 	force.stop()
 	wall_stun_source = 0
-	damaged_by.clear()
 	phases.reset()
 
 
@@ -474,9 +514,9 @@ func is_force_immune() -> bool:
 ## Moves this enemy `displacement` meters (world XZ) over `ticks` steps of
 ## `delta` seconds, launching it at launch_speed m/s (0 = none). Its brain is
 ## staggered for as long, so steering and swings pause (a swing is interrupted).
-## Refused (false) while dead or immune.
+## Refused (false) while dead, immune or in a protected swing.
 func start_force(displacement: Vector2, ticks: int, launch_speed: float, delta: float) -> bool:
-	if dead or ticks <= 0 or is_force_immune():
+	if dead or ticks <= 0 or is_force_immune() or is_swing_protected():
 		return false
 	force.start(displacement, ticks, launch_speed, delta)
 	brain.stagger(ticks)
@@ -497,10 +537,14 @@ func _apply_force_step() -> void:
 
 
 ## Yaw as a 32-bit float and health rounded up to whole points (clients only
-## draw them: ~10 bytes less per enemy in every snapshot).
+## draw them: ~10 bytes less per enemy in every snapshot). A boss grown by its
+## group (join_group) adds its max health at the end.
 func get_snapshot() -> Array:
-	return [enemy_id, kind, global_position, PackedFloat32Array([brain.yaw])[0], brain.mode,
+	var entry := [enemy_id, kind, global_position, PackedFloat32Array([brain.yaw])[0], brain.mode,
 			brain.attack_tick, ceilf(health), dead, statuses.to_packed()]
+	if max_health != params.max_health:
+		entry.append(ceilf(max_health))
+	return entry
 
 
 # --- Client ---
