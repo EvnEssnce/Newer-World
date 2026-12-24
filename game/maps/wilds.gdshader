@@ -10,7 +10,7 @@
 // From Astra's kit (Ashvale wilderness 04); only the leaf tint is ours.
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
-uniform float breeze : hint_range(0.,2.) = 0.72;
+#include "res://game/maps/wilds_sway.gdshaderinc"
 varying vec3 local;
 varying vec3 world;
 varying vec3 leaf_tint;
@@ -26,8 +26,7 @@ void vertex(){
     if (UV.y>0.38){
         COLOR.rgb*=mix(vec3(0.66,0.83,0.89),vec3(1.22,1.12,0.92),shade);
     }
-    float wave=sin(dot(p.xz,vec2(0.56,0.24))+TIME*1.55)+0.36*sin(TIME*3.3+p.y+p.z);
-    VERTEX.xz += vec2(0.105,0.036)*wave*UV.x*breeze*(UV.y>.75 ? .69 : 1.);
+    VERTEX.xz += sway(p,UV.x,UV.y,TIME);
 }
 float hash3(vec3 p){
     p=fract(p*vec3(0.1031,0.11369,0.13787));
