@@ -198,10 +198,7 @@ func rebuild() -> void:
 	concave.set_faces(faces)
 	collision.shape = concave
 	_add(collision)
-	var mesh := MeshInstance3D.new()
-	mesh.name = "GroundMesh"
-	mesh.mesh = _mesh(faces)
-	_add(mesh)
+	_build_ground(faces)
 	if boundary_wall_height > 0.0:
 		var half := size / 2.0
 		var depth := _shape.depth()
@@ -234,6 +231,26 @@ func edge_wall_span() -> Vector2:
 func _add(node: Node) -> void:
 	add_child(node)
 	_built.append(node)
+
+
+## Draws the ground: one mesh per cell of data/graphics.cfg [ground]
+## cell_size, so what's off screen (and, for each layer of the sun's
+## shadows, outside it) isn't drawn. The same triangles as one mesh for the
+## whole map (cell_size 0, the editor, a headless run). Drawing only: the
+## collision above is always whole.
+func _build_ground(faces: PackedVector3Array) -> void:
+	var cell_size := 0.0
+	if not Engine.is_editor_hint() and DisplayServer.get_name() != "headless":
+		cell_size = float(Tuning.get_optional("graphics", "ground", "cell_size", 0.0))
+	var cells := GroundCells.split(faces, cell_size)
+	var meshes := _meshes(cells.values())
+	var keys := cells.keys()
+	for i in keys.size():
+		var cell: Vector2i = keys[i]
+		var node := MeshInstance3D.new()
+		node.name = "GroundMesh_%d_%d" % [cell.x, cell.y]
+		node.mesh = meshes[i]
+		_add(node)
 
 
 ## The map's regions if any has a ground tint (never in the editor: no tuning).
@@ -290,7 +307,10 @@ func _shore_vertex(p: Vector3, palette: RegionRules, reach: Rect2, bounds: Rect2
 	return Color(sand.r, sand.g, sand.b, height)
 
 
-func _mesh(faces: PackedVector3Array) -> ArrayMesh:
+## One mesh per entry of `parts` (each a triangle list: PackedVector3Array),
+## all on one material. What the ground is at a vertex is worked out once for
+## all of them.
+func _meshes(parts: Array) -> Array[ArrayMesh]:
 	var palette := _palette()
 	var bounds := _shape.bounds()
 	_textured = not Engine.is_editor_hint() and TerrainTextures.wanted()
@@ -316,96 +336,103 @@ func _mesh(faces: PackedVector3Array) -> ArrayMesh:
 					var r := region.rect.grow(regions.palette_blend / 2.0 + 1.0)
 					frost_reach = r if first else frost_reach.merge(r)
 					first = false
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	normals.resize(faces.size())
-	colors.resize(faces.size())
-	var custom0 := PackedInt32Array()
-	var custom1 := PackedInt32Array()
-	# The per-pixel pond shore (terrain.gdshader): each vertex's height over
-	# the nearest pond's surface and that shore's sand colour (palette
-	# included), four floats a vertex.
-	var custom2 := PackedFloat32Array()
 	var shores := {}
 	var pond_boxes: Array[Rect2] = []
 	for w in _shape.waters.size():
 		var r := _shape.water_reach(w) + float(_shape.waters[w][3]) + TerrainShape.SHORE_REACH + 1.0
 		pond_boxes.append(Rect2(_shape.waters[w][0] - Vector2(r, r), Vector2(r, r) * 2.0))
-	if _textured:
-		custom0.resize(faces.size())
-		custom1.resize(faces.size())
-		custom2.resize(faces.size() * 4)
 	# A vertex shared by up to six triangles: what the ground is there (and
 	# its frost) is worked out once, and its weights once for all its level
 	# faces (only slope rock depends on the face).
 	var kinds := {}
 	var level := {}
-	for i in range(0, faces.size(), 3):
-		var a := faces[i]
-		var b := faces[i + 1]
-		var c := faces[i + 2]
-		var normal := Plane(a, b, c).normal
-		var centre := (a + b + c) / 3.0
-		var color := _shape.triangle_color(centre, normal, _textured)
-		if palette and reach.has_point(Vector2(centre.x, centre.z)):
-			color = palette.ground_color(Vector2(centre.x, centre.z), color, bounds)
-		var flat := TerrainWeights.is_level(normal.y)
-		for k in 3:
-			normals[i + k] = normal
-			colors[i + k] = color
-			if _textured:
-				var p := faces[i + k]
-				var packed: Variant = level.get(p) if flat else null
-				if packed == null:
-					var known: Variant = kinds.get(p)
-					if known == null:
-						var frost := 0.0
-						if regions and frost_reach.has_point(Vector2(p.x, p.z)):
-							frost = regions.frost_at(Vector2(p.x, p.z), bounds)
-						var kind := _shape.ground_kind(p, true)
-						var road := INF
-						if int(kind.x) == TerrainWeights.KIND_LAND:
-							road = _shape.road_distance(p.x, p.z, TerrainWeights.ROAD_BLEND)
-						known = Vector4(kind.x, kind.y, frost, road)
-						kinds[p] = known
-					packed = TerrainWeights.pack(TerrainWeights.encode(TerrainWeights.weights(
-							int(known.x), known.y, known.w, normal.y, p.y, known.z)))
-					if flat:
-						level[p] = packed
-				custom0[i + k] = (packed as Vector2i).x
-				custom1[i + k] = (packed as Vector2i).y
-				var j := (i + k) * 4
-				if not _near_any(pond_boxes, p):
-					custom2[j] = TerrainShape.SHORE_NONE
-					continue
-				var shore: Variant = shores.get(p)
-				if shore == null:
-					shore = _shore_vertex(p, palette, reach, bounds)
-					shores[p] = shore
-				custom2[j] = (shore as Color).a
-				custom2[j + 1] = (shore as Color).r
-				custom2[j + 2] = (shore as Color).g
-				custom2[j + 3] = (shore as Color).b
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = faces
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
+	var material: Material
 	if _textured:
-		arrays[Mesh.ARRAY_CUSTOM0] = custom0.to_byte_array()
-		arrays[Mesh.ARRAY_CUSTOM1] = custom1.to_byte_array()
-		arrays[Mesh.ARRAY_CUSTOM2] = custom2
-		var format := (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
-				| (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
-				| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
-		mesh.surface_set_material(0, TerrainTextures.material())
+		material = TerrainTextures.material()
 		_set_ashvale_area(regions)
-		return mesh
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	mesh.surface_set_material(0, material)
-	return mesh
+	else:
+		var plain := StandardMaterial3D.new()
+		plain.vertex_color_use_as_albedo = true
+		plain.roughness = 1.0
+		material = plain
+	var out: Array[ArrayMesh] = []
+	for faces: PackedVector3Array in parts:
+		var normals := PackedVector3Array()
+		var colors := PackedColorArray()
+		normals.resize(faces.size())
+		colors.resize(faces.size())
+		var custom0 := PackedInt32Array()
+		var custom1 := PackedInt32Array()
+		# The per-pixel pond shore (terrain.gdshader): each vertex's height over
+		# the nearest pond's surface and that shore's sand colour (palette
+		# included), four floats a vertex.
+		var custom2 := PackedFloat32Array()
+		if _textured:
+			custom0.resize(faces.size())
+			custom1.resize(faces.size())
+			custom2.resize(faces.size() * 4)
+		for i in range(0, faces.size(), 3):
+			var a := faces[i]
+			var b := faces[i + 1]
+			var c := faces[i + 2]
+			var normal := Plane(a, b, c).normal
+			var centre := (a + b + c) / 3.0
+			var color := _shape.triangle_color(centre, normal, _textured)
+			if palette and reach.has_point(Vector2(centre.x, centre.z)):
+				color = palette.ground_color(Vector2(centre.x, centre.z), color, bounds)
+			var flat := TerrainWeights.is_level(normal.y)
+			for k in 3:
+				normals[i + k] = normal
+				colors[i + k] = color
+				if _textured:
+					var p := faces[i + k]
+					var packed: Variant = level.get(p) if flat else null
+					if packed == null:
+						var known: Variant = kinds.get(p)
+						if known == null:
+							var frost := 0.0
+							if regions and frost_reach.has_point(Vector2(p.x, p.z)):
+								frost = regions.frost_at(Vector2(p.x, p.z), bounds)
+							var kind := _shape.ground_kind(p, true)
+							var road := INF
+							if int(kind.x) == TerrainWeights.KIND_LAND:
+								road = _shape.road_distance(p.x, p.z, TerrainWeights.ROAD_BLEND)
+							known = Vector4(kind.x, kind.y, frost, road)
+							kinds[p] = known
+						packed = TerrainWeights.pack(TerrainWeights.encode(TerrainWeights.weights(
+								int(known.x), known.y, known.w, normal.y, p.y, known.z)))
+						if flat:
+							level[p] = packed
+					custom0[i + k] = (packed as Vector2i).x
+					custom1[i + k] = (packed as Vector2i).y
+					var j := (i + k) * 4
+					if not _near_any(pond_boxes, p):
+						custom2[j] = TerrainShape.SHORE_NONE
+						continue
+					var shore: Variant = shores.get(p)
+					if shore == null:
+						shore = _shore_vertex(p, palette, reach, bounds)
+						shores[p] = shore
+					custom2[j] = (shore as Color).a
+					custom2[j + 1] = (shore as Color).r
+					custom2[j + 2] = (shore as Color).g
+					custom2[j + 3] = (shore as Color).b
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = faces
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_COLOR] = colors
+		var mesh := ArrayMesh.new()
+		if _textured:
+			arrays[Mesh.ARRAY_CUSTOM0] = custom0.to_byte_array()
+			arrays[Mesh.ARRAY_CUSTOM1] = custom1.to_byte_array()
+			arrays[Mesh.ARRAY_CUSTOM2] = custom2
+			var format := (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
+					| (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
+					| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
+		else:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(0, material)
+		out.append(mesh)
+	return out
