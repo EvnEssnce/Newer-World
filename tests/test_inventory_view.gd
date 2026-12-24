@@ -163,3 +163,33 @@ func test_every_real_item_has_the_section_its_kind_says() -> void:
 		elif def.slot in ["resource", "weapon"]:
 			expected = InventoryPanel.Section.RESOURCES if def.slot == "resource" else InventoryPanel.Section.WEAPONS
 		assert_eq(InventoryPanel.section_of(def), expected, id)
+
+
+func _slot_for(id: String, wanted: String, worn: Equipment, in_hand := 0) -> String:
+	return InventoryPanel.equip_slot_for(db.items[id], wanted, FIGHTER, worn, in_hand)
+
+
+func test_a_double_click_or_drop_finds_the_right_slot() -> void:
+	_def("axes", "weapon", "dual_axes", "", "weapon_power")
+	var worn := Equipment.new()
+	assert_eq(_slot_for("cap", "", worn), "head", "armor goes in its own slot")
+	assert_eq(_slot_for("cap", "chest", worn), "head", "wherever it's dropped")
+	assert_eq(_slot_for("sword", "weapon_2", worn), "weapon_1", "a loadout weapon in its type's slot")
+	assert_eq(_slot_for("axes", "weapon_2", worn), "weapon_2", "another weapon in the slot asked for")
+	worn.equip("weapon_1", _item("sword", 120))
+	assert_eq(_slot_for("axes", "", worn), "weapon_2", "double-click: the empty weapon slot first")
+	worn.equip("weapon_2", _item("sword", 120))
+	assert_eq(_slot_for("axes", "", worn, 1), "weapon_2", "none empty: the weapon in your hand")
+	assert_eq(_slot_for("axes", "head", worn, 0), "weapon_1", "dropped on armor: same as a double-click")
+
+
+func test_changed_slots_name_what_was_put_on_swapped_or_taken_off() -> void:
+	var before := Equipment.new()
+	before.equip("head", _item("cap", 120))
+	before.equip("chest", _item("jerkin", 120))
+	var after := Equipment.from_dict(before.to_dict())
+	assert_eq(InventoryPanel.changed_slots(before, after), PackedStringArray(), "a copy is the same gear")
+	after.unequip("head")
+	after.equip("chest", _item("jerkin", 130))
+	after.equip("wings", _item("plumes", 120))
+	assert_eq(InventoryPanel.changed_slots(before, after), PackedStringArray(["head", "chest", "wings"]))

@@ -340,11 +340,11 @@ func _request_pickup() -> void:
 		return
 	var player := players.get_node(str(peer)) as Player
 	if player.state.dead:
-		_receive_notice.rpc_id(peer, "You can't pick things up while defeated.")
+		_receive_notice.rpc_id(peer, "You can't pick things up while defeated.", true)
 		return
 	var drops := _ground.in_reach(peer, player.global_position, _pickup_range)
 	if drops.is_empty():
-		_receive_notice.rpc_id(peer, "Nothing of yours to pick up here.")
+		_receive_notice.rpc_id(peer, "Nothing of yours to pick up here.", true)
 		return
 	var bag := _inventories[peer]
 	var picked: Array = []
@@ -364,7 +364,7 @@ func _request_pickup() -> void:
 	if bag.is_full() and _ground.in_reach(peer, player.global_position, _pickup_range).size() > 0:
 		_full_refusals += 1
 		_receive_notice.rpc_id(peer, "Inventory full (%d/%d). Discard something (%s) to make room." % [
-				bag.items.size(), bag.capacity, InputActions.key_token(&"toggle_inventory")])
+				bag.items.size(), bag.capacity, InputActions.key_token(&"toggle_inventory")], true)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -499,7 +499,7 @@ func _start_change(player: Player, change: Array, text: String) -> String:
 	if not player.state.start_equip(ticks):
 		return "Finish what you're doing first."
 	_pending[player.peer_id] = change
-	_receive_equip_started.rpc_id(player.peer_id, text, ticks)
+	_receive_equip_started.rpc_id(player.peer_id, text, ticks, change[2])
 	return ""
 
 
@@ -580,7 +580,7 @@ func give_resources(peer: int, item_id: String, amount: int) -> int:
 		_receive_picked.rpc_id(peer, [Item.resource(item_id, added).to_dict()])
 	if left > 0:
 		_full_refusals += 1
-		_receive_notice.rpc_id(peer, "Inventory full: %d %s left behind." % [left, def.name])
+		_receive_notice.rpc_id(peer, "Inventory full: %d %s left behind." % [left, def.name], true)
 	return added
 
 
@@ -632,6 +632,13 @@ func lose_items(peer: int, cause: String) -> int:
 func notify(peer: int, text: String) -> void:
 	if _has_player(peer):
 		_receive_notice.rpc_id(peer, text)
+
+
+## Server: like notify, for the answer to something `peer` just did in the
+## world (gathering, fishing): shown beside the crosshair (LootHud.add_action_line).
+func notify_action(peer: int, text: String) -> void:
+	if _has_player(peer):
+		_receive_notice.rpc_id(peer, text, true)
 
 
 ## Server: shows `peer` the walk-only bar (gathering) labelled `text`, `ticks` long.
@@ -832,15 +839,18 @@ func _receive_drop_removed(id: int) -> void:
 func _receive_inventory(item_data: Array, slots: int, worn: Dictionary) -> void:
 	inventory = Inventory.items_from_array(item_data)
 	capacity = slots
+	var before := equipment
 	equipment = Equipment.from_dict(worn)
 	if _panel:
-		_panel.refresh()
+		_panel.gear_changed(before)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_equip_started(text: String, ticks: int) -> void:
+func _receive_equip_started(text: String, ticks: int, equip_slot := "") -> void:
 	_equip_text = text
 	_equip_ticks = maxi(1, ticks)
+	if _panel and not equip_slot.is_empty():
+		_panel.show_change(equip_slot, text, ticks / float(Engine.physics_ticks_per_second))
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -850,13 +860,17 @@ func _receive_picked(item_data: Array) -> void:
 		_picked_seen += 1
 		var text := ("+%d %s" % [item.count, item.display_name(_db)]) if item.count > 1 \
 				else "+ %s" % item.display_name(_db)
-		_hud.add_feed_line(text, item.rarity_color(_db), ItemIcon.for_item(item, _db, 22.0))
+		_hud.add_action_line(text, item.rarity_color(_db), ItemIcon.for_item(item, _db, 22.0))
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_notice(text: String) -> void:
+func _receive_notice(text: String, action := false) -> void:
 	Sfx.play("ui_notice")
-	if _hud:
+	if _panel:
+		_panel.show_notice(text)
+	if _hud and action:
+		_hud.add_action_line(text, LootHud.NOTICE_COLOR)
+	elif _hud:
 		_hud.add_feed_line(text, LootHud.NOTICE_COLOR)
 
 

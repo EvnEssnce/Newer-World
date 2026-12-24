@@ -691,6 +691,12 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 3. **Your own attack area:** a pale shape on the ground while you swing, bright while it can hit; only you see yours. Too strong, or distracting on light attacks? `[attack_area]` in `data/combat.cfg`; on/off in O.
 4. **Warning circles** (the Rime Warden's frost rings too) now lie along slopes.
 
+**Inventory and on-screen feedback (friends' playtest, 2026-12-23; branch `claude/project-thread-pj9z6o`, on top of the combined test version).** Scripts changed, so everyone needs the same new build.
+1. **Bag (I):** double-click a bag item to equip it, an equipped one to take it off. Or drag it across: the slot it goes in turns green, wherever on the left you drop it. A weapon outside your loadout goes in the weapon slot you drop it on; with a double-click, in an empty weapon slot, else in place of the weapon in your hand.
+2. **Comparison:** hover a bag item: a solid box with the item, what you wear now, and what changes. Worn gear says "Equipped"; the slot shows a bar while the change runs, then flashes, and the bag's top right says what happened.
+3. **New account:** "New here? Create an account" opens its own page (password twice), then "Account created", then making a character.
+4. **Gathering:** what you gather or pick up, its tradeskill XP and refusals ("Needs Mining 20") show beside the crosshair for 2.5 s. Is that the right place, size and time? `data/hud.cfg [action_feed]` (`enabled=false` puts them back on the right). Character XP, quests and kills stay on the right.
+
 **The combined test version (PRs 14 to 20 together, 2026-12-23, `claude/project-thread-5wai0i`).** For Evan to try after the 2026-12-23 playtest, before anything merges; everyone needs the same new build. `tools\try_combined.ps1` keeps its characters in their own database; `-Wings 3` lets you glide. Each piece's own list is below. What only the combination can show:
 1. **From a new character:** the story with the new XP, journal finds, fishing and gathering clusters. Does Act 1 end near level 10 to 15, and does it feel right?
 2. **Drowsmere with wings** (`-Wings 3`): the tower's glide course east (let go of jump over a ledge, or you fly past it), and the three drowned braziers in the hall, each lit by a Wing ability (Z or C) beside it.

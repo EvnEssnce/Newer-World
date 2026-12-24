@@ -103,6 +103,7 @@ func _start_server() -> void:
 
 func _start_client() -> void:
 	_apply_ui_scale()
+	_solid_tooltips()
 	if AudioDirector.wanted():
 		_audio = AudioDirector.new()
 		_audio.name = "Audio"
@@ -123,6 +124,18 @@ func _start_client() -> void:
 		_preview_menu(preview)
 	elif LaunchArgs.has_flag("connect") or LaunchArgs.has_flag("bot"):
 		_connect(_menu.get_address())
+
+
+## Godot's own tooltip background is see-through: what's behind it (the bag, the
+## trade window) made item stats hard to read.
+func _solid_tooltips() -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.03, 0.035, 0.045)
+	style.border_color = Color(0.55, 0.75, 0.9, 0.8)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(10)
+	ThemeDB.get_default_theme().set_stylebox(&"panel", &"TooltipPanel", style)
 
 
 func _show_menu(status: String) -> void:
@@ -229,8 +242,13 @@ func _start_login() -> void:
 func _on_login_finished(error: String, account_name: String, characters: Array) -> void:
 	if _menu == null:
 		return
-	if error.is_empty():
+	var creating := _menu.is_on_new_account_page()
+	if error.is_empty() and creating:
+		_menu.show_account_created(account_name, characters)
+	elif error.is_empty():
 		_menu.show_characters(account_name, characters)
+	elif creating:
+		_menu.set_status(error)
 	else:
 		_menu.show_login(error)
 
@@ -254,7 +272,7 @@ func _on_play_finished(error: String) -> void:
 	_enter_world()
 
 
-## --menu-preview=login|characters|create|rename: shows that start screen with sample
+## --menu-preview=login|new-account|account-created|characters|create|rename: shows that start screen with sample
 ## data and never connects, to check it from --screenshot-dir frames.
 func _preview_menu(page: String) -> void:
 	var characters := [{"id": 1, "name": "Ashwyn", "class_id": "fighter"},
@@ -262,6 +280,10 @@ func _preview_menu(page: String) -> void:
 	match page:
 		"login":
 			_menu.show_login()
+		"new-account":
+			_menu.show_new_account("The two passwords don't match.")
+		"account-created":
+			_menu.show_account_created("preview", [])
 		"characters":
 			# The first renamed 3 days ago: Rename greyed with the date.
 			characters[0]["rename_in"] = 4 * 86400

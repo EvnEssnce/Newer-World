@@ -145,7 +145,7 @@ func _request_cast() -> void:
 			return
 		error = "Finish what you're doing first."
 	_refused += 1
-	loot.notify(peer, error)
+	loot.notify_action(peer, error)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -189,7 +189,7 @@ func _end(player: Player, reason: String, result := Result.LOST) -> void:
 	player.state.cancel_equip()
 	_receive_ended.rpc_id(player.peer_id, result)
 	if not reason.is_empty():
-		loot.notify(player.peer_id, reason)
+		loot.notify_action(player.peer_id, reason)
 
 
 func _physics_process(_delta: float) -> void:
