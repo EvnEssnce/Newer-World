@@ -1,4 +1,4 @@
-# Tries the combined test version (PRs 14 to 20 together) on Ashvale's map: a
+# Tries the combined test version (PRs 14 to 20 and 23 to 26 together) on Ashvale's map: a
 # headless server in its own console window and your window, over localhost.
 # Close both windows when done.
 #   powershell -ExecutionPolicy Bypass -File tools\try_combined.ps1 [-Wings 3] [-Class ranger] [-Tune ...]
