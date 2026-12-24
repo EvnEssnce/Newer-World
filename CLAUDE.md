@@ -1292,7 +1292,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `QuestInteractable`, data/interactables.cfg; never in snapshots; no new `PlayerState`):
   `Marker3D`s under `World/Map/Interactables` (`metadata/id` = what an `interact`
   objective's target names, `metadata/name`, optional `verb` (default `[rules] verb`
-  "Use") and `cast_time` (s; default `[rules] cast_time` 3); snapped to the ground; each
+  "Use") and `cast_time` (s; default `[rules] cast_time` 1.5); snapped to the ground; each
   id once per map). Ashvale: `plaza_brazier` ("Kneel at the great brazier", just south of
   the plaza's TownBrazier, (0, 103.6)); the test map has the same id by the Test Yard
   (12, 14), so one quest works on both. An object is usable, and its "[F] <verb> <name>"
@@ -1303,7 +1303,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   Client → server reliable `_request_interact(id)`; the server checks
   `QuestInteractable.start_error` (known, alive, `range` + `range_tolerance` by its own
   positions, wanted now, not busy, `out_of_combat` (false)), then
-  `PlayerState.start_gather(ticks, [rules] animation ("recall": the kneel, seen by
+  `PlayerState.start_gather(ticks, [rules] animation ("kneel": Recall's clips, quicker, seen by
   everyone), yaw toward the object)` (the walk-only lock, a server event) and the
   owner's busy bar "<verb> <name>" (`LootSystem.show_busy_bar`). Moving, jumping,
   dodging, being hurt, staggered, moved or defeated cancels it
@@ -1312,7 +1312,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `QuestSystem.on_interacted(peer, id)`. `--bot-interact` (with `--bot`): uses a wanted
   interactable within `range` once (stands still meanwhile, `InteractSystem.bot_step`
   from World's bot input); Act 1's quests use `plaza_brazier` (1.1) and
-  `fallen_husk_west` ("Kneel beside a fallen Husk", (−48, 70) at the west Husks, 1.3);
+  `fallen_husk_west` ("Kneel beside a fallen Husk", (−49, 94) by the west road, out of the
+  Husks' reach, 1.3). **Bodies:** its `metadata/body_kind` "husk" makes every dead enemy of
+  that kind the object too (`InteractSystem.bodies_of`, `QuestInteractable.nearest_place`,
+  on both sides), and while it's wanted a client draws a body lying at the marker.
+  **Marks in the world** (`QuestMarks`, World/Interact/Marks, client drawing only): a gold
+  `QuestMark` (the diamond NpcVisual uses too) over every wanted object and over a
+  stationary enemy an open objective's `place` names (the training dummy);
   Act 2's 2.4 `sundial_calendar` ("Read the calendar on the Harvest Sundial", (255, −387),
   south of its plinth);
   `seer_cart` ("Search the Seers' cart", (44, −449) at Coldmarch's Divide ruins, a
@@ -3088,13 +3094,18 @@ charges are cross-class).
   players and enemies in its snapshots (interest radius; party members anywhere),
   `GatheringSystem.nodes` (dimmed while depleted), `CraftingSystem.stations`,
   and the quest targets. **Quest targets** (`QuestTargets.find`, `MapSource.quest_targets`,
-  recomputed every 250 ms): the open objectives of the quests the tracker shows: talk,
+  recomputed every 250 ms): the open objectives of the quests the tracker shows, and always
+  the main story quest's (`main=true` in quests.cfg, `QuestLogView.map_ids`; its marks 1.3x,
+  `MapIcons.MAIN_QUEST_SCALE`, its name right under its mark); with no story quest under way,
+  the NPC who gives the next one, whatever your level ("The Last Signal (level 15)",
+  `QuestRules.next_main`; the tracker says "Next: ..." on top): talk,
   deliver and hand-in = the NPC; interact = the object, or the one that gives its missing
   item; defend = its spot; reach = the place and its radius; kill and quest_drop = the
   spawn groups that count in the nearest one's region (`MinimapMath.group_spawns`: by
   `metadata/camp`, else same kind within `[quest_targets] spawn_merge` m); gather = the
   nearest node with something left (skinning: the animals); craft = the nearest station;
-  ember, rebirth and split sense pulls (2.3) = none. A test checks every real quest step
+  ember and rebirth = the objective's `place` in quests.cfg ({"enemy"}, {"npc"} or {"x", "z",
+  "radius"}: `Objective.place`; none without one: give such a step one). A test checks every real quest step
   has one on Ashvale. On the minimap enemies fighting
   (CHASE/ATTACK/STAGGERED: `MapIcons.enemy_fighting` on `Enemy.drawn_mode`, the
   interpolated snapshot's mode, client only) are drawn bigger, bright and rimmed on top of

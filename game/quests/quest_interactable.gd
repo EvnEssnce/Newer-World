@@ -105,6 +105,9 @@ var name := ""
 var verb := ""
 ## Seconds; <= 0 = the default.
 var cast_time := 0.0
+## An enemy kind whose dead bodies count as this object too, wherever they lie
+## (marker metadata/body_kind: "husk" for the fallen Husk); "" = only the marker.
+var body_kind := ""
 
 
 func _init(object_id: String = "", at: Vector3 = Vector3.ZERO, object_name: String = "",
@@ -119,6 +122,24 @@ func _init(object_id: String = "", at: Vector3 = Vector3.ZERO, object_name: Stri
 ## Whether `from` (feet) is within `reach` m of it, horizontally.
 func in_reach(from: Vector3, reach: float) -> bool:
 	return Vector2(from.x - position.x, from.z - position.z).length() <= reach
+
+
+## The same object lying at `at` (one of its bodies).
+func moved_to(at: Vector3) -> QuestInteractable:
+	var copy := QuestInteractable.new(id, at, name, verb, cast_time)
+	copy.body_kind = body_kind
+	return copy
+
+
+## The place of this object nearest `feet`: its marker, or one of `bodies`
+## (where the dead of its body_kind lie).
+func nearest_place(feet: Vector3, bodies: PackedVector3Array) -> QuestInteractable:
+	var best := position
+	for at in bodies:
+		if Vector2(at.x - feet.x, at.z - feet.z).length_squared() \
+				< Vector2(best.x - feet.x, best.z - feet.z).length_squared():
+			best = at
+	return self if best == position else moved_to(best)
 
 
 ## Its cast time in physics ticks (at least 1), its own or `settings`'.
@@ -197,7 +218,7 @@ static func interruption(state: PlayerState, health: float, health_at_start: flo
 
 
 ## The interactables placed by `entries` ([marker name, id, position, name,
-## verb, cast_time] each), and what's wrong with them: one with no id or an id
+## verb, cast_time, optional body_kind] each), and what's wrong with them: one with no id or an id
 ## placed twice is left out; a missing name falls back to the marker's.
 ## Returns [Array[QuestInteractable], PackedStringArray].
 static func from_entries(entries: Array) -> Array:
@@ -217,4 +238,6 @@ static func from_entries(entries: Array) -> Array:
 		objects.append(QuestInteractable.new(object_id, entry[2],
 				shown if not shown.is_empty() else str(entry[0]), str(entry[4]).strip_edges(),
 				float(entry[5])))
+		if entry.size() > 6:
+			objects[-1].body_kind = str(entry[6])
 	return [objects, problems]

@@ -4547,11 +4547,12 @@ metadata/name = "the great brazier"
 metadata/verb = "Kneel at"
 
 [node name="FallenHusk" type="Marker3D" parent="Interactables"]
-transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -48, 0, 70)
+transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, -49, 0, 94)
 metadata/id = "fallen_husk_west"
 metadata/name = "a fallen Husk"
 metadata/verb = "Kneel beside"
-metadata/_note = "Quest 1.3 (Act 1): the Husk Oren reads, at the west Husk camp's edge."
+metadata/body_kind = "husk"
+metadata/_note = "Quest 1.3 (Act 1): a fallen Husk between the west gate and the west Husk camp, out of the camp's reach; any dead Husk counts too (body_kind)."
 
 [node name="LanternBrazier" type="Marker3D" parent="Interactables"]
 transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 0, 0, 103.6)
@@ -4586,7 +4587,6 @@ transform = Transform3D(1.0, 0, 0, 0, 1, 0, 0, 0, 1.0, 240, 0, -311.6)
 metadata/id = "lanternford_flame"
 metadata/name = "Lanternford's brazier"
 metadata/verb = "Light a Harvest Flame at"
-metadata/cast_time = 2.0
 metadata/_note = "Side quest The Sundial's Long Shadow: a source (interactables.cfg [source_lanternford_flame]) on the brazier's north side, toward the Sundial road."
 
 [node name="SundialFoot" type="Marker3D" parent="Interactables"]

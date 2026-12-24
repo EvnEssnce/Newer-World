@@ -48,6 +48,33 @@ func test_from_entries_drops_missing_and_repeated_ids() -> void:
 	assert_eq(made[1].name, "Stone", "no name: the marker's")
 
 
+func test_any_body_of_its_kind_is_the_object() -> void:
+	var built: Array = QuestInteractable.from_entries([
+			["Husk", "husk", Vector3(20, 0, 0), "a fallen Husk", "Kneel beside", 0.0, "husk"]])
+	var husk: QuestInteractable = built[0][0]
+	assert_eq(husk.body_kind, "husk")
+	var feet := Vector3(1, 0, 1)
+	assert_eq(husk.nearest_place(feet, PackedVector3Array()), husk, "no bodies: the marker")
+	var near := husk.nearest_place(feet, PackedVector3Array([Vector3(9, 0, 9), Vector3(2, 0, 2)]))
+	assert_eq(near.position, Vector3(2, 0, 2))
+	assert_eq(near.id, "husk")
+	assert_eq(QuestInteractable.start_error(near, _ready_state(), feet, true, false, settings), "")
+	assert_true(QuestInteractable.start_error(husk, _ready_state(), feet, true, false, settings) \
+			.begins_with("Too far"))
+
+
+## The fallen Husk can be knelt at without the camp beside it joining in.
+func test_ashvales_fallen_husk_is_out_of_the_camps_reach() -> void:
+	var map := GameMap.instantiate_map("ashvale")
+	var params := EnemyParams.for_kind("husk")
+	var body: Node3D = map.get_node("Interactables/FallenHusk")
+	assert_eq(body.get_meta("body_kind"), "husk")
+	for marker in map.markers("EnemySpawns"):
+		var apart := Vector2(marker.position.x - body.position.x, marker.position.z - body.position.z)
+		assert_true(apart.length() > params.wander_radius + params.aggro_range, String(marker.name))
+	map.free()
+
+
 func test_reach_is_horizontal() -> void:
 	assert_true(brazier.in_reach(Vector3(0, 9, 2.9), 3.0))
 	assert_false(brazier.in_reach(Vector3(2.5, 0, 2.5), 3.0))

@@ -4011,6 +4011,8 @@ func _add_interact_system() -> void:
 	interact.loot = loot
 	interact.quests = quests
 	interact.markers = map.group_node("Interactables")
+	interact.enemies = _enemies
+	interact.spawns = map.group_node("EnemySpawns")
 	interact.journal = journal
 	loot.interact = interact
 	add_child(interact)
