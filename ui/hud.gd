@@ -31,6 +31,8 @@ var _bar_min_scale := 0.6
 ## Widest text seen per label (Label -> px) at the current screen size, so the
 ## bar doesn't twitch as numbers change.
 var _text_widths := {}
+## Seconds until the bottom bar is fitted again (at once when the window's size changes).
+var _fit_in := 0.0
 var _bar_screen := Vector2.ZERO
 ## Its parts' rects on screen as last placed (UI pixels): LootHud's prompt and
 ## busy bar keep clear of them (Hud is in GROUP).
@@ -96,6 +98,8 @@ const POINTS_COLOR := Color(1.0, 0.85, 0.35)
 const XP_FILL := Color(0.55, 0.8, 0.45)
 ## The XP bar's height along the bottom edge (pixels).
 const XP_BAR_HEIGHT := 10.0
+## Seconds between two fittings of the bottom bar (_fit_bottom).
+const FIT_INTERVAL := 0.05
 ## Magazine readout left of the ability bar (Throwing Knives): pips, a count
 ## and a reload bar.
 var _ammo_box: VBoxContainer
@@ -323,8 +327,11 @@ func _build_settings_panel() -> void:
 		_settings_panel.toggle.call_deferred()
 
 
-func _process(_delta: float) -> void:
-	_fit_bottom()
+func _process(delta: float) -> void:
+	_fit_in -= delta
+	if _fit_in <= 0.0 or _bottom.get_parent_area_size() != _bar_screen:
+		_fit_in = FIT_INTERVAL
+		_fit_bottom()
 	if _keys_version != InputActions.version:
 		_relabel_keys()
 	if _recall_label:

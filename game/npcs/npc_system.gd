@@ -51,6 +51,9 @@ const BOT_RETALK_MS := 5000
 const BOT_MAX_CHOICES := 16
 ## The prompt's colour.
 const PROMPT_COLOR := NpcVisual.NAME_COLOR
+## Client: seconds between two looks at which quest mark each NPC shows (every
+## quest's rules are read for each, too much for every frame).
+const MARKS_INTERVAL := 0.1
 
 ## World/Players and World/Loot. Set by World before adding this node.
 var players: Node3D
@@ -77,6 +80,8 @@ var _refused := 0
 var _verbose := false
 # Client
 var _visuals: Dictionary[String, NpcVisual] = {}
+## Seconds until the quest marks are worked out again.
+var _marks_in := 0.0
 var _panel: DialoguePanel
 var _talks_sent := 0
 var _dialogues := 0
@@ -274,11 +279,16 @@ func _show_next_note(local: Player) -> void:
 	_panel.show_dialogue(_notes.pop_front())
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _is_client:
 		return
+	_marks_in -= delta
+	var marks_due := _marks_in <= 0.0
+	if marks_due:
+		_marks_in = MARKS_INTERVAL
 	for npc_id: String in _visuals:
-		_visuals[npc_id].set_mark(mark_for(npc_id))
+		if marks_due:
+			_visuals[npc_id].set_mark(mark_for(npc_id))
 		_visuals[npc_id].talk_to(_talker_position(npc_id))
 	var local := loot.local_player() if loot else null
 	if local == null:

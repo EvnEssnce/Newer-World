@@ -523,6 +523,8 @@ var _bot_vaults_started := 0
 var _bot_was_vaulting := false
 var _verbose := false
 var _log_timer := 0.0
+## The physics tick the HUD was last filled in at.
+var _hud_tick := -1
 var _last_screenshot_slot := -1
 var _mastery_panel: MasteryPanel
 
@@ -5258,8 +5260,12 @@ func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
 
 
 func _update_hud() -> void:
-	if _hud == null:
+	# What it shows only changes with a physics tick: a screen faster than that
+	# would rebuild the same texts.
+	var tick := Engine.get_physics_frames()
+	if _hud == null or tick == _hud_tick:
 		return
+	_hud_tick = tick
 	var lines := PackedStringArray([
 		"Peer %d   Players: %d   Ping: %d ms   FPS: %d" % [
 				multiplayer.get_unique_id(), _players.get_child_count(), Net.get_ping_ms(),

@@ -1689,6 +1689,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   Measure with `tools\fps_tour.ps1` (`-Compare` old against new, `-Detail` the cost of each
   part, `-Shots`; `tools/fps_tour.gd`: fixed spots, no server, drawn off screen at `-Size`).
   Its cloud numbers (lavapipe) are only good against each other, run alone.
+- **Drawing-code cost per frame** (2026-12-24): on a fast graphics card the client's
+  scripts can hold the frame rate back, so nothing walks all nodes, NPCs or quests every
+  frame: F's prompt (`LootSystem.PROMPT_INTERVAL`), NPC quest marks (`NpcSystem.
+  MARKS_INTERVAL`) and the bottom bar's fit (`Hud.FIT_INTERVAL`) run on short timers, the
+  HUD's texts once per physics tick (`World._hud_tick`), and an NPC outside the camera's
+  view holds its pose (`NpcVisual.in_view`; past 20 m it moves at 20 a second).
 - **Exit cleanup** (2026-12-21): `Main._exit_tree` calls `StaticCaches.clear_all()`
   (`core/static_caches.gd`), which empties the static vars of loaded scripts under
   res://game, core and assets (read from source, so a no-op without it). New static
