@@ -334,6 +334,8 @@ const REBIRTH_BURST_COLOR := Color(1.0, 0.5, 0.12, 1.0)
 const REBIRTH_BURST_RING_TIME := 0.3
 ## Beam attacks' look (client; `beam_color` in the weapon file).
 var _beam: BeamVisual
+## The area the local player's own attack reaches (null for everyone else).
+var _attack_area: AttackAreaVisual
 ## Placeholder War Hammer, built in code (client; _build_hammer_model).
 var _hammer_pivot: Node3D
 ## Upheaval's impact puff was shown for the current use (_upheaval_puff).
@@ -470,6 +472,9 @@ func _ready() -> void:
 	_attach_to_body()
 	_beam = BeamVisual.new()
 	_model.add_child(_beam)
+	if is_local:
+		_attack_area = AttackAreaVisual.new()
+		add_child(_attack_area)
 	_marker = StatusMarker.new()
 	add_child(_marker)
 	_marker.setup(MARKER_HEIGHT, MARKER_RADIUS)
@@ -1320,6 +1325,9 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	var line := _beam_line(view, attack, yaw)
 	_show_hitbox(attack, attack_tick, line)
 	_beam.update(attack, attack_tick, line[0], line[1], line[2])
+	if _attack_area:
+		_attack_area.update(_in_reach(attack), attack_tick, global_position + _draw_offset, yaw,
+				state.on_floor, get_node_or_null("/root/Main/World/Map") as GameMap)
 	_pulse_ring(attack, attack_tick)
 	_landing_dust(view, ability, attack_tick)
 	if _marker:
@@ -1599,17 +1607,19 @@ static func with_range_upgrade(char_build: CharacterBuild, view: PlayerState,
 	return attack if is_equal_approx(factor, 1.0) else attack.range_copy(attack.hitbox_range * factor)
 
 
+## Client: `attack` with the local player's range upgrades. Their own build is
+## known here (World/Builds); others' aren't, so theirs keep the base range.
+func _in_reach(attack: AttackParams) -> AttackParams:
+	var builds := get_node_or_null("/root/Main/World/Builds") as BuildService if is_local else null
+	return with_range_upgrade(builds.local_build, state, attack) if builds and attack else attack
+
+
 func _show_hitbox(attack: AttackParams, attack_tick: float, beam_line: Array) -> void:
 	_hitbox_debug.visible = (show_hitboxes and attack != null
 			and attack.shape != AttackParams.SHAPE_NONE)
 	if not _hitbox_debug.visible:
 		return
-	# The local player's own build is known here (World/Builds); others' aren't,
-	# so their F3 shows the base range.
-	if is_local:
-		var builds := get_node_or_null("/root/Main/World/Builds") as BuildService
-		if builds:
-			attack = with_range_upgrade(builds.local_build, state, attack)
+	attack = _in_reach(attack)
 	_hitbox_debug.basis = Basis.IDENTITY
 	if attack.aimed_beam:
 		# The beam's capsule, drawn as a box along its line.
