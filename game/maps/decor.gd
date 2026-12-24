@@ -277,7 +277,8 @@ func _build_trees() -> void:
 				items.append([Transform3D(turn, Vector3(t.x, t.y, t.z)), color * leaves])
 		if wilds:
 			_place_wilds("Trees%d" % variant, WildsMeshes.TREE_KEYS[variant], WildsMeshes.TREE_TURNS[variant],
-					items, "tree_view_distance", AstraArt.value("near_tree_distance", 45.0))
+					items, "tree_view_distance", AstraArt.value("near_tree_distance", 45.0),
+					float(Tuning.get_optional("graphics", "decor", "tree_shadow_cell_size", 0.0)))
 		else:
 			_place("Trees%d" % variant, DecorMeshes.tree(variant), items, "tree_view_distance", true)
 	# The trunks' own body: the camera passes them (CameraPass), not the rocks.
@@ -360,7 +361,7 @@ static func hex_prism(radius: float, height: float) -> ConvexPolygonShape3D:
 ## one MultiMesh for all, always drawn. Drawing only.
 ## Trees (`sways`) get the swaying material on a client with a screen.
 func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, sways := false,
-		slots: Array = []) -> void:
+		slots: Array = [], shadows := true) -> void:
 	var size := 0.0
 	var view := 0.0
 	var fade := 0.0
@@ -379,6 +380,8 @@ func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, 
 		var in_cell: Array = by_cell[cell]
 		var node := _multimesh(node_name if size <= 0.0 else "%s_%d_%d" % [node_name, cell.x, cell.y], mesh,
 				sways)
+		if not shadows:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var offset := Vector3.ZERO if size <= 0.0 else DecorCells.center(cell, size)
 		node.position = offset
 		var custom: bool = (in_cell[0] as Array).size() > 2 and in_cell[0][2] != null
@@ -404,9 +407,10 @@ func _place(node_name: String, mesh: ArrayMesh, items: Array, view_key: String, 
 ## (as `_place`'s, turned a further `turn` radians): its far model in
 ## `_place`'s cells, and the near model for the ones within `near` m of the
 ## camera (DecorLod; one near MultiMesh per variant, at the map's origin).
+## With `shadow_cell` > 0 neither casts a shadow: `_place_shadows` does.
 ## Falls back to nothing drawn if the kit can't be loaded (logged).
 func _place_wilds(node_name: String, key: String, turn: float, items: Array, view_key: String,
-		near: float) -> void:
+		near: float, shadow_cell := 0.0) -> void:
 	var far_mesh := WildsMeshes.mesh(key, true)
 	var near_mesh := WildsMeshes.mesh(key)
 	if far_mesh == null or near_mesh == null or items.is_empty():
@@ -419,7 +423,9 @@ func _place_wilds(node_name: String, key: String, turn: float, items: Array, vie
 		turned.append([xform, item[1], item[2] if item.size() > 2 else Color.WHITE, i])
 	var slots: Array = []
 	slots.resize(turned.size())
-	_place(node_name, far_mesh, turned, view_key, false, slots)
+	_place(node_name, far_mesh, turned, view_key, false, slots, shadow_cell <= 0.0)
+	if shadow_cell > 0.0:
+		_place_shadows(node_name, far_mesh, turned, shadow_cell)
 	var lod := _lod()
 	var group := DecorLod.Group.new()
 	group.near_distance = near
@@ -433,9 +439,38 @@ func _place_wilds(node_name: String, key: String, turn: float, items: Array, vie
 	mm.use_custom_data = true
 	mm.mesh = near_mesh
 	node.multimesh = mm
+	if shadow_cell > 0.0:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add(node)
 	group.near_node = node
 	lod.add_group(group)
+
+
+## Shadows of one model's instances (`_place_wilds`' items, near and far
+## alike): the far model, in cells of `size` m, drawn into the sun's shadows
+## only. The full model's thousands of leaf cut-outs cost far more there
+## than they show, and small cells keep each layer of the shadows to the
+## trees that can throw one into it. Drawing only.
+func _place_shadows(node_name: String, mesh: ArrayMesh, items: Array, size: float) -> void:
+	var by_cell := {}
+	for item: Array in items:
+		var origin: Vector3 = (item[0] as Transform3D).origin
+		var cell := DecorCells.cell_of(origin.x, origin.z, size)
+		if not by_cell.has(cell):
+			by_cell[cell] = []
+		(by_cell[cell] as Array).append(item[0])
+	for cell: Vector2i in by_cell:
+		var in_cell: Array = by_cell[cell]
+		var node := _multimesh("%s_shadow_%d_%d" % [node_name, cell.x, cell.y], mesh, false)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		node.material_override = WildsMeshes.shadow_material()
+		var offset := DecorCells.center(cell, size)
+		node.position = offset
+		node.multimesh.instance_count = in_cell.size()
+		for i in in_cell.size():
+			var xform: Transform3D = in_cell[i]
+			xform.origin -= offset
+			node.multimesh.set_instance_transform(i, xform)
 
 
 ## The one DecorLod for this decor's near models (made on first use).

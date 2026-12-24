@@ -1703,6 +1703,15 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   distances. `tests/test_gather_clusters.gd`.
   Ashvale's 36 extra nodes (Wood12-29, Ore11-18, Fiber11-20) were placed once by the
   cover and are plain markers now. `tests/test_ground_cover.gd`.
+- **Drawing cost of the ground and trees** (2026-12-24, drawing only): the ground is one
+  mesh per `[ground] cell_size` (128 m) cell (`GroundCells`, pure, tested;
+  `Terrain._build_ground`), whole in the editor and headless. Astra's trees cast no shadow
+  themselves: `MapDecor._place_shadows` draws their far models as SHADOWS_ONLY MultiMeshes
+  in `[decor] tree_shadow_cell_size` (64 m) cells with `wilds_shadow.gdshader` (cut-out
+  only; the breeze is shared, `wilds_sway.gdshaderinc`). 0 in either = the old way.
+  Measure with `tools\fps_tour.ps1` (`-Compare` old against new, `-Detail` the cost of each
+  part, `-Shots`; `tools/fps_tour.gd`: fixed spots, no server, drawn off screen at `-Size`).
+  Its cloud numbers (lavapipe) are only good against each other, run alone.
 - **Exit cleanup** (2026-12-21): `Main._exit_tree` calls `StaticCaches.clear_all()`
   (`core/static_caches.gd`), which empties the static vars of loaded scripts under
   res://game, core and assets (read from source, so a no-op without it). New static
@@ -3397,6 +3406,7 @@ powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # serve
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
 powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit tests
 powershell -ExecutionPolicy Bypass -File tools\roll_loot.ps1             # what a loot table drops over 50,000 kills
+powershell -ExecutionPolicy Bypass -File tools\fps_tour.ps1 -Compare     # FPS at eight fixed spots on this PC, the old drawing against the new
 powershell -ExecutionPolicy Bypass -File tools\pacing_report.ps1         # the level each quest leaves a player at, and quests they reach under level (run it after changing XP)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 48 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction and goes to Character select and back in (`--bot-reselect=2`)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Class assassin   # same, as Assassins (or -Class juggernaut / ranger / mage / paladin)
