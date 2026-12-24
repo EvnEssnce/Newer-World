@@ -248,7 +248,7 @@ func _physics_process(_delta: float) -> void:
 		_active.erase(peer)
 		_cancelled += 1
 		player.state.cancel_equip()
-		loot.notify(peer, reason)
+		loot.notify_action(peer, reason)
 		if _verbose:
 			print("[server] gathering: %d interrupted (%s)" % [peer, reason])
 
@@ -289,7 +289,7 @@ func _request_gather(node_id: int) -> void:
 			error = "Finish what you're doing first."
 	if not error.is_empty():
 		_refused += 1
-		loot.notify(peer, error)
+		loot.notify_action(peer, error)
 		if _verbose:
 			print("[server] gathering: %d refused node %d (%s)" % [peer, node_id, error])
 
@@ -354,7 +354,7 @@ func finish_gather(player: Player) -> void:
 	_active.erase(peer)
 	var params := GatherNodeParams.get_kind(node.kind)
 	if not node.is_available():
-		loot.notify(peer, "The %s is used up." % params.name)
+		loot.notify_action(peer, "The %s is used up." % params.name)
 		return
 	var amount := params.roll_yield(_rng, _yield_bonus(peer, params.tradeskill))
 	var added := loot.give_resources(peer, params.resource, amount)
@@ -464,7 +464,7 @@ func _request_skin(enemy_id: int) -> void:
 			error = "Finish what you're doing first."
 	if not error.is_empty():
 		_skin_refused += 1
-		loot.notify(peer, error)
+		loot.notify_action(peer, error)
 		if _verbose:
 			print("[server] gathering: %d refused skinning %d (%s)" % [peer, enemy_id, error])
 
@@ -477,7 +477,7 @@ func _finish_skin(player: Player, enemy_id: int) -> void:
 	var body: Skinning.Body = _bodies.get(enemy_id)
 	var params := Skinning.params_for(body.kind) if body else null
 	if params == null or not body.can_skin(peer):
-		loot.notify(peer, "There's nothing left to skin.")
+		loot.notify_action(peer, "There's nothing left to skin.")
 		return
 	var amount := params.roll_yield(_rng, _yield_bonus(peer, params.tradeskill))
 	var added := loot.give_resources(peer, params.resource, amount)

@@ -205,7 +205,7 @@ func _receive_xp(skill: String, xp: int) -> void:
 	var text := xp_line(defs.display_name(skill), xp)
 	var feed := _feed()
 	if feed:
-		feed.add_feed_line(text, XP_COLOR)
+		feed.add_action_line(text, XP_COLOR)
 	elif LaunchArgs.has_flag("verbose"):
 		print("[client] %s" % text)
 
