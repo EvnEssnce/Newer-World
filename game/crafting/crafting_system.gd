@@ -505,6 +505,11 @@ func _progress_view(local: Player) -> Array:
 	return [title, _current.fraction(left), _current.status_text(left, tps)]
 
 
+## Client: a craft of ours is under way.
+func is_crafting() -> bool:
+	return _current != null
+
+
 @rpc("authority", "call_remote", "reliable")
 func _receive_craft_started(recipe_id: String, quantity: int, ticks: int) -> void:
 	var recipe := defs.get_recipe(recipe_id)
@@ -540,6 +545,7 @@ func _receive_craft_ended(result: int) -> void:
 	_last_result = result
 	if result == RESULT_FINISHED:
 		_crafts_seen += 1
+		Sfx.play("craft_done")
 	if _panel and _panel.visible:
 		_panel.show_progress([])
 		_panel.refresh()

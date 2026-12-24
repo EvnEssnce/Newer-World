@@ -23,6 +23,8 @@ var _world: World
 var _menu: ConnectMenu
 var _accounts: AccountService
 var _version_check: VersionCheck
+## Client with sound (AudioDirector.wanted): everything heard. Never on a server.
+var _audio: AudioDirector
 ## Client: why the server turned this build away or is dropping it (shown when it disconnects).
 var _refusal := ""
 ## Server: the shutdown save ran (_save_before_quitting).
@@ -101,6 +103,10 @@ func _start_server() -> void:
 
 func _start_client() -> void:
 	_apply_ui_scale()
+	if AudioDirector.wanted():
+		_audio = AudioDirector.new()
+		_audio.name = "Audio"
+		add_child(_audio)
 	Net.connected_to_server.connect(_on_connected)
 	Tuning.server_tuning_applied.connect(_on_server_tuning)
 	Net.connection_failed.connect(_on_connection_failed)
@@ -388,6 +394,8 @@ func _quit_after(seconds: float) -> void:
 		_version_check.print_summary()
 		_accounts.print_summary()
 	_print_perf_summary()
+	if _audio:
+		_audio.print_summary()
 	_quit()
 
 

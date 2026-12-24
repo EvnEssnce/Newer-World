@@ -530,6 +530,7 @@ func _receive_zone(id: int, kind: String, position_: Vector3, yaw: float, ticks_
 	visual.global_position = drawn_at(p, position_)
 	visual.scale = Vector3(zone_scale, 1.0, zone_scale)
 	_shown[id] = [zone, visual]
+	Sfx.zone(p, visual, age)
 	_tell_caster(kind, position_, age)
 	if world.is_verbose():
 		# The --screenshot-dir frame number, to find the zone in the frames.
@@ -578,6 +579,7 @@ func _receive_zone_triggered(id: int) -> void:
 	if _shown.has(id):
 		var zone: Zone = _shown[id][0]
 		zone.armed_at = zone.age + maxi(1, zone.params.arm_ticks)
+		Sfx.zone_triggered(zone.params.id, (_shown[id][1] as Node3D).global_position)
 
 
 @rpc("authority", "call_remote", "reliable")
