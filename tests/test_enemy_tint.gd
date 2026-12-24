@@ -170,3 +170,23 @@ func _materials_under(node: Node) -> Array[StandardMaterial3D]:
 			if not out.has(m):
 				out.append(m)
 	return out
+
+
+func test_showing_the_same_tint_again_still_follows_the_glow() -> void:
+	var look := EnemyLook.new()
+	var m := look.material(Color.RED, 2.0)
+	look.apply_tint(0.0, false, false)
+	look.set_base_emission(m, Color.RED, 5.0)
+	look.apply_tint(0.0, false, false)
+	assert_almost(m.emission_energy_multiplier, 5.0, 0.001, "a glow that brightens")
+	look.set_base_color(m, Color.BLUE)
+	look.apply_tint(0.0, false, false)
+	assert_eq(m.albedo_color, Color.BLUE, "a new colour of its own")
+	look.apply_tint(0.0, true, false)
+	assert_eq(m.albedo_color, EnemyLook.HIT_COLOR)
+	look.apply_tint(0.0, false, false)
+	assert_eq(m.albedo_color, Color.BLUE, "back after the flash")
+	look.apply_tint(0.0, false, true)
+	look.set_base_emission(m, Color.RED, 3.0)
+	look.apply_tint(0.0, false, true)
+	assert_almost(m.emission_energy_multiplier, 0.0, 0.001, "nothing glows on a dead body")

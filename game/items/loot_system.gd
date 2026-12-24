@@ -35,6 +35,10 @@ const BOT_PICKUP_INTERVAL_MS := 500
 ## edge (where its position and the server's can disagree) isn't asked for.
 const BOT_PICKUP_REACH := 0.8
 
+## Client: seconds between two looks at what F would use here (it goes through
+## every node, station and shore: too much for every frame).
+const PROMPT_INTERVAL := 0.06
+
 ## Bot: equips only in these parts of its 8 s cycle (World.bot_phase): the
 ## first second of its fight turn (it's often still walking up; a Juggernaut's
 ## long recoveries can fill a shorter window), and as the circling starts, so
@@ -66,6 +70,9 @@ var npcs: NpcSystem
 ## World/Interact (client: F uses a quest interactable after an NPC, before
 ## nodes). Set by World.
 var interact: InteractSystem
+## World/Fishing (client: F casts a line when nothing else is there to do, and
+## pulls it in). Set by World.
+var fishing: FishingSystem
 ## Set by World (server): crafting levels for the loot tier unlock's crafting
 ## path (LootRules, loot.cfg [unlock] crafting_path).
 var tradeskills: TradeskillSystem
@@ -111,6 +118,7 @@ var _discards := 0
 ## Gear items salvaged (SalvageRules), and requests refused.
 var _salvaged := 0
 var _salvage_refused := 0
+var _meals_eaten := 0
 ## Server: items taken by LostItems (lose_items), by cause.
 var _lost_on_death := 0
 var _lost_on_recall := 0
@@ -124,6 +132,8 @@ var capacity := 0
 var equipment := Equipment.new()
 var _equip_text := ""
 var _equip_ticks := 1
+## Client: seconds until the use prompt is worked out again.
+var _prompt_in := 0.0
 var _bot_next_equip_msec := 0
 var _bot_last_phase := 0.0
 ## Drop id -> [position: Vector3, items: Array[Item], visual: LootDropVisual].
@@ -182,7 +192,7 @@ func _physics_process(_delta: float) -> void:
 			_receive_drop_removed.rpc_id(drop.owner, drop.id)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _is_client:
 		return
 	var local := local_player()
@@ -202,28 +212,46 @@ func _process(_delta: float) -> void:
 		prompt = "[%s] Pick up %s" % [InputActions.key_label(&"pickup"), best.display_name(_db)]
 		if items.size() > 1:
 			prompt += "  (+%d more)" % (items.size() - 1)
+		_prompt_in = 0.0
 		_hud.set_prompt(prompt, best.rarity_color(_db))
+	elif fishing and local and fishing.line_out:
+		_hud.set_prompt(fishing.prompt_text(local),
+				FishingSystem.BITE_COLOR if fishing.biting else FishingSystem.PROMPT_COLOR)
 	elif gathering and local and not local.state.is_equipping():
-		prompt = npcs.prompt_text(local) if npcs else ""
-		var color := NpcSystem.PROMPT_COLOR
-		if prompt.is_empty() and interact:
-			prompt = interact.prompt_text(local)
-			color = QuestSystem.QUEST_COLOR
-		if prompt.is_empty():
-			prompt = gathering.prompt_text(local)
-			color = GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
-		if prompt.is_empty() and crafting and not crafting.panel_open():
-			prompt = crafting.prompt_text(local)
-		_hud.set_prompt(prompt, color)
+		_prompt_in -= delta
+		if _prompt_in <= 0.0:
+			_prompt_in = PROMPT_INTERVAL
+			_show_use_prompt(local)
 	else:
+		_prompt_in = 0.0
 		_hud.set_prompt("", Color.WHITE)
-	if local and local.state.is_equipping():
+	# (No bar while fishing: how long a bite takes is a surprise.)
+	if local and local.state.is_equipping() and not (fishing and fishing.line_out):
 		_hud.set_equip_progress(_equip_text if not _equip_text.is_empty() else "Changing gear",
 				1.0 - local.state.equip_left / float(_equip_ticks))
 	else:
 		_hud.set_equip_progress("", 0.0)
 	if _bot and local:
 		_bot_equip(local)
+
+
+## Client: the prompt for what F would use here (a person, a quest object, a
+## node or body, a station, the water), in F's order.
+func _show_use_prompt(local: Player) -> void:
+	var prompt := npcs.prompt_text(local) if npcs else ""
+	var color := NpcSystem.PROMPT_COLOR
+	if prompt.is_empty() and interact:
+		prompt = interact.prompt_text(local)
+		color = QuestSystem.QUEST_COLOR
+	if prompt.is_empty():
+		prompt = gathering.prompt_text(local)
+		color = GatheringSystem.LOCKED_PROMPT_COLOR if gathering.prompt_locked(local) else GATHER_PROMPT_COLOR
+	if prompt.is_empty() and crafting and not crafting.panel_open():
+		prompt = crafting.prompt_text(local)
+	if prompt.is_empty() and fishing and not (crafting and crafting.panel_open()):
+		prompt = fishing.prompt_text(local)
+		color = FishingSystem.PROMPT_COLOR
+	_hud.set_prompt(prompt, color)
 
 
 # --- Server ---
@@ -250,6 +278,7 @@ func add_player(peer: int, save: CharacterSave = null) -> void:
 				bag.add(item)
 				bag.capacity -= 1
 			print("[server] peer %d: saved %s can't be worn now, back in the bag" % [peer, item.describe(_db)])
+	if player and player.build:
 		_apply_gear(player)
 	_send_inventory(peer)
 
@@ -305,6 +334,7 @@ func _unlocked_tiers(peers: Array[int]) -> Dictionary[int, Dictionary]:
 	var weapon_skill: String = Tuning.get_optional("loot", "unlock", "weapon_skill", "weaponsmithing")
 	var armor_skill: String = Tuning.get_optional("loot", "unlock", "armor_skill", "armoring")
 	var crafting_path: bool = Tuning.get_optional("loot", "unlock", "crafting_path", false)
+	var wings_cap: int = Tuning.get_optional("loot", "unlock", "wings_cap", 0)
 	var start_levels := TradeskillDefs.current().tier_start_level
 	for peer in peers:
 		var rules := quests.quests_of(peer) if quests else null
@@ -315,7 +345,8 @@ func _unlocked_tiers(peers: Array[int]) -> Dictionary[int, Dictionary]:
 			var levels := {weapon_skill: tradeskills.level(peer, weapon_skill),
 					armor_skill: tradeskills.level(peer, armor_skill)}
 			crafting = LootRules.unlocked_tiers(levels, weapon_skill, armor_skill, start_levels)
-		result[peer] = LootRules.player_tiers(from_quests, kept, crafting)
+		result[peer] = LootRules.player_tiers(from_quests, kept, crafting, wings_cap,
+				LootRules.wing_quest_tier(rules.completed, rules.defs) if rules else 1)
 	return result
 
 
@@ -326,11 +357,11 @@ func _request_pickup() -> void:
 		return
 	var player := players.get_node(str(peer)) as Player
 	if player.state.dead:
-		_receive_notice.rpc_id(peer, "You can't pick things up while defeated.")
+		_receive_notice.rpc_id(peer, "You can't pick things up while defeated.", true)
 		return
 	var drops := _ground.in_reach(peer, player.global_position, _pickup_range)
 	if drops.is_empty():
-		_receive_notice.rpc_id(peer, "Nothing of yours to pick up here.")
+		_receive_notice.rpc_id(peer, "Nothing of yours to pick up here.", true)
 		return
 	var bag := _inventories[peer]
 	var picked: Array = []
@@ -350,7 +381,7 @@ func _request_pickup() -> void:
 	if bag.is_full() and _ground.in_reach(peer, player.global_position, _pickup_range).size() > 0:
 		_full_refusals += 1
 		_receive_notice.rpc_id(peer, "Inventory full (%d/%d). Discard something (%s) to make room." % [
-				bag.items.size(), bag.capacity, InputActions.key_token(&"toggle_inventory")])
+				bag.items.size(), bag.capacity, InputActions.key_token(&"toggle_inventory")], true)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -369,6 +400,28 @@ func _request_discard(uid: int) -> void:
 	_discards += 1
 	_send_inventory(peer)
 	_receive_notice.rpc_id(peer, "Discarded %s." % item.display_name(_db))
+
+
+## Eat (I panel): one of the bag's meal stack `uid` (Meals): its status goes on,
+## in place of any other meal's. Not in combat, defeated or busy.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_eat(uid: int) -> void:
+	var peer := _sender()
+	if peer == 0:
+		return
+	var player := players.get_node(str(peer)) as Player
+	var held := _inventories[peer].get_item(uid)
+	var def: ItemDatabase.ItemDef = _db.items.get(held.item_id) if held else null
+	var error := Meals.eat_error(def, player.state.dead, player.state.is_equipping(), player.state.combat_ticks)
+	if error.is_empty() and not Meals.eat(def, player.state, player.params):
+		error = "You can't eat that."
+	if not error.is_empty():
+		_receive_notice.rpc_id(peer, error)
+		return
+	_inventories[peer].remove_count(def.id, 1)
+	_meals_eaten += 1
+	_send_inventory(peer)
+	_receive_notice.rpc_id(peer, "Ate %s: %s." % [def.name, Meals.item_text(def)])
 
 
 ## Salvage (I panel): the bag's gear item `uid` back into part of its recipe's
@@ -463,7 +516,7 @@ func _start_change(player: Player, change: Array, text: String) -> String:
 	if not player.state.start_equip(ticks):
 		return "Finish what you're doing first."
 	_pending[player.peer_id] = change
-	_receive_equip_started.rpc_id(player.peer_id, text, ticks)
+	_receive_equip_started.rpc_id(player.peer_id, text, ticks, change[2])
 	return ""
 
 
@@ -513,8 +566,13 @@ func finish_equip(player: Player) -> void:
 		_receive_notice.rpc_id(peer, "Equipped %s." % item.display_name(_db))
 		if _verbose:
 			print("[server] loot: %d equipped %s in %s" % [peer, item.describe(_db), equip_slot])
+	var level_before := player.state.wing_level
 	_apply_gear(player)
 	_send_inventory(peer)
+	var glides_from := player.params.glide_min_wing_level
+	if glides_from > 0 and level_before < glides_from and player.state.wing_level >= glides_from:
+		_receive_notice.rpc_id(peer, "Your wings can carry you: hold %s while falling to glide."
+				% InputActions.key_token("jump"))
 
 
 ## Server (gathering): how many more of resource `item_id` fit in `peer`'s bag.
@@ -539,7 +597,7 @@ func give_resources(peer: int, item_id: String, amount: int) -> int:
 		_receive_picked.rpc_id(peer, [Item.resource(item_id, added).to_dict()])
 	if left > 0:
 		_full_refusals += 1
-		_receive_notice.rpc_id(peer, "Inventory full: %d %s left behind." % [left, def.name])
+		_receive_notice.rpc_id(peer, "Inventory full: %d %s left behind." % [left, def.name], true)
 	return added
 
 
@@ -591,6 +649,13 @@ func lose_items(peer: int, cause: String) -> int:
 func notify(peer: int, text: String) -> void:
 	if _has_player(peer):
 		_receive_notice.rpc_id(peer, text)
+
+
+## Server: like notify, for the answer to something `peer` just did in the
+## world (gathering, fishing): shown beside the crosshair (LootHud.add_action_line).
+func notify_action(peer: int, text: String) -> void:
+	if _has_player(peer):
+		_receive_notice.rpc_id(peer, text, true)
 
 
 ## Server: shows `peer` the walk-only bar (gathering) labelled `text`, `ticks` long.
@@ -657,12 +722,16 @@ func weapons_changed(player: Player) -> void:
 
 ## Server: the gear totals the combat numbers use, max health (current
 ## health never goes above it) and the stamina stats the sim needs
-## (PlayerState.set_gear_stamina, a server event when they change).
+## (PlayerState.set_gear_stamina, a server event when they change), and the
+## wing level (LootRules.wing_level: the worn Wing Enhancement's tier).
 func _apply_gear(player: Player) -> void:
 	var stats := _equipment[player.peer_id].stats(_db, GearScore.current().average_weights)
 	player.gear = stats
 	player.bonus_max_health = stats.bonus("max_health")
 	player.state.set_gear_stamina(stats.stamina_milli(), stats.stamina_regen_pm(), player.params)
+	var wings := _equipment[player.peer_id].get_item("wings")
+	player.state.set_wing_level(LootRules.wing_level(_db.items.get(wings.item_id) if wings else null,
+			Tuning.get_optional("testing", "wings", "min_level", 0)))
 	player.health = minf(player.health, player.max_health())
 
 
@@ -743,10 +812,10 @@ func print_summary() -> void:
 	var rarities := PackedStringArray()
 	for id in _db.rarity_order:
 		rarities.append("%s:%d" % [id, _dropped_by_rarity.get(id, 0)])
-	print("SUMMARY loot kills_rolled=%d drops=%d items_dropped=%d pickups=%d items_picked=%d expired=%d full=%d discards=%d rarities=%s drop_spots_moved=%d drop_spots_fallback=%d salvaged=%d salvage_refused=%d" % [
+	print("SUMMARY loot kills_rolled=%d drops=%d items_dropped=%d pickups=%d items_picked=%d expired=%d full=%d discards=%d rarities=%s drop_spots_moved=%d drop_spots_fallback=%d salvaged=%d salvage_refused=%d meals_eaten=%d" % [
 			_kills_rolled, _drops, _items_dropped, _pickups, _items_picked, _expired,
 			_full_refusals, _discards, ",".join(rarities), _spots_moved, _spots_fallback,
-			_salvaged, _salvage_refused])
+			_salvaged, _salvage_refused, _meals_eaten])
 	print("SUMMARY gear equips=%d unequips=%d" % [_equips, _unequips])
 	print("SUMMARY loot_lost death=%d recall=%d" % [_lost_on_death, _lost_on_recall])
 
@@ -772,6 +841,7 @@ func _receive_drop(id: int, position: Vector3, item_data: Array) -> void:
 	visual.floating = drawn.y > position.y
 	visual.show_items(items, _db)
 	_seen[id] = [position, items, visual]
+	Sfx.loot_drop(items, _db, drawn)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -786,33 +856,38 @@ func _receive_drop_removed(id: int) -> void:
 func _receive_inventory(item_data: Array, slots: int, worn: Dictionary) -> void:
 	inventory = Inventory.items_from_array(item_data)
 	capacity = slots
+	var before := equipment
 	equipment = Equipment.from_dict(worn)
-	var local := local_player()
-	if local:
-		var wings := equipment.get_item("wings")
-		local.show_wing_enhancement(wings.item_id if wings else "")
 	if _panel:
-		_panel.refresh()
+		_panel.gear_changed(before)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_equip_started(text: String, ticks: int) -> void:
+func _receive_equip_started(text: String, ticks: int, equip_slot := "") -> void:
 	_equip_text = text
 	_equip_ticks = maxi(1, ticks)
+	if _panel and not equip_slot.is_empty():
+		_panel.show_change(equip_slot, text, ticks / float(Engine.physics_ticks_per_second))
 
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_picked(item_data: Array) -> void:
+	Sfx.play("pickup")
 	for item in Inventory.items_from_array(item_data):
 		_picked_seen += 1
 		var text := ("+%d %s" % [item.count, item.display_name(_db)]) if item.count > 1 \
 				else "+ %s" % item.display_name(_db)
-		_hud.add_feed_line(text, item.rarity_color(_db), ItemIcon.for_item(item, _db, 22.0))
+		_hud.add_action_line(text, item.rarity_color(_db), ItemIcon.for_item(item, _db, 22.0))
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_notice(text: String) -> void:
-	if _hud:
+func _receive_notice(text: String, action := false) -> void:
+	Sfx.play("ui_notice")
+	if _panel:
+		_panel.show_notice(text)
+	if _hud and action:
+		_hud.add_action_line(text, LootHud.NOTICE_COLOR)
+	elif _hud:
 		_hud.add_feed_line(text, LootHud.NOTICE_COLOR)
 
 
@@ -821,18 +896,26 @@ func request_discard(uid: int) -> void:
 	_request_discard.rpc_id(1, uid)
 
 
+## Client: asks the server to eat one of a meal stack in the bag (Meals).
+func request_eat(uid: int) -> void:
+	_request_eat.rpc_id(1, uid)
+
+
 ## Client: asks the server to salvage a gear item in the bag (SalvageRules).
 func request_salvage(uid: int) -> void:
 	_request_salvage.rpc_id(1, uid)
+	Sfx.play("salvage")
 
 
 ## Client: asks to equip an inventory item in an equip slot (Equipment.SLOTS).
 func request_equip(uid: int, equip_slot: String) -> void:
 	_request_equip.rpc_id(1, uid, equip_slot)
+	Sfx.play("equip")
 
 
 func request_unequip(equip_slot: String) -> void:
 	_request_unequip.rpc_id(1, equip_slot)
+	Sfx.play("equip")
 
 
 ## Client: the local character's class, or null before the server's build arrives.
@@ -896,7 +979,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			crafting.close_panel()  # F closes the crafting panel it opened
 			return
 		if npcs and npcs.panel_open():
-			npcs.close_panel()  # and the dialogue it opened
+			npcs.advance_panel()  # the next line, or close the dialogue it opened
+			return
+		if fishing and fishing.line_out:
+			fishing.request_pull()
 			return
 		var local := local_player()
 		var node_id := gathering.target_node(local) if gathering else -1
@@ -906,7 +992,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var object_id := interact.target_object(local) if interact else ""
 		var body_id := gathering.target_body(local) if gathering and node_id < 0 else 0
 		match GatherNode.interact_choice(loot_near, node_id, station_id, not npc_id.is_empty(),
-				not object_id.is_empty(), body_id != 0):
+				not object_id.is_empty(), body_id != 0,
+				fishing != null and fishing.can_cast(local)):
 			GatherNode.Interact.TALK:
 				npcs.request_talk(npc_id)
 			GatherNode.Interact.USE:
@@ -917,6 +1004,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				gathering.request_skin(body_id)
 			GatherNode.Interact.CRAFT:
 				crafting.open_panel(station_id)
+			GatherNode.Interact.FISH:
+				fishing.request_cast()
 			_:
 				_request_pickup.rpc_id(1)
 	elif event.is_action_pressed(&"toggle_inventory"):

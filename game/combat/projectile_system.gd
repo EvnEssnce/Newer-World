@@ -782,6 +782,8 @@ func _impact(f: Flying, event_type: int, at: Vector3, velocity: Vector3, burst: 
 	look.setup(style, p, at, velocity, ProjectileImpact.seed_for(f.flight.id, burst),
 			ProjectileImpact.tuned())
 	add_child(look)
+	if style == ProjectileImpact.DUST:
+		Sfx.play_at("impact_wall", at)
 	_impacts += 1
 
 

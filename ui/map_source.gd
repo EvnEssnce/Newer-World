@@ -20,7 +20,9 @@ var nodes: Array[GatherNode] = []
 var node_visuals := PackedStringArray()
 ## Each node's material tier (1-3; data/gathering.cfg `tier`), by node index.
 var node_tiers := PackedInt32Array()
-## [Vector2 x/z, name] per crafting station.
+## One icon per cluster of nodes (NodeIcon); a lone node is a cluster of one.
+var node_icons: Array[NodeIcon] = []
+## [Vector2 x/z, name, kind] per crafting station.
 var stations: Array[Array] = []
 ## The map's regions (data/regions.cfg; none on a map without any).
 var regions := RegionRules.new()
@@ -30,6 +32,13 @@ var view_radius := 60.0
 ## Node index -> the gathering level it needs when that's above yours, else 0
 ## (GatheringSystem.locked_level; unset = nothing locked).
 var locked_level := Callable()
+
+
+## A cluster's place on the maps: its middle and its nodes' indices.
+class NodeIcon:
+	var pos := Vector2.ZERO
+	var ids := PackedInt32Array()
+
 
 var _world: World
 var _players: Node
@@ -56,12 +65,15 @@ func setup(world: World) -> void:
 			node_tiers.append(params.tier if params else 1)
 			_places.nodes.append({"pos": xz(node.position), "kind": node.kind,
 					"skill": params.tradeskill if params else "", "available": true})
+		node_icons = group_nodes(nodes, float(Tuning.get_value("minimap", "nodes", "cluster_merge")))
 	if world.crafting:
 		var defs := RecipeDefs.current()
 		for station in world.crafting.stations:
 			var def: RecipeDefs.StationDef = defs.stations.get(station.kind)
-			stations.append([xz(station.position), def.name if def else station.kind.capitalize()])
+			stations.append([xz(station.position), def.name if def else station.kind.capitalize(),
+					station.kind])
 			_places.stations.append(xz(station.position))
+			_places.station_kinds.append(station.kind)
 	if world.npcs:
 		for npc in world.npcs.npcs:
 			_places.npcs[npc.id] = xz(npc.position)
@@ -89,6 +101,40 @@ func node_shown(i: int) -> bool:
 	return not locked_level.is_valid() or int(locked_level.call(i)) == 0
 
 
+## `all` grouped into icons: nodes of one kind, each within `merge` meters of
+## another of its group (0 or less: every node its own).
+static func group_nodes(all: Array[GatherNode], merge: float) -> Array[NodeIcon]:
+	var out: Array[NodeIcon] = []
+	var taken := {}
+	for i in all.size():
+		if taken.has(i):
+			continue
+		taken[i] = true
+		var icon := NodeIcon.new()
+		icon.ids.append(i)
+		var at := 0
+		while merge > 0.0 and at < icon.ids.size():
+			var from := all[icon.ids[at]]
+			at += 1
+			for k in range(i + 1, all.size()):
+				if not taken.has(k) and all[k].kind == from.kind \
+						and xz(all[k].position).distance_to(xz(from.position)) <= merge:
+					taken[k] = true
+					icon.ids.append(k)
+		for id in icon.ids:
+			icon.pos += xz(all[id].position) / icon.ids.size()
+		out.append(icon)
+	return out
+
+
+## True if any of `icon`'s nodes has something left.
+func icon_available(icon: NodeIcon) -> bool:
+	for id in icon.ids:
+		if nodes[id].is_available():
+			return true
+	return false
+
+
 ## True if any node of tier 2 or more is on the maps (for the legend).
 func shows_tiered_nodes() -> bool:
 	for i in node_tiers.size():
@@ -98,7 +144,8 @@ func shows_tiered_nodes() -> bool:
 
 
 ## Where the quests the tracker shows (ticked in the quest log, up to its
-## max_quests) send you now (QuestTargets), looked up a few times a second.
+## max_quests) and the main story, always (the next quest's giver while none is
+## under way), send you now (QuestTargets), looked up a few times a second.
 func quest_targets() -> Array[QuestTargets.Target]:
 	var now := Time.get_ticks_msec()
 	if now - _targets_msec < TARGETS_REFRESH_MS:
@@ -111,14 +158,18 @@ func quest_targets() -> Array[QuestTargets.Target]:
 	for i in nodes.size():
 		_places.nodes[i]["available"] = nodes[i].is_available()
 	var rules := _world.quests.local
-	_targets = QuestTargets.find(rules, QuestLogView.tracked_ids(rules,
+	_targets = QuestTargets.find(rules, QuestLogView.map_ids(rules,
 			PlayerSettings.current().untracked_quests, _max_quests), _places, xz(local.global_position))
+	_targets.append_array(QuestTargets.next_main(rules, _places))
 	return _targets
 
 
-## Quest `id`'s name.
+## Quest `id`'s name, with the level it needs while yours is too low to take it.
 func quest_name(id: String) -> String:
-	return QuestDefs.current().get_quest(id).name
+	var quest := QuestDefs.current().get_quest(id)
+	if not _world.quests.local.is_active(id) and _world.quests.local_level() < quest.min_level:
+		return "%s (level %d)" % [quest.name, quest.min_level]
+	return quest.name
 
 
 ## The sense points (x, z) of this client's open quest objectives

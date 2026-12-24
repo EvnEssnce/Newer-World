@@ -31,6 +31,8 @@ var _bar_min_scale := 0.6
 ## Widest text seen per label (Label -> px) at the current screen size, so the
 ## bar doesn't twitch as numbers change.
 var _text_widths := {}
+## Seconds until the bottom bar is fitted again (at once when the window's size changes).
+var _fit_in := 0.0
 var _bar_screen := Vector2.ZERO
 ## Its parts' rects on screen as last placed (UI pixels): LootHud's prompt and
 ## busy bar keep clear of them (Hud is in GROUP).
@@ -96,6 +98,8 @@ const POINTS_COLOR := Color(1.0, 0.85, 0.35)
 const XP_FILL := Color(0.55, 0.8, 0.45)
 ## The XP bar's height along the bottom edge (pixels).
 const XP_BAR_HEIGHT := 10.0
+## Seconds between two fittings of the bottom bar (_fit_bottom).
+const FIT_INTERVAL := 0.05
 ## Magazine readout left of the ability bar (Throwing Knives): pips, a count
 ## and a reload bar.
 var _ammo_box: VBoxContainer
@@ -167,6 +171,24 @@ func setup_quests(quests: QuestSystem, open_log: bool) -> void:
 	panel.setup(quests)
 	layer.add_child(panel)
 	if open_log:
+		panel.toggle()
+
+
+## The journal panel (H) and the "Discovered" banner; `open_journal` opens the
+## panel at once (--journal-panel, for screenshots).
+func setup_journal(journal: JournalSystem, open_journal: bool) -> void:
+	var banner := DiscoveryBanner.new()
+	banner.name = "DiscoveryBanner"
+	banner.setup(journal)
+	add_child(banner)
+	var layer := CanvasLayer.new()
+	layer.name = "Journal"
+	layer.layer = 2  # with the other panels
+	add_child(layer)
+	var panel := JournalPanel.new()
+	panel.setup(journal)
+	layer.add_child(panel)
+	if open_journal:
 		panel.toggle()
 
 
@@ -301,12 +323,15 @@ func _build_settings_panel() -> void:
 	add_child(settings_layer)
 	_settings_panel = SettingsPanel.new()
 	settings_layer.add_child(_settings_panel)
-	if LaunchArgs.has_flag("settings-panel") or LaunchArgs.get_value("settings-panel") == "keys":
+	if LaunchArgs.has_flag("settings-panel") or not LaunchArgs.get_value("settings-panel").is_empty():
 		_settings_panel.toggle.call_deferred()
 
 
-func _process(_delta: float) -> void:
-	_fit_bottom()
+func _process(delta: float) -> void:
+	_fit_in -= delta
+	if _fit_in <= 0.0 or _bottom.get_parent_area_size() != _bar_screen:
+		_fit_in = FIT_INTERVAL
+		_fit_bottom()
 	if _keys_version != InputActions.version:
 		_relabel_keys()
 	if _recall_label:
@@ -511,7 +536,7 @@ func set_statuses(entries: Array) -> void:
 		var text: String = entry[0]
 		if entry[1] > 1:
 			text += " x%d" % entry[1]
-		text += "  %.1fs" % entry[2]
+		text += "  " + Meals.time_text(entry[2])
 		(chip.get_child(0) as Label).text = text
 		var style := chip.get_theme_stylebox("panel") as StyleBoxFlat
 		style.border_color = DEBUFF_BORDER if entry[3] else BUFF_BORDER

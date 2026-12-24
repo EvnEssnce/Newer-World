@@ -105,17 +105,45 @@ static func step_rows(rules: QuestRules, id: String, npcs: NpcDefs = null) -> Ar
 	return rows
 
 
-## The quests the tracker shows: active ones (accept order) not in
-## `untracked`, at most `max_quests`.
+## The quests the tracker shows: active ones (the main story's first, then
+## accept order) not in `untracked`, at most `max_quests`.
 static func tracked_ids(rules: QuestRules, untracked: PackedStringArray,
 		max_quests: int) -> PackedStringArray:
 	var ids := PackedStringArray()
-	for id in active_ids(rules):
+	var main := rules.active_main()
+	for id in main + active_ids(rules):
 		if ids.size() >= max_quests:
 			break
-		if not untracked.has(id):
+		if not untracked.has(id) and not ids.has(id):
 			ids.append(id)
 	return ids
+
+
+## The quests the maps mark: the tracker's, and the main story's always.
+static func map_ids(rules: QuestRules, untracked: PackedStringArray,
+		max_quests: int) -> PackedStringArray:
+	var ids := tracked_ids(rules, untracked, max_quests)
+	for id in rules.active_main():
+		if not ids.has(id):
+			ids.append(id)
+	return ids
+
+
+## The tracker's lines (tracker_lines' shape) saying where the main story goes
+## on while none of it is under way: who has the next quest, and the level it
+## needs if `level` is below that. [] while one is, or once the story is done.
+static func next_main_lines(rules: QuestRules, level: int, npcs: NpcDefs = null) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var id := rules.next_main()
+	if id.is_empty():
+		return out
+	var quest := rules.defs.get_quest(id)
+	var text := "Talk to %s" % npc_name(npcs, quest.giver)
+	if level < quest.min_level:
+		text = "Reach level %d, then talk to %s" % [quest.min_level, npc_name(npcs, quest.giver)]
+	out.append({"kind": "title", "text": "Next: %s" % quest.name, "quest": id})
+	out.append({"kind": "objective", "text": text, "done": false, "quest": id, "key": "next/%s" % id})
+	return out
 
 
 ## The tracker's lines for `ids`, at most `max_lines` wrapped rows in all: per quest

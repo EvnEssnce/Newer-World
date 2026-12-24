@@ -33,6 +33,9 @@ extends Node
 ##     say instead of the data's (empty = the data's).
 ##   title_hook: Callable(peer_id: int, npc_id: String) -> String: what the
 ##     conversation is about (a quest's name, over the lines; "" = nothing).
+##   page_hook: Callable(peer_id: int, npc_id: String) -> Dictionary added to
+##     the dialogue: "quest" and "stage" (NpcDefs.STAGE_*), and "ends" true
+##     when the conversation is over (the client closes its panel).
 ##   send_dialogue(peer, npc_id, lines) pushes a dialogue at any time.
 ##   Client: mark_hook: Callable(npc_id: String) -> String (NpcDefs.MARK_*):
 ##     the mark over the NPC and on the maps (mark_for).
@@ -45,9 +48,12 @@ const BOT_REACH := 0.9
 ## Bot: talks again to an NPC showing a quest mark at most this often (ms).
 const BOT_RETALK_MS := 5000
 ## Bot: most quest options it picks in one run.
-const BOT_MAX_CHOICES := 10
+const BOT_MAX_CHOICES := 16
 ## The prompt's colour.
 const PROMPT_COLOR := NpcVisual.NAME_COLOR
+## Client: seconds between two looks at which quest mark each NPC shows (every
+## quest's rules are read for each, too much for every frame).
+const MARKS_INTERVAL := 0.1
 
 ## World/Players and World/Loot. Set by World before adding this node.
 var players: Node3D
@@ -58,6 +64,7 @@ var markers: Node
 var options_hook: Callable
 var lines_hook: Callable
 var title_hook: Callable
+var page_hook: Callable
 var mark_hook: Callable
 
 var defs: NpcDefs
@@ -73,10 +80,16 @@ var _refused := 0
 var _verbose := false
 # Client
 var _visuals: Dictionary[String, NpcVisual] = {}
+## Seconds until the quest marks are worked out again.
+var _marks_in := 0.0
 var _panel: DialoguePanel
 var _talks_sent := 0
 var _dialogues := 0
 var _options_sent := 0
+## Notes to read (dialogue Dictionaries), oldest first.
+var _notes: Array[Dictionary] = []
+## Where the local player stood when a note opened (walking off closes it).
+var _note_from := Vector3.ZERO
 var _bot := false
 var _bot_talked := false
 var _bot_talked_at := -BOT_RETALK_MS
@@ -212,9 +225,19 @@ func send_dialogue(peer: int, npc_id: String, lines := PackedStringArray()) -> v
 	var options := NpcDefs.clean_options(options_hook.call(peer, npc_id)) if options_hook.is_valid() else []
 	var title := str(title_hook.call(peer, npc_id)) if title_hook.is_valid() else ""
 	_offered[peer] = [npc_id, options]
-	_receive_dialogue.rpc_id(peer, npc_id, NpcDefs.dialogue(def, lines, options, title))
+	var data := NpcDefs.dialogue(def, lines, options, title)
+	if page_hook.is_valid():
+		data.merge(page_hook.call(peer, npc_id))
+	_receive_dialogue.rpc_id(peer, npc_id, data)
 	if _verbose:
 		print("[server] npcs: %d talks to %s (%d options)" % [peer, npc_id, options.size()])
+
+
+## Server: `peer` reads something (an interactable's [note_<id>], a completed
+## quest's letter): `lines` in the dialogue panel, under `title`, with nobody
+## speaking. The client keeps it until a conversation under way is over.
+func send_note(peer: int, title: String, lines: PackedStringArray) -> void:
+	_receive_note.rpc_id(peer, title, lines)
 
 
 func print_summary() -> void:
@@ -236,17 +259,41 @@ func _receive_dialogue(npc_id: String, data: Dictionary) -> void:
 			choose(pick, npc_id)
 		return
 	if get_npc(npc_id) != null and _panel:
-		_panel.show_dialogue(data)
+		if bool(data.get("ends", false)):
+			_panel.close_panel()
+		else:
+			_panel.show_dialogue(data)
 
 
-func _process(_delta: float) -> void:
+@rpc("authority", "call_remote", "reliable")
+func _receive_note(title: String, lines: PackedStringArray) -> void:
+	if not _bot:
+		_notes.append({"name": title, "lines": lines, "stage": NpcDefs.STAGE_NOTE, "options": []})
+
+
+## Client: opens the oldest unread note once no conversation is open.
+func _show_next_note(local: Player) -> void:
+	if _notes.is_empty() or panel_open() or local.state.dead:
+		return
+	_note_from = local.global_position
+	_panel.show_dialogue(_notes.pop_front())
+
+
+func _process(delta: float) -> void:
 	if not _is_client:
 		return
+	_marks_in -= delta
+	var marks_due := _marks_in <= 0.0
+	if marks_due:
+		_marks_in = MARKS_INTERVAL
 	for npc_id: String in _visuals:
-		_visuals[npc_id].set_mark(mark_for(npc_id))
+		if marks_due:
+			_visuals[npc_id].set_mark(mark_for(npc_id))
+		_visuals[npc_id].talk_to(_talker_position(npc_id))
 	var local := loot.local_player() if loot else null
 	if local == null:
 		return
+	_show_next_note(local)
 	if _panel_flag and not _panel_flag_done:
 		_open_sample(local)
 	elif _panel.visible and _should_close(local):
@@ -263,6 +310,13 @@ func _process(_delta: float) -> void:
 				print("[client] talks to %s (frame %d)" % [nearest, Time.get_ticks_msec() / 250])
 
 
+## Client: where the local player stands while talking to `npc_id` (it turns to
+## them), or Vector3.INF.
+func _talker_position(npc_id: String) -> Vector3:
+	var local := loot.local_player() if loot and panel_open() and _panel.npc_id == npc_id else null
+	return local.global_position if local else Vector3.INF
+
+
 ## Bot: the option it picks from a dialogue's options: a hand-in first, then
 ## an offer; "" for none (plain talk options are left alone). Pure.
 static func bot_option(options: Array) -> String:
@@ -274,6 +328,8 @@ static func bot_option(options: Array) -> String:
 
 
 func _should_close(local: Player) -> bool:
+	if _panel.npc_id.is_empty():  # a note
+		return local.state.dead or local.global_position.distance_to(_note_from) > defs.talk_range
 	var npc := get_npc(_panel.npc_id)
 	return npc == null or local.state.dead or not npc.in_reach(local.global_position,
 			defs.talk_range + defs.range_tolerance)
@@ -321,6 +377,13 @@ func prompt_text(local: Player) -> String:
 
 func panel_open() -> bool:
 	return _panel != null and _panel.visible
+
+
+## Client: F while the panel is open: on to the next line, or at the last one
+## close it.
+func advance_panel() -> void:
+	if _panel and not _panel.advance():
+		_panel.close_panel()
 
 
 func close_panel() -> void:

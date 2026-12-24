@@ -184,19 +184,28 @@ func test_ashvale_waters_keep_clear() -> void:
 		var label := "water %d at %s" % [i, centre]
 		assert_true(float(water[2]) <= 1.3, label + ": wadeable")
 		for node in points:
+			if node.get_meta("wading", false):  # built in the water on purpose (Drowsmere)
+				continue
 			var p := node.position
 			var clearance := 6.0 if node.get_parent().name != GameMap.PROPS else 4.0
+			if node.get_meta("kind", "") == "campfire":
+				clearance = 1.0 # meant for the shore: only off the bank itself
 			if node is Palisade:
 				clearance = (node as Palisade).radius + 4.0
 			assert_true(s.shore_offset(i, p.x, p.z) > bank + clearance, "%s: clear of %s" % [label, node.name])
-		for flat: Array in s.flats:
+		for f in s.flats.size():
+			var flat: Array = s.flats[f]
+			if s.flat_strength(f) < 1.0:  # a softened fen floor lies under its ponds
+				continue
 			var gap: float = (centre - (flat[0] as Vector2)).length() - float(flat[1]) - float(flat[2])
 			assert_true(gap > outer, "%s: clear of the flat at %s" % [label, flat[0]])
 		# Its levelled ground and bank: off every road; walkable all the way
-		# out (players and the enemies' navmesh: under 40 degrees).
+		# out (players and the enemies' navmesh: under 40 degrees). Drowsmere's
+		# reed causeway runs along the bank between its fens, out of the water.
+		var road_clear := bank + 2.0 if centre.y > -600.0 else 1.0
 		for v in _vertices_near(s, i, outer):
 			var e := s.shore_offset(i, v.x, v.z)
-			if e <= bank + 2.0:
+			if e <= road_clear:
 				assert_true(s.road_distance(v.x, v.z) > 1.0, "%s: off the road at %s" % [label, v])
 			var n := s.surface_normal(v.x + 1.0, v.z + 0.5)
 			assert_true(n.y > 0.77, "%s: walkable at %s (normal y %.2f)" % [label, v, n.y])

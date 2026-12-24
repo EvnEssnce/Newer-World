@@ -2,8 +2,9 @@ class_name QuestTracker
 extends PanelContainer
 ## The quest tracker on the HUD (client only, built in code): on the right,
 ## under the pinned recipes, the current objectives of the
-## quests you track ("Husks slain 2/3", done ones ticked and grey). Every
-## quest under way is tracked, oldest accepted first, up to data/hud.cfg
+## quests you track ("Husks slain 2/3", done ones ticked and grey), or who has
+## the next main story quest while none is under way. Every
+## quest under way is tracked, the main story first, then oldest accepted first, up to data/hud.cfg
 ## [quest_tracker] max_quests, unless its Track box in the quest log (J) is
 ## unticked (PlayerSettings.untracked_quests). A counter that moves glows for
 ## `highlight_seconds`. It sits between the boxes above it and the minimap
@@ -109,16 +110,22 @@ func _update() -> void:
 	var ids := QuestLogView.tracked_ids(_quests.local, PlayerSettings.current().untracked_quests,
 			_max_quests)
 	var suffixes := _quests.tracker_suffixes()
-	var lines := QuestLogView.tracker_lines(_quests.local, ids, _max_lines, null, suffixes, _rows_for)
-	var rows := 0
-	for line in lines:
-		rows += _rows_for(line["text"], line["kind"] == "title")
+	# The next story quest first, while none is under way.
+	var next := QuestLogView.next_main_lines(_quests.local, _quests.local_level(), NpcDefs.current())
+	var next_rows := _rows_of(next)
+	var lines := next + QuestLogView.tracker_lines(_quests.local, ids, _max_lines - next_rows, null,
+			suffixes, _rows_for)
+	var rows := _rows_of(lines)
 	var extra := PADDING * 2.0 - SEPARATION
 	var gap := QuestLogView.tracker_gap(_boxes_in_column(screen), screen.y, _margin,
 			rows * line_height + extra)
 	var fit := floori((gap.y - gap.x - extra) / line_height)
 	if fit < rows:
-		lines = QuestLogView.tracker_lines(_quests.local, ids, fit, null, suffixes, _rows_for)
+		if next_rows > fit:
+			next.clear()
+			next_rows = 0
+		lines = next + QuestLogView.tracker_lines(_quests.local, ids, fit - next_rows, null, suffixes,
+				_rows_for)
 	var show := not lines.is_empty() and not MapPanel.open_in(get_tree())
 	offset_top = gap.x
 	var signature := str(lines)
@@ -128,6 +135,13 @@ func _update() -> void:
 	visible = show
 	if show:
 		offset_bottom = gap.x + get_combined_minimum_size().y
+
+
+func _rows_of(lines: Array[Dictionary]) -> int:
+	var rows := 0
+	for line in lines:
+		rows += _rows_for(line["text"], line["kind"] == "title")
+	return rows
 
 
 func _rows_for(text: String, title: bool) -> int:

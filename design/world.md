@@ -112,6 +112,9 @@ Notes:
   Lanternford at (240, −310), the Harvest Sundial at (255, −392), the Sunfall River into
   Goldmere, 7 tier 2 camps and 18 tier 2 nodes; `design/enemies.md`), and the name
   Emberwaste moves north-east to a full tier 3 zone when the map grows (decision 5).
+- **Drowsmere, first part (2026-12-22):** a first layout stands north of today's Coldmarch at
+  x -400..100, z -1000..-600 (500 x 400 m, a default Evan hasn't confirmed), not yet the
+  table's bounds. The land east of it (x 100..400) is kept for Emberwaste.
 - **Two landmarks per zone at least:** one tall enough to be seen from the zone's
   outpost and the pass into it (the design research's rule), and the Pyre Throne's fire
   visible from all of tier 4, so the goal is always on the horizon.
@@ -136,7 +139,7 @@ much of each and how thick (data/regions.cfg, `GroundCover`):
 
 | Zone | Forest | Groves | Open | Trees per ha (open / grove / forest) | Status |
 |---|---|---|---|---|---|
-| **Ashvale** | 17% | 50% | 33% | 3 / 110 / 260 | built 2026-12-21: 938 → 2,875 trees, 311 → 394 rocks; 36 new nodes (18 wood, 8 ore, 10 fiber) |
+| **Ashvale** | 17% | 50% | 33% | 3 / 110 / 260 | built 2026-12-21: 938 → 2,875 trees, 311 → 394 rocks; 36 new nodes (18 wood, 8 ore, 10 fiber); 2026-12-22: wood and fiber in clusters of 2 to 4 everywhere, 112 → 292 nodes on the map |
 | **Coldmarch** (proposed) | 35% | 45% | 20% | 3 / 120 / 300, mostly pine | more forest: frostbark and gloomsteel in the forests, silkreed in the few clearings |
 | **Sunfall Vale** (proposed) | 8% | 32% | 60% | 4 / 80 / 220, mostly broadleaf | more open: wide fields along the river for silkreed, groves along the banks, one or two woods |
 | Later zones | per zone | | | | Drowsmere: drowned groves and open water; Stillwood: nearly all forest; Emberwaste and the steppe: mostly open |

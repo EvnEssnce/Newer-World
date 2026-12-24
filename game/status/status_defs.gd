@@ -70,6 +70,8 @@ func validate() -> String:
 		if (def.dodge_speed_multiplier <= 0.0 or def.dodge_cost_multiplier < 0.0
 				or def.fall_gravity_multiplier < 0.0):
 			return "%s: dodge and gravity multipliers must be positive" % def.id
+		if def.meal and (def.is_debuff() or def.affects != StatusDef.AFFECTS_DAMAGE):
+			return "%s: a meal must be a buff that affects \"damage\"" % def.id
 		if def.forces_target and not def.is_debuff():
 			return "%s: forces_target (a taunt) must be a debuff" % def.id
 		if not (def.mark_attacks in ["melee", "light_heavy"]) or def.mark_heal < 0.0:

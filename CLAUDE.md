@@ -57,7 +57,12 @@ core/
                      zones catching up a client). Pure, unit tested.
   correction_smoothing.gd  CorrectionSmoothing: the local player's drawn offset after a correction. Pure.
   snapshot_gap.gd    SnapshotGap: a remote body past its newest sample carries on at its last
-                     velocity for `[client] extrapolate_max` s (a skipped or lost snapshot). Pure.
+                     velocity for `[client] extrapolate_max` s (a skipped or lost snapshot); its
+                     swing carries on too (`attack_tick`). Pure.
+  render_clock.gd    RenderClock: the server time others are drawn at (see "Remote players"). Pure.
+  remote_glide.gd    RemoteGlide: eases a remote body to its true place after a snapshot gap. Pure.
+  net_feel.gd        NetFeel: a bot's count of what a player would see as lag (`SUMMARY
+                     client=N net_feel`). Pure. All three unit tested.
   camera_clamp.gd    CameraClamp: how far the camera may sit along its arm so it stays above the
                      terrain's exact heights and any water (camera.cfg [clearance]);
                      `Player._place_camera` runs it every frame after the spring arm. Pure, unit tested.
@@ -124,6 +129,9 @@ game/
                      procedural mesh; openings/gate colliders unit tested; @tool).
   world/world.gd     Server sim loop, snapshots, hit resolution; client input sending,
                      prediction, interpolation, hit display; test bot.
+  world/wing_lights.gd       WingLights: braziers/mirrors a Wing ability lights (pure, tested);
+                             wing_light_system.gd: World/WingLights (`_receive_lights`);
+                             wing_light_visual.gd: their placeholder look.
   world/build_service.gd  World/Builds node: class/weapon/mastery/Wing requests (RPCs), validation.
   player/player.gd   One player; server/local/remote roles (see below), health, visuals
                      (incl. placeholder wings, the Rebirth fire and the Juggernaut
@@ -168,6 +176,12 @@ game/
                              unit tested. `World.aim_point(player)` (server, during the physics step).
   combat/beam_visual.gd      Client look of a beam attack (`beam_color`), drawn along the aim line: core, sheath, orb,
                              tip glow; from the predicted/interpolated PlayerState (`Player._show`).
+  combat/attack_area_visual.gd  AttackAreaVisual: the area the local player's own melee swing or
+                             ability reaches, drawn along the ground (client, own attacks only;
+                             combat.cfg [attack_area], the O panel's "Show the area your attacks
+                             hit" = `PlayerSettings.attack_areas`): `outline` = the hitbox (box,
+                             circle, cone), fills in the windup, bright in a hit window, fades;
+                             none for throws and aimed beams. Pure parts tested (test_attack_area.gd).
   combat/shock_ring.gd       ShockRing: an expanding ground ring (Earthshaker): growth, swept band,
                              hit once. Pure logic, unit tested. shock_ring_visual.gd: its look
                              (band + ridge; also Upheaval's dust puff).
@@ -211,9 +225,14 @@ game/
                              with ember seams; rime_warden: the Cragmaw's look ×1.55, frosted, ice
                              spikes, a cold core in its chest; hart: the Emberhart, a red deer
                              with ember-tipped antlers that rears and kicks), Husk's if missing.
+  enemy/looks/merged_parts.gd  MergedParts: one of Astra's creatures drawn as one mesh, a bone per
+                             part (client; see "Astra's environment kits"). `merge` pure, tested.
   enemy/boss_shield.gd       BossShield: a boss's [shield] (warder_kind, status, break_text): warded
                              while a warder of its camp lives, broken for the rest of a fight once
                              they all fall, re-armed when it is IDLE. Pure, tested (test_boss_shield.gd).
+  enemy/boss_wing_gates.gd   BossWingGates: a boss's [wing_gates] (aloft until its wing lights burn, a fire
+                             only Wing abilities tear, the glide gap, the last cores). Pure, tested
+                             (tests/test_boss_wing_gates.gd; see "Wing gates" under "Enemies").
   enemy/boss_heat.gd         BossHeat: a boss's [heat] (damage, interval, growth_per_second, radius,
                              group_relief, gear_score, text): burns everyone on its threat table in
                              reach while it fights, armor against its own gear_score, no block or
@@ -224,8 +243,10 @@ game/
                              `boss_of`, `phase_of`), their circle. Pure, tested (test_boss_phases.gd).
   enemy/enemy_casts.gd       EnemyCasts: an enemy's zone casts ([cast_<id>] in its file: zone, when
                              "in_combat"/"target_near", range, cooldown, first_after); one enemy's
-                             timers; `at` "self"/"target" (`placement`: the Rime Warden's frost
-                             rings land at its target's feet, `World._enemy_view`). Enemy.zone_cast
+                             timers; `at` "self"/"target"/"everyone" (`placement`: the Rime Warden's frost
+                             rings land at its target's feet, `World._enemy_view`; Old
+                             Cinderhide's eruptions under each player on its threat table,
+                             `apart`: players standing together share one). Enemy.zone_cast
                              → World → ZoneSystem.server_spawn (owner = the
                              enemy id; `ZoneSystem.reaches`: an enemy's "ally" zone reaches enemies,
                              "hostile" players). Pure, unit tested (tests/test_enemy_casts.gd).
@@ -314,7 +335,14 @@ game/
                              ([defend_<id>] in quests.cfg: waves, clock, won/failed, wave
                              enemy ids; pure, tests/test_defend_event.gd); defend_system.gd:
                              World/Defend (see "Defend events" under "Quests").
+  fishing/                   FishingRules (pure), FishingSystem (World/Fishing), FishingLines
+                             (the drawn line and float); items/meals.gd: Meals, eating (pure).
   crafting/craft_progress.gd The Forge panel's progress maths, cancel rules, XP line text. Pure.
+  journal/journal_defs.gd    JournalDefs: data/journal.cfg (places, lore pages, first-time XP),
+                             validate(). journal.gd: Journal, what one character has found
+                             (pure). journal_system.gd: World/Journal (see "Journal" under
+                             "Networking model"). page_visual.gd: PageVisual, a page's post and
+                             paper (glows until read). tests/test_journal.gd.
   npcs/npc_defs.gd           NpcDefs: NPC definitions (data/npcs.cfg: name, role, lines, tint),
                              talk range/tolerance/aim angle, validate(), a dialogue's Dictionary
                              and options (`dialogue`, `clean_options`, `find_option`). npc.gd: Npc,
@@ -365,6 +393,14 @@ game/
                              choose RPCs, sessions per peer, hashes on worker threads; bot login;
                              player names for every machine (player_names.gd: PlayerNames, the
                              peer → name table and "Player N" fallback; pure, unit tested).
+  audio/                     All sound, client only (see "Sound"): audio_director.gd (AudioDirector,
+                             /root/Main/Audio: buses, voice pools, held loops, recording), sfx.gd
+                             (Sfx: the static calls game code makes, silent without a director),
+                             sound_defs.gd (SoundDefs: data/audio.cfg), world_sounds.gd (players,
+                             creatures, hits, zones, water and fires), attack_sounds.gd (when in an
+                             attack each sound falls), ui_sounds.gd (buttons, panels, dialogue,
+                             quests), music_rules.gd (which piece plays) + music_player.gd.
+                             Tests: tests/test_audio.gd.
   recall/recall_rules.gd     RecallRules: nearest town, start refusals, what interrupts a cast,
                              cooldown text, arrival point. Pure, unit tested. recall_system.gd:
                              World/Recall (RecallSystem; see "Recall" under "Networking model").
@@ -391,8 +427,8 @@ game/
   status/status_marker.gd    StatusMarker: client ring around a body carrying a status with
                              `marker_color` (Sapped), popping when it ends early. Attacks'
                              `pulse_color` draws a ground ring (`Player._pulse_ring`).
-ui/                  connect_menu (client start screens: address, login/create account,
-                     character list, create character with a class picker; pages built
+ui/                  connect_menu (client start screens: address, login, a new account on its own
+                     page (password twice) and a page confirming it, character list, create character with a class picker; pages built
                      in code), crosshair (screen-centre ticks + dot,
                      hidden under modal panels), hud (health/stamina/Ember bars with a
                      current/max health number, ability bar, Wing slots, weapon line, status
@@ -402,10 +438,14 @@ ui/                  connect_menu (client start screens: address, login/create a
                      `HudLayout.fit_bar` moves left, then shrinks about the bottom centre,
                      to keep it `margin` clear of the `LootHud.KEEP_CLEAR_GROUP` boxes (the
                      minimap) at any window/UI scale; 1080p × 1.0 unchanged),
-                     dialogue_panel (DialoguePanel: an NPC's name, role, lines, option
-                     buttons ("!" offer in ember, "?" turn-in in gold) and Goodbye; a
-                     `modal_ui` card at the bottom centre, width min(640, window − 32);
-                     Esc, X, Goodbye, F or walking out of range close it),
+                     dialogue_panel (DialoguePanel: who speaks on a plate over a card at the
+                     bottom centre; what they say typed out in pieces of a few sentences
+                     (dialogue_beats.gd: DialogueBeats, pure, tested), a click or F goes on;
+                     the choices ("!" offer in ember, "?" turn-in in gold, Goodbye), the job
+                     and the reward come with the last piece; a "note" page has nobody
+                     speaking; signals `opened`, `line_shown`, `line_finished`, `closed(npc_id)`
+                     and `speaking` are for sound; data/hud.cfg `[dialogue]`; `modal_ui`; Esc,
+                     X, F on the last piece or walking out of range close it),
                      crafting_panel (the Forge: tabs Pinned + one per recipe skill
                      (`CraftingPanel.tabs_for`), Pin buttons; one width for every tab,
                      `CraftingPanel.panel_width` (480-960 px from the viewport, rows wrap;
@@ -422,7 +462,12 @@ ui/                  connect_menu (client start screens: address, login/create a
                      ones "..."), rewards (XP, mastery XP, items with ItemIcon), a Track box and
                      Abandon (two clicks, 3 s) → `QuestSystem.request_abandon`; redraws on
                      `QuestSystem.local_changed`; made by `Hud.setup_quests` on a layer-2
-                     CanvasLayer; `--quest-log-panel`), quest_tracker (QuestTracker: right side,
+                     CanvasLayer; `--quest-log-panel`), journal_panel
+                     (H, `toggle_journal`: JournalPanel, `modal_ui`; places, lore pages and
+                     firsts over journal_view (JournalView, pure); opens on a page as it's
+                     read, not for `--bot`; `--journal-panel`), discovery_banner
+                     (DiscoveryBanner: "Discovered: <place>", under the region banner),
+                     quest_tracker (QuestTracker: right side,
                      in `LootHud.KEEP_CLEAR_GROUP`, the tracked quests' current objectives
                      "Husks slain 2/3", done ticked; every active quest tracked (accept order) up
                      to data/hud.cfg `[quest_tracker] max_quests` unless unticked in the log
@@ -507,6 +552,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      party_hud (party frames, invite prompt, party notices; built in code),
                      trade_panel (the trade window: your bag, you give, they give,
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
+                     action_feed (ActionFeed, in LootHud: what you gathered or picked up, its
+                     tradeskill XP and why a gather failed, beside the crosshair;
+                     `LootHud.add_action_line`, server `LootSystem.notify_action`; in the
+                     right-hand feed while a mouse panel is open; data/hud.cfg `[action_feed]`),
                      loot_hud (pickup prompt, loot feed, equip bar; the feed sits in the
                      free gap between the Controls in `LootHud.KEEP_CLEAR_GROUP` (minimap,
                      town hint, pinned recipes, quest tracker), always on the right: the oldest
@@ -527,7 +576,11 @@ ui/                  connect_menu (client start screens: address, login/create a
                      shift (tests/test_inventory_view.gd); gear cards: a Salvage... menu, Salvage naming its yield or
                      Discard), type/class filters and sort (client view only,
                      `InventoryPanel.bag_view`), comparisons with affixes
-                     (`Item.stat_changes`), hover tooltips).
+                     (`Item.stat_changes`); cards are ItemCards (item_card.gd: double-click,
+                     drag, drop, own tooltip): double-click or drag to equip/take off
+                     (`equip_slot_for`, pure), the slot shows the change under way and
+                     flashes; the tooltip sets the item beside what's worn. Every tooltip
+                     has a solid background (`Main._solid_tooltips`)).
 data/                Tuning files: network, movement, combat, camera, enemy_husk, enemy_dummy,
                      enemy_thorn, enemy_seer, enemy_crag, enemy_warden (the camp kinds, design/enemies.md),
                      enemy_cinderhide (Old Cinderhide, Ashvale's boss: [phase_1] calls Thornlings),
@@ -542,7 +595,7 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      mastery (shared tree rules), mastery_<weapon>, wings_<class> (Wing
                      abilities), mastery_wings_<class> (Wing tree), ember (Ember + Rebirth),
                      loot (rarities + loot tables), items, affixes, perks (gear perks, perk chance per rarity), gear (gear score curve,
-                     armor, equip time), party, status_effects, projectiles, zones, navigation, gathering
+                     armor, equip time), party, status_effects, projectiles, zones, wing_lights, navigation, gathering
                      (node kinds), tradeskills (skills, XP curve, gathering effects),
                      recipes (refining/crafting recipes, [salvage]), stations (station kinds),
                      testing (test-only switches: the in-game class change, tradeskill join_xp,
@@ -556,6 +609,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      gear score, map colour, palettes, moods; the entering banner),
                      trade (trade range, request timeout, offer slots, combat rule),
                      saving (periodic and after-change save delays),
+                     fishing (casting, biting, which fish live where),
+                     journal (places to discover, lore pages, first-time bonuses and their XP),
                      npcs (NPCs: talk range, tolerance, aim angle, view distance; each
                      NPC's name, role, lines, tint), interactables (quest objects: range,
                      tolerance, aim angle, default cast time, pose, verb, combat rule),
@@ -566,6 +621,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      guards, jumps, attacking on the move, gathering loops),
                      minimap (minimap size/radius/turning, full map size, picture size),
                      settings (the settings panel's UI scale limits, step, default),
+                     audio (every sound: volumes, how each plays, which weapon, ability, shot,
+                     zone, creature and place makes which; music timing),
                      hud (the bottom bar's and keybinds list's margins, the bar's min scale;
                      `[quest_tracker]`: max quests/lines, width, margin, highlight time;
                      `[enemy_label]`: how near an enemy's label shows, how long a dead one's stays),
@@ -585,6 +642,8 @@ assets/              Art (CC0 packs: Kenney, Quaternius; Mixamo). characters/y_b
                      guards: block_spear, block_dual; gathering: gather_chop,
                      gather_mine, gather_pick; recall_kneel_down/loop/up).
                      Exported (imported resources, `all_resources`); not in CodeVersion.
+                     audio/ (sfx, ambience, music, stings; all .ogg, sources in
+                     audio/SOURCES.md; made by tools/audio/, CC0 or in code only).
 addons/godot-sqlite/ godot-sqlite v4.9 (MIT, built for Godot 4.7.1): Windows and Linux x86_64
                      and macOS (universal) binaries (`gdsqlite.gdextension` lists them). Other
                      platforms: copy their binaries from the release's addons.zip.
@@ -615,6 +674,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
 - **Server**: queues inputs per player (validated, bounded by `max_input_buffer`) and
   simulates at most `max_inputs_per_tick` per tick. **One input = one sim step**; a
   player with no queued input doesn't move. That keeps server and client in lockstep.
+  `max_input_buffer` (30) holds the bunch that arrives after a connection hiccup: with 8
+  it dropped the oldest, one counted correction each. `input_redundancy` 6 = five packets
+  lost in a row lose nothing. `SUMMARY inputs starved_ticks= lost= dropped= queue_max=`.
 - **Server → each client**, `snapshot_rate` times per second, `World._receive_snapshot`
   (unreliable ordered, channel 2): `tick` and `NetCodec` bytes of `[players, enemies,
   skipped]` (`skipped`: a PackedInt32Array, see rotation below),
@@ -743,8 +805,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   equip_slot)` and `_request_unequip(equip_slot)`; server → that client only
   `_receive_drop(id, position, items)` (new or what's left of one),
   `_receive_drop_removed(id)`, `_receive_inventory(items, slots, equipment)`,
-  `_receive_picked(items)` (the feed), `_receive_equip_started(text, ticks)` (the
-  equip bar's label) and `_receive_notice(text)`. Items travel as `Item.to_dict()`.
+  `_receive_picked(items)` (beside the crosshair), `_receive_equip_started(text, ticks,
+  equip_slot)` (the equip bar's label; the slot for a gear change) and
+  `_receive_notice(text, action)` (action: beside the crosshair). Items travel as `Item.to_dict()`.
   Never in snapshots. The only sim state it touches is the equip time
   (`PlayerState.start_equip`, a server event) and, for weapon items, the loadout
   (through `BuildService.apply_weapons`).
@@ -870,6 +933,22 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (246, −303); `tests/test_npcs.gd` keeps them on level open
   ground, clear of spawn rings, nodes, the Forge, props, the palisade, water and decor);
   the test map's Maera at (−9.2, 15) beside its Forge.
+- **NPC looks and greetings**: npcs.cfg `class`, `weapon`, `body` (a firehawk with a whole
+  core has a class): `NpcVisual` draws the class's own body where graphics.cfg has one (else
+  the tinted placeholder) with its weapon in hand (`NpcWeapons`: the players' models, long
+  ones upright), and turns to whoever it talks to. `lines` are greetings, one a visit in
+  turn; `lines_after` {quest id: lines} replaces them once that quest is completed (the
+  last listed one done wins).
+- **Notes**: `NpcSystem.send_note(peer, title, lines)` shows words in the dialogue panel
+  (kept until a conversation under way closes): interactables.cfg `[note_<object id>]`
+  after a use, quests.cfg `letter_title`/`letter` once a quest completes.
+- **The world as a player's quests change it** (`World/StoryWorld`, `StoryWorld`, clients
+  with a screen only, drawing only): a `Terrain/Streams` node or a `head_gate` MapProp with
+  `metadata/after_quest` + `after_step` runs, or stands open, once the local player has
+  done that step; until then the bed is dry (`TerrainShape.set_stream_dry`,
+  `MapWater.set_stream_flow`) and the gate shut (`MapProp.set_open`). Collision never
+  changes. The Sunfall River waits for The River Comes Home. `metadata/on_stream` lets the
+  map tests accept something standing at a stream.
 - **Recall** (`World/Recall`, `RecallSystem`, both sides; towns are `Marker3D`s under
   `World/Map/Towns`, `metadata/name`, id = index): the recall key (B, `recall`) sends
   `_request_recall()` (no arguments: the server picks the town nearest the player,
@@ -1003,7 +1082,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `World._credited_weapon`: the weapon out when it landed, "" during a Wing ability;
   `Progression.mastery_split`); **every tradeskill XP gain from a gather or craft gives
   character XP too** (`TradeskillSystem.xp_earned` → `on_tradeskill_xp`,
-  `[sources] tradeskill_xp_fraction` 0.6 of it, even at the skill's cap; developer's
+  `[sources] tradeskill_xp_fraction` 1.0 of it, even at the skill's cap; developer's
   rule: no action gives a specific XP without character XP).
   `grant` → server → owner `_receive_progress(dict)`, `_receive_xp(xp, mastery)` ("+50 XP
   +40 Spear" feed line), `_receive_level_up(weapon_id, from, to)` ("" = character);
@@ -1051,8 +1130,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `QuestSystem.npc_options` → `QuestRules.npc_options(npc, level, held, topic)` (pure,
   tested), one option per quest: hand-ins ("Complete: <name>", `complete:<quest>`), open
   talk objectives and deliveries whose items are held ("Continue: <name>",
-  `continue:<quest>`, `visits_to`), then offers ("Quest: <name>", `accept:<quest>`,
-  `offers_from`: `accept_error` is ""). Nothing moves until one is picked, except when a
+  `continue:<quest>`, `visits_to`), then offers ("Quest: <name>", `offer:<quest>`,
+  `offers_from`: `accept_error` is ""). **An offer is told before it is taken**: its page
+  has "I'll do it" (`accept:<quest>`) and "Not now" (`later`); a lone offer is told as the
+  talk starts; either answer ends the conversation when nothing else is waiting
+  (`page_hook` = `npc_page`: `quest`, `stage`, `ends`, and `hint`: what this NPC offers
+  from a higher level, `offers_later`). Nothing moves until one is picked, except when a
   single "Continue" is all the NPC has: `on_talked` goes straight into it.
   `option_chosen` → `_on_npc_option` → `accept` / `hand_in` / `visit` (that quest only,
   `QuestRules.on_visit`) sets the peer's page (`_pages`: quest id, lines): its name as
@@ -1109,8 +1192,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   **Follow the Red Stag** (`red_stag`, Tovin's side quest after The Waking Core;
   tests/test_red_stag.gd): talk (taking it), reach the Emberhart meadow (−72, 150),
   kill 3 `hart` + skin 3 (one step, so skins between kills count), craft 1
-  `cured_leather`, hand in to Tovin (consumes 1): 300 XP, `skill_xp` 200 Skinning
-  (with its 0.6× character XP, like every tradeskill gain), 3 Cured Leather, and the
+  `cured_leather`, hand in to Tovin (consumes 1): 1800 XP, `skill_xp` 200 Skinning
+  (with its character XP, like every tradeskill gain), 3 Cured Leather, and the
   Strapped Padded recipes: a recipe's `requires_quest` (recipes.cfg, validated against
   quests.cfg) = `CraftingRules.learned_error` (pure) refuses it on the server
   (`CraftingSystem._craft_error`, `completed_quests(peer)`) and greys it in the Forge
@@ -1192,6 +1275,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   **Quest-gated recipes**: recipes.cfg `quest` (a quest id): listed and craftable only
   while it's under way (`CraftingRules.listed`/`quest_error`; CraftingSystem `quests`),
   and only such a recipe may output a quest item (`RecipeDefs.validate`).
+  **The bridge chapter** (after `the_thaw`; tests/test_bridge_quests.gd): `the_river_comes_home`
+  (Tamsin; the head gate at (341, −246), Wyn, the named Seer `TheReeve` at the Millrace,
+  its key, defend `head_gate_flood`), `names_on_the_wall` (Sela; the named Husks
+  `EddaFrostholt`, `JorenPinewhistle`, `MarrecSnowden`, a badge each to Hollis) and, after the
+  river, `not_among_them` (Oren north → Tovin; marks at the Frostfang Stones and the great
+  brazier, Tovin's Half-Clasp, Oren's letter).
   **The Sundial's Long Shadow** (`sundial_long_shadow`, Elder Wyn, turn-in Wyn): reach
   the Sundial, 5 Sunfall Fields + 3 Millrace Husks, 10 Silkreed gathered + a Harvest
   Sheaf woven (`recipe_harvest_sheaf`, spinning 1, quest-gated), lay the sheaf and the
@@ -1203,7 +1292,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `QuestInteractable`, data/interactables.cfg; never in snapshots; no new `PlayerState`):
   `Marker3D`s under `World/Map/Interactables` (`metadata/id` = what an `interact`
   objective's target names, `metadata/name`, optional `verb` (default `[rules] verb`
-  "Use") and `cast_time` (s; default `[rules] cast_time` 3); snapped to the ground; each
+  "Use") and `cast_time` (s; default `[rules] cast_time` 1.5); snapped to the ground; each
   id once per map). Ashvale: `plaza_brazier` ("Kneel at the great brazier", just south of
   the plaza's TownBrazier, (0, 103.6)); the test map has the same id by the Test Yard
   (12, 14), so one quest works on both. An object is usable, and its "[F] <verb> <name>"
@@ -1214,7 +1303,7 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   Client → server reliable `_request_interact(id)`; the server checks
   `QuestInteractable.start_error` (known, alive, `range` + `range_tolerance` by its own
   positions, wanted now, not busy, `out_of_combat` (false)), then
-  `PlayerState.start_gather(ticks, [rules] animation ("recall": the kneel, seen by
+  `PlayerState.start_gather(ticks, [rules] animation ("kneel": Recall's clips, quicker, seen by
   everyone), yaw toward the object)` (the walk-only lock, a server event) and the
   owner's busy bar "<verb> <name>" (`LootSystem.show_busy_bar`). Moving, jumping,
   dodging, being hurt, staggered, moved or defeated cancels it
@@ -1223,7 +1312,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `QuestSystem.on_interacted(peer, id)`. `--bot-interact` (with `--bot`): uses a wanted
   interactable within `range` once (stands still meanwhile, `InteractSystem.bot_step`
   from World's bot input); Act 1's quests use `plaza_brazier` (1.1) and
-  `fallen_husk_west` ("Kneel beside a fallen Husk", (−48, 70) at the west Husks, 1.3);
+  `fallen_husk_west` ("Kneel beside a fallen Husk", (−49, 94) by the west road, out of the
+  Husks' reach, 1.3). **Bodies:** its `metadata/body_kind` "husk" makes every dead enemy of
+  that kind the object too (`InteractSystem.bodies_of`, `QuestInteractable.nearest_place`,
+  on both sides), and while it's wanted a client draws a body lying at the marker.
+  **Marks in the world** (`QuestMarks`, World/Interact/Marks, client drawing only): a gold
+  `QuestMark` (the diamond NpcVisual uses too) over every wanted object and over a
+  stationary enemy an open objective's `place` names (the training dummy);
   Act 2's 2.4 `sundial_calendar` ("Read the calendar on the Harvest Sundial", (255, −387),
   south of its plinth);
   `seer_cart` ("Search the Seers' cart", (44, −449) at Coldmarch's Divide ruins, a
@@ -1238,6 +1333,41 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   open defend objective's event while none runs there (both sides: the server's
   `InteractSystem.server_wanted`, the client's `wanted_ids`). `SUMMARY interact requests= started= done= cancelled= refused= objects= items_given=`
   (server, no check), `SUMMARY client=N interact sent= done=`.
+- **Journal** (`World/Journal`, `JournalSystem`, both sides; `game/journal/`,
+  data/journal.cfg; never in snapshots): character XP paid once per character for each
+  place walked into (server position, every `[rules] check_interval` s), lore page read,
+  first kill of a kind (`World._damage_enemy`, kill credit), first gather/skin of a node
+  kind, first craft of a recipe (by gear tier; quest-only recipes none). Clients request
+  nothing here. Positions are x/z in the data file, not markers in the map scene; pages
+  reuse World/Interact (`JournalSystem.interactables()`, appended after the map's own, ids
+  `page:<id>`, wanted until read) and its lock. Server → owner `_receive_journal(dict)`
+  (join and each find) and `_receive_found(category, id, xp)`; the XP itself goes through
+  `ProgressionSystem.grant`. Saved inside the `progression` part under
+  `CharacterSave.JOURNAL_KEY` (no schema change; older builds ignore it). A new enemy or
+  node kind needs its line in `[firsts]`; a new region its places and pages (a test checks
+  Ashvale's pages stand in the open). `SUMMARY journal places= pages= kills= gathers=
+  crafts= xp= places_on_map= pages_on_map=`, `SUMMARY client=N journal found=` (no checks).
+- **Fishing** (`World/Fishing`, `FishingSystem`, both sides; `game/fishing/`,
+  data/fishing.cfg; never in snapshots): F facing water, last in F's order
+  (`Interact.FISH`), sends `_request_cast()`; the server finds the water from its own
+  position and aim (`FishingRules.cast_point`: ponds and streams, `cast_max` m), locks
+  the angler with the walk-only gather lock (`GATHER_ANIMS` "fish", the same length every
+  cast so it tells nothing) and picks a bite moment only it knows. F again =
+  `_request_pull()`: early or later than `hook_window` + `hook_grace` loses it, else a fish
+  by region and level goes in the bag and `caught` feeds tradeskills, progression, quests
+  and the journal like a gather. Server → owner `_receive_cast/_bite/_ended`.
+  `FishingLines` draws everyone's line and float from the drawn pose, nothing sent. The
+  test map has no water. `SUMMARY fishing casts= caught= early= missed= interrupted=
+  refused=` (no check). A new region needs fish weights; a new fish needs its item,
+  `node_xp` and `[firsts]` (tests/test_fishing.gd).
+- **Cooking and meals**: a `campfire` station (stations.cfg; seven on Ashvale's map, last
+  under `Stations`) and the "cooking" tradeskill, on the ordinary crafting path. A meal is
+  a resource with `eat_status` (items.cfg), a status with `meal=true`
+  (status_effects.cfg `status_meal_*`, 15 min, one at a time, cleared by defeat, not
+  saved). Eat in the bag → `LootSystem._request_eat(uid)` → `Meals.eat_error` (alive,
+  not busy, out of combat) → `Meals.eat`, a server event. Quests' and the map's station
+  marks go by the recipe's own station (`QuestTargets.stations_for`).
+  tests/test_cooking.gd.
 - **Saving** (`World/Saves`, `SaveService`, server only, no RPCs; build order 3.3):
   `World._client_ready` loads the chosen character (`load_character`: Persistence +
   `drop_unknown_items`, logged) and rebuilds it through the normal paths:
@@ -1296,8 +1426,16 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   (`PlayerMovement.match_floor_flag`; a landed prediction's stale flag made a replay
   from the air snap early: the join-time corrections at seq 7–10, fixed 2026-12-16).
   Server-side teleports (respawn) should still land exactly on the ground.
+- **Hair rewinds**: from identical states the two machines' physics can still settle a body
+  up to 0.8 mm apart in height, which a slide along a crate's corner may grow to
+  centimetres. So `Player._reconcile` takes the server's position whenever it isn't
+  exactly equal; under `RECONCILE_TOLERANCE` (1 cm) it's uncounted (`hair=` on `net_feel`).
 - **Remote players**: drawn `interpolation_delay` seconds in the past, interpolated
-  between snapshots on a render clock synced to server ticks. Roll and i-frame visuals
+  between snapshots on a render clock synced to server ticks (`RenderClock`: the median
+  arrival of the last 40 snapshots, delayed up to `interpolation_extra_max` s more when
+  they come unevenly; it speeds up or slows down by at most 10%, never runs backwards, and
+  jumps only past 0.25 s). A body that was drawn past a gap glides to where it really is
+  (`RemoteGlide`, `[client] remote_smoothing`, `remote_snap_distance`). Roll and i-frame visuals
   come from the interpolated `PlayerState`. A teleport between two snapshots snaps
   instead of gliding (`PlayerState.ticks_since_teleport`). Past its newest sample (a
   rotated or lost snapshot) a remote player or enemy carries on at the last two samples'
@@ -1332,6 +1470,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   spikes, e.g. while several clients start at once; enough to defeat input
   redundancy, so the server skips inputs ("never arrived" in `--verbose`) and clients
   get corrections that feel like lag.
+- **A silent peer is dropped after `[server] silence_timeout` s** (network.cfg, 20;
+  `Net._allow_long_silence`, both directions). ENet's own 5 s threw clients out while
+  Ashvale loaded (~7.5 s on Evan's PC, no packets answered meanwhile).
 - Players don't collide with each other (layer 2, mask 1). The world is layer 1.
 - **All simulated state lives in `PlayerState`** (plus position/velocity). If something
   affects the sim and isn't in `to_array()`, reconciliation will break. Anything that
@@ -1354,7 +1495,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   light_step (the light combo step, kept in `view_array()`: which swing to draw),
   combo_ticks (the combo window, owner-only), Wing cooldowns by pool index
   without trailing zeros]`
-  (`PACKED_WING_HEADER` = 24; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
+  (before the Wing cooldowns also wing_level and gliding (both in `view_array()`), glide_spent and
+  glide_cooldown (owner-only); `PACKED_WING_HEADER` = 28; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =
   ammo, a `PackedInt32Array` `[spent slot0, spent slot1, timer slot0, timer slot1,
   attack_ammo]` (Throwing Knives magazine; `attack_ammo` = knives a partial heavy took;
@@ -1516,6 +1658,13 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the antlers rest on the ground. Flat ground assumed.
   `enemy_lod`: `assets/enemies/lod/enemy_lod.gd` (Astra's) swaps the Cragmaw, Emberhart
   and Thornling meshes for far ones by camera distance, keeping the material overrides.
+  `enemy_merge` (`looks/merged_parts.gd`, 2026-12-22; not the two bosses): every part was a
+  draw call per material and pass (12 Husks and Seers: 852 a frame on Forward+, now 144).
+  The parts stay, hidden, posed by Astra's scripts and SideFall as before; `sync()` copies
+  their places to the bones of one joined mesh (`Merged`, beside the model, never in it:
+  SideFall walks the model's meshes). A script that hides or shows a part at run time only
+  works for one that casts no shadow (the Seer's orb), which is left out. `EnemyLook.apply_tint`
+  skips materials whose tint didn't change: set colours only through `set_base_*`.
   `tests/test_astra_art.gd`. Deaths (2026-12-21): `dead()` → `_collapse()` turns the
   body over `fall_curve()` (fall, small bounce) and lets parts two or more levels under
   the model sag toward the ground (no bones, so no real ragdoll); `pose()` revives.
@@ -1546,8 +1695,32 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the map scatter (`DecorScatter.skip_rects`) and fills them with `scatter_cover` (trees,
   rocks; seeded, collide as before; none in the editor). Client-only `_build_plants`:
   Wilds v4 grass/daisy/amber by `*_plants`, reeds round ponds, 32 m cells, no shadows.
+  **Node clusters** (2026-12-22, `tools/gather_clusters.gd`): wood and fiber stand 2 to 4
+  together (wood among trees, fiber in the open; ore alone), 292 nodes in all, plain
+  markers written into the scene by the tool: `Godot --headless
+  res://tools/gather_clusters.tscn -- --map=ashvale [--ore=<kind>:<region>:<count>]
+  [--write]` (safe to run again: only lone markers grow). Both maps draw one icon per
+  cluster (`MapSource.node_icons`, data/minimap.cfg `[nodes] cluster_merge`). Trees don't
+  glow (harvest.gdshader `glint` 0 on wood; no motes). `GatheringSystem._process` picks a
+  few nodes' near or far model a frame; nodes aren't drawn past the `[decor]` view
+  distances. `tests/test_gather_clusters.gd`.
   Ashvale's 36 extra nodes (Wood12-29, Ore11-18, Fiber11-20) were placed once by the
   cover and are plain markers now. `tests/test_ground_cover.gd`.
+- **Drawing cost of the ground and trees** (2026-12-24, drawing only): the ground is one
+  mesh per `[ground] cell_size` (128 m) cell (`GroundCells`, pure, tested;
+  `Terrain._build_ground`), whole in the editor and headless. Astra's trees cast no shadow
+  themselves: `MapDecor._place_shadows` draws their far models as SHADOWS_ONLY MultiMeshes
+  in `[decor] tree_shadow_cell_size` (64 m) cells with `wilds_shadow.gdshader` (cut-out
+  only; the breeze is shared, `wilds_sway.gdshaderinc`). 0 in either = the old way.
+  Measure with `tools\fps_tour.ps1` (`-Compare` old against new, `-Detail` the cost of each
+  part, `-Shots`; `tools/fps_tour.gd`: fixed spots, no server, drawn off screen at `-Size`).
+  Its cloud numbers (lavapipe) are only good against each other, run alone.
+- **Drawing-code cost per frame** (2026-12-24): on a fast graphics card the client's
+  scripts can hold the frame rate back, so nothing walks all nodes, NPCs or quests every
+  frame: F's prompt (`LootSystem.PROMPT_INTERVAL`), NPC quest marks (`NpcSystem.
+  MARKS_INTERVAL`) and the bottom bar's fit (`Hud.FIT_INTERVAL`) run on short timers, the
+  HUD's texts once per physics tick (`World._hud_tick`), and an NPC outside the camera's
+  view holds its pose (`NpcVisual.in_view`; past 20 m it moves at 20 a second).
 - **Exit cleanup** (2026-12-21): `Main._exit_tree` calls `StaticCaches.clear_all()`
   (`core/static_caches.gd`), which empties the static vars of loaded scripts under
   res://game, core and assets (read from source, so a no-op without it). New static
@@ -1725,6 +1898,42 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
 - **Another character:** any Mixamo auto-rigged model works as is (`MODEL_PATH`); a
   model with another rig needs Godot's BoneMap / SkeletonProfileHumanoid retarget on
   import (not set up).
+
+## Sound (client only)
+
+- **The sim never knows.** `AudioDirector` exists only on a client with a screen (or with
+  `--audio`), never on a server; `Sfx` does nothing without it. It reads what is drawn
+  (predicted/interpolated `PlayerState`, `Enemy.drawn_mode`, hits as `World._show_hit`
+  shows them), so a sound comes with its picture; nothing is sent, nothing returned.
+- **Everything is named in `data/audio.cfg`**: volumes, `[sounds]` (how one plays, only
+  where it differs), `[weapons]`, `[abilities]`, `[projectiles]`, `[zones]`, `[enemies]`,
+  `[npcs]`, `[feet]`, `[gathering]`, `[music]`, `[ambience]`. **A new weapon, ability, zone
+  or enemy kind needs a line there** (`{}` = silent on purpose): `tests/test_audio.gd`
+  fails without one, and for a name with no file. A sound's versions are
+  `assets/audio/sfx/<id>_1.ogg`, `_2`, ... picked at random, never twice in a row.
+- From game code: `Sfx.play(id)` (flat), `Sfx.play_at(id, position)`, `Sfx.sting(id)` (a
+  fanfare; the music dips). Loops: `AudioDirector.hold_loop(key, ...)` every frame while
+  it lasts.
+- **Buttons, tabs, sliders and `modal_ui` panels are heard by themselves**; a button's
+  metadata `sfx` names another sound, "" = none. A conversation opens silently: every
+  character's lines will be voiced (Evan, 2026-12-23).
+- **Music** (`MusicRules`, pure): a place's piece plays once, then rests `gap_min..gap_max`
+  s. **Ordinary fights have no music** (Evan); a kind with `"music": "miniboss"` or
+  `"boss"` in `[enemies]` brings that piece at once within `boss_range`.
+- **No chimes** (Evan): world sounds have no clear note in them. Struck things are `ring()`
+  (many quickly damped partials), magic is `breath()` and `flames()`; only quests,
+  level-ups and invitations play notes, short and low.
+- Only water of `[ambience] lake_min_radius` (40 m) or more laps like a lake; ponds are quiet.
+- Buses Music, Ambience, Effects, Menus into Master (limiter), made in code; the O
+  panel's Sound tab (`PlayerSettings.volumes`, `[sound]` in user://settings.cfg).
+- **Making sounds:** `tools/audio/` (Python, numpy; `fetch_packs.sh` once) writes every
+  file, the same each time: `python3 tools/audio/make_sfx.py hit_blade`. The repo is
+  public: only code-made or redistributable audio, recorded in `SOURCES.md`.
+- The dedicated server's export leaves `assets/audio` out.
+- `SUMMARY client=N audio played= kinds= stolen= missing=` (no check; the smoke test's
+  headless bots have no director). Measuring corrections with sound on: cap the bots'
+  frame rate (Godot's `--max-fps 60` before `--`), else several uncapped clients starve
+  the server on a small machine and it drops inputs, sound or not.
 
 ## Zones and summons (AREA, SUMMON)
 
@@ -2047,6 +2256,22 @@ class's Wings, `World` helper blocks, `SUMMARY` counters and models) are in
 changing its weapons, Wings or the shared rules it names** (crits, heals and shields,
 charges are cross-class).
 
+## Wing level and gliding
+
+- **Wing level** = the tier of the worn Wing Enhancement (0-5), at least `testing.cfg [wings]
+  min_level` (`LootRules.wing_level`, set in `LootSystem._apply_gear`, a server event; synced to
+  everyone, so all players see each other's wing effect, `Player._show_wing_level`). **Level 3
+  first comes in Act 3:** loot.cfg `[unlock] wings_cap` (2) holds dropped Wing Enhancements at tier
+  2 until a quest with `unlocks_wing_tier` (quests.cfg; meant for 3.4) is completed.
+- **Glide** (`data/movement.cfg [glide]`; `PlayerState.can_glide`/`step_glide`,
+  `PlayerMovement.glide_fall`; predicted): from `min_wing_level` 3, holding jump while falling
+  sinks at `fall_speed` and steers at up to `speed`, for `duration` s per time in the air, then
+  `cooldown` s after landing. No Ember. Attacks, abilities, block, dodge, stagger, stun, root,
+  forced movement and death end it. `in_combat` allows it in a fight. Wings spread meanwhile.
+  Tests: tests/test_glide.gd.
+- **Try both** on `game/maps/wing_trial.tscn` (box-built like the test map):
+  `tools\try_wings.ps1` (its own database; an easier Matriarch unless `-Full`).
+
 ## Status effects
 
 - `data/status_effects.cfg`, one `[status_<id>]` each: `category` = **debuff** (never
@@ -2325,7 +2550,37 @@ charges are cross-class).
   **Old Cinderhide** (`cinderhide`, GS 195, 9500 health, a 110° 4.4 m guard-breaking,
   launching slam that half goes through a guard, `[heat]` so an ungeared player can't solo it, 3 Thornlings (GS 185) at half health, `table_cinderhide` always 2 items) stands on
   its own flat (`CinderhideCrown`) at (4, −152), ~23 m from the ridge Cragmaw, the last
-  `EnemySpawns` marker of `ashvale.tscn`.
+  `EnemySpawns` marker of `ashvale.tscn`. It also casts `cinder_eruption` (everyone) and
+  `cinder_stomp` (around itself, target near), and has `[group] health_per_player` 0.9:
+  each player past the first in `damaged_by` adds that share of max health
+  (`Enemy.join_group`; health grows with it, back in `heal_full`). **Read a boss's max from
+  `Enemy.max_health`, not `params.max_health`**; the snapshot entry carries it as a 10th
+  value only once it has grown.
+- **Uninterruptible swings** (`[ai] uninterruptible`: Cinderhide, Rime Warden, Matriarch;
+  server): from a swing's windup to the end of its recovery (`Enemy.is_swing_protected`)
+  staggers, stuns and pushes are refused; damage and other statuses land, and between swings
+  everything works. A player's stagger on an enemy goes through `Enemy.stagger`, never
+  `brain.stagger`. `tests/test_boss_swings.gd`.
+- **Warning circles on slopes:** the "meteor" and "burst" zone looks (burst = no falling
+  stone) are tilted along the ground and raised over bumps (`ZoneSystem.lying_on`, drawing only).
+- **Wing gates** (`BossWingGates`, an enemy file's `[wing_gates]`; server; Act 3's Ashwing
+  Matriarch, `enemy_ashwing_matriarch.cfg`, a placeholder look, no loot table, only on the trial
+  map `wing_trial`): `World._step_wing_gates` (after the boss shields). ALOFT: circles
+  untouchable until every `WingLights` marker of its `camp` burns, then lands. GROUNDED:
+  warded (`Enemy.warded`: hits only give threat and Ember) until any Wing ability started
+  within `reach` by a player of `wing_level` tears it for `open_time`; at `gap_at_health` it
+  flies to the `BossPerches` marker of its camp, warded again; weapons can't take it below
+  the next gate (`capped_damage`). FINISHING at `finish_at_health`: one more Wing ability
+  kills it. One player opens a gate for all. It stays within `roam_radius` of its perch and
+  waits in the middle while its target can't be reached from there (`reaches`); nobody left
+  within `abandon_range` for `abandon_time` = it starts over and its lights go out. Each point
+  is a status (`aloft`, `stolen_fire`, `fire_torn`, `cores_loose`), so nothing new in
+  snapshots. `SUMMARY wing_gates landed= torn= closed= gaps= last_cores= finished=`.
+  **Wing lights** (`World/Map/WingLights`: `metadata/id`, `name`, `camp`, `look` "brazier" or
+  "mirror"; data/wing_lights.cfg): lit by a Wing ability started beside them, out again after
+  `burn_time` unless their boss is down (`hold`). `WingLightSystem.lit(peer, id)` is for quests.
+  `SUMMARY wing_lights lights= lit= went_out=`. Map builders: gaps to glide, ~12-15 m with the
+  landing ~3 m lower (test `test_the_gaps_need_a_glide`), lights more than 2 x `reach` apart.
 - **Boss shield tied to living adds** (`BossShield`, an enemy file's `[shield]`; server):
   `World._step_boss_shields` (every tick after the enemies) counts the living enemies of
   `warder_kind` in the boss's camp; `BossShield.step` → `Enemy.warded`: warded while one
@@ -2631,7 +2886,7 @@ charges are cross-class).
   front step has an invisible ramp collider (`BuildingMeshes.step_ramp`, 1/64 m).
 - **Props** (session 75, `MapProp` + `PropMeshes`): every smaller prop under `Props`
   is a `MapProp`: `kind` (brazier, standing_stone, ruin_wall, ruin_pillar, crate,
-  barrel, fence, stall, sundial) and `size`, the box it collides as (origin at its base, front
+  barrel, fence, stall, sundial, head_gate) and `size`, the box it collides as (origin at its base, front
   −Z); the model stands in that box, reaching `PropMeshes.BURY` m below it for slopes
   and at most `OUTSIDE` m past its sides (awnings, fallen blocks), seeded by position.
   A brazier adds its fire (unshaded vertex colours, a flicker in `_process`) and an
@@ -2761,7 +3016,7 @@ charges are cross-class).
   in a stone circle (−75, −48, GS 150) and ×2 at ruins (123, −72, GS 155); Cragmaws ×1 on
   the north ridge (12, −130, GS 180) and ×2 in a hollow (−116, −121, GS 185); 21 enemies (+ Bram's Husk, GS 130, at the east Husk camp, and 4 Emberharts in the
   south-west meadows: 67 on the map);
-  40 gather nodes (10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
+  40 gather nodes at first (now clusters, see "Node clusters"; 10 fiber in meadows, 11 wood in forests, 10 ore in the rocky north
   and on hills; session 69 added the last 9; then 3 each of tier 2 gloomsteel,
   frostbark and silkreed near the Cragmaw camps, z -100..-148, F3); 4 waters (session 76): Mirror Lake
   (−32, −16, r 16) in the middle, ponds east (76, −80), under the north-east
@@ -2823,6 +3078,30 @@ charges are cross-class).
   8 hour stones, seen from SunfallPass and DividePass; roads SundialRoad, ValeNorthRoad,
   MillRoad, EastFieldRoad. `tests/test_sunfall_vale.gd` (`RegionTestCase`, like Coldmarch;
   both pass roads see the Sundial). The session-90 tier 3 node kinds stay unplaced.
+- **Drowsmere** (Act 3's first zone, tier 3, first layout in simple shapes, `ashvale.tscn`,
+  north of Coldmarch: x -400..100, z -1000..-600, 500 x 400 m (a default, not confirmed by
+  Evan); one way in, `ThawPass` (-100, -600)): the world is now 800 x 1200 m (`Terrain`
+  `size` 800 along x, `size_z` 1200 along z, `center` (0, -400); `size_z` 0 = square);
+  x 100..400, z -1000..-600 is closed empty land kept for Emberwaste (behind `EmberDivide`,
+  a rockfall on `AshRoad`). Older ground, trees and rocks haven't moved
+  (`MapDecor.scatter_area` keeps the old scatter to the old square; new land uses
+  regions.cfg's ground cover). Outpost **Reedhollow** (-40, -680) (`Towns`, `PlayerSpawns`,
+  brazier, Forge, 3 houses); the reed causeway through the drowned grove, then a boardwalk
+  waded in its gaps, to the landmark, **the Sunken Aerie** in the mere (-150, -850, r 80):
+  courtyard, a level waist-deep hall 42 x 42 m, and a tower with a three-flight stair to a
+  room at 12.5 m and walls to 30 m; east of it a glide course (`GlideLedge0-2`,
+  `GlideLanding`: 13 m gaps, each 4 m lower; a plain jump falls short, the stair is the way
+  round). Camps GS 305-375 (Gloamwardens stand in for the unbuilt Gloomwisps in
+  `aerie_courtyard` and `hidden_pool`), 26 tier 3 nodes. For quests and wings to use, no code
+  behind them yet: `Interactables` `marker_pole_1..4` and `flooded_ledger`, `WingLights`
+  (`drowned_brazier_1..3`, camp `drowned_hall`), `StorySpots` (Nessa, Oren, Vesk; plain
+  markers). `metadata/wading = true` marks what stands in water, on a bank or indoors on
+  purpose (the map tests skip it); a marker with `metadata/keep_y` isn't snapped to the
+  ground (`GameMap`; the tower-top Seers). A flat's `metadata/strength` under 1 only softens
+  the ground toward its height (`FenFloor`), and decor still grows there. Blockout
+  `MapProp` kinds: `block`, `ramp`, `plank_ramp`, `planks`, `pole`, `snag` (each collides as
+  drawn). `tests/test_drowsmere.gd`. The server's navmesh bake at start went from ~4.9 to
+  ~7.0 s in the cloud (676 to 988 tiles).
 - **Minimap and full map (M)** (build order 5.2.3, client only: never sends anything, no
   `PlayerState`, not built on the server): `MapImage` renders `World/Map` once, 2
   frames after it loads, from straight above (orthographic, square around every
@@ -2833,13 +3112,18 @@ charges are cross-class).
   players and enemies in its snapshots (interest radius; party members anywhere),
   `GatheringSystem.nodes` (dimmed while depleted), `CraftingSystem.stations`,
   and the quest targets. **Quest targets** (`QuestTargets.find`, `MapSource.quest_targets`,
-  recomputed every 250 ms): the open objectives of the quests the tracker shows: talk,
+  recomputed every 250 ms): the open objectives of the quests the tracker shows, and always
+  the main story quest's (`main=true` in quests.cfg, `QuestLogView.map_ids`; its marks 1.3x,
+  `MapIcons.MAIN_QUEST_SCALE`, its name right under its mark); with no story quest under way,
+  the NPC who gives the next one, whatever your level ("The Last Signal (level 15)",
+  `QuestRules.next_main`; the tracker says "Next: ..." on top): talk,
   deliver and hand-in = the NPC; interact = the object, or the one that gives its missing
   item; defend = its spot; reach = the place and its radius; kill and quest_drop = the
   spawn groups that count in the nearest one's region (`MinimapMath.group_spawns`: by
   `metadata/camp`, else same kind within `[quest_targets] spawn_merge` m); gather = the
   nearest node with something left (skinning: the animals); craft = the nearest station;
-  ember, rebirth and split sense pulls (2.3) = none. A test checks every real quest step
+  ember and rebirth = the objective's `place` in quests.cfg ({"enemy"}, {"npc"} or {"x", "z",
+  "radius"}: `Objective.place`; none without one: give such a step one). A test checks every real quest step
   has one on Ashvale. On the minimap enemies fighting
   (CHASE/ATTACK/STAGGERED: `MapIcons.enemy_fighting` on `Enemy.drawn_mode`, the
   interpolated snapshot's mode, client only) are drawn bigger, bright and rimmed on top of
@@ -2873,7 +3157,7 @@ reach, else talk to an NPC (within `[talk] range` and `aim_angle` of the crossha
 Forge's smith doesn't take F from the Forge), else gather a node, else use a station:
 nearest the crosshair within each; `GatherNode.interact_choice`; F also closes the
 dialogue or Forge panel it opened), P
-tradeskills, J quest log (J or Esc closes it; the quest tracker on the right is always on), G trade with the player at the crosshair (Y/N answer a request while no
+tradeskills, H journal (H or Esc closes it), J quest log (J or Esc closes it; the quest tracker on the right is always on), G trade with the player at the crosshair (Y/N answer a request while no
 party invite waits; the trade panel's Cancel or Esc ends it), I
 inventory (I or Esc closes it), O settings (O or Esc closes it), M full map (M or Esc closes it; it frees the mouse: left-drag pans, the wheel or = / - zoom it, Home re-centres; the minimap is always
 on, bottom right), B recall to the nearest town (stand still for the cast), F3 hitboxes, F1 shows/hides the keybinds list (bottom
@@ -3124,11 +3408,15 @@ powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1          # ser
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -NoBot   # server + 2 player windows
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -Party   # the bot parties with you
 powershell -ExecutionPolicy Bypass -File tools\run_local_test.ps1 -Tune 'loot/table_husk/drop_chance=1','recall/recall/cooldown=5'   # --tune values for the server and both windows (also host_playtest.ps1; tools/tune_args.ps1 checks them: no spaces or quotes inside one)
+powershell -ExecutionPolicy Bypass -File tools\try_wings.ps1 -Class mage   # the glide and the Ashwing Matriarch on their trial map
 powershell -ExecutionPolicy Bypass -File tools\run_server.ps1            # headless server only
+powershell -ExecutionPolicy Bypass -File tools\try_combined.ps1 -Wings 3  # server + your window on their own database, level 3 wings for all
 powershell -ExecutionPolicy Bypass -File tools\host_playtest.ps1         # server + your window for friends over Tailscale (HOSTING.md)
 powershell -ExecutionPolicy Bypass -File tools\export_client.ps1         # build\export\NewerWorld.zip for friends (needs export templates)
 powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit tests
 powershell -ExecutionPolicy Bypass -File tools\roll_loot.ps1             # what a loot table drops over 50,000 kills
+powershell -ExecutionPolicy Bypass -File tools\fps_tour.ps1 -Compare     # FPS at eight fixed spots on this PC, the old drawing against the new
+powershell -ExecutionPolicy Bypass -File tools\pacing_report.ps1         # the level each quest leaves a player at, and quests they reach under level (run it after changing XP)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 48 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction and goes to Character select and back in (`--bot-reselect=2`)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Class assassin   # same, as Assassins (or -Class juggernaut / ranger / mage / paladin)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Party     # same bots in a party: 0 hits, debuffs, forced moves or projectile hits on each other, Husk fights (and Ember, Wings, a Rebirth, projectile hits) still happen
@@ -3176,7 +3464,7 @@ file, any run; relative = to the launch folder on Linux/Mac; see "Export and hos
 gone at exit), `--class=ID` (client: the class the create-character screen offers first;
 a `--bot`'s class when it makes its character; default `fighter`, unknown = default),
 `--account=NAME` / `--character=NAME` (`--bot`: who it logs in as; see "Accounts"),
-`--menu-preview=login|characters|create|rename` (show that start screen with sample data and
+`--menu-preview=login|new-account|account-created|characters|create|rename` (show that start screen with sample data and
 never connect; with `--screenshot-dir` the start screens save as `menu_<N>.png`),
 `--bot` (auto-connect; repeats every 8 s: take turns attacking and blocking (the nearest
 Husk within 15 m, else the nearest player in view (its turn order uses its duel
@@ -3244,9 +3532,9 @@ still swings at its ally when no Husk is near, which the server ignores; see
 `PartySystem._bot_step`), `--verbose` (log positions every 2 s, server logs hits and
 refused build changes), `--hitboxes` (start with hitboxes shown; F3 toggles),
 `--mastery-panel` (open the K panel at start, for screenshot checks; `--mastery-panel=wings`
-opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=keys` on its Keys tab),
+opens it on the Wings tab), `--inventory-panel` (open the I panel at start, same use), `--settings-panel` (the O panel; `=sound` or `=keys` on that tab), `--audio` (client: sound without a screen, and lists what was heard at the end; with `--verbose` each sound as it plays), `--audio-record=PATH` (client: everything heard, saved as a .wav at the end),
 `--ui-scale=F` (client: this UI scale for the run, not saved; e.g. 1.5 with Godot's
-`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--quest-log-panel` (the J panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
+`--resolution 1280x720` before `--` to check panels fit), `--tradeskills-panel` (the P panel), `--quest-log-panel` (the J panel), `--journal-panel` (the H panel), `--map-panel` (the full map, M; `--map-zoom=N` opens it at that zoom), `--trade-panel` (the trade panel once with sample offers from your own bag; nothing is sent), `--crafting-panel` (the nearest station's panel),
 `--bot-aim-pitch=DEG` (the bot's aim pitch, up = positive; default 0),
 `--perf-log` (print every frame slower than 50 ms with the time since launch, plus a
 `SUMMARY perf` line with the worst frame and worst physics step, and `PerfStats` over

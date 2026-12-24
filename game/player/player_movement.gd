@@ -22,6 +22,7 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 	if rooted:
 		move = Vector2.ZERO  # rooted: stop, no jump or dash (attacks still work)
 		buttons &= ~PlayerState.BUTTON_JUMP
+	state.step_glide(buttons, on_floor, body.velocity.y, params)
 	# A teleport (Blink, Ashstep) moves the body at once on its tick; the rest
 	# of the step carries on from the new spot. Root stops it like a dash.
 	var ability := state.current_ability(params)
@@ -51,6 +52,12 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 		# ability_dir's length is the fraction of the distance (Crashing Leap).
 		var dash_speed := state.current_ability(params).dash_speed_at(state.attack_tick)
 		horizontal = Vector3(state.ability_dir.x, 0.0, state.ability_dir.y) * dash_speed
+	elif state.gliding:
+		# Level 3 wings carry the player where they steer.
+		var carried := (params.glide_speed * state.status_move_multiplier(params)
+				* state.bonus_move_multiplier())
+		horizontal = horizontal.move_toward(Vector3(move.x, 0.0, move.y) * carried,
+				params.glide_acceleration * delta)
 	else:
 		var speed := params.move_speed * state.status_move_multiplier(params) * state.bonus_move_multiplier()
 		var attack := state.current_attack(params)
@@ -90,6 +97,8 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 		var hover := state.statuses.max_fall_speed(params.statuses)  # Updraft
 		if hover > 0.0 and vertical < -hover:
 			vertical = -hover
+		if state.gliding:
+			vertical = glide_fall(body.velocity.y, vertical, params, delta)
 
 	body.velocity = Vector3(horizontal.x, vertical, horizontal.z)
 	body.move_and_slide()
@@ -98,22 +107,25 @@ static func step(body: CharacterBody3D, state: PlayerState, move: Vector2, butto
 
 ## Sets the body's own floor flag (is_on_floor(), which the next
 ## move_and_slide reads as "was on the floor" and so snaps down) to `on_floor`,
-## keeping its position and velocity unless a snap finds the floor. A client
+## keeping its position and velocity. A client
 ## calls it after a reconcile restores the server's position and state: the
 ## server's body always has the flag its state says (step() copies it), but
 ## the client's still had the one from a later predicted step, so a replay
 ## from in the air after the prediction had landed snapped to the floor ticks
 ## before the server did (a counted correction a few ticks later; the spawn is
-## 0.1 m up, so it happened right after joining).
+## 0.1 m up, so it happened right after joining). The snap that sets the flag
+## also settles the body by up to a tenth of a millimetre; it's put back, so the
+## replay starts exactly where the server was.
 static func match_floor_flag(body: CharacterBody3D, on_floor: bool) -> void:
 	if body.is_on_floor() == on_floor:
 		return
+	var at := body.global_transform
 	if on_floor:
 		body.apply_floor_snap()
+		body.global_transform = at
 		return
 	# Nothing clears the flag directly: a slide in floating mode resets it and
 	# never sets it; with no velocity it goes nowhere (and is undone anyway).
-	var at := body.global_transform
 	var velocity := body.velocity
 	body.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	body.velocity = Vector3.ZERO
@@ -121,6 +133,15 @@ static func match_floor_flag(body: CharacterBody3D, on_floor: bool) -> void:
 	body.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	body.global_transform = at
 	body.velocity = velocity
+
+
+## The vertical speed of a gliding step: a faster fall is braked to
+## [glide] fall_speed, a slower one falls normally (`fallen`) but never past it.
+## Pure.
+static func glide_fall(before: float, fallen: float, params: PlayerParams, delta: float) -> float:
+	if before < -params.glide_fall_speed:
+		return minf(-params.glide_fall_speed, before + params.glide_braking * delta)
+	return maxf(fallen, -params.glide_fall_speed)
 
 
 ## The horizontal velocity left when an air dodge ends: at most

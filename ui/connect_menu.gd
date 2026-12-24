@@ -1,7 +1,7 @@
 class_name ConnectMenu
 extends CanvasLayer
 ## Client start screens, one at a time: the server address, then logging in
-## (or making an account), the account's characters, and making a character
+## (or a new account on its own page, then a page that says it was made), the account's characters, and making a character
 ## with a class picker. Main drives it from the AccountService results; the
 ## server checks everything again, the rules here (AccountRules) only explain
 ## a refusal sooner. The last account name is remembered in
@@ -28,6 +28,13 @@ var _address: LineEdit
 var _account: LineEdit
 var _password: LineEdit
 var _account_label: Label
+## The new account page: name, password twice.
+var _new_account: LineEdit
+var _new_password: LineEdit
+var _new_password_again: LineEdit
+var _created_label: Label
+## The new account's characters (none), for the page after the confirmation.
+var _created_characters := []
 var _characters: ItemList
 var _empty_label: Label
 var _play_button: Button
@@ -67,6 +74,8 @@ var _page := ""
 func _ready() -> void:
 	_build_connect_page()
 	_build_login_page()
+	_build_new_account_page()
+	_build_account_created_page()
 	_build_characters_page()
 	_build_create_page()
 	_show_page("connect")
@@ -109,6 +118,33 @@ func show_login(status: String = "") -> void:
 	_password.text = ""
 	set_status(status)
 	(_password if not _account.text.is_empty() else _account).grab_focus()
+
+
+## The new account page, with the name typed on the login page, if any.
+func show_new_account(status: String = "") -> void:
+	_new_account.text = _account.text if _remembered_account() != _account.text else ""
+	_new_password.text = ""
+	_new_password_again.text = ""
+	_show_page("new_account")
+	set_status(status)
+	(_new_password if not _new_account.text.is_empty() else _new_account).grab_focus()
+
+
+## A refused new account leaves the page as it is (Main).
+func is_on_new_account_page() -> bool:
+	return _page == "new_account"
+
+
+## The server made the account (and logged it in).
+func show_account_created(account_name: String, characters: Array) -> void:
+	_remember_account(account_name)
+	_account.text = account_name
+	_account_label.text = "Account: %s" % account_name
+	_created_label.text = "Your account %s is ready, and you're logged in.\n\nFrom now on, log in with this name and your password. All that's left is to make your first character." % account_name
+	_created_characters = characters
+	_show_page("account_created")
+	set_status("")
+	(_controls["account_created"][0] as Button).grab_focus()
 
 
 func show_characters(account_name: String, characters: Array, status: String = "") -> void:
@@ -196,14 +232,50 @@ func _build_login_page() -> void:
 	page.add_child(_label("Password"))
 	_password = _line_edit("")
 	_password.secret = true
-	_password.text_submitted.connect(func(_text: String) -> void: _request_login(false))
+	_password.text_submitted.connect(func(_text: String) -> void: _request_login())
 	page.add_child(_password)
-	var log_in := _button("Log in", func() -> void: _request_login(false))
-	var create := _button("Create account", func() -> void: _request_login(true))
+	var log_in := _button("Log in", _request_login)
+	var create := _button("New here? Create an account", func() -> void: show_new_account())
 	var back := _button("Disconnect", func() -> void: logout_requested.emit())
-	page.add_child(_row([log_in, create]))
+	page.add_child(log_in)
+	page.add_child(create)
 	page.add_child(back)
 	_controls["login"] = [_account, _password, log_in, create, back]
+
+
+func _build_new_account_page() -> void:
+	var page := _new_page("new_account")
+	page.add_child(_heading("Create an account"))
+	page.add_child(_label("Account name"))
+	_new_account = _line_edit("")
+	_new_account.text_submitted.connect(func(_text: String) -> void: _new_password.grab_focus())
+	page.add_child(_new_account)
+	page.add_child(_label("Password"))
+	_new_password = _line_edit("")
+	_new_password.secret = true
+	_new_password.text_submitted.connect(func(_text: String) -> void: _new_password_again.grab_focus())
+	page.add_child(_new_password)
+	page.add_child(_label("Password again"))
+	_new_password_again = _line_edit("")
+	_new_password_again.secret = true
+	_new_password_again.text_submitted.connect(func(_text: String) -> void: _request_new_account())
+	page.add_child(_new_password_again)
+	var create := _button("Create account", _request_new_account)
+	var back := _button("Back to log in", func() -> void: show_login())
+	page.add_child(_row([create, back]))
+	_controls["new_account"] = [_new_account, _new_password, _new_password_again, create, back]
+
+
+func _build_account_created_page() -> void:
+	var page := _new_page("account_created")
+	page.add_child(_heading("Account created"))
+	_created_label = _label("")
+	page.add_child(_created_label)
+	var next := _button("Make a character", func() -> void:
+		show_characters("", _created_characters)
+		show_create())
+	page.add_child(next)
+	_controls["account_created"] = [next]
 
 
 func _build_characters_page() -> void:
@@ -325,21 +397,35 @@ func _request_connect() -> void:
 	connect_requested.emit(get_address())
 
 
-func _request_login(create: bool) -> void:
+func _request_login() -> void:
 	var account_name := _account.text.strip_edges()
-	var rules := AccountRules.from_tuning()
-	var error := ""
 	if account_name.is_empty() or _password.text.is_empty():
-		error = "Enter an account name and a password."
-	elif create:
-		error = rules.account_name_error(account_name)
-		if error.is_empty():
-			error = rules.password_error(_password.text)
+		set_status("Enter an account name and a password.")
+		return
+	set_status("Logging in...", true)
+	login_requested.emit(account_name, _password.text, false)
+
+
+func _request_new_account() -> void:
+	var account_name := _new_account.text.strip_edges()
+	var error := new_account_error(AccountRules.from_tuning(), account_name, _new_password.text,
+			_new_password_again.text)
 	if not error.is_empty():
 		set_status(error)
 		return
-	set_status("Creating the account..." if create else "Logging in...", true)
-	login_requested.emit(account_name, _password.text, create)
+	set_status("Creating the account...", true)
+	login_requested.emit(account_name, _new_password.text, true)
+
+
+## Why the new account page can't be sent yet; "" if it can.
+static func new_account_error(rules: AccountRules, account_name: String, password: String,
+		again: String) -> String:
+	var error := rules.account_name_error(account_name)
+	if error.is_empty():
+		error = rules.password_error(password)
+	if error.is_empty() and password != again:
+		error = "The two passwords don't match."
+	return error
 
 
 func _request_create() -> void:
@@ -443,6 +529,12 @@ func _label(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+func _heading(text: String) -> Label:
+	var label := _label(text)
+	label.add_theme_font_size_override("font_size", 20)
 	return label
 
 

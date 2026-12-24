@@ -108,9 +108,9 @@ func dead_pose() -> void:
 ## trails); a fight is over when it is back near full health.
 func _phase_time(now: float) -> float:
 	var enemy := model.get_parent() as Enemy
-	if enemy == null or params == null or params.max_health <= 0.0:
+	if enemy == null or enemy.max_health <= 0.0:
 		return -1.0
-	var fraction := enemy.health / params.max_health
+	var fraction := enemy.health / enemy.max_health
 	if fraction > 0.9:
 		_phase_at = -INF
 	if _above_half and fraction <= 0.5 and fraction > 0.0 and _phase_at == -INF:

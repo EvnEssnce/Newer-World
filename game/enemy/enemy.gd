@@ -39,6 +39,9 @@ var title := ""
 ## kill/quest_drop objectives' `marker` filter).
 var marker_name := ""
 var params: EnemyParams
+## Its max health now: params.max_health, or more for a boss whose [group]
+## health grew with the players fighting it. Clients copy it from snapshots.
+var max_health := 0.0
 ## Its camp: where it wanders, returns to and respawns.
 var home := Vector3.ZERO
 ## Server: the camp it fights with (its marker's metadata/camp; "" = alone).
@@ -89,6 +92,16 @@ var shield := BossShield.new()
 var warded := false
 ## Server: a boss's heat (params.heat, BossHeat): how long this fight has lasted.
 var heat := BossHeat.new()
+## Server: a boss's progress through its wing gates (params.wing_gates,
+## BossWingGates), or null; World._step_wing_gates runs it.
+var gates: BossWingGates = null
+## Server: where it was placed (home moves with it to a perch).
+var _placed_home := Vector3.ZERO
+## Server: a flight under way (fly_to): ticks since it left, -1 = none.
+var _flight_tick := -1
+var _flight_from := Vector3.ZERO
+var _flight_to := Vector3.ZERO
+var _aloft_ticks := 0
 ## Server: the player whose knockback is moving it and who has the Tempest
 ## Wings capstone (a wall hit stuns), or 0.
 var wall_stun_source := 0
@@ -120,6 +133,8 @@ var drawn_mode: int = EnemyBrain.Mode.IDLE
 ## The last sample interpolate() dropped (before _snapshots[0]): with it, a
 ## body past its newest sample carries on (SnapshotGap).
 var _dropped: Array = []
+## Client: eases it to where it really is after a gap in its snapshots (set by World).
+var glide: RemoteGlide = null
 var _status_text := ""
 ## Client: seconds (Time) it was first drawn dead (-1 = alive): its name label
 ## goes out a while after (defeated_label_alpha()).
@@ -165,9 +180,14 @@ func _ready() -> void:
 	if placed_gear_score >= 0:
 		params = params.scaled_to(placed_gear_score)
 	_gravity = PlayerParams.current().gravity
+	max_health = params.max_health
 	if multiplayer.is_server():
-		health = params.max_health
+		health = max_health
 		brain.wander_point = home
+		_placed_home = home
+		if params.wing_gates != null:
+			gates = BossWingGates.new()
+			gates.reset(params.wing_gates)
 		_fall_reset_height = Tuning.get_value("navigation", "enemies", "fall_reset_height")
 		_give_path()
 		_rng.randomize()
@@ -218,6 +238,9 @@ func server_step(targets: Dictionary, delta: float) -> void:
 	if dead:
 		return
 	status_damage = statuses.tick(status_defs)
+	if is_flying():
+		_step_flight()
+		return
 	brain.forced_target = statuses.forced_target(status_defs)
 	if brain.path != null:
 		brain.path.version = navigation.version
@@ -230,7 +253,7 @@ func server_step(targets: Dictionary, delta: float) -> void:
 		projectile_released.emit(self)
 	if not params.casts.is_empty():
 		_step_casts(targets)
-	desired = _apply_status_movement(desired)
+	desired = _stay_on_perch(_apply_status_movement(desired), targets.get(brain.target_id, home))
 	velocity.x = desired.x
 	velocity.z = desired.y
 	velocity.y = 0.0 if is_on_floor() else velocity.y - _gravity * delta
@@ -241,8 +264,8 @@ func server_step(targets: Dictionary, delta: float) -> void:
 		respawn()  # fell off the map: back at its camp, full health
 		return
 	if brain.arrived_home:
-		health = params.max_health
 		damaged_by.clear()
+		heal_full()
 		phases.reset()
 	if params.reset_ticks > 0 and _ticks_since_damage < params.reset_ticks:
 		_ticks_since_damage += 1
@@ -258,6 +281,8 @@ func server_step(targets: Dictionary, delta: float) -> void:
 ## the damage (damaged_by). Returns true if it killed the enemy.
 func take_hit(damage: float, stagger_ticks: int, attacker_id: int, weapon_id := "") -> bool:
 	if damage > 0.0 and attacker_id > 0:
+		if not damaged_by.has(attacker_id):
+			join_group(damaged_by.size() + 1)
 		var by_weapon: Dictionary = damaged_by.get_or_add(attacker_id, {})
 		by_weapon[weapon_id] = by_weapon.get(weapon_id, 0.0) + minf(damage, health)
 	health = maxf(0.0, health - damage)
@@ -270,8 +295,39 @@ func take_hit(damage: float, stagger_ticks: int, attacker_id: int, weapon_id := 
 		return true
 	brain.add_threat(attacker_id, damage * params.threat_per_damage, params)
 	if not statuses.stagger_immune(status_defs):
-		brain.stagger(roundi(stagger_ticks * params.stagger_multiplier))
+		stagger(roundi(stagger_ticks * params.stagger_multiplier))
 	return false
+
+
+## Server: a boss's swing under way (windup to the end of its recovery) that
+## nothing may cut short (params.uninterruptible).
+func is_swing_protected() -> bool:
+	return params.uninterruptible and brain.is_attacking()
+
+
+## Server: a player's stagger, stun or push stops it acting for `ticks`.
+## Refused (false) in a protected swing.
+func stagger(ticks: int) -> bool:
+	if is_swing_protected():
+		return false
+	brain.stagger(ticks)
+	return true
+
+
+## Server: `fighters` players are in this fight now: its health and max health
+## grow together (EnemyParams.max_health_for), so the fraction left stays the same.
+func join_group(fighters: int) -> void:
+	var grown := params.max_health_for(fighters)
+	if grown == max_health:
+		return
+	health *= grown / max_health
+	max_health = grown
+
+
+## Server: full health for a fresh fight (its kind's own max again).
+func heal_full() -> void:
+	max_health = params.max_health
+	health = max_health
 
 
 ## Server: healer_id healed target_id by `amount`: if it has threat on the
@@ -285,12 +341,15 @@ func on_heal(target_id: int, healer_id: int, amount: float) -> void:
 ## staggers the brain for its duration (the same STAGGERED state as a hit
 ## stagger); a taunt (forces_target) puts the source at the top of its threat
 ## (the target itself is forced in server_step while it lasts). Refused
-## (false) while dead or immune (StatusEffects.refuses).
+## (false) while dead or immune (StatusEffects.refuses), and a stun in a
+## protected swing.
 func apply_status(index: int, stacks: int, duration_ticks: int, source: int,
 		max_stacks: int = 0) -> bool:
+	var def := status_defs.get_def(index)
+	if def != null and def.stuns and is_swing_protected():
+		return false
 	if dead or not statuses.apply(status_defs, index, stacks, duration_ticks, source, max_stacks):
 		return false
-	var def := status_defs.get_def(index)
 	if def.stuns:
 		brain.stagger(statuses.ticks_left(index))
 	if def.forces_target:
@@ -319,14 +378,99 @@ func _apply_status_movement(desired: Vector2) -> Vector2:
 	return desired * statuses.move_multiplier(status_defs)
 
 
+# --- Wing gates (server) ---
+
+## In the air, out of reach: circling until its lights burn, or on its way
+## down, up or across to a perch.
+func is_flying() -> bool:
+	return gates != null and (_flight_tick >= 0 or gates.stage == BossWingGates.Stage.ALOFT)
+
+
+## On its way somewhere (fly_to), not circling.
+func in_flight() -> bool:
+	return _flight_tick >= 0
+
+
+## Flies to `spot`, dropping whatever it was doing.
+func fly_to(spot: Vector3) -> void:
+	_flight_from = global_position
+	_flight_to = spot
+	_flight_tick = 0
+	velocity = Vector3.ZERO
+	force.stop()
+	if brain.mode != EnemyBrain.Mode.IDLE:
+		brain.stagger(1)  # ends a swing
+
+
+## Its fight is over with nobody left in it: healed, back where it was
+## placed (up in the air again if it starts there), every gate shut.
+func end_fight() -> void:
+	damaged_by.clear()
+	heal_full()
+	phases.reset()
+	statuses.clear()
+	home = _placed_home
+	casts = EnemyCasts.new()
+	brain = EnemyBrain.new()
+	brain.wander_point = home
+	_give_path()
+	gates.reset(params.wing_gates)
+	_aloft_ticks = 0
+	fly_to(_aloft_point() if gates.stage == BossWingGates.Stage.ALOFT else home)
+
+
+func _aloft_point() -> Vector3:
+	return BossWingGates.aloft_point(params.wing_gates, home, _aloft_ticks,
+			Engine.physics_ticks_per_second)
+
+
+func _step_flight() -> void:
+	var before := global_position
+	if _flight_tick >= 0:
+		_flight_tick += 1
+		global_position = BossWingGates.flight_point(_flight_from, _flight_to,
+				_flight_tick / float(params.wing_gates.flight_ticks))
+		if _flight_tick >= params.wing_gates.flight_ticks:
+			_flight_tick = -1
+	else:
+		_aloft_ticks += 1
+		global_position = _aloft_point()
+	var moved := Vector2(global_position.x - before.x, global_position.z - before.z)
+	if moved.length() > 0.01:
+		brain.yaw = PlayerState.yaw_for_direction(moved)
+
+
+## A boss with wing gates never walks off its perch: past roam_radius from
+## home only the way back is open to it. While its target can't be reached from
+## there (across the gap, down in it) it waits in the middle, so whoever glides
+## over has room to land.
+func _stay_on_perch(desired: Vector2, target: Vector3) -> Vector2:
+	if gates == null:
+		return desired
+	if gates.stage != BossWingGates.Stage.ALOFT and not BossWingGates.reaches(
+			params.wing_gates, home, target, params.attack_range):
+		var back := Vector2(home.x - global_position.x, home.z - global_position.z)
+		return back.normalized() * params.move_speed if back.length() > 0.5 else Vector2.ZERO
+	var out := Vector2(global_position.x - home.x, global_position.z - home.z)
+	if out.length() < params.wing_gates.roam_radius:
+		return desired
+	out = out.normalized()
+	return desired - out * maxf(0.0, desired.dot(out))
+
+
 func respawn() -> void:
 	dead = false
 	statuses.clear()
-	health = params.max_health
+	home = _placed_home
+	if gates != null:
+		gates.reset(params.wing_gates)
+		_flight_tick = -1
+		_aloft_ticks = 0
+	damaged_by.clear()
+	heal_full()
 	global_position = home
 	velocity = Vector3.ZERO
 	force.stop()
-	damaged_by.clear()
 	var old := brain
 	casts = EnemyCasts.new()
 	phases.reset()
@@ -350,12 +494,12 @@ func _give_path() -> void:
 ## back to full health and its spot, forgetting who hit it (like a Husk that
 ## walks home). Statuses run out on their own.
 func _reset() -> void:
-	health = params.max_health
+	damaged_by.clear()
+	heal_full()
 	global_position = home
 	velocity = Vector3.ZERO
 	force.stop()
 	wall_stun_source = 0
-	damaged_by.clear()
 	phases.reset()
 
 
@@ -370,9 +514,9 @@ func is_force_immune() -> bool:
 ## Moves this enemy `displacement` meters (world XZ) over `ticks` steps of
 ## `delta` seconds, launching it at launch_speed m/s (0 = none). Its brain is
 ## staggered for as long, so steering and swings pause (a swing is interrupted).
-## Refused (false) while dead or immune.
+## Refused (false) while dead, immune or in a protected swing.
 func start_force(displacement: Vector2, ticks: int, launch_speed: float, delta: float) -> bool:
-	if dead or ticks <= 0 or is_force_immune():
+	if dead or ticks <= 0 or is_force_immune() or is_swing_protected():
 		return false
 	force.start(displacement, ticks, launch_speed, delta)
 	brain.stagger(ticks)
@@ -393,10 +537,14 @@ func _apply_force_step() -> void:
 
 
 ## Yaw as a 32-bit float and health rounded up to whole points (clients only
-## draw them: ~10 bytes less per enemy in every snapshot).
+## draw them: ~10 bytes less per enemy in every snapshot). A boss grown by its
+## group (join_group) adds its max health at the end.
 func get_snapshot() -> Array:
-	return [enemy_id, kind, global_position, PackedFloat32Array([brain.yaw])[0], brain.mode,
+	var entry := [enemy_id, kind, global_position, PackedFloat32Array([brain.yaw])[0], brain.mode,
 			brain.attack_tick, ceilf(health), dead, statuses.to_packed()]
+	if max_health != params.max_health:
+		entry.append(ceilf(max_health))
+	return entry
 
 
 # --- Client ---
@@ -408,6 +556,11 @@ func push_snapshot(server_time: float, pos: Vector3, yaw: float, mode: int, atta
 	_snapshots.append([server_time, pos, yaw, mode, attack_tick, is_dead])
 	if _snapshots.size() > MAX_SNAPSHOTS:
 		_snapshots.pop_front()
+
+
+## The server time of its newest snapshot sample.
+func newest_sample() -> float:
+	return _snapshots[-1][0] if not _snapshots.is_empty() else INF
 
 
 ## `max_ahead`: seconds it may be drawn past its newest sample, carrying on at
@@ -429,9 +582,14 @@ func interpolate(render_time: float, max_ahead := 0.0, max_speed := 0.0) -> void
 		yaw = lerp_angle(from[2], to[2], weight)
 		if from[4] >= 0 and to[4] > from[4]:
 			attack_tick = lerpf(from[4], to[4], weight)
-	elif render_time > from[0] and not _dropped.is_empty() and not from[5]:
-		pos = SnapshotGap.position(from[0], from[1],
-				SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1]), render_time, max_ahead, max_speed)
+	elif render_time > from[0] and not from[5]:
+		attack_tick = SnapshotGap.attack_tick(from[0], attack_tick, render_time, max_ahead,
+				params.attack.total_ticks(), Engine.physics_ticks_per_second)
+		if not _dropped.is_empty():
+			pos = SnapshotGap.position(from[0], from[1],
+					SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1]), render_time, max_ahead, max_speed)
+	if glide:
+		pos = glide.step(pos, render_time, newest_sample())
 	global_position = pos
 	dead = from[5]
 	drawn_mode = from[3]
@@ -568,6 +726,13 @@ func _tilt(staggered: bool) -> float:
 		if not hit.is_empty():
 			height = global_position.y - (hit.position as Vector3).y
 	return _launch.step(delta, staggered, height, rest, LaunchPose.tuned())
+
+
+## Client: a body lying on the ground that is no enemy of the server's (a
+## quest's fallen Husk, QuestMarks): call every frame.
+func show_as_body() -> void:
+	dead = true
+	_show(rotation.y, false, -1.0)
 
 
 ## attack_tick is fractional for smooth swings; -1 when not swinging.

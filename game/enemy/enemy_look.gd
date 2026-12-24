@@ -35,6 +35,8 @@ class TintedMaterial:
 	var energy: float
 	## Its own transparency mode (a view fade switches an opaque one to alpha).
 	var transparency: BaseMaterial3D.Transparency
+	## The glow last given to it by apply_tint().
+	var shown_energy: float
 
 ## Turns with its yaw. Scale it for a bigger or smaller kind.
 var model: Node3D
@@ -49,6 +51,10 @@ var eyes: MeshInstance3D
 var params: EnemyParams
 
 var _tinted: Array[TintedMaterial] = []
+## What apply_tint() last showed: the same again only needs the glows that
+## changed (rewriting every material of every creature each frame is slow).
+## Cleared whenever a part's own colour changes.
+var _shown_tint: Array = []
 
 
 ## The look for an enemy kind: looks/<kind>_look.gd, else the Husk's.
@@ -166,6 +172,7 @@ func tint_material(m: StandardMaterial3D) -> void:
 	t.energy = m.emission_energy_multiplier
 	t.transparency = m.transparency
 	_tinted.append(t)
+	_shown_tint = []
 
 
 ## The materials tint_material() took, in order.
@@ -179,8 +186,9 @@ func tinted_materials() -> Array[StandardMaterial3D]:
 ## A look's own colour for a tinted part (shown as is when nothing tints it).
 func set_base_color(m: StandardMaterial3D, albedo: Color) -> void:
 	var t := _entry(m)
-	if t != null:
+	if t != null and t.albedo != albedo:
 		t.albedo = albedo
+		_shown_tint = []
 
 
 ## A look's own glow for a tinted part (the material needs emission_enabled
@@ -188,7 +196,9 @@ func set_base_color(m: StandardMaterial3D, albedo: Color) -> void:
 func set_base_emission(m: StandardMaterial3D, color: Color, energy: float) -> void:
 	var t := _entry(m)
 	if t != null:
-		t.emission = color
+		if t.emission != color:
+			t.emission = color
+			_shown_tint = []
 		t.energy = energy
 
 
@@ -196,6 +206,14 @@ func set_base_emission(m: StandardMaterial3D, color: Color, energy: float) -> vo
 ## during a hit flash, dead. `alpha` (a view fade, ViewFade) multiplies each
 ## part's own alpha and leaves its colour to the tint.
 func apply_tint(telegraph: float, flash: bool, dead: bool, alpha := 1.0) -> void:
+	var tint := [telegraph, flash, dead, alpha]
+	if tint == _shown_tint:
+		for t in _tinted:
+			if t.energy != t.shown_energy and not dead and t.material.emission_enabled:
+				t.material.emission_energy_multiplier = t.energy
+				t.shown_energy = t.energy
+		return
+	_shown_tint = tint
 	for t in _tinted:
 		var color := tinted_albedo(t.albedo, telegraph, flash, dead)
 		color.a = t.albedo.a * alpha
@@ -206,6 +224,7 @@ func apply_tint(telegraph: float, flash: bool, dead: bool, alpha := 1.0) -> void
 		if t.material.emission_enabled:
 			t.material.emission = tinted_emission(t.emission, telegraph, flash)
 			t.material.emission_energy_multiplier = 0.0 if dead else t.energy
+			t.shown_energy = t.energy
 
 
 ## A part's transparency mode at a view fade's `alpha`: its own, or alpha

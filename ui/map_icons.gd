@@ -12,7 +12,7 @@ const OTHER_PLAYER := Color(0.92, 0.94, 1.0)
 const DUMMY := Color(0.75, 0.68, 0.55)
 const DEAD := Color(0.45, 0.45, 0.48)
 const STATION := Color(0.95, 0.66, 0.3)
-const QUEST := NpcVisual.TURN_IN_COLOR
+const QUEST := QuestMark.GOLD
 ## Behind each gather node's symbol.
 const BADGE := Color(0.08, 0.08, 0.1, 0.6)
 ## Gather node kinds' colours (by the node's visual: ore, wood, fiber).
@@ -215,16 +215,26 @@ static func tier_pips(at: Vector2, size: float, tier: int) -> PackedVector2Array
 	return out
 
 
-## A crafting station: an anvil.
-static func draw_station(ci: CanvasItem, at: Vector2, size: float) -> void:
+## A crafting station: an anvil, or a campfire's flame.
+static func draw_station(ci: CanvasItem, at: Vector2, size: float, kind := "forge") -> void:
 	var r := size * 0.5
 	ci.draw_circle(at, r + 2.5, OUTLINE)
 	ci.draw_circle(at, r + 1.2, Color(0.2, 0.15, 0.1, 0.95))
+	if kind == "campfire":
+		ci.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r * 0.6, -r * 0.1),
+				at + Vector2(r * 0.5, r * 0.6), at + Vector2(-r * 0.5, r * 0.6),
+				at + Vector2(-r * 0.6, 0.0), at + Vector2(-r * 0.25, -r * 0.25)]), STATION)
+		ci.draw_line(at + Vector2(-r * 0.75, r * 0.8), at + Vector2(r * 0.75, r * 0.8), STATION, maxf(1.0, r * 0.25))
+		return
 	var anvil := PackedVector2Array([at + Vector2(-r * 0.85, -r * 0.45), at + Vector2(r * 0.85, -r * 0.45),
 			at + Vector2(r * 0.55, -r * 0.05), at + Vector2(r * 0.25, -r * 0.05),
 			at + Vector2(r * 0.45, r * 0.55), at + Vector2(-r * 0.45, r * 0.55),
 			at + Vector2(-r * 0.25, -r * 0.05), at + Vector2(-r * 0.6, -r * 0.05)])
 	ci.draw_colored_polygon(anvil, STATION)
+
+
+## A main story quest's mark is this many times the size of another's.
+const MAIN_QUEST_SCALE := 1.3
 
 
 ## Where a quest sends you: a gold diamond with a dark dot (the turn-in mark

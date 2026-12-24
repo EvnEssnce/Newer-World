@@ -26,13 +26,19 @@ extends Node3D
 ## - Interactables: quest objects used with F (metadata/id = what quests'
 ##   interact objectives name, metadata/name, optional verb and cast_time;
 ##   InteractSystem). Each id once.
+## - WingLights: braziers and mirrors a Wing ability lights (metadata/id, name,
+##   camp = the set it belongs to, look; WingLightSystem). Each id once.
+## - BossPerches: where a boss with wing gates flies to in its fight
+##   (metadata/camp = the boss's; BossWingGates), at least its roam_radius of
+##   level ground around.
 ## - Props: houses, the palisade, smaller props (BlockoutBuilding, Palisade, MapProp).
 ## With a Terrain child, every marker in those groups and every direct child
 ## of Props is put on the ground when the map loads (their y in the scene
 ## doesn't matter; a prop with metadata/keep_y = true keeps its own).
 
 const DIR := "res://game/maps/"
-const MARKER_GROUPS: Array[String] = ["EnemySpawns", "GatherNodes", "Stations", "PlayerSpawns", "Towns", "Npcs", "Interactables"]
+const MARKER_GROUPS: Array[String] = ["EnemySpawns", "GatherNodes", "Stations", "PlayerSpawns", "Towns", "Npcs", "Interactables",
+		"WingLights", "BossPerches"]
 const PROPS := "Props"
 ## Meters of level ground a player spawn point needs around it.
 const SPAWN_CLEARANCE := 4.0
@@ -94,12 +100,14 @@ func _ready() -> void:
 
 
 ## Puts every marker of MARKER_GROUPS and every prop on the ground (with a
-## Terrain).
+## Terrain), except those with metadata/keep_y (an upper floor, a deck).
 func snap_markers() -> void:
 	if terrain == null:
 		return
 	for group_name in MARKER_GROUPS:
 		for marker in markers(group_name):
+			if marker.get_meta("keep_y", false):
+				continue
 			marker.position.y = terrain.surface_height(marker.position.x, marker.position.z)
 	var props := get_node_or_null(PROPS)
 	if props:

@@ -3,7 +3,8 @@ extends Node3D
 ## Client look of a crafting station, built in code (low poly). "forge": a
 ## working smithy corner (StationMeshes: a stone hearth under a hood and
 ## chimney, bellows, an anvil on a stump, a quench trough, a tool rack) with
-## glowing coals in the hearth, lit by a flickering orange light. Drawn with
+## glowing coals in the hearth, lit by a flickering orange light. "campfire": a
+## stone ring, a fire and a pot on a tripod. Drawn with
 ## ModelTextures' material on a client with a screen (stone, metal and wood
 ## textures like the town's props), else a plain vertex-colour material.
 ## Drawing only: the station is solid through CraftingSystem's colliders
@@ -12,17 +13,23 @@ extends Node3D
 var _embers: StandardMaterial3D
 var _light: OmniLight3D
 var _phase := 0.0
-## The models (built once) and the plain material (no ModelTextures).
-static var _forge_mesh: ArrayMesh
-static var _coals_mesh: ArrayMesh
+## The models by look, [model, coals] (built once), and the plain material (no
+## ModelTextures).
+static var _meshes: Dictionary[String, Array] = {}
 static var _plain: StandardMaterial3D
 
 
 func setup(visual: String) -> void:
 	_phase = randf() * TAU
-	if visual != "forge":
-		push_warning("StationVisual: unknown look '%s', drawing a forge" % visual)
-	_build_forge()  # the only look so far
+	match visual:
+		"campfire":
+			_build("campfire", StationMeshes.campfire, StationMeshes.campfire_coals,
+					StationMeshes.CAMPFIRE_AT + Vector3(0, 0.45, 0.3))
+		_:
+			if visual != "forge":
+				push_warning("StationVisual: unknown look '%s', drawing a forge" % visual)
+			_build("forge", StationMeshes.forge, StationMeshes.forge_coals,
+					Vector3(StationMeshes.HEARTH_X, 1.3, 0.35))
 
 
 func _process(delta: float) -> void:
@@ -35,12 +42,12 @@ func _process(delta: float) -> void:
 	_light.light_energy = 1.6 + 0.35 * flicker
 
 
-func _build_forge() -> void:
-	if _forge_mesh == null:
-		_forge_mesh = StationMeshes.forge()
-		_coals_mesh = StationMeshes.forge_coals()
+## The look `id`: its model and glowing coals (made once each), and its light.
+func _build(id: String, model_of: Callable, coals_of: Callable, light_at: Vector3) -> void:
+	if not _meshes.has(id):
+		_meshes[id] = [model_of.call(), coals_of.call()]
 	var model := MeshInstance3D.new()
-	model.mesh = _forge_mesh
+	model.mesh = _meshes[id][0]
 	model.material_override = _model_material()
 	add_child(model)
 	# The coals: their own vertex colours, glowing; the glow flickers (_process).
@@ -50,14 +57,14 @@ func _build_forge() -> void:
 	_embers.emission_enabled = true
 	_embers.emission = Color(1.0, 0.42, 0.1)
 	var coals := MeshInstance3D.new()
-	coals.mesh = _coals_mesh
+	coals.mesh = _meshes[id][1]
 	coals.material_override = _embers
 	coals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(coals)
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.55, 0.25)
 	_light.omni_range = 4.5
-	_light.position = Vector3(StationMeshes.HEARTH_X, 1.3, 0.35)
+	_light.position = light_at
 	add_child(_light)
 
 

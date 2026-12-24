@@ -77,6 +77,12 @@ var threat_switch_ratio := 1.0
 var threat_decay_factor := 1.0
 
 var attack: AttackParams
+## A boss's swing can't be cut short: while one is under way, staggers, stuns
+## and pushes do nothing to it (Enemy.is_swing_protected). [ai] uninterruptible.
+var uninterruptible := false
+## A boss gets this fraction of its max health more for each player past the
+## first who has damaged it this fight (Enemy.join_group). [group] health_per_player.
+var group_health := 0.0
 ## Zones it puts down while fighting ([cast_<id>] sections; EnemyCasts).
 var casts: Array[EnemyCasts.Cast] = []
 ## A boss's phases: adds it calls at fractions of its health ([phase_<n>]
@@ -86,6 +92,9 @@ var phases: Array[BossPhases.Phase] = []
 var shield: BossShield.Def = null
 ## A boss's heat, burning everyone it fights ([heat] section; BossHeat), or null.
 var heat: BossHeat.Def = null
+## A boss's gates that only Wing abilities open ([wing_gates] section;
+## BossWingGates), or null.
+var wing_gates: BossWingGates.Def = null
 ## Loot table id (data/loot.cfg [table_<id>]) its killers roll, or "" for none.
 var loot_table := ""
 ## Character XP each player who damaged it gets when it dies ([progression]).
@@ -157,10 +166,13 @@ static func from_tuning(file: String) -> EnemyParams:
 	p.threat_decay_factor = pow(1.0 - decay, 1.0 / tps)
 
 	p.attack = AttackParams.from_tuning(file, "attack", tps)
+	p.uninterruptible = Tuning.get_optional(file, "ai", "uninterruptible", false)
+	p.group_health = maxf(0.0, Tuning.get_optional(file, "group", "health_per_player", 0.0))
 	p.casts = EnemyCasts.from_tuning(file, tps)
 	p.phases = BossPhases.from_tuning(file, tps)
 	p.shield = BossShield.from_tuning(file)
 	p.heat = BossHeat.from_tuning(file, tps)
+	p.wing_gates = BossWingGates.from_tuning(file, tps)
 	p.loot_table = Tuning.get_optional(file, "loot", "table", "")
 	p.kill_xp = maxi(0, Tuning.get_optional(file, "progression", "kill_xp", 0))
 	p.mastery_xp = maxi(0, Tuning.get_optional(file, "progression", "mastery_xp", 0))
@@ -197,6 +209,11 @@ func scaled_by(new_gear_score: int, health_rate: float, damage_rate: float,
 	return result
 
 
+## Its max health with `fighters` players in the fight (group_health). Pure.
+func max_health_for(fighters: int) -> float:
+	return max_health * (1.0 + group_health * maxi(0, fighters - 1))
+
+
 ## Every field copied (attack shared: copy it before changing it).
 func copy() -> EnemyParams:
 	var result := EnemyParams.new()
@@ -229,6 +246,8 @@ func validate(db: ItemDatabase) -> PackedStringArray:
 			func(k: String) -> bool: return Tuning.has_file("enemy_" + k),
 			func(id: String) -> bool: return StatusDefs.current().index_of(id) >= 0))
 	problems.append_array(BossHeat.problems(heat))
+	problems.append_array(BossWingGates.problems(wing_gates,
+			func(id: String) -> bool: return StatusDefs.current().index_of(id) >= 0, leash_range))
 	if not stationary:
 		if aggro_range > leash_range:
 			problems.append("aggro_range is beyond leash_range")

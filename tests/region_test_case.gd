@@ -70,7 +70,8 @@ func check_outpost(region_id: String, town_name: String, recall_from: Array) -> 
 
 
 ## Nodes, spawns, stations, towns and camps on level ground away from water,
-## props and decor colliders.
+## props and decor colliders. Markers with
+## metadata/wading stand in the water, on a narrow bank or indoors on purpose.
 func check_level_open_ground(region_id: String, min_markers: int) -> void:
 	var map := GameMap.instantiate_map("ashvale")
 	var r := region(region_id)
@@ -80,12 +81,17 @@ func check_level_open_ground(region_id: String, min_markers: int) -> void:
 	var markers := markers_in(map, r)
 	assert_true(markers.size() >= min_markers, "%d markers in %s" % [markers.size(), r.name])
 	for marker in markers:
+		if marker.get_meta("wading", false):
+			continue
 		var p := marker.position
 		var label := "%s at (%d, %d)" % [marker.name, p.x, p.z]
 		for d: Vector2 in [Vector2.ZERO, Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
 			assert_true(s.surface_normal(p.x + d.x, p.z + d.y).y > 0.85, label + ": level ground around it")
 		assert_true(s.shore_distance(p.x, p.z) > 6.0, label + ": out of the water")
 		for i in s.streams.size():
+			if marker.has_meta("on_stream"):  # it belongs there (the head gate): only on the bank
+				assert_true(s.stream_offset(i, p.x, p.z) > float(s.streams[i][3]), label + ": off stream %d's bank" % i)
+				continue
 			assert_true(s.stream_offset(i, p.x, p.z) > 6.0, label + ": out of stream %d" % i)
 		for prop: Node in map.get_node(GameMap.PROPS).get_children():
 			var body := prop as Node3D
@@ -177,8 +183,9 @@ func check_nodes(region_id: String, tier: int, min_each: int) -> void:
 ## town, a road within 45 m of every camp, at least `min_ponds` ponds, and a
 ## prop at least `landmark_height` m tall whose top is seen (no ground in the
 ## way) from eye height at each of `eyes` (x/z points on the pass roads).
+## `off_road`: camps no road leads to on purpose.
 func check_roads_water_landmark(region_id: String, town_name: String, passes: Array,
-		min_ponds: int, eyes: Array, landmark_height: float) -> void:
+		min_ponds: int, eyes: Array, landmark_height: float, off_road: Array = []) -> void:
 	var map := GameMap.instantiate_map("ashvale")
 	var r := region(region_id)
 	var s := (map.get_node("Terrain") as Terrain).shape()
@@ -197,7 +204,7 @@ func check_roads_water_landmark(region_id: String, town_name: String, passes: Ar
 			found = found or (at_pass and at_town)
 		assert_true(found, "a road from %s to %s" % [pass_name, town_name])
 	for marker in map.markers("EnemySpawns"):
-		if in_region(r, marker):
+		if in_region(r, marker) and not String(marker.get_meta("camp", "")) in off_road:
 			assert_true(s.road_distance(marker.position.x, marker.position.z) < 45.0, "%s: a road leads near" % marker.name)
 	var ponds := 0
 	for water: Array in s.waters:
