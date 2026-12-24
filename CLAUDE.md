@@ -419,8 +419,8 @@ game/
   status/status_marker.gd    StatusMarker: client ring around a body carrying a status with
                              `marker_color` (Sapped), popping when it ends early. Attacks'
                              `pulse_color` draws a ground ring (`Player._pulse_ring`).
-ui/                  connect_menu (client start screens: address, login/create account,
-                     character list, create character with a class picker; pages built
+ui/                  connect_menu (client start screens: address, login, a new account on its own
+                     page (password twice) and a page confirming it, character list, create character with a class picker; pages built
                      in code), crosshair (screen-centre ticks + dot,
                      hidden under modal panels), hud (health/stamina/Ember bars with a
                      current/max health number, ability bar, Wing slots, weapon line, status
@@ -544,6 +544,10 @@ ui/                  connect_menu (client start screens: address, login/create a
                      party_hud (party frames, invite prompt, party notices; built in code),
                      trade_panel (the trade window: your bag, you give, they give,
                      confirmations, Confirm/Cancel; `modal_ui`, closing it cancels the trade),
+                     action_feed (ActionFeed, in LootHud: what you gathered or picked up, its
+                     tradeskill XP and why a gather failed, beside the crosshair;
+                     `LootHud.add_action_line`, server `LootSystem.notify_action`; in the
+                     right-hand feed while a mouse panel is open; data/hud.cfg `[action_feed]`),
                      loot_hud (pickup prompt, loot feed, equip bar; the feed sits in the
                      free gap between the Controls in `LootHud.KEEP_CLEAR_GROUP` (minimap,
                      town hint, pinned recipes, quest tracker), always on the right: the oldest
@@ -564,7 +568,11 @@ ui/                  connect_menu (client start screens: address, login/create a
                      shift (tests/test_inventory_view.gd); gear cards: a Salvage... menu, Salvage naming its yield or
                      Discard), type/class filters and sort (client view only,
                      `InventoryPanel.bag_view`), comparisons with affixes
-                     (`Item.stat_changes`), hover tooltips).
+                     (`Item.stat_changes`); cards are ItemCards (item_card.gd: double-click,
+                     drag, drop, own tooltip): double-click or drag to equip/take off
+                     (`equip_slot_for`, pure), the slot shows the change under way and
+                     flashes; the tooltip sets the item beside what's worn. Every tooltip
+                     has a solid background (`Main._solid_tooltips`)).
 data/                Tuning files: network, movement, combat, camera, enemy_husk, enemy_dummy,
                      enemy_thorn, enemy_seer, enemy_crag, enemy_warden (the camp kinds, design/enemies.md),
                      enemy_cinderhide (Old Cinderhide, Ashvale's boss: [phase_1] calls Thornlings),
@@ -789,8 +797,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   equip_slot)` and `_request_unequip(equip_slot)`; server → that client only
   `_receive_drop(id, position, items)` (new or what's left of one),
   `_receive_drop_removed(id)`, `_receive_inventory(items, slots, equipment)`,
-  `_receive_picked(items)` (the feed), `_receive_equip_started(text, ticks)` (the
-  equip bar's label) and `_receive_notice(text)`. Items travel as `Item.to_dict()`.
+  `_receive_picked(items)` (beside the crosshair), `_receive_equip_started(text, ticks,
+  equip_slot)` (the equip bar's label; the slot for a gear change) and
+  `_receive_notice(text, action)` (action: beside the crosshair). Items travel as `Item.to_dict()`.
   Never in snapshots. The only sim state it touches is the equip time
   (`PlayerState.start_equip`, a server event) and, for weapon items, the loadout
   (through `BuildService.apply_weapons`).
@@ -3405,7 +3414,7 @@ file, any run; relative = to the launch folder on Linux/Mac; see "Export and hos
 gone at exit), `--class=ID` (client: the class the create-character screen offers first;
 a `--bot`'s class when it makes its character; default `fighter`, unknown = default),
 `--account=NAME` / `--character=NAME` (`--bot`: who it logs in as; see "Accounts"),
-`--menu-preview=login|characters|create|rename` (show that start screen with sample data and
+`--menu-preview=login|new-account|account-created|characters|create|rename` (show that start screen with sample data and
 never connect; with `--screenshot-dir` the start screens save as `menu_<N>.png`),
 `--bot` (auto-connect; repeats every 8 s: take turns attacking and blocking (the nearest
 Husk within 15 m, else the nearest player in view (its turn order uses its duel
