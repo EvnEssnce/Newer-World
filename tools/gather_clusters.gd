@@ -1,11 +1,14 @@
 extends Node
 ## Level tool: grows a map's lone wood and fiber markers (World/Map/GatherNodes)
-## into clusters of 2 to 4 of the same kind, and spreads extra ore, writing
+## into clusters of the same kind (SIZES), and spreads extra ore, writing
 ## plain Marker3D nodes into the map's scene (the game only knows markers).
 ##
 ##   Godot --headless res://tools/gather_clusters.tscn -- --map=ashvale
-##       [--ore=<kind>:<region id>:<count>]... [--seed=1] [--write]
+##       [--ore=<kind>:<region id>:<count>]... [--regrow=wood|fiber]
+##       [--seed=1] [--write]
 ##
+## --regrow rolls a new size for every cluster of that look already there and
+## adds what's missing (never removes any): once, after changing its SIZES.
 ## Without --write it only prints what it would place. Safe to run again: a
 ## marker that already has company of its kind is left alone. New markers go
 ## last (a node's id is its index). Rules (Evan, 2026-12-21): wood stands
@@ -21,10 +24,15 @@ const FIBER_GAP := Vector2(2.6, 4.2)
 ## Meters: a node of the same kind this near is a cluster mate already (as on
 ## the maps: data/minimap.cfg [nodes] cluster_merge).
 const CLUSTER_REACH := 8.0
-## The chance of a cluster of 2, 3 and 4.
-const SIZES := [0.25, 0.45, 0.3]
+## Look -> cluster size -> its chance (fiber 3 to 6: Evan, 2026-12-26).
+const SIZES := {
+	"wood": {2: 0.25, 3: 0.45, 4: 0.3},
+	"fiber": {3: 0.25, 4: 0.25, 5: 0.25, 6: 0.25},
+}
 ## Meters to any other marker (another cluster included).
 const OTHERS_GAP := 14.0
+## Meters to a journal page's post.
+const PAGE_GAP := 5.0
 ## Meters a lone marker may move to reach its kind of ground.
 const MOVE_WITHIN := 130.0
 ## Meters between two ore nodes, at least.
@@ -50,6 +58,9 @@ func _ready() -> void:
 	_read()
 	var old := _nodes.size()
 	var moved := _grow()
+	var regrow := LaunchArgs.get_value("regrow", "")
+	if SIZES.has(regrow):
+		_regrow(regrow)
 	for value in LaunchArgs.get_values("ore"):
 		var parts := value.split(":")
 		_add_ore(parts[0], _map.regions().by_id(parts[1]), int(parts[2]))
@@ -79,6 +90,8 @@ func _read() -> void:
 			if prop is Palisade:
 				radius = (prop as Palisade).radius + 8.0
 			_keep_out.append(Vector3(at.x, at.z, radius))
+	for page in JournalDefs.on_map(JournalDefs.from_tuning().pages, LaunchArgs.get_value("map", "ashvale")):
+		_keep_out.append(Vector3(page.at.x, page.at.y, PAGE_GAP))
 
 
 func _look(kind: String) -> String:
@@ -101,24 +114,52 @@ func _grow() -> Array[int]:
 				print("%s moves %s -> %s" % [node["name"], node["pos"], to])
 				node["pos"] = to
 				moved.append(i)
-		var gap: Vector2 = WOOD_GAP if look == "wood" else FIBER_GAP
-		var want := 2 + _rng.rand_weighted(PackedFloat32Array(SIZES))
 		var members: Array[Vector2] = [node["pos"]]
-		var tries := 400
-		while members.size() < want and tries > 0:
-			tries -= 1
-			var from := members[_rng.randi_range(0, members.size() - 1)]
-			var p := (from + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(gap.x, gap.y)).snapped(Vector2(0.5, 0.5))
-			var free := _open_ground(p, i) and _fits(node["kind"], p) \
-					and _map.regions().region_at(p) == _map.regions().region_at(node["pos"])
-			for q in members:
-				free = free and p.distance_to(q) >= gap.x
-			if free:
-				members.append(p)
-				_nodes.append({"name": "", "kind": node["kind"], "pos": p, "cluster": i})
-		if members.size() < want:
-			print("%s at %s: only %d of %d fit" % [node["name"], node["pos"], members.size(), want])
+		_fill(i, members)
 	return moved
+
+
+## Rolls a size for every cluster of `look` nodes and adds what it lacks.
+func _regrow(look: String) -> void:
+	for i in _nodes.size():
+		if _look(_nodes[i]["kind"]) != look or int(_nodes[i]["cluster"]) != i:
+			continue
+		var members: Array[Vector2] = [_nodes[i]["pos"]]
+		var grew := true
+		while grew:
+			grew = false
+			for k in _nodes.size():
+				var p: Vector2 = _nodes[k]["pos"]
+				if _nodes[k]["kind"] != _nodes[i]["kind"] or members.has(p):
+					continue
+				if members.any(func(q: Vector2) -> bool: return p.distance_to(q) <= CLUSTER_REACH):
+					members.append(p)
+					_nodes[k]["cluster"] = i
+					grew = true
+		_fill(i, members)
+
+
+## Adds nodes round `members`, the cluster of node `i`, up to a rolled size.
+func _fill(i: int, members: Array[Vector2]) -> void:
+	var node := _nodes[i]
+	var look := _look(node["kind"])
+	var gap: Vector2 = WOOD_GAP if look == "wood" else FIBER_GAP
+	var sizes: Dictionary = SIZES[look]
+	var want: int = sizes.keys()[_rng.rand_weighted(PackedFloat32Array(sizes.values()))]
+	var tries := 400
+	while members.size() < want and tries > 0:
+		tries -= 1
+		var from := members[_rng.randi_range(0, members.size() - 1)]
+		var p := (from + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(gap.x, gap.y)).snapped(Vector2(0.5, 0.5))
+		var free := _open_ground(p, i) and _fits(node["kind"], p) \
+				and _map.regions().region_at(p) == _map.regions().region_at(node["pos"])
+		for q in members:
+			free = free and p.distance_to(q) >= gap.x
+		if free:
+			members.append(p)
+			_nodes.append({"name": "", "kind": node["kind"], "pos": p, "cluster": i})
+	if members.size() < want:
+		print("%s at %s: only %d of %d fit" % [node["name"], node["pos"], members.size(), want])
 
 
 func _company(i: int) -> bool:

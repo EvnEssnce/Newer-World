@@ -1,6 +1,6 @@
 extends TestCase
 ## Gathering nodes in clusters (Evan, 2026-12-21; tools/gather_clusters.gd):
-## wood and fiber stand 2 to 4 together on Ashvale's map, wood among trees and
+## wood stands 2 to 4 and fiber 3 to 6 together on Ashvale's map, wood among trees and
 ## fiber in the open; the maps draw one icon per cluster; trees don't glow.
 
 const MERGE := 8.0
@@ -13,7 +13,7 @@ func _nodes_of(map: GameMap) -> Array[GatherNode]:
 	return out
 
 
-func test_wood_and_fiber_stand_in_clusters_of_2_to_4() -> void:
+func test_wood_stands_2_to_4_together_and_fiber_3_to_6() -> void:
 	var map := GameMap.instantiate_map("ashvale")
 	var nodes := _nodes_of(map)
 	assert_true(nodes.size() >= 280, "more nodes than before: %d" % nodes.size())
@@ -23,7 +23,8 @@ func test_wood_and_fiber_stand_in_clusters_of_2_to_4() -> void:
 		var label := "%s at %s" % [first.kind, icon.pos]
 		if look == "ore":
 			continue
-		assert_true(icon.ids.size() >= 2 and icon.ids.size() <= 4, "%s: %d together" % [label, icon.ids.size()])
+		var sizes := Vector2i(3, 6) if look == "fiber" else Vector2i(2, 4)
+		assert_true(icon.ids.size() >= sizes.x and icon.ids.size() <= sizes.y, "%s: %d together" % [label, icon.ids.size()])
 		for a in icon.ids:
 			for b in icon.ids:
 				if a < b:
