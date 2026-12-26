@@ -88,6 +88,8 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
+**Motion v5.5 (Dec 26).** Evan approved the studio motion for both Fighters and the male Ranger. Astra integrated it on `astra/motion-v5.5` above the two open PR 21 commits. Keep the female Ranger on v1.9. Claude review and �4 live checks pending.
+
 **Character art alongside quests (Dec 23).** Evan approved the Ranger v1.9 studio look for both bodies. Astra integrated it on `astra/ranger-v1.9` for Claude's review. PR 21 now includes pose blending, roll equipment and separate distance meshes. Check the live client before using this motion pass as the reference for other classes. See §4.
 
 ### Current focus (Evan, Dec 16): story, quests, their systems and NPCs
@@ -679,6 +681,8 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Motion v5.5 (Dec 26, Astra).** Compare both Fighters and the male Ranger locally and on a second client in Ashvale. Roll on flat ground, slopes and stairs. Watch the feather tips and shield edge through recovery, especially during an interrupted roll. Check the raised hip path for floating. Cross the 15 m detail boundary mid-roll. Run, strafe both ways and fire with the longbow. Switch to crossbow and wraps. Check sword and shield swings, then swap to axes and spear. Confirm the female Ranger still uses v1.9.
 
 **Ranger v1.9 (Dec 23, Astra).** Use matching builds. Select each Ranger body and check the following in Ashvale.
 
@@ -3391,6 +3395,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-3l69tz` from main `8605e78`, Evan's playtest: the bag in four sections with bigger rows in two columns (`InventoryPanel.by_section`), the maps down to nodes, stations, party and quest marks (`QuestTargets`, pure; `[minimap] show_nearby`, `[quest_targets] spawn_merge`), the gear box (`equipment_summary`) removed. Evan's follow-up: nodes above your gathering level are off both maps (`MapSource.node_shown`). 2,118 unit tests pass; smoke default and `-Party` pass, 0 corrections. Hand check in §4. |
 | Astra | 2026-12-23 | `astra/ranger-v1.9` from `cc16a79`. Integrated the approved male and female Rangers, three tiers each of longbows, crossbows and skinned wraps, and the feather visual. The pose follows existing projectile release ticks. No combat, save or packet changes. 2,126 unit tests passed. Standard smoke passed (one small vertical correction on client 2), party and Ranger smoke passed (zero corrections). Test Yard client capture after an Ashvale capture timeout. Claude review and Evan's §4 checks pending. |
 | � (Astra) | 2026-12-23 | PR 21 review on `astra/ranger-v1.9`. Eased solved arms and legs with clip timing and kept weapons attached on rolls. Added Ranger LOD1 bodies and wings, capped both complexion maps at 2048 on import with mipmaps. 2,128 unit tests passed. Standard, party and Ranger smoke passed. Party client 2 reported two corrections. In-game checks in �4 remain open. |
+| Astra | 2026-12-26 | Motion v5.5 on `astra/motion-v5.5` from PR 21 head `ab8cdbb`. Both Fighters and male Ranger at two detail levels. Six full-scale wing tuck shapes, equipment and stride corrections, Fighter crest and shader. 2,130 unit tests passed on Godot 4.7.2. Standard, party and Ranger smoke passed with zero corrections. Claude review and live checks in �4 pending. |
 
 ## 7. Costs
 

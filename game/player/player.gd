@@ -1337,7 +1337,7 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	if _character.ranger_pose != null:
 		_character.ranger_pose.prepare(view.weapon(params).model, attack, attack_tick)
 	_character.show_pick(pick, pick.blend_from(_character.clip, timing, _drawn_gathering),
-			timing.upper_blend)
+			timing.upper_blend, view.weapon(params).model)
 	_drawn_gathering = pick.gathering
 	_hold_handle(view, pick, timing)
 	# A dive pitches the whole body forward about its middle (Diving Strike),
