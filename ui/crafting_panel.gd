@@ -395,9 +395,11 @@ func close() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # back to the game
 
 
-## Esc closes the panel (before Player's Esc handling frees the mouse).
+## Esc and the interact key close the panel (before Player's Esc handling frees
+## the mouse; the interact key may be a mouse button, which the panel would keep
+## from _unhandled_input).
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
+	if visible and (event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pickup")):
 		close()
 		get_viewport().set_input_as_handled()
 

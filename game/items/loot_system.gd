@@ -975,12 +975,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _is_client or local_player() == null or event.is_echo():
 		return
 	if event.is_action_pressed(&"pickup"):
-		if crafting and crafting.panel_open():
-			crafting.close_panel()  # F closes the crafting panel it opened
-			return
-		if npcs and npcs.panel_open():
-			npcs.advance_panel()  # the next line, or close the dialogue it opened
-			return
+		# An open dialogue or Forge panel takes the key itself (its _input).
 		if fishing and fishing.line_out:
 			fishing.request_pull()
 			return

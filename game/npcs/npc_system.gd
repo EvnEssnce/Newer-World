@@ -379,13 +379,6 @@ func panel_open() -> bool:
 	return _panel != null and _panel.visible
 
 
-## Client: F while the panel is open: on to the next line, or at the last one
-## close it.
-func advance_panel() -> void:
-	if _panel and not _panel.advance():
-		_panel.close_panel()
-
-
 func close_panel() -> void:
 	if _panel:
 		_panel.close_panel()

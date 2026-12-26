@@ -347,8 +347,21 @@ func close_panel() -> void:
 	closed.emit(who)
 
 
-## Esc closes it (before Player's Esc handling frees the mouse).
-func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
+## The interact key: on to the next words, or past the last ones close it.
+func advance_or_close() -> void:
+	if not advance():
 		close_panel()
+
+
+## Esc closes it (before Player's Esc handling frees the mouse). The interact
+## key is read here too, not in _unhandled_input: bound to a mouse button, it
+## would stop at this full-screen panel and never get there.
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close_panel()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pickup"):
+		advance_or_close()
 		get_viewport().set_input_as_handled()
