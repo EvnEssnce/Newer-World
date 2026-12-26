@@ -1,6 +1,6 @@
 extends TestCase
 ## A boss's heat (BossHeat; Old Cinderhide): when it burns, how it grows with
-## the fight and eases with more fighters, and the section's checks; and an
+## the fight and with more fighters, and the section's checks; and an
 ## attack's guard_damage (the share of a hit that goes through a raised guard).
 ## Hand-built params, then the real Old Cinderhide.
 
@@ -11,7 +11,7 @@ func _def() -> BossHeat.Def:
 	def.interval_ticks = 10
 	def.growth_per_second = 0.05
 	def.radius = 30.0
-	def.group_relief = 0.5
+	def.growth_per_player = 0.15
 	return def
 
 
@@ -40,10 +40,11 @@ func test_grows_with_the_fight() -> void:
 	assert_almost(_def().damage_at(20.0, 1), 40.0)
 
 
-func test_each_fighter_eases_it() -> void:
-	assert_almost(_def().damage_at(0.0, 2), 20.0 / 1.5)
-	assert_almost(_def().damage_at(0.0, 3), 10.0)
-	assert_almost(_def().damage_at(0.0, 0), 20.0, 0.001, "never more than a lone player's")
+func test_each_fighter_makes_it_stronger() -> void:
+	assert_almost(_def().damage_at(0.0, 2), 23.0)
+	assert_almost(_def().damage_at(0.0, 4), 29.0)
+	assert_almost(_def().damage_at(20.0, 2), 46.0, 0.001, "on top of the fight's own growth")
+	assert_almost(_def().damage_at(0.0, 0), 20.0, 0.001, "never less than a lone player's")
 
 
 func test_problems() -> void:
@@ -51,7 +52,7 @@ func test_problems() -> void:
 	assert_eq(BossHeat.problems(_def()).size(), 0)
 	var def := _def()
 	def.radius = 0.0
-	def.group_relief = -1.0
+	def.growth_per_player = -1.0
 	assert_eq(BossHeat.problems(def).size(), 2)
 
 
