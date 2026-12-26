@@ -88,7 +88,7 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters Aâ€“G.)
 
-**Motion v5.5 (Dec 26).** Evan approved the studio motion for both Fighters and the male Ranger. Astra integrated it on `astra/motion-v5.5` above the two open PR 21 commits. Keep the female Ranger on v1.9. Claude review and §4 live checks pending.
+**Motion v5.5 (Dec 26).** Evan approved the studio motion for both Fighters and the male Ranger. Astra integrated it on `astra/motion-v5.5` above the two open PR 21 commits. Keep the female Ranger on v1.9. Claude requested transition fixes and a lighter male Fighter. The revision is ready for re-review and §4 live checks.
 
 **Character art alongside quests (Dec 23).** Evan approved the Ranger v1.9 studio look for both bodies. Astra integrated it on `astra/ranger-v1.9` for Claude's review. PR 21 now includes pose blending, roll equipment and separate distance meshes. Check the live client before using this motion pass as the reference for other classes. See Â§4.
 
@@ -682,7 +682,7 @@ Milestone 3, gathering and crafting (45â€“48); Milestone 5, persistence (49â€“51
 
 ### Needs a hand playtest
 
-**Motion v5.5 (Dec 26, Astra).** Compare both Fighters and the male Ranger locally and on a second client in Ashvale. Roll on flat ground, slopes and stairs. Watch the feather tips and shield edge through recovery, especially during an interrupted roll. Check the raised hip path for floating. Cross the 15 m detail boundary mid-roll. Run, strafe both ways and fire with the longbow. Switch to crossbow and wraps. Check sword and shield swings, then swap to axes and spear. Confirm the female Ranger still uses v1.9.
+**Motion v5.5 (Dec 26, Astra).** While running, start and cancel a drawn longbow shot on both Rangers. Swap sword and shield to axes on both Fighters. Check the male Fighter hair and armour at close range. Compare both Fighters and the male Ranger locally and on a second client in Ashvale. Roll on flat ground, slopes and stairs. Watch the feather tips and shield edge through recovery, especially during an interrupted roll. Check the raised hip path for floating. Cross the 15 m detail boundary mid-roll. Run, strafe both ways and fire with the longbow. Switch to crossbow and wraps. Check sword and shield swings, then swap to axes and spear. Confirm the female Ranger still uses v1.9.
 
 **Ranger v1.9 (Dec 23, Astra).** Use matching builds. Select each Ranger body and check the following in Ashvale.
 
@@ -3396,6 +3396,7 @@ Full entries: sessions 1â€“28 in `git show 5cc5148:PROGRESS.md`, 29â€“43 in
 | Astra | 2026-12-23 | `astra/ranger-v1.9` from `cc16a79`. Integrated the approved male and female Rangers, three tiers each of longbows, crossbows and skinned wraps, and the feather visual. The pose follows existing projectile release ticks. No combat, save or packet changes. 2,126 unit tests passed. Standard smoke passed (one small vertical correction on client 2), party and Ranger smoke passed (zero corrections). Test Yard client capture after an Ashvale capture timeout. Claude review and Evan's Â§4 checks pending. |
 | — (Astra) | 2026-12-23 | PR 21 review on `astra/ranger-v1.9`. Eased solved arms and legs with clip timing and kept weapons attached on rolls. Added Ranger LOD1 bodies and wings, capped both complexion maps at 2048 on import with mipmaps. 2,128 unit tests passed. Standard, party and Ranger smoke passed. Party client 2 reported two corrections. In-game checks in §4 remain open. |
 | Astra | 2026-12-26 | Motion v5.5 on `astra/motion-v5.5` from PR 21 head `ab8cdbb`. Both Fighters and male Ranger at two detail levels. Six full-scale wing tuck shapes, equipment and stride corrections, Fighter crest and shader. 2,130 unit tests passed on Godot 4.7.2. Standard, party and Ranger smoke passed with zero corrections. Claude review and live checks in §4 pending. |
+| Astra | 2026-12-26 | PR 27 follow-up. Blend same-clip stance changes and cancelled bow draws. Male Fighter near mesh reduced to 139,754 triangles with original face, wings and blend shapes retained. In 12 running phases at 60 Hz, worst first-frame hand travel was 3.56 cm on cancelled shots and 5.25 cm on shield-to-axes swaps. 2,132 unit tests and standard, party and Ranger smoke passed, zero corrections. Weapons v1.1 remain studio-only. |
 
 ## 7. Costs
 

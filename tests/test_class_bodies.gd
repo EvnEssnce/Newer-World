@@ -298,3 +298,14 @@ func test_ranger_stride_keeps_the_bow_in_hand() -> void:
 		var expected := rig.get_bone_global_pose(16) * grip
 		assert_almost(expected.origin.distance_to(body.ranger_pose.carried_item.position), 0.0, 0.001, clip)
 	body.free()
+
+
+func test_male_fighter_near_triangle_budget() -> void:
+	var body := _built("fighter_male")
+	var triangles := 0
+	for part in body._surfaces:
+		var mesh := part.mesh as ArrayMesh
+		for surface in mesh.get_surface_count():
+			triangles += int(mesh.surface_get_array_index_len(surface) / 3.0)
+	assert_true(triangles > 0 and triangles <= 150000, "male Fighter near mesh %d" % triangles)
+	body.free()

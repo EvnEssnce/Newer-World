@@ -15,11 +15,16 @@ var shield_grip := CharacterModel.grip(CharacterModel.Grip.SHIELD, false)
 var bow_grip: Transform3D
 var tuck := 0.0
 var _clip := ""
+var _weapon := ""
+var _allow_stride := false
+var _firing := false
 var _elapsed := 0.0
 var _duration := 0.0
 var _offsets := {}
 var _from := {}
 var _start_tuck := 0.0
+var _last_arms := {}
+const ARMS := [13, 14, 15, 16, 36, 37, 38, 39]
 
 
 func _init(skeleton: Skeleton3D, driver: RefCounted, ranger: RefCounted, mesh: MeshInstance3D, index: int):
@@ -50,13 +55,30 @@ func refresh() -> void:
 # through hip lift, arm IK and crossfades, including interrupted rolls.
 func apply(clip: String, t: float, length: float, w: float, delta: float, blend: float,
 		weapon: String, allow_stride: bool) -> void:
-	if clip != _clip:
+	# A weapon or stance can change while the same locomotion clip keeps running.
+	var firing: bool = ranger_pose != null and ranger_pose.firing
+	var stance_changed := weapon != _weapon or allow_stride != _allow_stride or firing != _firing
+	var same_clip := clip == _clip
+	if not same_clip or stance_changed:
+		var swap := same_clip and weapon != _weapon and not ranger_pose
+		_weapon = weapon
+		_allow_stride = allow_stride
+		_firing = firing
 		_duration = blend if _clip != "" else 0.0
 		_elapsed = 0.0
 		_clip = clip
 		_from = _offsets
+		if swap:
+			# A running arm swings quickly even before the shield correction.
+			# Rebase the last visible arm pose on this frame's moving clip.
+			for bone in _last_arms:
+				_from[bone] = rig.get_bone_pose(bone).affine_inverse() * _last_arms[bone]
 		_start_tuck = tuck
-	_elapsed += delta
+	# The measured delta precedes a new stance. Begin on the last correction.
+	if not (same_clip and stance_changed):
+		_elapsed += delta
+	if blend <= 0.0:
+		_duration = 0.0
 	span = maxf(length, 0.001)
 	sword_equipped = weapon == "sword_shield" and allow_stride
 	var held: Node3D = ranger_pose.carried_item if ranger_pose else null
@@ -85,6 +107,9 @@ func apply(clip: String, t: float, length: float, w: float, delta: float, blend:
 		_offsets[bone] = offset
 	if held:
 		held.transform = rig.get_bone_global_pose(hand) * bow_grip
+	if not ranger_pose:
+		for bone in ARMS:
+			_last_arms[bone] = rig.get_bone_pose(bone)
 	if old_tuck != tuck:
 		refresh()
 

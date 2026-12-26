@@ -128,3 +128,42 @@ func test_ranger_skin_map_budget() -> void:
 		for channel in ["Normal", "ORM"]:
 			var texture: Texture2D = load(Pose.ROOT + sex + "/Maps/Complexion" + channel + ".png")
 			assert_true(texture.get_width() <= 2048 and texture.get_height() <= 2048)
+
+
+func test_same_run_clip_eases_shots_cancellation_and_weapon_swap() -> void:
+	var shot := AttackParams.new()
+	shot.projectile = "arrow"
+	shot.projectile_tick = 20
+	shot.windup_ticks = 20
+	shot.active_ticks = 2
+	shot.recovery_ticks = 38
+	var pick := PlayerAnimation.new()
+	pick.seek = true
+	pick.clip = PlayerAnimation.RUN
+	for key in ["ranger_male", "ranger_female", "fighter_male", "fighter_female"]:
+		var body := CharacterModel.new()
+		body.body = key
+		(Engine.get_main_loop() as SceneTree).root.add_child(body)
+		var rig := body.skeleton
+		var ticks := [0, 12, 20, 27, 36, 45, 59] if body.ranger_pose else [0]
+		for tick in ticks:
+			for phase in 12:
+				var previous: Array[Vector3] = []
+				for step in 3:
+					pick.time = phase * 0.05 + step / 60.0
+					var item := "dual_axes" if step == 2 else "sword_shield"
+					if body.ranger_pose:
+						item = "longbow"
+						# Tick zero starts a shot. Other ticks end or cancel it.
+						var shooting: bool = (step == 2) == (tick == 0)
+						body.ranger_pose.prepare(item, shot if shooting else null, tick)
+					body._last_usec = Time.get_ticks_usec() - 16667
+					body.show_pick(pick, 0.12 if step == 2 else 0.0, -1.0, item)
+					for hand in [16, 39]:
+						var now := rig.get_bone_global_pose(hand).origin
+						if step == 1:
+							previous.append(now)
+						elif step == 2:
+							var distance := previous[0 if hand == 16 else 1].distance_to(now)
+							assert_true(distance < 0.08, "%s hand %d tick %d moved %.3f m" % [key, hand, tick, distance])
+		body.free()
