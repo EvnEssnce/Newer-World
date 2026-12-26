@@ -104,37 +104,43 @@ func _ease(target: Vector2, delta: float, blend: float) -> void:
 		weights = _from.lerp(target, smoothstep(0.0, _duration, _elapsed))
 
 
-# A cancelled draw otherwise recomputes the arms at cycle zero in one frame.
-# Keep the previous upper pose in local space, before character_motion adds sway.
-var _draw_pose := {}
+# Cache the visible upper pose before character_motion adds stride sway.
+# A cancellation resets cycle to zero. A swap changes the solver itself.
+var _last_upper := {}
+var _return_from := {}
+var _last_kind := -1
+var _was_firing := false
 var _return_time := 0.0
 var _return_span := 0.0
 
 
-func _ease_bow_return(delta: float, blend: float) -> void:
-	if active != "longbow":
-		_draw_pose.clear()
-		return
-	if firing:
-		_return_span = 0.0
-		for bone in saved:
-			if bone >= 10 and bone <= 54:
-				_draw_pose[bone] = rig.get_bone_pose(bone)
-		return
-	if _draw_pose.is_empty():
-		return
-	if _return_span == 0.0:
-		_return_span = blend
+func _reset_return() -> void:
+	_last_kind = -1
+	_last_upper.clear()
+	_return_from.clear()
+
+
+func _ease_upper_return(delta: float, blend: float) -> void:
+	if _last_kind >= 0 and (kind != _last_kind or (_was_firing and not firing)):
+		_return_from = _last_upper.duplicate()
 		_return_time = 0.0
+		_return_span = blend
+	elif firing and not _was_firing:
+		_return_from.clear()
 	else:
 		_return_time += delta
+	_last_kind = kind
+	_was_firing = firing
 	if blend <= 0.0 or _return_time >= _return_span:
-		_draw_pose.clear()
-		return
-	var weight := smoothstep(0.0, _return_span, _return_time)
-	for bone in _draw_pose:
-		var start: Transform3D = _draw_pose[bone]
-		rig.set_bone_pose(bone, start.interpolate_with(rig.get_bone_pose(bone), weight))
+		_return_from.clear()
+	if not _return_from.is_empty():
+		var weight := smoothstep(0.0, _return_span, _return_time)
+		for bone in _return_from:
+			var start: Transform3D = _return_from[bone]
+			rig.set_bone_pose(bone, start.interpolate_with(rig.get_bone_pose(bone), weight))
+	for bone in saved:
+		if bone >= 10 and bone <= 54:
+			_last_upper[bone] = rig.get_bone_pose(bone)
 
 
 func apply_pose(pick: PlayerAnimation, timing: PlayerAnimation.Timing, grounded: bool,
@@ -150,7 +156,7 @@ func apply_pose(pick: PlayerAnimation, timing: PlayerAnimation.Timing, grounded:
 	kind=TYPES.find(active)
 	if kind < 0 or pick.gathering or pick.standing_up or pick.clip == PlayerAnimation.DEATH:
 		_started = false
-		_draw_pose.clear()
+		_reset_return()
 		return
 	var stride := PlayerAnimation.is_stride(pick.clip, timing)
 	var preserve := pick.clip == PlayerAnimation.ROLL or special or (not firing and (
@@ -167,7 +173,7 @@ func apply_pose(pick: PlayerAnimation, timing: PlayerAnimation.Timing, grounded:
 	if kind==2: get_item(ITEMS[kind][index%3])
 	# Wraps are skinned directly to the animated hands.
 	if kind == 2 and weights.x == 0.0:
-		_draw_pose.clear()
+		_reset_return()
 		return
 	fit(index, 0.0 if preserve else cycle)
 	var hand := 16 if kind == 0 else 39
@@ -189,13 +195,13 @@ func apply_pose(pick: PlayerAnimation, timing: PlayerAnimation.Timing, grounded:
 			var animated: Transform3D = saved[i]
 			rig.set_bone_pose(i, animated.interpolate_with(rig.get_bone_pose(i), weights.x))
 	# Keep the grip in hand space through the entire crossfade, including rolls.
-	_ease_bow_return(delta, blend)
+	_ease_upper_return(delta, blend)
 	var final_hand := rig.get_bone_global_pose(hand)
 	if carried_item:
 		carried_item.transform = final_hand * solved_hand.affine_inverse() * carried_item.transform
 	if plume:
 		plume.position = final_hand.origin - solved_hand.origin
-	if weights.x == 0.0 and _draw_pose.is_empty():
+	if weights.x == 0.0 and _return_from.is_empty():
 		saved.clear()
 
 

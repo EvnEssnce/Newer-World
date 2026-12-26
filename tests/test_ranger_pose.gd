@@ -146,24 +146,26 @@ func test_same_run_clip_eases_shots_cancellation_and_weapon_swap() -> void:
 		(Engine.get_main_loop() as SceneTree).root.add_child(body)
 		var rig := body.skeleton
 		var ticks := [0, 12, 20, 27, 36, 45, 59] if body.ranger_pose else [0]
-		for tick in ticks:
-			for phase in 12:
-				var previous: Array[Vector3] = []
-				for step in 3:
-					pick.time = phase * 0.05 + step / 60.0
-					var item := "dual_axes" if step == 2 else "sword_shield"
-					if body.ranger_pose:
-						item = "longbow"
-						# Tick zero starts a shot. Other ticks end or cancel it.
-						var shooting: bool = (step == 2) == (tick == 0)
-						body.ranger_pose.prepare(item, shot if shooting else null, tick)
-					body._last_usec = Time.get_ticks_usec() - 16667
-					body.show_pick(pick, 0.12 if step == 2 else 0.0, -1.0, item)
-					for hand in [16, 39]:
-						var now := rig.get_bone_global_pose(hand).origin
-						if step == 1:
-							previous.append(now)
-						elif step == 2:
-							var distance := previous[0 if hand == 16 else 1].distance_to(now)
-							assert_true(distance < 0.08, "%s hand %d tick %d moved %.3f m" % [key, hand, tick, distance])
+		var weapons := ["longbow", "crossbow", "firebolts", "swap"] if body.ranger_pose else ["fighter"]
+		for weapon in weapons:
+			for tick in ([-1] if weapon == "swap" else ticks):
+				for phase in 12:
+					var previous: Array[Vector3] = []
+					for step in 3:
+						pick.time = phase * 0.05 + step / 60.0
+						var item := "dual_axes" if step == 2 else "sword_shield"
+						if body.ranger_pose:
+							item = ("firebolts" if step == 2 else "longbow") if weapon == "swap" else weapon
+							# Tick zero starts a shot. Other ticks end or cancel it.
+							var shooting: bool = tick >= 0 and (step == 2) == (tick == 0)
+							body.ranger_pose.prepare(item, shot if shooting else null, tick)
+						body._last_usec = Time.get_ticks_usec() - 16667
+						body.show_pick(pick, 0.12 if step == 2 else 0.0, -1.0, item)
+						for hand in [16, 39]:
+							var now := rig.get_bone_global_pose(hand).origin
+							if step == 1:
+								previous.append(now)
+							elif step == 2:
+								var distance := previous[0 if hand == 16 else 1].distance_to(now)
+								assert_true(distance < 0.08, "%s %s hand %d tick %d moved %.3f m" % [key, weapon, hand, tick, distance])
 		body.free()
