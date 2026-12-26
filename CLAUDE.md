@@ -234,7 +234,7 @@ game/
                              only Wing abilities tear, the glide gap, the last cores). Pure, tested
                              (tests/test_boss_wing_gates.gd; see "Wing gates" under "Enemies").
   enemy/boss_heat.gd         BossHeat: a boss's [heat] (damage, interval, growth_per_second, radius,
-                             group_relief, gear_score, text): burns everyone on its threat table in
+                             growth_per_player, gear_score, text): burns everyone on its threat table in
                              reach while it fights, armor against its own gear_score, no block or
                              i-frames (`World._step_boss_heat`). Pure, tested (test_boss_heat.gd).
   enemy/boss_phases.gd       BossPhases: a boss's [phase_<n>] sections (at_health, add_kind/count/
@@ -1695,11 +1695,12 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   the map scatter (`DecorScatter.skip_rects`) and fills them with `scatter_cover` (trees,
   rocks; seeded, collide as before; none in the editor). Client-only `_build_plants`:
   Wilds v4 grass/daisy/amber by `*_plants`, reeds round ponds, 32 m cells, no shadows.
-  **Node clusters** (2026-12-22, `tools/gather_clusters.gd`): wood and fiber stand 2 to 4
-  together (wood among trees, fiber in the open; ore alone), 292 nodes in all, plain
+  **Node clusters** (2026-12-22, `tools/gather_clusters.gd`): wood stands 2 to 4 and
+  fiber 3 to 6 together (wood among trees, fiber in the open; ore alone), 366 nodes in all, plain
   markers written into the scene by the tool: `Godot --headless
   res://tools/gather_clusters.tscn -- --map=ashvale [--ore=<kind>:<region>:<count>]
-  [--write]` (safe to run again: only lone markers grow). Both maps draw one icon per
+  [--regrow=wood|fiber] [--write]` (safe to run again: only lone markers grow;
+  `--regrow` rolls every cluster's size anew, after changing the tool's SIZES). Both maps draw one icon per
   cluster (`MapSource.node_icons`, data/minimap.cfg `[nodes] cluster_merge`). Trees don't
   glow (harvest.gdshader `glint` 0 on wood; no motes). `GatheringSystem._process` picks a
   few nodes' near or far model a frame; nodes aren't drawn past the `[decor]` view
@@ -3164,6 +3165,8 @@ on, bottom right), B recall to the nearest town (stand still for the cast), F3 h
 left, `KeybindsPanel`: keys read from `InputActions`), Esc frees the mouse. Aimed area abilities
 (their zone lands at the crosshair) cast when their key is **released**; holding shows
 the marker; right click or Esc cancels (`AimHold`).
+A panel that uses the interact key reads it in its own `_input`: it may be bound to a
+mouse button, which a full-screen panel keeps from `_unhandled_input`.
 Panels that need the mouse join the `modal_ui` group: while one is visible, clicks and
 wheel scrolls don't recapture the mouse. I and K close each other
 (`InventoryPanel.hide_other_modals`); a closing panel recaptures the mouse only if no
