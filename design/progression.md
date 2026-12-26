@@ -107,8 +107,12 @@ levels cheaper (5,400 XP to 20, was 67,100) and raises quest XP:
 | Before Act 2 (needs level 15, Logging 20) | Was | Now |
 |---|---|---|
 | Act 1's story only | level 4 | level 10 |
-| Act 1's story and Ashvale's five side quests | level 5, Logging 1 | level 13, Logging 14 |
+| Act 1's story and Ashvale's five side quests | level 5, Logging 1 | level 13, Logging 5 (was 14 until 2026-12-26) |
 | After Act 2's story and side quests | level 8 | level 20 |
+
+Logging was the outlier (Evan, 2026-12-26: 15 after 10-15 minutes, the others about 7): two side
+quests handed out 2,400 Logging XP. Now 200; the rest is character XP, so character levels are
+unchanged. Logging 20 takes about 90 more pines than it did.
 
 Still short for a player who skips the side quests: about 16,000 XP. Evan (2026-12-22): Act 2
 stays at level 15; side systems that also give character XP close the gap instead.
