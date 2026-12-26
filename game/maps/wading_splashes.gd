@@ -216,6 +216,14 @@ func _watch(id: int, at: Vector3, delta: float, camera: Camera3D) -> void:
 			_add_drop(at, water, heading)
 
 
+## A ring on the water at `at` (its surface) and `drops` droplets thrown up
+## (FishingLines: a float landing or pulled under).
+func splash(at: Vector3, drops: int) -> void:
+	_add_ring(at + Vector3.UP * _lift)
+	for _n in drops:
+		_add_drop(at, at.y, Vector2.ZERO)
+
+
 func _add_ring(at: Vector3) -> void:
 	if _live_rings.size() >= _rings.instance_count:
 		_live_rings.pop_front()

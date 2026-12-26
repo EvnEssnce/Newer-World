@@ -44,6 +44,9 @@ extends Node
 ## Server, after every successful gather (amount = what went into the bag).
 signal gathered(peer_id: int, skill_id: String, node_kind: String, amount: int)
 
+## Client: nodes checked per frame for their near or far model (300 nodes: all
+## of them about 4 times a second at 60 FPS).
+const VISUALS_PER_FRAME := 20
 ## Bot: looks for a node this close during its circling phase (m; it brings
 ## the materials for its trip to the Forge, CraftingSystem.bot_trip)...
 const BOT_SEARCH := 8.0
@@ -87,6 +90,8 @@ var _skin_reach_of := {}
 # Server
 var _tick := 0
 var _rng := RandomNumberGenerator.new()
+## The depleted nodes, waiting to grow back.
+var _empty: Array[GatherNode] = []
 var _verbose := false
 ## Peer -> [node id, health when last checked].
 var _active: Dictionary[int, Array] = {}
@@ -106,6 +111,8 @@ var _hides := 0
 var _bodies_made := 0
 # Client
 var _visuals: Array[GatherNodeVisual] = []
+## The next one to check for its near or far model (_process).
+var _next_visual := 0
 var _requests := 0
 var _updates_seen := 0
 ## Client: enemy ids of the bodies the server says we may skin.
@@ -207,12 +214,25 @@ func _build_colliders() -> void:
 		body.add_child(shape)
 
 
+## Client: a few nodes a frame pick their near or far model, so a map's
+## hundreds of nodes don't each run a script every frame.
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or _visuals.is_empty():
+		return
+	for i in mini(VISUALS_PER_FRAME, _visuals.size()):
+		_next_visual = (_next_visual + 1) % _visuals.size()
+		_visuals[_next_visual].update_distance(camera.global_position)
+
+
 func _physics_process(_delta: float) -> void:
 	if _is_client:
 		return
 	_tick += 1
-	for node in nodes:
+	for i in range(_empty.size() - 1, -1, -1):
+		var node := _empty[i]
 		if node.step(_tick, GatherNodeParams.get_kind(node.kind)):
+			_empty.remove_at(i)
 			_respawned += 1
 			_broadcast_state(node)
 	_prune_bodies()
@@ -228,7 +248,7 @@ func _physics_process(_delta: float) -> void:
 		_active.erase(peer)
 		_cancelled += 1
 		player.state.cancel_equip()
-		loot.notify(peer, reason)
+		loot.notify_action(peer, reason)
 		if _verbose:
 			print("[server] gathering: %d interrupted (%s)" % [peer, reason])
 
@@ -237,6 +257,8 @@ func _physics_process(_delta: float) -> void:
 
 ## A player joined: every node's availability (1 = can be gathered).
 func add_player(peer: int) -> void:
+	if nodes.is_empty():
+		return  # an empty byte array would arrive as no argument at all
 	var states := PackedByteArray()
 	for node in nodes:
 		states.append(1 if node.is_available() else 0)
@@ -267,7 +289,7 @@ func _request_gather(node_id: int) -> void:
 			error = "Finish what you're doing first."
 	if not error.is_empty():
 		_refused += 1
-		loot.notify(peer, error)
+		loot.notify_action(peer, error)
 		if _verbose:
 			print("[server] gathering: %d refused node %d (%s)" % [peer, node_id, error])
 
@@ -332,7 +354,7 @@ func finish_gather(player: Player) -> void:
 	_active.erase(peer)
 	var params := GatherNodeParams.get_kind(node.kind)
 	if not node.is_available():
-		loot.notify(peer, "The %s is used up." % params.name)
+		loot.notify_action(peer, "The %s is used up." % params.name)
 		return
 	var amount := params.roll_yield(_rng, _yield_bonus(peer, params.tradeskill))
 	var added := loot.give_resources(peer, params.resource, amount)
@@ -340,6 +362,7 @@ func finish_gather(player: Player) -> void:
 		return  # bag full: the node keeps its charge
 	node.take(_tick, params)
 	if not node.is_available():
+		_empty.append(node)
 		_depleted += 1
 		_broadcast_state(node)
 	_gathers += 1
@@ -441,7 +464,7 @@ func _request_skin(enemy_id: int) -> void:
 			error = "Finish what you're doing first."
 	if not error.is_empty():
 		_skin_refused += 1
-		loot.notify(peer, error)
+		loot.notify_action(peer, error)
 		if _verbose:
 			print("[server] gathering: %d refused skinning %d (%s)" % [peer, enemy_id, error])
 
@@ -454,7 +477,7 @@ func _finish_skin(player: Player, enemy_id: int) -> void:
 	var body: Skinning.Body = _bodies.get(enemy_id)
 	var params := Skinning.params_for(body.kind) if body else null
 	if params == null or not body.can_skin(peer):
-		loot.notify(peer, "There's nothing left to skin.")
+		loot.notify_action(peer, "There's nothing left to skin.")
 		return
 	var amount := params.roll_yield(_rng, _yield_bonus(peer, params.tradeskill))
 	var added := loot.give_resources(peer, params.resource, amount)
@@ -482,6 +505,8 @@ func _receive_node_state(node_id: int, available: bool) -> void:
 	if node_id >= 0 and node_id < nodes.size():
 		_updates_seen += 1
 		_set_available(node_id, available)
+		if not available:
+			Sfx.node_emptied(nodes[node_id])
 
 
 func _set_available(node_id: int, available: bool) -> void:

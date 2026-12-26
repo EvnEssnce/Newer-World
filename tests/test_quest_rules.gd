@@ -243,7 +243,7 @@ func test_intermediate_visits_mark_only_open_objectives_without_complete_buttons
 	rules.accept("visit", 1)
 	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_TURN_IN)
 	assert_eq(rules.turn_ins_to("oren").size(), 0)
-	assert_eq(_ids(rules.npc_options("oren", 1)), ["continue:visit", "accept:offer"], "two separate topics")
+	assert_eq(_ids(rules.npc_options("oren", 1)), ["continue:visit", "offer:offer"], "two separate topics")
 	rules.on_talk("oren")
 	assert_eq(rules.npc_mark("oren", 1), NpcDefs.MARK_OFFER)
 	var bag := Inventory.new(3)
@@ -280,7 +280,7 @@ func test_npc_options_hand_ins_first_then_offers() -> void:
 	_npc_quests()
 	var options := rules.npc_options("corra", 1)
 	assert_eq(options.size(), 1)
-	assert_eq(options[0]["id"], "accept:cull")
+	assert_eq(options[0]["id"], "offer:cull")
 	assert_eq(options[0]["text"], "Quest: Cull")
 	assert_eq(options[0]["kind"], NpcDefs.KIND_OFFER)
 	assert_eq(rules.offer_lines("cull"), PackedStringArray(["Put them down."]))
@@ -295,7 +295,7 @@ func test_npc_options_hand_ins_first_then_offers() -> void:
 	assert_eq(options[0]["text"], "Complete: Errand")
 	assert_eq(options[0]["kind"], NpcDefs.KIND_TURN_IN)
 	assert_eq(rules.complete_lines("errand"), PackedStringArray(["Thank you."]))
-	assert_eq(options[1]["id"], "accept:also")
+	assert_eq(options[1]["id"], "offer:also")
 	assert_eq(rules.offer_lines("also"), PackedStringArray(), "no offer text or summary: nothing said")
 	assert_eq(NpcDefs.clean_options(options).size(), 2, "the shape NpcSystem takes")
 	assert_eq(rules.npc_options("errand_summary_check", 1), [])
@@ -317,6 +317,8 @@ func test_a_topic_lists_only_its_own_options() -> void:
 	assert_eq(_ids(rules.npc_options("oren", 1, none, "gone")), ["topics"])
 	assert_eq(rules.npc_options("oren", 1, none, "gone")[0]["kind"], NpcDefs.KIND_TURN_IN)
 	assert_eq(rules.npc_options("maera", 1, none, "errand"), [], "nothing else to talk about")
+	# An offer being told: take it or not, then the way back.
+	assert_eq(_ids(rules.npc_options("oren", 1, none, "also")), ["accept:also", "later", "topics"])
 
 
 func test_a_visit_moves_only_its_quest() -> void:
@@ -438,3 +440,14 @@ func test_reward_items_are_rolled_in_band_and_go_in_all_or_none() -> void:
 	assert_true(QuestRules.put_in_bag(items, bag, db))
 	assert_eq(bag.items.size(), 3)
 	assert_eq(bag.count_of("ingot"), 12)
+
+
+func test_an_npc_says_what_it_offers_at_a_higher_level() -> void:
+	_npc_quests()
+	defs.get_quest("cull").min_level = 5
+	assert_eq(rules.offers_from("corra", 4), PackedStringArray())
+	assert_true(rules.offers_later("corra", 4).has("cull"), "only the level is missing")
+	assert_false(rules.offers_later("corra", 5).has("cull"), "offered now")
+	assert_eq(rules.offers_later("", 1), PackedStringArray())
+	rules.completed.append("cull")
+	assert_false(rules.offers_later("corra", 1).has("cull"), "done")

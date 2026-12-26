@@ -3,16 +3,18 @@ extends RefCounted
 ## One machine's player settings (client only, never sent anywhere), kept in
 ## user://settings.cfg: the UI scale, whether the minimap turns with the
 ## camera, its shape (round or square), its zoom, the graphics preset, SDFGI (global
-## illumination, High only), rebound keys and the quests taken off the tracker.
+## illumination, High only), rebound keys, the volumes and the quests taken off the tracker.
 ## A setting the player never touched is null and falls back to the
 ## data default (data/settings.cfg; the minimap's to data/minimap.cfg rotate,
 ## square and radius; the graphics preset to data/graphics.cfg [quality] default,
-## SDFGI to its [sdfgi] enabled).
+## SDFGI to its [sdfgi] enabled; the volumes to data/audio.cfg [volume]).
 ## `current()` is the one copy everything reads; the settings panel (O,
 ## SettingsPanel) changes and saves it. Pure apart from load/save and
 ## `apply_ui_scale`, unit tested (tests/test_player_settings.gd).
 
 const PATH := "user://settings.cfg"
+## The Sound tab's sliders, as data/audio.cfg [volume] names them.
+const VOLUMES: Array[String] = ["master", "music", "ambience", "effects", "menus"]
 
 ## Multiplier for every 2D element (Window.content_scale_factor), or null.
 var ui_scale: Variant = null
@@ -23,6 +25,9 @@ var minimap_square: Variant = null
 ## The minimap's radius in meters (its zoom: one of data/minimap.cfg
 ## zoom_steps), or null (data/minimap.cfg radius).
 var minimap_radius: Variant = null
+## Whether the area of your own attacks is drawn (AttackAreaVisual), or null
+## (data/combat.cfg [attack_area] enabled).
+var attack_areas: Variant = null
 ## The graphics quality preset ("low", "medium", "high": GraphicsQuality), or null.
 var graphics_preset: Variant = null
 ## SDFGI on or off (GraphicsQuality: only where the preset allows it), or null.
@@ -31,6 +36,10 @@ var sdfgi: Variant = null
 ## other action keeps InputActions.KEY_BINDINGS; InputActions.merged() drops
 ## what's unknown or reserved.
 var key_overrides: Dictionary = {}
+## Volumes the player moved: a VOLUMES name -> 0..1 (data/audio.cfg [volume]).
+var volumes: Dictionary[String, float] = {}
+## Silent while another window is in front, or null (data/audio.cfg).
+var mute_unfocused: Variant = null
 ## Quests the player took off the quest tracker (QuestTracker; the quest log's
 ## Track box). Kept only while those quests are under way (QuestLogView.prune_untracked).
 var untracked_quests := PackedStringArray()
@@ -52,6 +61,10 @@ func ui_scale_or(default: float, lo: float, hi: float, step: float) -> float:
 
 func minimap_rotate_or(default: bool) -> bool:
 	return bool(minimap_rotate) if minimap_rotate != null else default
+
+
+func attack_areas_or(default: bool) -> bool:
+	return bool(attack_areas) if attack_areas != null else default
 
 
 func minimap_square_or(default: bool) -> bool:
@@ -95,6 +108,20 @@ func graphics_preset_or(default: String) -> String:
 
 func sdfgi_or(default: bool) -> bool:
 	return bool(sdfgi) if sdfgi != null else default
+
+
+## A volume (0..1): the player's, else `default`.
+func volume_or(name: String, default: float) -> float:
+	return clampf(volumes.get(name, default), 0.0, 1.0)
+
+
+func tuned_volume(name: String) -> float:
+	return volume_or(name, float(Tuning.get_value("audio", "volume", name)))
+
+
+func tuned_mute_unfocused() -> bool:
+	return bool(mute_unfocused if mute_unfocused != null
+			else Tuning.get_value("audio", "volume", "mute_unfocused"))
 
 
 ## `value` on the slider's grid (lo + n × step) and within [lo, hi].
@@ -147,10 +174,16 @@ func save(path := PATH) -> void:
 		cfg.set_value("minimap", "square", bool(minimap_square))
 	if minimap_radius != null:
 		cfg.set_value("minimap", "radius", float(minimap_radius))
+	if attack_areas != null:
+		cfg.set_value("combat", "attack_areas", bool(attack_areas))
 	if graphics_preset != null:
 		cfg.set_value("graphics", "preset", String(graphics_preset))
 	if sdfgi != null:
 		cfg.set_value("graphics", "sdfgi", bool(sdfgi))
+	for name in volumes:
+		cfg.set_value("sound", name, volumes[name])
+	if mute_unfocused != null:
+		cfg.set_value("sound", "mute_unfocused", bool(mute_unfocused))
 	for action: String in key_overrides:
 		cfg.set_value("keys", action, Array(key_overrides[action]))
 	if not untracked_quests.is_empty():
@@ -180,6 +213,10 @@ static func load_from(path := PATH) -> PlayerSettings:
 			if cfg.has_section_key("minimap", "radius") else null
 	if (radius is float or radius is int) and float(radius) > 0.0:
 		settings.minimap_radius = float(radius)
+	var areas: Variant = cfg.get_value("combat", "attack_areas") \
+			if cfg.has_section_key("combat", "attack_areas") else null
+	if areas is bool:
+		settings.attack_areas = areas
 	var preset: Variant = cfg.get_value("graphics", "preset") \
 			if cfg.has_section_key("graphics", "preset") else null
 	if preset is String and GraphicsQuality.PRESETS.has(preset):
@@ -188,6 +225,14 @@ static func load_from(path := PATH) -> PlayerSettings:
 			if cfg.has_section_key("graphics", "sdfgi") else null
 	if gi is bool:
 		settings.sdfgi = gi
+	for name in VOLUMES:
+		var amount: Variant = cfg.get_value("sound", name) if cfg.has_section_key("sound", name) else null
+		if amount is float or amount is int:
+			settings.volumes[name] = clampf(float(amount), 0.0, 1.0)
+	var mute: Variant = cfg.get_value("sound", "mute_unfocused") \
+			if cfg.has_section_key("sound", "mute_unfocused") else null
+	if mute is bool:
+		settings.mute_unfocused = mute
 	if cfg.has_section("keys"):
 		for action in cfg.get_section_keys("keys"):
 			var keys: Variant = cfg.get_value("keys", action)

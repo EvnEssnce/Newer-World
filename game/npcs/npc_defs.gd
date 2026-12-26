@@ -19,6 +19,13 @@ const KIND_OFFER := "offer"
 const KIND_TURN_IN := "turn_in"
 const KIND_TALK := "talk"
 const KINDS: Array[String] = [KIND_OFFER, KIND_TURN_IN, KIND_TALK]
+## Where a quest's conversation is (a dialogue's "stage"): its offer being told,
+## a step under way, its thanks. "" = not about one quest (the greeting).
+const STAGE_OFFER := "offer"
+const STAGE_STEP := "step"
+const STAGE_COMPLETE := "complete"
+## Something read rather than said (NpcSystem.send_note).
+const STAGE_NOTE := "note"
 ## Body colour when a definition has no tint (sRGB).
 const DEFAULT_TINT := Color(0.62, 0.55, 0.48)
 
@@ -29,6 +36,23 @@ class NpcDef:
 	var role := ""
 	var lines := PackedStringArray()
 	var tint := DEFAULT_TINT
+	## Drawing only: the class and weapon it carries ("" = none) and which of
+	## the class's bodies it has ("male"/"female"; a class without a finished
+	## body stands as the tinted placeholder).
+	var class_id := ""
+	var weapon := ""
+	var body := "male"
+	## Quest id -> what it says instead once a character has completed that
+	## quest; the last entry that applies wins.
+	var lines_after: Dictionary[String, PackedStringArray] = {}
+
+	## Its greetings for a character with these completed quests.
+	func lines_for(completed: PackedStringArray) -> PackedStringArray:
+		var said := lines
+		for quest_id in lines_after:
+			if completed.has(quest_id):
+				said = lines_after[quest_id]
+		return said
 
 
 ## Id -> NpcDef.
@@ -73,6 +97,14 @@ static func from_tuning() -> NpcDefs:
 		var tint: Variant = Tuning.get_optional("npcs", section, "tint", null)
 		if tint is Color:
 			def.tint = tint
+		def.class_id = str(Tuning.get_optional("npcs", section, "class", ""))
+		def.weapon = str(Tuning.get_optional("npcs", section, "weapon", ""))
+		def.body = str(Tuning.get_optional("npcs", section, "body", "male"))
+		var after: Variant = Tuning.get_optional("npcs", section, "lines_after", {})
+		if after is Dictionary:
+			for quest_id: Variant in after:
+				if after[quest_id] is Array:
+					def.lines_after[str(quest_id)] = PackedStringArray(after[quest_id])
 	return defs
 
 
@@ -108,6 +140,13 @@ func validate() -> PackedStringArray:
 		for line in def.lines:
 			if line.strip_edges().is_empty():
 				problems.append("npc_%s has an empty line" % def.id)
+		for quest_id in def.lines_after:
+			if def.lines_after[quest_id].is_empty() or def.lines_after[quest_id].has(""):
+				problems.append("npc_%s lines_after %s has no or empty lines" % [def.id, quest_id])
+		if not def.weapon.is_empty() and not NpcWeapons.has(def.weapon):
+			problems.append("npc_%s: no weapon '%s'" % [def.id, def.weapon])
+		if not def.body in ["male", "female"]:
+			problems.append("npc_%s: body is male or female" % def.id)
 	return problems
 
 

@@ -130,6 +130,11 @@ const REBIRTH_FIRE_HEIGHT := 2.6
 ## Wing angle (radians, up from horizontal) folded and fully spread.
 const WING_FOLDED := -0.9
 const WING_SPREAD := 0.5
+## Glow of the code's placeholder wings, and more per wing level.
+const WING_GLOW := 1.5
+const WING_GLOW_PER_LEVEL := 1.2
+## Seconds the wings take to spread for a glide and to fold after it.
+const GLIDE_SPREAD_TIME := 0.18
 
 ## Shows attack hitboxes on all players. Toggled with F3.
 static var show_hitboxes := false
@@ -236,9 +241,20 @@ var roll_start := Vector3.ZERO
 var _was_rolling := false
 var _input_queue: Array[Array] = []
 var _last_queued_seq := 0
+## Server: inputs of this player's that never arrived (every packet holding
+## one was lost), and ones dropped because the queue was full. Each is a
+## correction on its client.
+var inputs_lost := 0
+var inputs_dropped := 0
 
 # Local client
 var corrections := 0
+## Corrections after a server event (a hit, a stagger, a status: not counted
+## in `corrections`), and the furthest an unexpected one moved the body (m).
+var expected_corrections := 0
+## Rewinds for a difference under RECONCILE_TOLERANCE, not counted either.
+var hair_corrections := 0
+var worst_correction := 0.0
 var _last_equipped := 0
 var _next_seq := 1
 var _pending_inputs: Array[Array] = []
@@ -277,6 +293,9 @@ var _snapshots: Array[Array] = []  # [server_time, pos, PlayerState]
 ## The last sample interpolate() dropped (before _snapshots[0]): with it, a
 ## body past its newest sample carries on (SnapshotGap).
 var _dropped: Array = []
+## Client: eases a remote player to where it really is after a gap in its
+## snapshots (set by World).
+var glide: RemoteGlide = null
 var distance_seen := 0.0
 ## The state currently being drawn (remote players only); the test bot reads it.
 var view_state := PlayerState.new()
@@ -294,6 +313,14 @@ var _radial_mesh: CylinderMesh
 ## Placeholder phoenix visuals, built in code (client): two wing pivots and
 ## the Rebirth's fire column.
 var _wing_pivots: Array[Node3D] = []
+var _wing_material: StandardMaterial3D
+## The wing level whose look is on (_show_wing_level).
+var _drawn_wing_level := 0
+## --wing-fx=N: every player's look, whatever their level; -1 = their own.
+var _wing_fx_override := -1
+## How far the wings are out for a glide (0..1), and when that was last drawn (ms).
+var _glide_spread := 0.0
+var _glide_drawn_msec := 0
 var _rebirth_fire: MeshInstance3D
 var _rebirth_mesh: CylinderMesh
 ## Drawn rebirthing last frame (the burst ring starts when it ends).
@@ -307,6 +334,8 @@ const REBIRTH_BURST_COLOR := Color(1.0, 0.5, 0.12, 1.0)
 const REBIRTH_BURST_RING_TIME := 0.3
 ## Beam attacks' look (client; `beam_color` in the weapon file).
 var _beam: BeamVisual
+## The area the local player's own attack reaches (null for everyone else).
+var _attack_area: AttackAreaVisual
 ## Placeholder War Hammer, built in code (client; _build_hammer_model).
 var _hammer_pivot: Node3D
 ## Upheaval's impact puff was shown for the current use (_upheaval_puff).
@@ -418,10 +447,10 @@ func _ready() -> void:
 	_character.position = Vector3.DOWN * BODY_HEIGHT / 2.0  # feet on the ground
 	_roll_pivot.add_child(_character)
 	_character.set_materials(_material, _joint_material)
-	# Astra's wing effect on every Fighter at one tier, for a look (drawing only).
+	# One wing effect tier on everyone, for a look (drawing only).
 	var wing_fx := LaunchArgs.get_value("wing-fx")
 	if wing_fx.is_valid_int():
-		_character.set_wing_tier(wing_fx.to_int())
+		_wing_fx_override = wing_fx.to_int()
 	if _character.shows_own_materials():
 		# The model's own textures: the code's colours tint them (multiplied,
 		# CharacterModel.show_look), so the resting colour is white.
@@ -439,15 +468,13 @@ func _ready() -> void:
 	_box_mesh = _hitbox_debug.mesh as BoxMesh
 	_radial_mesh = CylinderMesh.new()
 	_build_phoenix_visuals()
-	_swap_weapon_model(_sword_pivot, "sword_model")
-	_swap_weapon_model(_shield_pivot, "shield_model")
-	_build_halberd_greataxe()
-	_build_hammer_model()
-	_build_assassin_models()
-	_build_ranger_models()
+	build_weapon_models()
 	_attach_to_body()
 	_beam = BeamVisual.new()
 	_model.add_child(_beam)
+	if is_local:
+		_attack_area = AttackAreaVisual.new()
+		add_child(_attack_area)
 	_marker = StatusMarker.new()
 	add_child(_marker)
 	_marker.setup(MARKER_HEIGHT, MARKER_RADIUS)
@@ -457,6 +484,24 @@ func _ready() -> void:
 	_update_label()
 	if is_local:
 		_setup_camera()
+
+
+## Client: every weapon's model under the roll pivot, hidden. NpcWeapons calls
+## it on a Player that never enters the tree, for an NPC's weapon.
+func build_weapon_models() -> void:
+	if _roll_pivot == null:  # not in the tree: the scene's own pivots
+		_roll_pivot = $Model/RollPivot
+		_sword_pivot = $Model/RollPivot/SwordPivot
+		_shield_pivot = $Model/RollPivot/ShieldPivot
+		_axe_right_pivot = $Model/RollPivot/AxeRightPivot
+		_axe_left_pivot = $Model/RollPivot/AxeLeftPivot
+		_spear_pivot = $Model/RollPivot/SpearPivot
+	_swap_weapon_model(_sword_pivot, "sword_model")
+	_swap_weapon_model(_shield_pivot, "shield_model")
+	_build_halberd_greataxe()
+	_build_hammer_model()
+	_build_assassin_models()
+	_build_ranger_models()
 
 
 ## Client: data/graphics.cfg [character] `key` (a model, e.g. Astra's Iron
@@ -473,6 +518,7 @@ func _swap_weapon_model(pivot: Node3D, key: String) -> void:
 		return
 	for child in pivot.get_children():
 		if child is MeshInstance3D:
+			pivot.remove_child(child)
 			child.queue_free()
 	pivot.add_child(scene.instantiate())
 
@@ -611,8 +657,10 @@ func server_queue_inputs(inputs: Array, max_buffer: int) -> void:
 		if (seq <= _last_queued_seq or not move.is_finite() or not is_finite(aim_yaw)
 				or not is_finite(aim_pitch)):
 			continue
-		if verbose and seq != _last_queued_seq + 1 and _last_queued_seq > 0:
-			print("[server] peer %d inputs %d-%d never arrived" % [peer_id, _last_queued_seq + 1, seq - 1])
+		if seq != _last_queued_seq + 1 and _last_queued_seq > 0:
+			inputs_lost += seq - _last_queued_seq - 1
+			if verbose:
+				print("[server] peer %d inputs %d-%d never arrived" % [peer_id, _last_queued_seq + 1, seq - 1])
 		_input_queue.append([seq, move.limit_length(1.0), input[2] & PlayerState.ALL_BUTTONS,
 				aim_yaw, clampf(aim_pitch, -PI / 2.0, PI / 2.0), input[5]])
 		_last_queued_seq = seq
@@ -620,6 +668,12 @@ func server_queue_inputs(inputs: Array, max_buffer: int) -> void:
 		if verbose:
 			print("[server] peer %d input queue full, dropped input %d" % [peer_id, _input_queue[0][0]])
 		_input_queue.pop_front()
+		inputs_dropped += 1
+
+
+## Server: inputs waiting to be simulated.
+func queued_inputs() -> int:
+	return _input_queue.size()
 
 
 ## Runs at most max_per_tick queued inputs. With no input queued the player
@@ -702,12 +756,17 @@ func set_level_bonus(points: int) -> void:
 	health = minf(health, max_health())
 
 
-## Client, drawing only: the effect of the Wing Enhancement `item_id` this
-## player wears ("" = none) on its own wings (LootSystem: the local player's).
-## A --wing-fx=N look wins.
-func show_wing_enhancement(item_id: String) -> void:
-	if _character != null and not LaunchArgs.get_value("wing-fx").is_valid_int():
-		_character.show_wing_enhancement(item_id)
+## Client, drawing only: the look of wing level `level` (the drawn state's
+## wing_level, so every player's): Astra's effect on a body with its own wings,
+## a brighter glow on the code's placeholder wings. A --wing-fx=N look wins.
+func _show_wing_level(level: int) -> void:
+	if _wing_fx_override >= 0:
+		level = _wing_fx_override
+	if level == _drawn_wing_level:
+		return
+	_drawn_wing_level = level
+	_character.set_wing_tier(level)
+	_wing_material.emission_energy_multiplier = WING_GLOW + WING_GLOW_PER_LEVEL * level
 
 
 ## Server: this player's snapshot entry for other clients: what drawing it
@@ -856,13 +915,17 @@ func _reconcile(delta: float) -> void:
 	if _reconciled_seq != ack_seq:
 		_predictions.erase(_reconciled_seq)
 		_reconciled_seq = ack_seq
-	if (predicted != null and server_pos.distance_to(predicted[0]) < RECONCILE_TOLERANCE
-			and server_state.matches(predicted[1])):
+	var agrees: bool = (predicted != null
+			and server_pos.distance_to(predicted[0]) < RECONCILE_TOLERANCE
+			and server_state.matches(predicted[1]))
+	if agrees and server_pos == predicted[0]:
 		return
+	# Agreeing, but a hair off: taken over below all the same (uncounted, too
+	# small to see). Left alone, it grew to a few cm at the next corner.
 
 	# Seq 0 is just the initial sync to the spawn point, and server events (stagger,
 	# death, respawn) can't be predicted; only other disagreements are real errors.
-	var expected: bool = ack_seq == 0 or (predicted != null
+	var expected: bool = agrees or ack_seq == 0 or (predicted != null
 			and server_state.server_events != predicted[1].server_events)
 	if not expected:
 		corrections += 1
@@ -881,6 +944,12 @@ func _reconcile(delta: float) -> void:
 	for input in _pending_inputs:
 		PlayerMovement.step(self, state, input[1], input[2], input[3], params, delta, input[4])
 		_predictions[input[0]] = [global_position, state.copy()]
+	if agrees:
+		hair_corrections += 1
+	elif expected:
+		expected_corrections += 1
+	else:
+		worst_correction = maxf(worst_correction, global_position.distance_to(drawn_at))
 	# The model and camera glide from where they were drawn (CorrectionSmoothing).
 	if _smoothing:
 		_smoothing.add_jump(global_position - drawn_at)
@@ -889,6 +958,21 @@ func _reconcile(delta: float) -> void:
 ## Where the body is drawn (the position plus a correction's glide; client).
 func drawn_position() -> Vector3:
 	return global_position + _draw_offset
+
+
+## Client: the way the drawn body faces (radians).
+func drawn_yaw() -> float:
+	return _model.rotation.y
+
+
+## Client: whether the body is drawn fishing (FishingLines), standing with its rod out.
+func drawn_fishing() -> bool:
+	return _tool_kind == "rod" and _tool_hand != null and _tool_hand.visible
+
+
+## Client: the drawn rod's tip, where its line leaves it.
+func rod_tip() -> Vector3:
+	return _tool.global_transform * ToolMeshes.ROD_TIP
 
 
 func get_camera_yaw() -> float:
@@ -1056,6 +1140,11 @@ func push_snapshot(server_time: float, pos: Vector3, state_data: Array) -> void:
 		_snapshots.pop_front()
 
 
+## The server time of its newest snapshot sample.
+func newest_sample() -> float:
+	return _snapshots[-1][0] if not _snapshots.is_empty() else INF
+
+
 ## `max_ahead`: seconds it may be drawn past its newest sample, carrying on at
 ## its last velocity if under `max_speed` m/s (a skipped or lost snapshot:
 ## SnapshotGap).
@@ -1089,10 +1178,17 @@ func interpolate(render_time: float, max_ahead := 0.0, max_speed := 0.0) -> void
 		if (from_state.is_attacking() and to_state.attack_serial == from_state.attack_serial
 				and to_state.attack_tick > from_state.attack_tick):
 			attack_tick = lerpf(from_state.attack_tick, to_state.attack_tick, weight)
-	elif render_time > from[0] and not _dropped.is_empty() \
+	elif render_time > from[0]:
+		var attack := from_state.current_attack(params)
+		if attack:
+			attack_tick = SnapshotGap.attack_tick(from[0], attack_tick, render_time, max_ahead,
+					attack.total_ticks(), Engine.physics_ticks_per_second)
+	if render_time > from[0] and _snapshots.size() < 2 and not _dropped.is_empty() \
 			and from_state.ticks_since_teleport(_dropped[2], params) < 0:
 		drawn_velocity = SnapshotGap.velocity(_dropped[0], _dropped[1], from[0], from[1])
 		new_pos = SnapshotGap.position(from[0], from[1], drawn_velocity, render_time, max_ahead, max_speed)
+	if glide:
+		new_pos = glide.step(new_pos, render_time, newest_sample())
 	distance_seen += global_position.distance_to(new_pos)
 	global_position = new_pos
 	view_state = from_state
@@ -1229,6 +1325,9 @@ func _show(view: PlayerState, yaw: float, dodge_progress: float, attack_tick: fl
 	var line := _beam_line(view, attack, yaw)
 	_show_hitbox(attack, attack_tick, line)
 	_beam.update(attack, attack_tick, line[0], line[1], line[2])
+	if _attack_area:
+		_attack_area.update(_in_reach(attack), attack_tick, global_position + _draw_offset, yaw,
+				state.on_floor, get_node_or_null("/root/Main/World/Map") as GameMap)
 	_pulse_ring(attack, attack_tick)
 	_landing_dust(view, ability, attack_tick)
 	if _marker:
@@ -1508,17 +1607,19 @@ static func with_range_upgrade(char_build: CharacterBuild, view: PlayerState,
 	return attack if is_equal_approx(factor, 1.0) else attack.range_copy(attack.hitbox_range * factor)
 
 
+## Client: `attack` with the local player's range upgrades. Their own build is
+## known here (World/Builds); others' aren't, so theirs keep the base range.
+func _in_reach(attack: AttackParams) -> AttackParams:
+	var builds := get_node_or_null("/root/Main/World/Builds") as BuildService if is_local else null
+	return with_range_upgrade(builds.local_build, state, attack) if builds and attack else attack
+
+
 func _show_hitbox(attack: AttackParams, attack_tick: float, beam_line: Array) -> void:
 	_hitbox_debug.visible = (show_hitboxes and attack != null
 			and attack.shape != AttackParams.SHAPE_NONE)
 	if not _hitbox_debug.visible:
 		return
-	# The local player's own build is known here (World/Builds); others' aren't,
-	# so their F3 shows the base range.
-	if is_local:
-		var builds := get_node_or_null("/root/Main/World/Builds") as BuildService
-		if builds:
-			attack = with_range_upgrade(builds.local_build, state, attack)
+	attack = _in_reach(attack)
 	_hitbox_debug.basis = Basis.IDENTITY
 	if attack.aimed_beam:
 		# The beam's capsule, drawn as a box along its line.
@@ -1967,10 +2068,11 @@ static func _greataxe_pose(attack: AttackParams, attack_type: int, ability_id: S
 
 func _build_phoenix_visuals() -> void:
 	var wing_material := StandardMaterial3D.new()
+	_wing_material = wing_material
 	wing_material.albedo_color = WING_COLOR
 	wing_material.emission_enabled = true
 	wing_material.emission = Color(WING_COLOR, 1.0)
-	wing_material.emission_energy_multiplier = 1.5
+	wing_material.emission_energy_multiplier = WING_GLOW
 	wing_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for side in [-1.0, 1.0]:
 		var pivot := Node3D.new()
@@ -2019,6 +2121,11 @@ func _show_phoenix(view: PlayerState, attack: AttackParams, attack_tick: float) 
 				Tuning.get_value("animations", "jump", "air_jump_flap"), 0.01)
 		if flap >= 1.0:
 			_flap_start_msec = -1
+	_show_wing_level(view.wing_level)
+	var now := Time.get_ticks_msec()
+	_glide_spread = move_toward(_glide_spread, 1.0 if view.gliding else 0.0,
+			(now - _glide_drawn_msec) / 1000.0 / GLIDE_SPREAD_TIME)
+	_glide_drawn_msec = now
 	var rebirth := view.rebirth_progress(params)
 	var wing_angle := WING_FOLDED
 	var wings_out := false
@@ -2032,6 +2139,9 @@ func _show_phoenix(view: PlayerState, attack: AttackParams, attack_tick: float) 
 	elif flap >= 0.0 and flap < 1.0:
 		wings_out = true
 		wing_angle = lerpf(WING_FOLDED, WING_SPREAD, sin(flap * PI))
+	elif _glide_spread > 0.0:
+		wings_out = true
+		wing_angle = lerpf(WING_FOLDED, WING_SPREAD, _glide_spread)
 	# A body with wings of its own (Astra's Fighter) always shows them, folded
 	# at rest and spread as the code's would be; the code's stay hidden.
 	var own_wings := _character.has_wings()

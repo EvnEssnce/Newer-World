@@ -2,7 +2,7 @@ class_name CharacterSave
 extends RefCounted
 ## Everything a character keeps between sessions, as plain data: who it is
 ## (name, class, account) and the to_dict() of its build, inventory, equipment,
-## tradeskills, progression and quests. Persistence stores and loads these; the server captures one
+## tradeskills, progression (the journal inside it) and quests. Persistence stores and loads these; the server captures one
 ## from a player's live objects and rebuilds the objects from one. No database
 ## here, so it's unit tested on its own (tests/test_persistence.gd).
 ##
@@ -11,6 +11,8 @@ extends RefCounted
 ## data/), Tradeskills.from_dict (levels clamped to the cap), and
 ## drop_unknown_items for items whose definition left data/items.cfg
 ## (drop_unknown_perks for perks that left data/perks.cfg: the item stays).
+
+const JOURNAL_KEY := "journal"
 
 ## Database row id (0 = not stored yet) and the owning account's.
 var id := 0
@@ -27,7 +29,9 @@ var inventory: Dictionary = {}
 var equipment: Dictionary = {}
 ## Tradeskills.to_dict(): skill id -> [level, xp].
 var tradeskills: Dictionary = {}
-## Progression.to_dict(): character level and XP, mastery per weapon ({} = new).
+## Progression.to_dict(): character level and XP, mastery per weapon ({} = new),
+## and under JOURNAL_KEY the journal (Journal.to_dict(): the finds that have paid
+## their XP; left out while empty), so it needs no column of its own.
 var progression: Dictionary = {}
 ## QuestRules.to_dict(): quests under way (step, counters) and completed ids ({} = none).
 var quests: Dictionary = {}
@@ -36,7 +40,7 @@ var quests: Dictionary = {}
 ## A save of a character's live objects (null ones are saved empty).
 static func capture(char_name: String, char_build: CharacterBuild, bag: Inventory,
 		gear: Equipment, skills: Tradeskills, levels: Progression = null,
-		quest_state: QuestRules = null) -> CharacterSave:
+		quest_state: QuestRules = null, journal: Journal = null) -> CharacterSave:
 	var save := CharacterSave.new()
 	save.name = char_name
 	if char_build:
@@ -50,6 +54,8 @@ static func capture(char_name: String, char_build: CharacterBuild, bag: Inventor
 		save.tradeskills = skills.to_dict()
 	if levels:
 		save.progression = levels.to_dict()
+	if journal and not journal.to_dict().is_empty():
+		save.progression[JOURNAL_KEY] = journal.to_dict()
 	if quest_state:
 		save.quests = quest_state.to_dict()
 	return save
@@ -76,6 +82,11 @@ func make_tradeskills(defs: TradeskillDefs) -> Tradeskills:
 ## Levels clamped to the current caps (Progression.from_dict); {} = a new one.
 func make_progression(defs: ProgressionDefs) -> Progression:
 	return Progression.from_dict(progression, defs)
+
+
+## What the character has found ({} = nothing yet).
+func make_journal() -> Journal:
+	return Journal.from_dict(progression.get(JOURNAL_KEY))
 
 
 ## The saved quests ({} = none); quest ids data/quests.cfg doesn't know any

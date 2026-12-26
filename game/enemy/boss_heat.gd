@@ -3,9 +3,9 @@ extends RefCounted
 ## A boss's heat (data/enemy_<kind>.cfg [heat]; Old Cinderhide): while it
 ## fights, everyone on its threat table within `radius` is burned every
 ## `interval`, wherever they stand and whatever they dodge. Armor stops part of
-## it, it grows the longer the fight lasts, and it is weaker on each player the
-## more of them fight. So a lone player needs armor (to last) and a good weapon
-## (to finish in time), while a group gets through with less. The definition is
+## it, it grows the longer the fight lasts, and it is stronger on each player the
+## more of them fight near it (Evan, 2026-12-26). So a lone player needs armor
+## (to last) and a good weapon (to finish in time). The definition is
 ## Def (EnemyParams.heat); this object is one boss's clock. Server rules, pure
 ## and unit tested (tests/test_boss_heat.gd); World._step_boss_heat applies it.
 
@@ -21,8 +21,8 @@ class Def:
 	var growth_per_second := 0.0
 	## Horizontal reach from the boss (m).
 	var radius := 0.0
-	## Each fighter past the first: damage / (1 + this x those others).
-	var group_relief := 0.0
+	## Fraction of the damage added for each fighter past the first.
+	var growth_per_player := 0.0
 	## The gear score armor is weighed against (GearScore.mitigation).
 	var gear_score := 100
 	## A feed line to each player the first time it burns them in a fight ("" = none).
@@ -33,7 +33,7 @@ class Def:
 	## before armor.
 	func damage_at(seconds: float, fighters: int) -> float:
 		return (damage * (1.0 + growth_per_second * maxf(0.0, seconds))
-				/ (1.0 + group_relief * maxi(0, fighters - 1)))
+				* (1.0 + growth_per_player * maxi(0, fighters - 1)))
 
 
 ## Ticks this fight has lasted.
@@ -51,7 +51,7 @@ static func from_tuning(file: String, tps: float) -> Def:
 	def.interval_ticks = maxi(1, roundi(Tuning.get_value(file, "heat", "interval") * tps))
 	def.growth_per_second = Tuning.get_value(file, "heat", "growth_per_second")
 	def.radius = Tuning.get_value(file, "heat", "radius")
-	def.group_relief = Tuning.get_value(file, "heat", "group_relief")
+	def.growth_per_player = Tuning.get_value(file, "heat", "growth_per_player")
 	def.gear_score = Tuning.get_value(file, "heat", "gear_score")
 	def.text = Tuning.get_optional(file, "heat", "text", "")
 	return def if def.damage != 0.0 else null
@@ -66,8 +66,8 @@ static func problems(def: Def) -> PackedStringArray:
 		result.append("[heat] damage must be 0 or more")
 	if def.radius <= 0.0:
 		result.append("[heat] radius must be above 0")
-	if def.growth_per_second < 0.0 or def.group_relief < 0.0:
-		result.append("[heat] growth_per_second and group_relief must be 0 or more")
+	if def.growth_per_second < 0.0 or def.growth_per_player < 0.0:
+		result.append("[heat] growth_per_second and growth_per_player must be 0 or more")
 	return result
 
 

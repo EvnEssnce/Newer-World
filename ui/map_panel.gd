@@ -310,12 +310,12 @@ func _draw_map() -> void:
 	var targets := _source.quest_targets()
 	for target in targets:
 		MapIcons.draw_quest_area(c, at.call(target.pos), target.radius * scale)
-	for i in _source.nodes.size():
+	for icon in _source.node_icons:
+		var i := icon.ids[0]
 		if not _source.node_shown(i):
 			continue
-		var node := _source.nodes[i]
-		MapIcons.draw_node(c, at.call(MapSource.xz(node.position)), NODE_SIZE * k,
-				_source.node_visuals[i], node.is_available(), _source.node_tiers[i])
+		MapIcons.draw_node(c, at.call(icon.pos), NODE_SIZE * k,
+				_source.node_visuals[i], _source.icon_available(icon), _source.node_tiers[i])
 	# What the quests' names keep clear of: you, your party, the stations and their names.
 	var taken: Array[Rect2] = []
 	if local:
@@ -328,7 +328,7 @@ func _draw_map() -> void:
 		var name_size := font.get_string_size(station[1], HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(12 * text_k))
 		taken.append(Rect2(p, Vector2.ZERO).grow(station_size * 0.5))
 		taken.append(Rect2(p + Vector2(-name_size.x * 0.5, -station_size - 2.0 - name_size.y), name_size))
-		MapIcons.draw_station(c, p, station_size)
+		MapIcons.draw_station(c, p, station_size, station[2])
 		_text(c, font, p + Vector2(-100.0, -station_size - 2.0), station[1], roundi(12 * text_k),
 				STATION_TEXT, 200.0)
 	_draw_quest_targets(c, font, targets, at, k, text_k, taken)
@@ -352,7 +352,8 @@ func _draw_map() -> void:
 
 
 ## The gold marks where the tracked quests send you. A quest's name goes on its
-## mark nearest you in the part shown, where it doesn't cover another name.
+## mark nearest you in the part shown, where it doesn't cover another name; the
+## main story quest's always right under its mark, whatever is there.
 func _draw_quest_targets(c: Control, font: Font, targets: Array[QuestTargets.Target], at: Callable,
 		k: float, text_k: float, taken: Array[Rect2]) -> void:
 	var half := QUEST_SIZE * k * 0.5
@@ -362,16 +363,18 @@ func _draw_quest_targets(c: Control, font: Font, targets: Array[QuestTargets.Tar
 		if Rect2(Vector2.ZERO, c.size).has_point(p):
 			shown.append(target)
 			taken.append(Rect2(p, Vector2.ZERO).grow(half))
-			MapIcons.draw_quest_target(c, p, QUEST_SIZE * k)
+			MapIcons.draw_quest_target(c, p,
+					QUEST_SIZE * k * (MapIcons.MAIN_QUEST_SCALE if target.main else 1.0))
 	var local := _source.local_player()
 	var me := MapSource.xz(local.global_position) if local else Vector2.ZERO
 	var font_size := roundi(12 * text_k)
+	var story: Array[Rect2] = []
 	for i in shown.size():
 		if not QuestTargets.is_nearest(shown, i, me):
 			continue
 		var quest := _source.quest_name(shown[i].quest_id)
 		var text := font.get_string_size(quest, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var box := MinimapMath.free_label(at.call(shown[i].pos), half + 1.0, text, taken)
+		var box := MinimapMath.free_label(at.call(shown[i].pos), half + 1.0, text, story if shown[i].main else taken)
 		taken.append(box)
 		_text(c, font, box.position + Vector2(-10.0, font.get_ascent(font_size)), quest, font_size,
 				QUEST_TEXT, box.size.x + 20.0)
@@ -411,6 +414,7 @@ func legend_entries() -> Array[String]:
 	if _source and _source.shows_tiered_nodes():
 		entries.append("Tier 2 node")
 	entries.append("Station")
+	entries.append("Campfire")
 	if _source and not _source.regions.regions.is_empty():
 		entries.append("Region border")
 	return entries
@@ -465,6 +469,7 @@ func _draw_legend(font: Font, rect: Rect2) -> void:
 			"Fiber": MapIcons.draw_node(self, icon, NODE_SIZE, "fiber", true)
 			"Tier 2 node": MapIcons.draw_node(self, icon + Vector2(0.0, 2.0), NODE_SIZE * 0.72, "ore", true, 2)
 			"Station": MapIcons.draw_station(self, icon, 11.0)
+			"Campfire": MapIcons.draw_station(self, icon, 11.0, "campfire")
 			"Region border": draw_dashed_line(icon + Vector2(-8.0, 0.0), icon + Vector2(8.0, 0.0),
 					Color(0.85, 0.85, 0.85, 0.85), REGION_BORDER_WIDTH, 4.0, true)
 		_text(self, font, Vector2(x + LEGEND_ICON, y + 5.0), entry, LEGEND_FONT_SIZE, TEXT_COLOR,

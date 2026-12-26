@@ -16,7 +16,8 @@ extends RefCounted
 ## blocks, a lean): at most OUTSIDE m.
 
 const KINDS: Array[String] = ["brazier", "standing_stone", "ruin_wall", "ruin_pillar", "crate",
-	"barrel", "fence", "stall", "sundial"]
+	"barrel", "fence", "stall", "sundial", "block", "ramp", "plank_ramp", "planks", "pole", "snag",
+	"head_gate"]
 ## How far stone and posts go below the origin (slopes), m.
 const BURY := 0.3
 ## The most a model reaches past its box's sides, m.
@@ -41,6 +42,7 @@ const EMBER := Color(0.95, 0.3, 0.04)
 const FLAME := Color(1.0, 0.5, 0.08)
 const FLAME_LIGHT := Color(1.0, 0.78, 0.25)
 const ASH_STONE := Color(0.4, 0.38, 0.35)
+const ASH_SHEAF := Color(0.24, 0.23, 0.2)
 const GOLD := Color(0.78, 0.5, 0.1)
 const GOLD_DARK := Color(0.46, 0.27, 0.05)
 const GOODS := [Color(0.55, 0.06, 0.04), Color(0.25, 0.45, 0.1), Color(0.75, 0.5, 0.08),
@@ -81,6 +83,20 @@ static func build(kind: String, size: Vector3, seed_value: int) -> ArrayMesh:
 			_stall(b, size, seed_value)
 		"sundial":
 			_sundial(b, size)
+		"block":
+			_block(b, size)
+		"ramp":
+			_ramp(b, size, STONE)
+		"plank_ramp":
+			_ramp(b, size, WEATHERED)
+		"planks":
+			_planks(b, size)
+		"pole":
+			_pole(b, size)
+		"snag":
+			_snag(b, size)
+		"head_gate":
+			_head_gate(b, size)
 		_:
 			_crate(b, Vector3.ZERO, size)
 	return b.to_mesh()
@@ -560,6 +576,59 @@ static func _fence(b: MeshBuilder, size: Vector3) -> void:
 			_beam(b, from, to, Vector3(0.1, 0.07, 0.0), WOODS[rng.randi() % WOODS.size()])
 
 
+## How much of a head gate's height its leaf covers, and how far it lifts (m).
+const LEAF_HEIGHT := 0.5
+const LEAF_LIFT := 0.55
+
+
+## A head gate across a stream (the water runs along X, the gate stands along
+## Z): two heavy posts, a cross beam and the windlass that lifts the leaf
+## (head_gate_leaf, a mesh of its own).
+static func _head_gate(b: MeshBuilder, size: Vector3) -> void:
+	var post := 0.42
+	var h := size.y
+	for side in [-1.0, 1.0]:
+		var z: float = side * (size.z - post) / 2.0
+		b.block(Vector3(0, (h - BURY) / 2.0, z), Vector3(post, h + BURY, post), WOOD_DARK)
+		b.block(Vector3(0, 0.25, z), Vector3(size.x, 0.5, post + 0.2), STONE)
+		b.block(Vector3(0, h * 0.62, z), Vector3(post + 0.06, 0.14, post + 0.06), IRON)
+	_beam(b, Vector3(0, h - 0.3, -size.z / 2.0), Vector3(0, h - 0.3, size.z / 2.0),
+			Vector3(0.34, 0.34, 0.0), WOODS[0])
+	# The windlass over the beam: a drum and a spoked wheel on the front.
+	b.cylinder(Vector3(0, h - 0.62, -0.8), Vector3(0, h - 0.62, 0.8), 0.13, 0.13, 8, WEATHERED)
+	for i in 4:
+		var turn := Basis(Vector3.BACK, PI * i / 4.0)
+		b.box(Vector3(0, h - 0.62, 0.86), turn, Vector3(0.86, 0.07, 0.07), WOODS[1])
+	for z in [-0.7, 0.7]:
+		b.cylinder(Vector3(0, h * LEAF_HEIGHT - 0.1, z), Vector3(0, h - 0.62, z), 0.03, 0.03, 5, IRON)
+
+
+## The leaf that stops the water: planks and iron bands; `jammed` = packed with
+## ash and grey sheaves against its upstream side (+X).
+static func head_gate_leaf(size: Vector3, seed_value: int, jammed: bool) -> ArrayMesh:
+	var b := MeshBuilder.new(seed_value + 3)
+	b.palette_slots = palette_slots()
+	var rng := b.rng
+	var width := size.z - 0.9
+	var h := size.y * LEAF_HEIGHT
+	var planks := 7
+	for i in planks:
+		var w := width / planks
+		var z := -width / 2.0 + w * (i + 0.5)
+		b.block(Vector3(0, (h - BURY) / 2.0, z), Vector3(0.12, h + BURY - rng.randf_range(0.0, 0.08), w - 0.02),
+				WOODS[rng.randi() % WOODS.size()])
+	for y in [0.25, h - 0.2]:
+		b.block(Vector3(0, y, 0), Vector3(0.18, 0.1, width), IRON)
+	if jammed:
+		for i in 26:
+			var at := Vector3(rng.randf_range(0.15, 0.55), 0, rng.randf_range(-0.46, 0.46) * width)
+			at.y = rng.randf_range(0.0, h - (at.x - 0.1))
+			var way := Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3), 1.0).normalized()
+			b.cylinder(at - way * 0.38, at + way * 0.38, 0.13, 0.07, 6,
+					ASH_SHEAF if rng.randf() < 0.75 else CREAM.darkened(0.5))
+	return b.to_mesh()
+
+
 ## A market stall: four posts, a counter with a planked front, a striped cloth
 ## awning sloping toward the front (−Z) past it, goods on the counter and
 ## crates at the back. The cloth colour comes from the seed.
@@ -709,6 +778,92 @@ static func sundial_blocks(size: Vector3) -> Array[AABB]:
 		blocks.append(AABB(Vector3(-w, bottom, -w), Vector3(w * 2.0, top - bottom, w * 2.0)))
 		bottom = top
 	return blocks
+
+
+# --- Blockout shapes -----------------------------------------------------------
+# Plain pieces for a zone's first layout (Drowsmere), each exactly its box, for
+# real models to replace later.
+
+## Meters: how thick a `planks` deck is, and how far apart its posts stand.
+const DECK := 0.3125
+const DECK_POST_SPACING := 4.0
+
+
+## A stone box (walls, floors, ledges): two courses of slightly different stone.
+static func _block(b: MeshBuilder, size: Vector3) -> void:
+	var foot := minf(size.y * 0.3, 1.2)
+	b.block(Vector3(0, foot / 2.0, 0), Vector3(size.x, foot, size.z), STONE_DARK)
+	b.block(Vector3(0, (size.y + foot) / 2.0, 0), Vector3(size.x, size.y - foot, size.z), STONE)
+
+
+## A ramp's six corners (local): level with its base at the back (+Z), rising
+## to the box's top at the front (-Z). Its collider and its model, snapped to
+## whole 1/Q m so every machine builds the same.
+static func ramp_hull(size: Vector3) -> PackedVector3Array:
+	var x := size.x / 2.0
+	var z := size.z / 2.0
+	return PackedVector3Array([_snap(Vector3(-x, 0, z)), _snap(Vector3(x, 0, z)),
+			_snap(Vector3(-x, 0, -z)), _snap(Vector3(x, 0, -z)),
+			_snap(Vector3(-x, size.y, -z)), _snap(Vector3(x, size.y, -z))])
+
+
+static func _ramp(b: MeshBuilder, size: Vector3, color: Color) -> void:
+	var p := ramp_hull(size)
+	var inside := Vector3(0, size.y * 0.25, -size.z * 0.2)
+	b.quad(p[2], p[3], p[5], p[4], color, inside)
+	b.quad(p[0], p[1], p[3], p[2], color, inside)
+	b.tri(p[0], p[2], p[4], color, inside)
+	b.tri(p[1], p[3], p[5], color, inside)
+	# The slope in strips, so it reads as steps or boards.
+	var strips := maxi(2, roundi(size.z / 0.8))
+	for i in strips:
+		var t0 := float(i) / strips
+		var t1 := float(i + 1) / strips
+		b.quad(p[0].lerp(p[4], t0), p[1].lerp(p[5], t0), p[1].lerp(p[5], t1), p[0].lerp(p[4], t1), color, inside)
+
+
+## The box a `planks` walkway collides as: its deck, at the top of its box.
+static func deck_block(size: Vector3) -> AABB:
+	return AABB(Vector3(-size.x / 2.0, size.y - DECK, -size.z / 2.0), Vector3(size.x, DECK, size.z))
+
+
+## A boardwalk: boards across its longer side on pairs of posts.
+static func _planks(b: MeshBuilder, size: Vector3) -> void:
+	var along_x := size.x > size.z
+	var length := maxf(size.x, size.z)
+	var width := minf(size.x, size.z)
+	var turn := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)) if along_x else Basis.IDENTITY
+	var boards := maxi(1, roundi(length / 0.6))
+	for i in boards:
+		var at := -length / 2.0 + (i + 0.5) * length / boards
+		b.box(turn * Vector3(0, size.y - DECK / 2.0, at), turn, Vector3(width, DECK, length / boards), WOODS[i % 3])
+	var posts := maxi(1, roundi(length / DECK_POST_SPACING))
+	for i in posts + 1:
+		var at := lerpf(-length / 2.0 + 0.2, length / 2.0 - 0.2, float(i) / posts)
+		for side: float in [-1.0, 1.0]:
+			var top := size.y - DECK
+			b.box(turn * Vector3(side * (width / 2.0 - 0.15), (top - BURY) / 2.0, at), turn,
+					Vector3(0.24, top + BURY, 0.24), WOOD_DARK)
+
+
+## A marker pole with a strip of cloth near its top.
+static func _pole(b: MeshBuilder, size: Vector3) -> void:
+	var r := minf(size.x, size.z) / 2.0
+	_prism(b, -BURY, size.y, r, r * 0.8, 6, WEATHERED, 0.0)
+	b.block(Vector3(r + 0.25, size.y - 0.4, 0), Vector3(0.5, 0.6, 0.05), CREAM)
+
+
+## A dead, drowned tree: a bare tapering trunk and a few broken branches.
+static func _snag(b: MeshBuilder, size: Vector3) -> void:
+	var r := minf(size.x, size.z) / 2.0
+	_prism(b, -BURY, size.y, r, r * 0.35, 6, WOOD_DARK, b.rng.randf() * TAU)
+	for i in 4:
+		var a := TAU * i / 4.0 + b.rng.randf_range(-0.6, 0.6)
+		var from := Vector3.UP * size.y * b.rng.randf_range(0.45, 0.85)
+		var out := Vector3(cos(a), b.rng.randf_range(0.3, 0.9), sin(a)) * b.rng.randf_range(0.5, 0.85)
+		var tip := from + out
+		tip.y = minf(tip.y, size.y)
+		b.cylinder(from, tip, r * 0.35, r * 0.12, 4, WOOD_DARK)
 
 
 # --- Helpers -------------------------------------------------------------------

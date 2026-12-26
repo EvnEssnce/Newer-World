@@ -254,6 +254,8 @@ func test_ashvale_streams_keep_clear() -> void:
 		while t <= s.stream_length(i):
 			var p := s.stream_point(i, t)
 			for node in points:
+				if node.has_meta("on_stream"):
+					continue  # it belongs there (the head gate)
 				var q := Vector2(node.position.x, node.position.z)
 				var clearance := 6.0 if node.get_parent().name != GameMap.PROPS else 4.0
 				if node is Palisade:

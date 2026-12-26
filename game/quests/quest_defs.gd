@@ -77,6 +77,10 @@ class Objective:
 	var sense: PackedVector2Array = []
 	## A "sense" entry that isn't {"x": .., "z": ..} (validate() reports it).
 	var sense_bad := false
+	## Any kind (optional "place"): where the maps send you for it, for an
+	## objective that names no place itself (ember, rebirth). One of {"enemy":
+	## kind}, {"npc": id} or {"x", "z", optional "radius"}. Drawing only.
+	var place: Dictionary = {}
 	## Shown in feed lines ("Husks slain 2/3"); "" = made from the kind and target.
 	var text := ""
 	## TALK / DELIVER: what the NPC says in that conversation ("" = its usual lines).
@@ -143,6 +147,9 @@ class Quest:
 	var id := ""
 	var name := ""
 	var summary := ""
+	## Part of the main story: the maps and the tracker always show where it
+	## goes on (QuestRules.next_main while none is under way).
+	var main := false
 	## Accepted on request (_request_accept), with no NPC giver needed.
 	var auto := true
 	## The NPC who offers it ("" = none yet) and the NPC it's handed in to
@@ -154,6 +161,9 @@ class Quest:
 	## the turn_in NPC says as it's handed in ("" = the summary / nothing).
 	var offer_text := ""
 	var complete_text := ""
+	## Something to read once it completes ("" and [] = nothing).
+	var letter_title := ""
+	var letter: PackedStringArray = []
 	## Quest ids to complete first.
 	var requires: PackedStringArray = []
 	## Character level needed to accept.
@@ -175,6 +185,9 @@ class Quest:
 	## Completing it opens loot of tiers up to this for the character (a
 	## zone's final quest; LootRules.quest_tier); 0 = none.
 	var unlocks_loot_tier := 0
+	## Completing it opens Wing Enhancement drops up to this tier, past loot.cfg
+	## [unlock] wings_cap (LootRules.wing_quest_tier); 0 = none.
+	var unlocks_wing_tier := 0
 
 	func step(index: int) -> Step:
 		return steps[index] if index >= 0 and index < steps.size() else null
@@ -235,16 +248,20 @@ static func from_tuning() -> QuestDefs:
 		var quest := defs.add_quest(section.trim_prefix(QUEST_PREFIX))
 		quest.name = Tuning.get_value("quests", section, "name")
 		quest.summary = Tuning.get_optional("quests", section, "summary", "")
+		quest.main = Tuning.get_optional("quests", section, "main", false)
 		quest.auto = Tuning.get_optional("quests", section, "auto", true)
 		quest.giver = Tuning.get_optional("quests", section, "giver", "")
 		quest.turn_in = Tuning.get_optional("quests", section, "turn_in", "")
 		quest.offer_text = Tuning.get_optional("quests", section, "offer_text", "")
 		quest.complete_text = Tuning.get_optional("quests", section, "complete_text", "")
+		quest.letter_title = Tuning.get_optional("quests", section, "letter_title", "")
+		quest.letter = PackedStringArray(Tuning.get_optional("quests", section, "letter", []))
 		quest.requires = PackedStringArray(Tuning.get_optional("quests", section, "requires", []))
 		quest.min_level = Tuning.get_optional("quests", section, "min_level", 1)
 		quest.xp = Tuning.get_optional("quests", section, "xp", 0)
 		quest.mastery_xp = Tuning.get_optional("quests", section, "mastery_xp", 0)
 		quest.unlocks_loot_tier = Tuning.get_optional("quests", section, "unlocks_loot_tier", 0)
+		quest.unlocks_wing_tier = Tuning.get_optional("quests", section, "unlocks_wing_tier", 0)
 		quest.requires_skills = skill_levels_from(Tuning.get_optional("quests", section,
 				"requires_skills", {}))
 		quest.skill_xp = skill_levels_from(Tuning.get_optional("quests", section, "skill_xp", {}))
@@ -285,6 +302,7 @@ static func objective_from_dict(data: Dictionary) -> Objective:
 	objective.chance = float(data.get("chance", 1.0))
 	objective.text = str(data.get("text", ""))
 	objective.says = str(data.get("says", ""))
+	objective.place = data.get("place", {})
 	var sense: Variant = data.get("sense", [])
 	for entry: Variant in (sense if sense is Array else [sense]):
 		if entry is Dictionary and entry.has("x") and entry.has("z") \
@@ -401,12 +419,16 @@ func validate() -> PackedStringArray:
 				problems.append("%s requires itself" % where)
 			elif not quests.has(required):
 				problems.append("%s requires unknown quest %s" % [where, required])
+		if quest.main and quest.giver.is_empty():
+			problems.append("%s is main but has no giver to send the player to" % where)
 		if not quest.auto and quest.giver.is_empty():
 			problems.append("%s isn't auto and has no giver: nobody can give it" % where)
 		if quest.min_level < 1:
 			problems.append("%s min_level must be at least 1" % where)
 		if quest.unlocks_loot_tier < 0:
 			problems.append("%s unlocks_loot_tier can't be negative" % where)
+		if quest.unlocks_wing_tier < 0:
+			problems.append("%s unlocks_wing_tier can't be negative" % where)
 		if quest.xp < 0 or quest.mastery_xp < 0:
 			problems.append("%s rewards can't be negative" % where)
 		for reward in quest.items:
@@ -433,6 +455,9 @@ func _objective_problem(objective: Objective) -> String:
 		return "%s count must be at least 1" % objective.kind
 	if objective.sense_bad:
 		return "%s sense must be {\"x\": X, \"z\": Z} or a list of them" % objective.kind
+	if not objective.place.is_empty() and not (objective.place.has("enemy") or objective.place.has("npc")
+			or (objective.place.has("x") and objective.place.has("z"))):
+		return "%s place must name an enemy, an npc or x and z" % objective.kind
 	if objective.kind == REACH:
 		return "" if objective.radius > 0.0 else "reach radius must be above 0"
 	if objective.kind == EMBER:

@@ -76,12 +76,38 @@ static func quest_tier(completed: PackedStringArray, defs: QuestDefs) -> int:
 ## Kind -> unlocked tier for one player: per kind the highest of the quest
 ## tier (every kind), the tiers kept from the old rule (`kept`, kind -> tier)
 ## and the crafting path's (`crafting`, unlocked_tiers; {} = that path off).
-static func player_tiers(from_quests: int, kept: Dictionary, crafting: Dictionary) -> Dictionary:
+## Wing Enhancements alone stop at `wings_cap` (loot.cfg [unlock]; 0 = no cap)
+## unless a quest opened more for them (`from_wing_quests`, wing_quest_tier):
+## Kindled wings are earned in the story before any can drop.
+static func player_tiers(from_quests: int, kept: Dictionary, crafting: Dictionary,
+		wings_cap := 0, from_wing_quests := 1) -> Dictionary:
 	var result := {}
 	for kind in [KIND_WEAPON, KIND_ARMOR, KIND_WINGS]:
 		result[kind] = maxi(maxi(1, from_quests), maxi(int(kept.get(kind, 1)),
 				int(crafting.get(kind, 1))))
+	if wings_cap > 0:
+		result[KIND_WINGS] = mini(result[KIND_WINGS], wings_cap)
+	result[KIND_WINGS] = maxi(result[KIND_WINGS], from_wing_quests)
 	return result
+
+
+## The highest `unlocks_wing_tier` among the quests in `completed`; 1 with none.
+static func wing_quest_tier(completed: PackedStringArray, defs: QuestDefs) -> int:
+	var tier := 1
+	if defs == null:
+		return tier
+	for id in completed:
+		var quest := defs.get_quest(id)
+		if quest != null:
+			tier = maxi(tier, quest.unlocks_wing_tier)
+	return tier
+
+
+## The wing level (PlayerState.wing_level) of a player wearing the Wing
+## Enhancement `worn` (null = none): its tier, never under `at_least`
+## (testing.cfg [wings] min_level).
+static func wing_level(worn: ItemDatabase.ItemDef, at_least := 0) -> int:
+	return maxi(at_least, worn.tier if worn else 0)
 
 
 ## The grandfathering decision for a character loaded from a save made before

@@ -395,6 +395,8 @@ func _log(text: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_view(view: Dictionary) -> void:
 	var was_trading: int = _view["partner"]
+	if view["request_from"] != 0 and view["request_from"] != _view["request_from"]:
+		Sfx.play("invite")
 	_view = view
 	var seconds_left: float = view["request_ticks_left"] / float(Engine.physics_ticks_per_second)
 	_request_deadline_msec = Time.get_ticks_msec() + roundi(seconds_left * 1000.0)
@@ -417,6 +419,7 @@ func _receive_view(view: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_traded(_partner: int, _gave: int, _got: int) -> void:
 	_completed_seen += 1
+	Sfx.play("trade_done")
 	_bot_done = true
 
 

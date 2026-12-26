@@ -97,14 +97,20 @@ func test_an_offer_and_a_delivery_are_separate_conversations() -> void:
 
 	assert_false(system.on_talked(PEER, "tovin"), "two topics: nothing moves by itself")
 	assert_eq(bag.count_of("brazier_brand"), 1, "the brand isn't handed over yet")
-	assert_eq(ids.call(), ["continue:test_kindling", "accept:test_offer"])
+	assert_eq(ids.call(), ["continue:test_kindling", "offer:test_offer"])
 	assert_eq(system.npc_title(PEER, "tovin"), "")
-	assert_eq(system.npc_lines(PEER, "tovin"), PackedStringArray(), "the usual lines")
+	assert_eq(system.npc_lines(PEER, "tovin"), NpcDefs.current().get_npc("tovin").lines, "the usual lines")
+	assert_eq(system.npc_page(PEER, "tovin"), {})
 
-	system._on_npc_option(PEER, "tovin", "accept:test_offer")
+	system._on_npc_option(PEER, "tovin", "offer:test_offer")
 	assert_eq(system.npc_title(PEER, "tovin"), "Test Offer")
 	assert_eq(system.npc_lines(PEER, "tovin"), PackedStringArray(["Dig."]))
-	assert_eq(ids.call(), ["topics"], "only the way back")
+	assert_eq(system.npc_page(PEER, "tovin"), {"quest": "test_offer", "stage": NpcDefs.STAGE_OFFER})
+	assert_eq(ids.call(), ["accept:test_offer", "later", "topics"], "take it or not, or the way back")
+	assert_false(system.quests_of(PEER).is_active("test_offer"), "told, not taken")
+	system._on_npc_option(PEER, "tovin", "accept:test_offer")
+	assert_true(system.quests_of(PEER).is_active("test_offer"))
+	assert_false(system.npc_page(PEER, "tovin").has("ends"), "there's still the brand to hand over")
 	assert_eq(bag.count_of("brazier_brand"), 1)
 
 	system._on_npc_option(PEER, "tovin", "topics")
@@ -117,4 +123,28 @@ func test_an_offer_and_a_delivery_are_separate_conversations() -> void:
 
 	system._on_npc_option(PEER, "maera", "complete:test_kindling")
 	assert_eq(system.npc_title(PEER, "maera"), "", "a refused hand-in shows the list, not its thanks")
+	_free()
+
+
+func test_a_lone_offer_is_told_at_once_and_ends_with_the_answer() -> void:
+	var offer := system.defs.add_quest("test_offer", "Test Offer")
+	offer.auto = false
+	offer.giver = "corra"
+	offer.offer_text = "Count them."
+	var step := QuestDefs.Step.new()
+	step.objectives.append(QuestDefs.objective_from_dict({"kind": "gather", "target": "ore"}))
+	offer.steps.append(step)
+
+	assert_false(system.on_talked(PEER, "corra"), "nothing moves")
+	assert_eq(system.npc_lines(PEER, "corra"), PackedStringArray(["Count them."]), "straight to it")
+	assert_false(system.quests_of(PEER).is_active("test_offer"))
+	system._on_npc_option(PEER, "corra", "later")
+	assert_true(bool(system.npc_page(PEER, "corra").get("ends", false)), "not now: over")
+	assert_false(system.npc_page(PEER, "corra").has("ends"), "once")
+	assert_false(system.quests_of(PEER).is_active("test_offer"))
+
+	system.on_talked(PEER, "corra")
+	system._on_npc_option(PEER, "corra", "accept:test_offer")
+	assert_true(system.quests_of(PEER).is_active("test_offer"))
+	assert_true(bool(system.npc_page(PEER, "corra").get("ends", false)), "taken, nothing else to say: over")
 	_free()

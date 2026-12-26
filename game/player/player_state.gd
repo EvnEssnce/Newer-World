@@ -183,7 +183,7 @@ var gather_ticks := 0
 
 ## gather_anim values by name (data/gathering.cfg `animation`, data/recall.cfg
 ## `animation`): index 0 is none. Append only (the index is synced).
-const GATHER_ANIMS: Array[String] = ["", "chop", "mine", "pick", "recall"]
+const GATHER_ANIMS: Array[String] = ["", "chop", "mine", "pick", "recall", "fish", "kneel"]
 
 # Build flags the server puts into the sim (CharacterBuild.apply_to_state)
 ## Bit per weapon slot: with that weapon out, light and heavy attacks don't
@@ -211,6 +211,20 @@ var gear_regen_pm := 0
 ## Jumps allowed in the air before landing (the Ranger's Second Wind: 1; set by
 ## the server: set_air_jumps).
 var air_jumps := 0
+## The wing level: the tier of the worn Wing Enhancement (0 = none, 3 =
+## Kindled), set by the server (set_wing_level). From movement.cfg [glide]
+## min_wing_level up its wings carry the player (step_glide). Everyone sees it:
+## each client draws every player's wing effect from it.
+var wing_level := 0
+## Gliding on this step (step_glide): PlayerMovement falls slowly and flies
+## where the player steers. Drawn by everyone (the wings spread).
+var gliding := false
+## Ticks glided since last on the ground (movement.cfg [glide] duration is the
+## most per time in the air).
+var glide_spent := 0
+## Ticks on the ground or in the air before the next glide; starts on landing
+## after a glide.
+var glide_cooldown := 0
 ## The player's decoy (Ember Double) is out: set by the server as it's placed
 ## and ends (set_decoy_active, a server event). Abilities with needs_decoy
 ## (Shadow Swap) can only start while it's true.
@@ -299,6 +313,11 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 	if on_floor:
 		air_dodges_used = 0
 		air_jumps_used = 0
+		if glide_spent > 0:
+			glide_spent = 0
+			glide_cooldown = params.glide_cooldown_ticks
+	if glide_cooldown > 0:
+		glide_cooldown -= 1
 	jump_pressed = buttons & BUTTON_JUMP != 0 and not jump_held
 	jump_held = buttons & BUTTON_JUMP != 0
 	for i in cooldowns.size():
@@ -455,6 +474,7 @@ func kill() -> void:
 	stagger_ticks = 0
 	statuses.clear()
 	force.stop()
+	gliding = false
 	server_events += 1
 
 
@@ -1050,6 +1070,39 @@ func try_air_jump(on_floor: bool, params: PlayerParams) -> bool:
 		return false
 	air_jumps_used += 1
 	return true
+
+
+## Server: the worn Wing Enhancement's tier (wing_level); a server event when
+## it changes.
+func set_wing_level(level: int) -> void:
+	if level == wing_level:
+		return
+	wing_level = level
+	server_events += 1
+
+
+## True if holding jump would carry the player on its wings now: wings of
+## movement.cfg [glide] min_wing_level or better, in the air and falling faster
+## than start_fall_speed (or gliding already), time left in the air, no
+## cooldown, and doing nothing else (no attack, roll, guard or gear change; not
+## rooted, staggered, moved or dead; in combat only if the tuning allows it).
+func can_glide(on_floor: bool, vertical: float, params: PlayerParams) -> bool:
+	return (params.glide_min_wing_level > 0 and wing_level >= params.glide_min_wing_level
+			and not on_floor and glide_cooldown == 0 and glide_spent < params.glide_ticks
+			and (gliding or vertical <= -params.glide_start_fall_speed)
+			and (params.glide_in_combat or not in_combat())
+			and can_act() and can_move(params) and equip_left == 0 and not blocking
+			and not is_dodging() and not is_attacking())
+
+
+## PlayerMovement, after step(), with the buttons it acts on: starts, goes on
+## with or ends the glide. A press that would be a double jump (Second Wind)
+## is the jump first; holding on glides once that jump falls again.
+func step_glide(buttons: int, on_floor: bool, vertical: float, params: PlayerParams) -> void:
+	gliding = (buttons & BUTTON_JUMP != 0 and can_glide(on_floor, vertical, params)
+			and not can_air_jump(on_floor, params))
+	if gliding:
+		glide_spent += 1
 
 
 ## Every step: a thing with a second charge gets its spare back once its own
@@ -1695,9 +1748,10 @@ static func from_array(data: Array) -> PlayerState:
 ## decoy_active (0/1), beam_pitch, bonus_move_pm, bonus_dodge_cut_pm,
 ## bonus_ember_cut_pm, air_jumps, air_jumps_used, jump_held (0/1),
 ## gear_stamina_milli, gear_regen_pm, gather_anim, gather_ticks, light_step,
-## combo_ticks (owner-only), then Wing cooldowns by pool index, without
+## combo_ticks (owner-only), wing_level, gliding (0/1), glide_spent and
+## glide_cooldown (both owner-only), then Wing cooldowns by pool index, without
 ## trailing zeros].
-const PACKED_WING_HEADER := 24
+const PACKED_WING_HEADER := 28
 
 
 func _pack_ember_wings() -> PackedInt32Array:
@@ -1705,7 +1759,8 @@ func _pack_ember_wings() -> PackedInt32Array:
 			wing_slots[0], wing_slots[1], equip_left, free_move_mask, charge_mask, spare_charges,
 			1 if decoy_active else 0, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm, bonus_ember_cut_pm,
 			air_jumps, air_jumps_used, 1 if jump_held else 0, gear_stamina_milli, gear_regen_pm,
-			gather_anim, gather_ticks, light_step, combo_ticks])
+			gather_anim, gather_ticks, light_step, combo_ticks,
+			wing_level, 1 if gliding else 0, glide_spent, glide_cooldown])
 	var last := wing_cooldowns.size() - 1
 	while last >= 0 and wing_cooldowns[last] == 0:
 		last -= 1
@@ -1738,6 +1793,10 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 	gather_ticks = packed[21]
 	light_step = packed[22]
 	combo_ticks = packed[23]
+	wing_level = packed[24]
+	gliding = packed[25] != 0
+	glide_spent = packed[26]
+	glide_cooldown = packed[27]
 	wing_cooldowns.fill(0)
 	for i in mini(packed.size() - PACKED_WING_HEADER, wing_cooldowns.size()):
 		wing_cooldowns[i] = packed[PACKED_WING_HEADER + i]
@@ -1747,12 +1806,13 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 ## but what only the owner needs (to predict and for its HUD: stamina, buffers,
 ## held presses, ability slots and cooldowns, Ember, Rebirth cooldown and
 ## charges, attack speed carry, the push's velocity, gear equip time, build
-## flags (free movement, Wing charges, air jumps), gear stamina stats, the held jump button, the decoy flag, the magazine and a
+## flags (free movement, Wing charges, air jumps), glide time and cooldown, gear stamina stats, the held jump button, the decoy flag, the magazine and a
 ## short throw's count) is left at its default,
 ## which costs a byte or two in NetCodec, and keeps them private. Everything
 ## drawing reads stays: attack and ability timeline, dodge, block, swap,
 ## stagger, death and Rebirth progress, forced-movement ticks, statuses, weapons
-## and Wing set, facing, the gathering clip (gather_anim, gather_ticks). A new field is sent unless it's added here.
+## and Wing set, facing, the gathering clip (gather_anim, gather_ticks),
+## the wing level and the glide. A new field is sent unless it's added here.
 func view_array() -> Array:
 	var view := copy()
 	view.stamina = 0.0
@@ -1789,6 +1849,8 @@ func view_array() -> Array:
 	view.gear_stamina_milli = 0
 	view.gear_regen_pm = 0
 	view.air_jumps = 0
+	view.glide_spent = 0
+	view.glide_cooldown = 0
 	view.jump_held = false
 	view._fill_ammo()
 	view.attack_ammo = 0
@@ -1835,6 +1897,8 @@ func matches(other: PlayerState) -> bool:
 			and gear_stamina_milli == other.gear_stamina_milli and gear_regen_pm == other.gear_regen_pm
 			and air_jumps == other.air_jumps and air_jumps_used == other.air_jumps_used
 			and jump_held == other.jump_held
+			and wing_level == other.wing_level and gliding == other.gliding
+			and glide_spent == other.glide_spent and glide_cooldown == other.glide_cooldown
 			and swap_buffer == other.swap_buffer
 			and ability == other.ability
 			and queued_ability_slot == other.queued_ability_slot

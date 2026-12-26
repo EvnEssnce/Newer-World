@@ -395,9 +395,11 @@ func close() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # back to the game
 
 
-## Esc closes the panel (before Player's Esc handling frees the mouse).
+## Esc and the interact key close the panel (before Player's Esc handling frees
+## the mouse; the interact key may be a mouse button, which the panel would keep
+## from _unhandled_input).
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
+	if visible and (event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pickup")):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -556,6 +558,9 @@ func refresh() -> void:
 			status.text = "Requires %s %d   %.1f s each   +%d XP each" % [
 					skills.display_name(recipe.tradeskill), recipe.level,
 					recipe.craft_ticks / float(Engine.physics_ticks_per_second), recipe.xp]
+			var effect := Meals.item_text(db.items.get(recipe.output))
+			if not effect.is_empty():
+				status.text += "\n" + effect
 			status.add_theme_color_override(&"font_color", DETAIL_COLOR)
 		(row["quantity"] as Label).text = "x%d" % quantity
 		var pin := row["pin"] as Button

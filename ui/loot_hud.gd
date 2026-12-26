@@ -1,8 +1,10 @@
 class_name LootHud
 extends CanvasLayer
 ## Loot overlay (client, built in code; LootSystem fills it): the "[F] Pick up"
-## prompt just below the middle of the screen, and a feed on the right of what you picked up
-## (in rarity colours) and loot notices (inventory full, ...), and the bar
+## prompt just below the middle of the screen, what you gathered or picked up
+## beside the crosshair (ActionFeed, add_action_line; in the right-hand feed
+## while a mouse panel is open), a feed on the right for the rest (loot
+## notices, kill XP, quests), and the bar
 ## while gear goes on or comes off. All hidden while the full map (M) is open.
 ## The feed keeps clear of the boxes on the right (the minimap, the town hint over
 ## it, the pinned recipes: Controls in KEEP_CLEAR_GROUP) at any
@@ -28,6 +30,8 @@ var _equip_box: VBoxContainer
 var _equip_label: Label
 var _equip_bar: ProgressBar
 var _feed: VBoxContainer
+var _action_feed: ActionFeed
+var _action_feed_on := true
 var _feed_lines: Array[Array] = []  # [Control, expires_msec (-1: not shown yet)], oldest first
 var _feed_ms := 5000
 var _max_feed_lines := 6
@@ -110,8 +114,12 @@ func _ready() -> void:
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_feed)
 
+	_action_feed = ActionFeed.new()
+	_action_feed_on = Tuning.get_value("hud", "action_feed", "enabled")
+	add_child(_action_feed)
 
-func _process(_delta: float) -> void:
+
+func _process(delta: float) -> void:
 	visible = not MapPanel.open_in(get_tree())  # the full map (M) covers the middle and the right
 	var now := Time.get_ticks_msec()
 	for i in range(_feed_lines.size() - 1, -1, -1):
@@ -121,12 +129,26 @@ func _process(_delta: float) -> void:
 	if visible:
 		_place_feed()
 		_place_middle()
+		var boxes: Array[Rect2] = []
+		for box in _side_boxes():
+			boxes.append(box.get_global_rect())
+		_action_feed.step(delta, boxes)
 
 
 func _drop_line(index: int) -> void:
 	var line: Control = _feed_lines.pop_at(index)[0]
 	line.visible = false  # out of the feed's layout now, not at the end of the frame
 	line.queue_free()
+
+
+## The boxes on the right shown now (KEEP_CLEAR_GROUP).
+func _side_boxes() -> Array[Control]:
+	var boxes: Array[Control] = []
+	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
+		var box := node as Control
+		if box and box.is_visible_in_tree():
+			boxes.append(box)
+	return boxes
 
 
 ## Puts the feed in the free gap beside the right-side boxes (its middle at the
@@ -138,11 +160,9 @@ func _place_feed() -> void:
 	for entry in _feed_lines:
 		heights.append((entry[0] as Control).get_combined_minimum_size().y)
 	var obstacles: Array[Vector2] = []
-	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
-		var box := node as Control
-		if box and box.is_visible_in_tree():
-			var rect := box.get_global_rect()
-			obstacles.append(Vector2(rect.position.y, rect.end.y))
+	for box in _side_boxes():
+		var rect := box.get_global_rect()
+		obstacles.append(Vector2(rect.position.y, rect.end.y))
 	var separation := float(_feed.get_theme_constant(&"separation"))
 	var spot := LootFeedLayout.place(heights, separation, _max_feed_lines,
 			obstacles, screen.y, _feed_margin, screen.y * 0.5)
@@ -213,9 +233,24 @@ func set_equip_progress(text: String, fraction: float) -> void:
 ## `icon` (an ItemIcon, optional) goes left of the text. Key tokens in the
 ## text (a server notice's {key:<action>}) show this machine's bound key.
 func add_feed_line(text: String, color: Color, icon: Control = null) -> void:
+	_feed_line(_line(text, color, icon, true))
+
+
+## The answer to something you just did in the world (gathered, picked up):
+## beside the crosshair, or in the feed on the right while a mouse panel covers
+## the middle.
+func add_action_line(text: String, color: Color, icon: Control = null) -> void:
+	if _action_feed_on and not InventoryPanel.other_modal_open(self):
+		_action_feed.add_line(_line(text, color, icon, false))
+	else:
+		add_feed_line(text, color, icon)
+
+
+## to_right: lined up on its right end (the feed at the screen's edge).
+func _line(text: String, color: Color, icon: Control, to_right: bool) -> Control:
 	var label := Label.new()
 	label.text = InputActions.fill_keys(text)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if to_right else HORIZONTAL_ALIGNMENT_LEFT
 	label.add_theme_font_size_override(&"font_size", 16)
 	label.add_theme_color_override(&"font_color", color)
 	label.add_theme_constant_override(&"outline_size", 4)
@@ -223,12 +258,16 @@ func add_feed_line(text: String, color: Color, icon: Control = null) -> void:
 	var line: Control = label
 	if icon:
 		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_END
+		row.alignment = BoxContainer.ALIGNMENT_END if to_right else BoxContainer.ALIGNMENT_BEGIN
 		row.add_theme_constant_override(&"separation", 6)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
 		row.add_child(label)
 		line = row
+	return line
+
+
+func _feed_line(line: Control) -> void:
 	_feed.add_child(line)
 	_feed_lines.append([line, -1])  # its clock starts when it shows (_place_feed)
 	# A long burst of pickups mustn't trail on for minutes: past max_lines shown

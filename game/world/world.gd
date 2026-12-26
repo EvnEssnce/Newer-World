@@ -128,6 +128,13 @@ var _lag_comp := true
 var _lag_max_rewind := 21
 var _lag_break_distance := 1.5
 var _histories: Dictionary[int, PositionHistory] = {}
+## Server, over every player (SUMMARY inputs): ticks one had no input to run
+## (its packets were late), inputs that never came, inputs dropped from a full
+## queue, and the longest queue.
+var _input_starved := 0
+var _input_lost := 0
+var _input_dropped := 0
+var _input_queue_max := 0
 var _lag_rewound_tests := 0
 var _lag_rewind_ticks := 0
 var _lag_rewind_ticks_max := 0
@@ -183,6 +190,8 @@ var _boss_shield_blocked := 0
 var _boss_shields_broken := 0
 var _boss_heat_burns := 0
 var _boss_heat_damage := 0.0
+## BossWingGates event -> times (SUMMARY wing_gates).
+var _wing_gate_events: Dictionary[String, int] = {}
 ## Server: carried-item statuses applied or refreshed, and removed
 ## (CarriedStatus; SUMMARY loot_carry). Ticks between checks (loot.cfg [carried]).
 var _carry_applied := 0
@@ -343,6 +352,8 @@ var tradeskills: TradeskillSystem
 var gathering: GatheringSystem
 ## World/Crafting: crafting stations and recipes (both sides; markers under World/Map/Stations).
 var crafting: CraftingSystem
+## World/Fishing: casting a line into ponds and streams (both sides).
+var fishing: FishingSystem
 ## World/Npcs: NPCs and dialogue (both sides; markers under World/Map/Npcs).
 var npcs: NpcSystem
 ## World/Interact: quest interactables (both sides; markers under World/Map/Interactables).
@@ -357,22 +368,34 @@ var trade: TradeSystem
 var progression: ProgressionSystem
 ## World/Quests: quests under way and done (both sides; server holds them).
 var quests: QuestSystem
+## World/Journal: places, lore pages and first-time bonuses (both sides).
+var journal: JournalSystem
 ## World/Saves (server only, else null): loading and saving characters.
 var saves: SaveService
 ## Projectiles (World/Projectiles, both sides).
 var _projectiles: ProjectileSystem
 ## World/Zones: ground zones and summons (the AREA and SUMMON tags).
 var zones: ZoneSystem
+## World/WingLights: braziers and mirrors only Wing abilities light.
+var wing_lights: WingLightSystem
 ## World/EnemyNav (server only, else null): the walkable area enemies path on.
 var enemy_navigation: EnemyNavigation
 
 # Client
 var _hud: Hud
 var _local_player: Player
+var _render_clock := RenderClock.new()
+## _render_clock's time this frame (-1 before the first snapshot).
 var _render_time := -1.0
+## Bots: how smooth the connection looks (NetFeel), or null; and the render
+## clock at its last frame.
+var _net_feel: NetFeel = null
+var _feel_time := 0.0
 var _interpolation_delay := 0.1
 ## Client: how far past its newest sample a remote body is drawn (s), and the
 ## fastest it carries on (m/s) (network.cfg [client], SnapshotGap).
+var _remote_smoothing := 0.0
+var _remote_snap_distance := 2.0
 var _extrapolate_max := 0.0
 var _extrapolate_max_speed := 0.0
 var _input_redundancy := 3
@@ -500,6 +523,8 @@ var _bot_vaults_started := 0
 var _bot_was_vaulting := false
 var _verbose := false
 var _log_timer := 0.0
+## The physics tick the HUD was last filled in at.
+var _hud_tick := -1
 var _last_screenshot_slot := -1
 var _mastery_panel: MasteryPanel
 
@@ -523,6 +548,7 @@ func _ready() -> void:
 	tradeskills.name = "Tradeskills"
 	add_child(tradeskills)
 	loot.tradeskills = tradeskills
+	_add_wing_lights()
 	_add_gathering_system()
 	# Gathering feeds tradeskills (server): XP per gather; the skill's level shortens
 	# the gather time and can add a bonus unit.
@@ -531,6 +557,7 @@ func _ready() -> void:
 	gathering.time_multiplier_hook = _gather_time_multiplier
 	gathering.yield_bonus_hook = _gather_bonus_yield
 	_add_crafting_system()
+	_add_fishing_system()
 	_add_npc_system()
 	_add_recall_system()
 	_add_trade_system()
@@ -541,10 +568,12 @@ func _ready() -> void:
 	# Kills (World._damage_enemy), gathers and crafts (tradeskill XP) give XP; level-ups raise the tree
 	# points World/Builds allows (server).
 	gathering.gathered.connect(progression.on_gathered)
+	fishing.caught.connect(progression.on_gathered)
 	tradeskills.xp_earned.connect(progression.on_tradeskill_xp)
 	_builds.progression = progression
 	progression.points_changed.connect(_builds.on_points_changed)
 	_add_quest_system()
+	_add_journal_system()
 	_add_interact_system()
 	_add_defend_system()
 	if multiplayer.is_server():
@@ -574,6 +603,11 @@ func _ready() -> void:
 		_spawn_enemies()
 	else:
 		_interpolation_delay = Tuning.get_value("network", "client", "interpolation_delay")
+		var clock_rate: int = Tuning.get_value("network", "server", "snapshot_rate")
+		_render_clock = RenderClock.new(_interpolation_delay,
+				Tuning.get_value("network", "client", "interpolation_extra_max"), 1.0 / clock_rate)
+		_remote_smoothing = Tuning.get_value("network", "client", "remote_smoothing")
+		_remote_snap_distance = Tuning.get_value("network", "client", "remote_snap_distance")
 		_extrapolate_max = Tuning.get_value("network", "client", "extrapolate_max")
 		_extrapolate_max_speed = Tuning.get_value("network", "client", "extrapolate_max_speed")
 		_view_fade_in = Tuning.get_value("network", "client", "view_fade_in")
@@ -591,6 +625,7 @@ func _ready() -> void:
 		_hit_display_sync = Tuning.get_value("network", "client", "hit_display_sync")
 		_hit_display_max_delay = Tuning.get_value("network", "client", "hit_display_max_delay")
 		_bot = LaunchArgs.has_flag("bot")
+		_net_feel = NetFeel.new() if _bot else null
 		Player.show_hitboxes = LaunchArgs.has_flag("hitboxes")
 		# The lighting and quality preset (data/graphics.cfg, PlayerSettings) on the
 		# map's environment, sun and the window's viewport: drawing, client only.
@@ -609,6 +644,8 @@ func _ready() -> void:
 		_hud.setup_minimap(self, LaunchArgs.has_flag("map-panel"))
 		# The quest tracker and the quest log (J); --quest-log-panel opens the log, for screenshots.
 		_hud.setup_quests(quests, LaunchArgs.has_flag("quest-log-panel"))
+		# The journal (H) and its "Discovered" banner; --journal-panel opens it, for screenshots.
+		_hud.setup_journal(journal, LaunchArgs.has_flag("journal-panel"))
 		_mastery_panel = MasteryPanel.new()
 		_hud.add_child(_mastery_panel)
 		_mastery_panel.setup(_builds)
@@ -633,8 +670,12 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if multiplayer.is_server():
 		return
-	if _render_time >= 0.0:
-		_render_time += delta
+	if _render_clock.has_started():
+		_render_clock.step(Time.get_ticks_usec() / 1000000.0)
+		_render_time = _render_clock.time
+		if _net_feel:
+			_net_feel.note_clock(_render_time - _feel_time, delta)
+			_feel_time = _render_time
 		for player: Player in _players.get_children():
 			if not player.is_local:
 				player.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
@@ -642,6 +683,8 @@ func _process(delta: float) -> void:
 			enemy.viewer_distance = INF if _local_player == null \
 					else enemy.global_position.distance_to(_local_player.global_position)
 			enemy.interpolate(_render_time, _extrapolate_max, _extrapolate_max_speed)
+		if _net_feel:
+			_note_net_feel(delta)
 		_step_view_fades(delta)
 	_show_due_hits(delta)
 	_update_hud()
@@ -651,6 +694,17 @@ func _process(delta: float) -> void:
 		if _log_timer >= 2.0:
 			_log_timer = 0.0
 			print(_describe_players())
+
+
+## Bots: how smoothly everyone else was drawn this frame (SUMMARY net_feel).
+func _note_net_feel(delta: float) -> void:
+	for player: Player in _players.get_children():
+		if not player.is_local:
+			_net_feel.note_body(player.peer_id, player.global_position,
+					_render_time - player.newest_sample(), _extrapolate_max, delta)
+	for enemy: Enemy in _enemies.get_children():
+		_net_feel.note_body(enemy.enemy_id, enemy.global_position,
+				_render_time - enemy.newest_sample(), _extrapolate_max, delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -667,6 +721,8 @@ func _server_tick(delta: float) -> void:
 	for player: Player in _players.get_children():
 		if player.state.dead:
 			_server_dead_player(player)
+		if player.last_processed_seq > 0 and player.queued_inputs() == 0:
+			_input_starved += 1
 		player.server_process_inputs(_max_inputs_per_tick, delta)
 		if player.blessing_until_tick >= 0 and _tick >= player.blessing_until_tick:
 			player.blessing_until_tick = -1
@@ -694,6 +750,7 @@ func _server_tick(delta: float) -> void:
 	_step_boss_adds()
 	_step_temporary_enemies()
 	_step_boss_shields()
+	_step_wing_gates()
 	_step_boss_heat()
 	if _tick % _carry_check_ticks == 0:
 		_step_carried_statuses()
@@ -985,10 +1042,12 @@ func _client_ready() -> void:
 	_players.add_child(player)
 	_builds.send_build(player)
 	loot.add_player(peer_id, save)
+	wing_lights.send_to(peer_id)
 	player.health = player.max_health()  # saved gear can raise it
 	player.state.stamina = player.state.max_stamina(player.params)  # and stamina
 	tradeskills.add_player(peer_id, save)
 	quests.add_player(peer_id, save)  # after the bag and levels: a ready quest's rewards
+	journal.add_player(peer_id, save)
 	gathering.add_player(peer_id)
 	recall.send_cooldown(peer_id)  # a cooldown kept from an earlier visit: the HUD shows it
 	if saves:
@@ -1003,7 +1062,12 @@ func _submit_inputs(inputs: Array) -> void:
 		return
 	var player := _players.get_node_or_null(str(multiplayer.get_remote_sender_id())) as Player
 	if player:
+		var lost := player.inputs_lost
+		var dropped := player.inputs_dropped
 		player.server_queue_inputs(inputs, _max_input_buffer)
+		_input_lost += player.inputs_lost - lost
+		_input_dropped += player.inputs_dropped - dropped
+		_input_queue_max = maxi(_input_queue_max, player.queued_inputs())
 
 
 func _on_peer_left(peer_id: int) -> void:
@@ -1133,6 +1197,9 @@ func strike_enemy(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 		attack: AttackParams, enemy: Enemy, damage_scale: float, on_hit: Callable,
 		execute := Vector2.ZERO) -> bool:
 	if enemy.warded:
+		if enemy.gates != null and not enemy.is_flying():
+			# Striking a ward only Wing abilities open still builds the Ember for one.
+			_ember_from_damage(attacker_id, null, attack.damage * damage_scale)
 		_shielded_hit(enemy, attacker_id, attack.damage * damage_scale)
 		return false
 	var was_staggered := enemy.brain.mode == EnemyBrain.Mode.STAGGERED
@@ -1143,7 +1210,7 @@ func strike_enemy(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 			* _backstab_scale(attacker_id, attack, backstab)
 			* _marked_scale(attacker_id, attack, enemy.statuses, enemy.status_defs, null)
 			* _hunted_scale(attacker_id, enemy.statuses, enemy.status_defs)
-			* _execute_scale(execute, attack, enemy.health / enemy.params.max_health, attacker_id)
+			* _execute_scale(execute, attack, enemy.health / enemy.max_health, attacker_id)
 			* enemy.statuses.damage_taken_multiplier(enemy.status_defs))
 	_enemy_damaged += 1
 	_ember_from_damage(attacker_id, null, damage)
@@ -1718,7 +1785,8 @@ func _brace_counter(attacker_id: int, target: Player) -> void:
 		var enemy := _enemies.get_node_or_null(str(attacker_id)) as Enemy
 		if enemy == null or enemy.dead or enemy.statuses.stagger_immune(enemy.status_defs):
 			return
-		enemy.brain.stagger(ticks)
+		if not enemy.stagger(ticks):
+			return
 	_brace_staggers += 1
 	if _verbose:
 		print("[server] peer %d's Brace staggers %d" % [target.peer_id, attacker_id])
@@ -2573,6 +2641,7 @@ func _receive_shock_ring(owner_id: int, center: Vector3, tick: int, speed: float
 	var visual := ShockRingVisual.new()
 	add_child(visual)
 	visual.setup(center, speed, max_radius, thickness, color, delay)
+	Sfx.play_at("shockwave", center, 0.0, delay)
 	if _verbose:
 		# The --screenshot-dir frame number, to find the ring in the frames.
 		print("[client] aftershock ring from %d (frame %d)" % [owner_id, Time.get_ticks_msec() / 250])
@@ -2731,15 +2800,21 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 	if enemy.warded and damage > 0.0:
 		_shielded_hit(enemy, attacker_id, damage)
 		return false
+	if enemy.gates != null and enemy.gates.stage == BossWingGates.Stage.GROUNDED:
+		damage = enemy.gates.capped_damage(enemy.params.wing_gates, damage, enemy.health,
+				enemy.params.max_health)
 	var killed := enemy.take_hit(damage, stagger_ticks, attacker_id, _credited_weapon(attacker_id))
 	if killed:
 		enemy.respawn_at_tick = _tick + enemy.params.respawn_ticks
 		_enemy_kills += 1
 		_kills_by_kind[enemy.kind] = _kills_by_kind.get(enemy.kind, 0) + 1
+		if enemy.gates != null:
+			wing_lights.put_out(enemy.camp)
 		if enemy.gives_rewards:
 			loot.on_enemy_killed(enemy)
 			progression.on_enemy_killed(enemy)
 			quests.on_enemy_killed(enemy)
+			journal.on_enemy_killed(enemy)
 			gathering.on_enemy_killed(enemy)
 		_kindling(enemy)
 		if enemy.boss_id != 0:
@@ -2747,7 +2822,7 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 		elif enemy.temporary:
 			enemy.despawn_at_tick = _tick + enemy.corpse_ticks
 	elif not enemy.params.phases.is_empty():
-		for phase in enemy.phases.step(enemy.params.phases, enemy.health / enemy.params.max_health):
+		for phase in enemy.phases.step(enemy.params.phases, enemy.health / enemy.max_health):
 			_call_adds(enemy, phase)
 	_send_hit(attacker_id, enemy.enemy_id, damage, HIT_DEFEATED if killed else alive_result)
 	return killed
@@ -3126,9 +3201,109 @@ func _burn_player(boss: Enemy, def: BossHeat.Def, player: Player, raw: float) ->
 ## the boss turns on whoever strikes it.
 func _shielded_hit(enemy: Enemy, attacker_id: int, damage: float) -> void:
 	_boss_shield_blocked += 1
-	if attacker_id > 0:
+	if attacker_id > 0 and not enemy.is_flying():
 		enemy.brain.add_threat(attacker_id, damage * enemy.params.threat_per_damage, enemy.params)
 	_send_hit(attacker_id, enemy.enemy_id, 0.0, HIT_SHIELDED)
+
+
+## Server, every tick: each boss with [wing_gates] (BossWingGates): lands once
+## its lights burn, flies to its perch, closes its ward, starts over when
+## nobody fights it; `warded` and its status follow.
+func _step_wing_gates() -> void:
+	for boss: Enemy in _enemies.get_children():
+		if boss.gates == null or boss.dead:
+			continue
+		var def := boss.params.wing_gates
+		if not boss.in_flight():
+			var lit := def.lights and wing_lights.rules.all_lit(boss.camp)
+			for event in boss.gates.step(def, lit, boss.health / boss.max_health):
+				_wing_gate_event(boss, event)
+			if boss.gates.abandoned(def, _is_fought(boss, def.abandon_range)):
+				wing_lights.put_out(boss.camp)
+				boss.end_fight()
+		boss.warded = boss.is_flying() or boss.gates.warded(def)
+		var wanted := boss.gates.status(def)
+		for key: String in def.statuses:
+			var id: String = def.statuses[key]
+			var index := boss.status_defs.index_of(id)
+			if id == wanted:
+				# Kept on; refreshed when half its time has run.
+				var full := boss.status_defs.get_def(index).duration_ticks
+				if boss.statuses.ticks_left(index) * 2 < full:
+					boss.statuses.apply(boss.status_defs, index, 1, full, 0)
+			elif boss.statuses.has(index):
+				boss.statuses.remove(index)
+
+
+## Whether a living player on `boss`'s threat table is within `distance` m of it.
+func _is_fought(boss: Enemy, distance: float) -> bool:
+	for peer: int in boss.brain.threat.threat.keys():
+		var player := _player_by_id(peer)
+		if player and not player.state.dead \
+				and _flat_distance(player.global_position, boss.global_position) <= distance:
+			return true
+	return false
+
+
+func _wing_gate_event(boss: Enemy, event: String) -> void:
+	var def := boss.params.wing_gates
+	_wing_gate_events[event] = _wing_gate_events.get(event, 0) + 1
+	match event:
+		BossWingGates.LANDED:
+			wing_lights.hold(boss.camp)
+			boss.fly_to(boss.home)
+			# Everyone around is in the fight, the nearest first.
+			var near: Array = []
+			for player: Player in _players.get_children():
+				var distance := _flat_distance(player.global_position, boss.home)
+				if not player.state.dead and distance <= def.abandon_range:
+					near.append([distance, player.peer_id])
+			near.sort()
+			for entry: Array in near:
+				boss.brain.alert(entry[1], boss.params)
+				boss.brain.add_threat(entry[1], 0.001, boss.params)
+		BossWingGates.GAP:
+			for perch in map.markers("BossPerches"):
+				if perch.get_meta("camp", "") == boss.camp:
+					boss.home = perch.global_position
+					boss.fly_to(boss.home)
+					break
+	_tell_fighters(boss, def.texts.get(event, ""))
+	if _verbose:
+		print("[server] enemy %d wing gate: %s" % [boss.enemy_id, event])
+
+
+## A feed line to everyone on `boss`'s threat table.
+func _tell_fighters(boss: Enemy, text: String) -> void:
+	if text.is_empty():
+		return
+	for peer: int in boss.brain.threat.threat.keys():
+		if _player_by_id(peer):
+			loot.notify(peer, text)
+
+
+## Server: player started a Wing ability: it lights the wing lights beside
+## them and works on every boss with wing gates in reach.
+func _wing_gates_used(player: Player) -> void:
+	wing_lights.server_wing_used(player)
+	for boss: Enemy in _enemies.get_children():
+		if boss.gates == null or boss.dead or boss.is_flying():
+			continue
+		var def := boss.params.wing_gates
+		var was_closed := boss.gates.torn_left == 0
+		var result := boss.gates.wing_used(def, player.state.wing_level,
+				_flat_distance(player.global_position, boss.global_position))
+		match result:
+			BossWingGates.TOO_WEAK:
+				loot.notify(player.peer_id, def.texts.get(result, ""))
+			BossWingGates.TORN:
+				if was_closed:
+					boss.brain.add_threat(player.peer_id, 0.001, boss.params)
+					_wing_gate_event(boss, result)
+			BossWingGates.FINISHED:
+				_wing_gate_event(boss, result)
+				boss.warded = false
+				_damage_enemy(boss, boss.health, 0, player.peer_id, HIT_DAMAGED)
 
 
 ## Server, every loot.cfg [carried] check_interval: a player whose bag holds an
@@ -3233,15 +3408,23 @@ func _on_enemy_projectile(enemy: Enemy) -> void:
 
 
 ## Server: an enemy's [cast_<id>] is due (EnemyCasts): its zone goes down at
-## its feet, owned by the enemy (ZoneSystem: an enemy's "ally" zone reaches
+## its feet, its target's or everyone's it fights, owned by the enemy (ZoneSystem: an enemy's "ally" zone reaches
 ## enemies, its "hostile" one players).
 func _on_enemy_zone_cast(enemy: Enemy, zone_kind: String) -> void:
-	var at := enemy.global_position
-	if EnemyCasts.placement(enemy.params.casts, zone_kind) == EnemyCasts.AT_TARGET \
-			and _enemy_view.has(enemy.brain.target_id):
-		at = _enemy_view[enemy.brain.target_id]
-	if zones.server_spawn(zone_kind, enemy.enemy_id, at, enemy.brain.yaw) != null:
-		_enemy_zone_casts += 1
+	var spots := PackedVector3Array([enemy.global_position])
+	match EnemyCasts.placement(enemy.params.casts, zone_kind):
+		EnemyCasts.AT_TARGET:
+			if _enemy_view.has(enemy.brain.target_id):
+				spots[0] = _enemy_view[enemy.brain.target_id]
+		EnemyCasts.AT_EVERYONE:
+			spots.clear()
+			for id: int in _enemy_view:
+				if enemy.brain.threat.has(id):
+					spots.append(_enemy_view[id])
+			spots = EnemyCasts.apart(spots, ZoneParams.get_kind(zone_kind).radius)
+	for at in spots:
+		if zones.server_spawn(zone_kind, enemy.enemy_id, at, enemy.brain.yaw) != null:
+			_enemy_zone_casts += 1
 
 
 ## Server: brings a dead player back with full health at a random point
@@ -3541,6 +3724,7 @@ func _on_wing_started(player: Player) -> void:
 	var wing := player.state.current_ability(player.params)
 	_wing_uses += 1
 	_ember_spent += player.state.ember_cost_of(wing)
+	_wing_gates_used(player)
 	if _verbose:
 		print("[server] peer %d uses wing %s (ember %.0f left)" % [player.peer_id, wing.id,
 				player.state.ember])
@@ -3652,6 +3836,16 @@ func _add_party_system() -> void:
 	add_child(party)
 
 
+## World/WingLights must exist on the server and every client (RPCs by path).
+func _add_wing_lights() -> void:
+	wing_lights = WingLightSystem.new()
+	wing_lights.name = "WingLights"
+	wing_lights.markers = map.group_node("WingLights")
+	wing_lights.players = _players
+	wing_lights.loot = loot
+	add_child(wing_lights)
+
+
 ## World/Zones must exist on the server and every client (RPCs by path).
 func _add_zone_system() -> void:
 	zones = ZoneSystem.new()
@@ -3715,6 +3909,22 @@ func _add_crafting_system() -> void:
 	add_child(crafting)
 
 
+## World/Fishing must exist on the server and every client (RPCs by path). A
+## catch counts like a gather: tradeskill XP, quests and first-time bonuses.
+func _add_fishing_system() -> void:
+	fishing = FishingSystem.new()
+	fishing.name = "Fishing"
+	fishing.players = _players
+	fishing.loot = loot
+	fishing.tradeskills = tradeskills
+	fishing.map = map
+	fishing.time_multiplier_hook = _gather_time_multiplier
+	fishing.yield_bonus_hook = _gather_bonus_yield
+	loot.fishing = fishing
+	add_child(fishing)
+	fishing.caught.connect(tradeskills.on_gathered)
+
+
 ## World/Npcs must exist on the server and every client (RPCs by path).
 func _add_npc_system() -> void:
 	npcs = NpcSystem.new()
@@ -3760,9 +3970,16 @@ func _add_quest_system() -> void:
 	quests.tradeskills = tradeskills
 	quests.npcs = npcs
 	add_child(quests)
+	if not multiplayer.is_server() and DisplayServer.get_name() != "headless":
+		var story := StoryWorld.new()
+		story.name = "StoryWorld"
+		story.quests = quests
+		story.map = map
+		add_child(story)
 	# Recipes a quest teaches (requires_quest) check its completion.
 	crafting.quests = quests
 	gathering.gathered.connect(quests.on_gathered)
+	fishing.caught.connect(quests.on_gathered)
 	crafting.crafted.connect(quests.on_crafted)
 	# A quest waiting for bag room for its reward tries again when the bag changes.
 	loot.save_changed.connect(quests.on_bag_changed)
@@ -3770,6 +3987,21 @@ func _add_quest_system() -> void:
 	loot.keeps_quest_item = quests.keeps_item
 	# Completed quests open loot tiers (LootRules).
 	loot.quests = quests
+
+
+## World/Journal must exist on the server and every client (RPCs by path). The
+## server's kills (_damage_enemy), gathers and crafts give first-time bonuses.
+func _add_journal_system() -> void:
+	journal = JournalSystem.new()
+	journal.name = "Journal"
+	journal.players = _players
+	journal.progression = progression
+	journal.map = map
+	add_child(journal)
+	if multiplayer.is_server():
+		gathering.gathered.connect(journal.on_gathered)
+		fishing.caught.connect(journal.on_gathered)
+		crafting.crafted.connect(journal.on_crafted)
 
 
 ## World/Interact must exist on the server and every client (RPCs by path).
@@ -3781,6 +4013,9 @@ func _add_interact_system() -> void:
 	interact.loot = loot
 	interact.quests = quests
 	interact.markers = map.group_node("Interactables")
+	interact.enemies = _enemies
+	interact.spawns = map.group_node("EnemySpawns")
+	interact.journal = journal
 	loot.interact = interact
 	add_child(interact)
 
@@ -3811,6 +4046,7 @@ func _add_save_service() -> void:
 	saves.tradeskills = tradeskills
 	saves.progression = progression
 	saves.quests = quests
+	saves.journal = journal
 	add_child(saves)
 	_builds.save_changed.connect(saves.mark_changed)
 	loot.save_changed.connect(saves.mark_changed)
@@ -3818,6 +4054,7 @@ func _add_save_service() -> void:
 	tradeskills.save_changed.connect(saves.mark_changed)
 	progression.save_changed.connect(saves.mark_changed)
 	quests.save_changed.connect(saves.mark_changed)
+	journal.save_changed.connect(saves.mark_changed)
 
 
 ## Server: writes everyone online to the database now (Main, at shutdown).
@@ -4773,7 +5010,8 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 	_snapshots_received += 1
 	var states: Array = decoded[0]
 	var server_time := tick / float(Engine.physics_ticks_per_second)
-	_sync_render_clock(server_time)
+	# Everyone else is drawn a little behind the server, on a steady clock.
+	_render_clock.note_snapshot(server_time, Time.get_ticks_usec() / 1000000.0)
 	var my_id := multiplayer.get_unique_id()
 	var skipped := {}
 	for id in (decoded[2] as PackedInt32Array):
@@ -4813,6 +5051,8 @@ func _receive_snapshot(tick: int, data: PackedByteArray) -> void:
 			_departed_seen[player.peer_id] = _departed_seen.get(player.peer_id, 0.0) + player.distance_seen
 			_players.remove_child(player)
 			departed.append(player)
+			if _net_feel:
+				_net_feel.forget(player.peer_id)
 	_receive_enemy_states(server_time, decoded[1], skipped, arrived, departed)
 	_fade_view(arrived, departed)
 
@@ -4835,9 +5075,11 @@ func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dic
 			enemy.placed_gear_score = placed_gear_score(enemy_id)
 			enemy.title = placed_name(enemy_id)
 			enemy.position = state[2]
+			enemy.glide = RemoteGlide.new(_remote_smoothing, _remote_snap_distance)
 			_enemies.add_child(enemy)
 			arrived.append(enemy)
 		enemy.push_snapshot(server_time, state[2], state[3], state[4], state[5], state[7])
+		enemy.max_health = state[9] if state.size() > 9 else enemy.params.max_health
 		enemy.set_health(state[6])
 		enemy.set_statuses(state[8])
 	for enemy: Enemy in _enemies.get_children():
@@ -4847,6 +5089,8 @@ func _receive_enemy_states(server_time: float, enemy_states: Array, skipped: Dic
 			_out_of_view += 1
 			_enemies.remove_child(enemy)
 			departed.append(enemy)
+			if _net_feel:
+				_net_feel.forget(enemy.enemy_id)
 
 
 ## Client, after a snapshot: the bodies that came into view fade in and the
@@ -4986,6 +5230,7 @@ func _show_hit(attacker_id: int, target_id: int, damage: float, result: int, hel
 		return
 	_hits_shown += 1
 	target.show_hit(damage, result)
+	Sfx.hit(attacker_id, target, result)
 	if target_id < 0 and attacker_id == multiplayer.get_unique_id():
 		(target as Enemy).record_my_damage(damage, result)
 
@@ -5013,6 +5258,8 @@ func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
 	var accounts := get_node_or_null("../Accounts") as AccountService
 	if accounts:
 		player.body = accounts.body_of(peer_id)
+	if not local:
+		player.glide = RemoteGlide.new(_remote_smoothing, _remote_snap_distance)
 	_players.add_child(player)
 	if local:
 		_local_player = player
@@ -5024,19 +5271,13 @@ func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
 	return player
 
 
-## Remote players are drawn at (latest server time - interpolation delay). The
-## clock runs on local time and is nudged toward the server's to absorb jitter.
-func _sync_render_clock(server_time: float) -> void:
-	var target := server_time - _interpolation_delay
-	if _render_time < 0.0 or absf(_render_time - target) > 0.25:
-		_render_time = target
-	else:
-		_render_time = lerpf(_render_time, target, 0.05)
-
-
 func _update_hud() -> void:
-	if _hud == null:
+	# What it shows only changes with a physics tick: a screen faster than that
+	# would rebuild the same texts.
+	var tick := Engine.get_physics_frames()
+	if _hud == null or tick == _hud_tick:
 		return
+	_hud_tick = tick
 	var lines := PackedStringArray([
 		"Peer %d   Players: %d   Ping: %d ms   FPS: %d" % [
 				multiplayer.get_unique_id(), _players.get_child_count(), Net.get_ping_ms(),
@@ -5225,14 +5466,21 @@ func print_summary() -> void:
 		_print_force_summary()
 		_print_ember_summary()
 		_print_juggernaut_summary()
+		wing_lights.print_summary()
+		print("SUMMARY wing_gates landed=%d torn=%d closed=%d gaps=%d last_cores=%d finished=%d" % [
+				_wing_gate_events.get(BossWingGates.LANDED, 0), _wing_gate_events.get(BossWingGates.TORN, 0),
+				_wing_gate_events.get(BossWingGates.WARD_CLOSED, 0), _wing_gate_events.get(BossWingGates.GAP, 0),
+				_wing_gate_events.get(BossWingGates.LAST_CORES, 0), _wing_gate_events.get(BossWingGates.FINISHED, 0)])
 		zones.print_summary()
 		_projectiles.print_summary()
 		loot.print_summary()
 		tradeskills.print_summary()
 		progression.print_summary()
 		quests.print_summary()
+		journal.print_summary()
 		gathering.print_summary()
 		crafting.print_summary()
+		fishing.print_summary()
 		npcs.print_summary()
 		recall.print_summary()
 		interact.print_summary()
@@ -5253,6 +5501,8 @@ func print_summary() -> void:
 				_entry_bytes_max[0], _entry_bytes_max[1], _entry_bytes_max[2],
 				_hidden_players, _hidden_enemies, _rotated_snapshots, _skipped_entries,
 				_interest.longest_wait, _events_sent, _events_culled])
+		print("SUMMARY inputs starved_ticks=%d lost=%d dropped=%d queue_max=%d" % [
+				_input_starved, _input_lost, _input_dropped, _input_queue_max])
 		print("SUMMARY lag_comp enabled=%s rewound_tests=%d rewind_ticks_avg=%.1f rewind_ticks_max=%d saved_hits=%d" % [
 				_lag_comp, _lag_rewound_tests, _lag_rewind_ticks / maxf(1.0, _lag_rewound_tests),
 				_lag_rewind_ticks_max, _lag_saved_hits])
@@ -5264,8 +5514,10 @@ func print_summary() -> void:
 	tradeskills.print_client_summary()
 	progression.print_client_summary()
 	quests.print_client_summary()
+	journal.print_client_summary()
 	gathering.print_client_summary()
 	crafting.print_client_summary()
+	fishing.print_client_summary()
 	npcs.print_client_summary()
 	recall.print_client_summary()
 	interact.print_client_summary()
@@ -5287,6 +5539,12 @@ func print_summary() -> void:
 	for player: Player in _players.get_children():
 		if not player.is_local:
 			seen[player.peer_id] = seen.get(player.peer_id, 0.0) + player.distance_seen
+	if _net_feel:
+		print("SUMMARY client=%d net_feel %s clock_extra_ms=%d correction_max=%.2f server_moves=%d hair=%d" % [
+				multiplayer.get_unique_id(), _net_feel.summary(), roundi(_render_clock.extra() * 1000.0),
+				_local_player.worst_correction if _local_player else 0.0,
+				_local_player.expected_corrections if _local_player else 0,
+				_local_player.hair_corrections if _local_player else 0])
 	print("SUMMARY client=%d out_of_view=%d skipped_kept=%d" % [multiplayer.get_unique_id(),
 			_out_of_view, _skipped_kept])
 	print("SUMMARY client=%d hit_display sync=%s hits_received=%d hits_shown=%d held=%d capped=%d dropped=%d dropped_held=%d pending=%d hit_delay_avg_ms=%d hit_delay_max_ms=%d" % [

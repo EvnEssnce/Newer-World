@@ -45,6 +45,11 @@ const SNAP_FROM := 1.0
 ## The same for an aimed zone clamped to its range (placed at the feet's
 ## height, so ground rising toward it needs a higher start).
 const CLAMPED_SNAP_FROM := 4.0
+## Client: the warning circles that lie along sloping ground (lying_on), how
+## near the ground they must be placed for it, and the most they're raised (m).
+const SLOPE_LOOKS := ["meteor", "burst"]
+const ON_GROUND := 0.3
+const MAX_RAISE := 0.6
 ## Client: frames the invisible warm-up looks stay in front of the camera.
 const PREWARM_FRAMES := 3
 
@@ -414,6 +419,32 @@ func _ground_below(from: Vector3, snap_from := SNAP_FROM) -> Vector3:
 
 # --- Client ---
 
+## Client: a flat circle of `radius` at `at` tilted to lie along the ground
+## (`height`: ground height by x, z), and raised just enough that the slope
+## hides none of its edge: a warning circle half under a hillside warns nobody.
+## Level where `at` isn't on the ground (on a crate, at a pond's surface). Pure.
+static func lying_on(height: Callable, at: Vector3, radius: float) -> Transform3D:
+	if absf(at.y - float(height.call(at.x, at.z))) > ON_GROUND:
+		return Transform3D(Basis.IDENTITY, at)
+	var edge := PackedVector3Array()
+	for i in 8:
+		var angle := TAU * i / 8.0
+		var x := at.x + cos(angle) * radius
+		var z := at.z + sin(angle) * radius
+		edge.append(Vector3(x, height.call(x, z), z) - at)
+	# The plane through the edge points that fits best: over evenly spread
+	# points on a circle, its slopes are these sums.
+	var slope := Vector2.ZERO
+	for p in edge:
+		slope += Vector2(p.x, p.z) * p.y / (4.0 * radius * radius)
+	var up := Vector3(-slope.x, 1.0, -slope.y).normalized()
+	var right := Vector3(1.0, slope.x, 0.0).normalized()
+	var raise := 0.0
+	for p in edge:
+		raise = maxf(raise, p.y - slope.dot(Vector2(p.x, p.z)))
+	return Transform3D(Basis(right, up, right.cross(up)), at + Vector3.UP * minf(raise, MAX_RAISE))
+
+
 ## Client: where a zone's look at `at` (on the ground, as placed) is drawn:
 ## at the water surface when `at` is on a pond's or stream's bed, so a disc,
 ## cloud, trap, orb, rain or strip isn't hidden under the water (WaterLevel).
@@ -528,8 +559,13 @@ func _receive_zone(id: int, kind: String, position_: Vector3, yaw: float, ticks_
 	visual.setup(p, yaw, size)
 	add_child(visual)
 	visual.global_position = drawn_at(p, position_)
+	if p.visual in SLOPE_LOOKS and world.map and world.map.terrain:
+		var pose := lying_on(world.map.ground_height, visual.global_position, p.radius * zone_scale)
+		visual.global_position = pose.origin
+		visual.global_basis = pose.basis
 	visual.scale = Vector3(zone_scale, 1.0, zone_scale)
 	_shown[id] = [zone, visual]
+	Sfx.zone(p, visual, age)
 	_tell_caster(kind, position_, age)
 	if world.is_verbose():
 		# The --screenshot-dir frame number, to find the zone in the frames.
@@ -578,6 +614,7 @@ func _receive_zone_triggered(id: int) -> void:
 	if _shown.has(id):
 		var zone: Zone = _shown[id][0]
 		zone.armed_at = zone.age + maxi(1, zone.params.arm_ticks)
+		Sfx.zone_triggered(zone.params.id, (_shown[id][1] as Node3D).global_position)
 
 
 @rpc("authority", "call_remote", "reliable")
