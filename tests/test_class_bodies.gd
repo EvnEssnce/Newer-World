@@ -31,7 +31,7 @@ func test_fighters_keep_their_textures_and_wings() -> void:
 		body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
 		assert_true(body.shows_own_materials(), key + ": its own materials")
 		var crest := 1 if key == "fighter_female" else 0
-		assert_eq(body.own_materials().size(), 9 + crest, key + ": 8 body surfaces, the wings' and the female's crest")
+		assert_eq(body.own_materials().size(), 15 if crest else 17, key + ": v5.5 body, wings and optional crest")
 		assert_eq(body._crest != null, crest == 1, key + ": the crest on the female only")
 		assert_true(body.has_wings(), key)
 		assert_eq(body._wings.size(), 1, key + ": the separate wing mesh")
@@ -80,7 +80,12 @@ func test_female_fighter_crown_stays_low_across_lod_swap() -> void:
 ## The distance model swaps in past lod_distance + hysteresis and back inside
 ## lod_distance - hysteresis, keeping the body's materials and wing pose.
 func test_lod_swaps_with_hysteresis() -> void:
-	var body := _built("fighter_female")
+	for key in ["fighter_female", "ranger_male", "ranger_female"]:
+		_check_lod(key)
+
+
+func _check_lod(key: String) -> void:
+	var body := _built(key)
 	body.set_materials(StandardMaterial3D.new(), StandardMaterial3D.new())
 	assert_true(body.has_lod())
 	var names: Array[String] = []
@@ -234,3 +239,62 @@ func _built(key: String) -> CharacterModel:
 	body.body = key
 	body._ready()  # builds the model without a scene tree
 	return body
+
+
+func test_full_size_roll_and_recovery() -> void:
+	for key in ["fighter_male", "fighter_female", "ranger_male"]:
+		var body := CharacterModel.new()
+		body.body = key
+		(Engine.get_main_loop() as SceneTree).root.add_child(body)
+		var wing := body._wings[0]
+		var pick := PlayerAnimation.new()
+		pick.seek = true
+		pick.clip = PlayerAnimation.ROLL
+		pick.time = 1.2
+		if body.ranger_pose:
+			body.ranger_pose.prepare("longbow", null, -1.0)
+		body.show_pick(pick, 0.0, -1.0, "sword_shield")
+		assert_eq(wing.find_blend_shape_by_name("Tuck6"), 7, key)
+		assert_almost(wing.get_blend_shape_value(7), 1.0, 0.001, key)
+		body.update_lod(Vector3(30, 0, 0))
+		assert_true(body.shows_far_model(), key)
+		assert_almost(wing.get_blend_shape_value(7), 1.0, 0.001, key)
+		for bone in body._pose_fix.roots:
+			assert_almost(body.skeleton.get_bone_global_pose(bone).basis.determinant(), 1.0, 0.001, key)
+		pick.clip = PlayerAnimation.IDLE
+		pick.time = 0.0
+		body._last_usec = Time.get_ticks_usec() - 50000
+		body.show_pick(pick, 0.25)
+		assert_true(body._motion.tuck > 0.0 and body._motion.tuck < 6.0, key)
+		for frame in 3:
+			body._last_usec = Time.get_ticks_usec() - 100000
+			body.show_pick(pick, 0.25)
+		for shape in range(2, 8):
+			assert_almost(wing.get_blend_shape_value(shape), 0.0, 0.001, key)
+		body.free()
+
+
+func test_ranger_stride_keeps_the_bow_in_hand() -> void:
+	# AnimationPlayer advances the stride only inside the scene tree.
+	var body := CharacterModel.new()
+	body.body = "ranger_male"
+	(Engine.get_main_loop() as SceneTree).root.add_child(body)
+	var pick := PlayerAnimation.new()
+	pick.seek = true
+	body.ranger_pose.prepare("longbow", null, -1.0)
+	var rig := body.skeleton
+	for clip in ["run", "run_back", "run_strafe_left", "run_strafe_right", "strafe_left", "strafe_right"]:
+		pick.clip = clip
+		pick.time = 0.05
+		body.show_pick(pick, 0.0)
+		var chest := rig.get_bone_global_pose(12).basis
+		var root := rig.find_bone("WingLeft")
+		var wing := rig.get_bone_global_pose(root).basis
+		var grip: Transform3D = rig.get_bone_global_pose(16).affine_inverse() * body.ranger_pose.carried_item.transform
+		pick.time = 0.32
+		body.show_pick(pick, 0.0)
+		assert_false(chest.is_equal_approx(rig.get_bone_global_pose(12).basis), clip)
+		assert_false(wing.is_equal_approx(rig.get_bone_global_pose(root).basis), clip)
+		var expected := rig.get_bone_global_pose(16) * grip
+		assert_almost(expected.origin.distance_to(body.ranger_pose.carried_item.position), 0.0, 0.001, clip)
+	body.free()

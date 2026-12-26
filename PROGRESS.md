@@ -88,6 +88,10 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
+**Motion v5.5 (Dec 26).** Evan approved the studio motion for both Fighters and the male Ranger. Astra integrated it on `astra/motion-v5.5` above the two open PR 21 commits. Keep the female Ranger on v1.9. Claude review and �4 live checks pending.
+
+**Character art alongside quests (Dec 23).** Evan approved the Ranger v1.9 studio look for both bodies. Astra integrated it on `astra/ranger-v1.9` for Claude's review. PR 21 now includes pose blending, roll equipment and separate distance meshes. Check the live client before using this motion pass as the reference for other classes. See §4.
+
 ### Current focus (Evan, Dec 16): story, quests, their systems and NPCs
 
 **Quest guidance follow-up (Astra, `astra/quest-guidance` from `634e6b3`).** Q3–Q4 intermediate NPC markers and wrapped tracker rows built. PR #6 review raised the limit to 16 wrapped rows and retained the title with a count when only one row remains below it. Awaiting the §4 hand check.
@@ -677,6 +681,14 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Motion v5.5 (Dec 26, Astra).** Compare both Fighters and the male Ranger locally and on a second client in Ashvale. Roll on flat ground, slopes and stairs. Watch the feather tips and shield edge through recovery, especially during an interrupted roll. Check the raised hip path for floating. Cross the 15 m detail boundary mid-roll. Run, strafe both ways and fire with the longbow. Switch to crossbow and wraps. Check sword and shield swings, then swap to axes and spear. Confirm the female Ranger still uses v1.9.
+
+**Ranger v1.9 (Dec 23, Astra).** Use matching builds. Select each Ranger body and check the following in Ashvale.
+
+- Hold a heavy longbow shot and fire repeatedly while strafing. Check the armpit contour, shoulder trim, string contact and release at normal camera distance.
+- Swap to the crossbow and Firebolts. Watch the reload, the hand-to-projectile transition on a quick cast, and the equipped item tier after changing gear. Other clients see the weapon type's base art.
+- Check rolls, wing spread and refold, landing, gathering, guard, recall and death. Check frame pacing with multiple Rangers. Watch for pose pops on idle/run, guard, stagger and roll transitions. Confirm the equipped weapon stays in hand. Move the camera through 16.5 m and back inside 13.5 m to check both distance meshes, wing spread and tint.
 
 **Separate quest conversations (Evan's playtest, 2026-12-21, branch `claude/project-thread-enb50g`).** Every player needs the new build. (a) In The Waking Core, carry the brand to Tovin: he lists "Continue: The Waking Core" beside his own quests, and the brand stays in your bag until you pick it. Each quest then shows its own name and text, and "Something else" goes back to the list. (b) When an NPC only has your current quest (Oren with the Ember-thorns), talking goes straight into it. (c) Read the 18 new mid-quest lines as you meet them (`says` in `data/quests.cfg`, drafts for Evan to change).
 
@@ -3381,6 +3393,9 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | — (thread) | 2026-12-21 | Why the party smoke test failed on and off (Evan's request), `claude/project-thread-45z0ln` from main `8605e78`: test-bot timing, not the game (§4 Known issues, Testing). Bots' schedule and run length count from joining (`World.bot_time`, `--quit-from-join`); scheduled ally swings, a walk to the first drop, the first gear on as soon as possible, no gear change before `--bot-recall`; `PartyRules.size_at_end`. 2106 unit tests pass (1 new). Main: 3 of 21 party runs failed; with this, `-Party` 8 of 8, default 16 of 16, `-Bots 4` 2 of 2, three at a time. Combined with the quest conversations (PR 10) and the bag/map/HUD (PR 11) and tested together at Evan's request: 5 of 24 default runs still failed on bots (Husks interrupting the duel's guard hit, dodges missed, a crowded schedule), so the pair retries a guard hit (`BOT_GUARD_RETRY_FROM`), a bot its missed dodges (`BOT_DODGE_RETRY_FROM`), and the run is 48 s (was 32). Then default 16 of 16, `-Party` 8 of 8, `-Bots 4` 2 of 2, 2,123 unit tests; conversations, tracker, maps and bag checked together in a client on Ashvale. Nothing to playtest. |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-enb50g` from main `8605e78`, Evan's playtest note that a new quest and a step of another quest at one NPC should be separate conversations (Evan picked a list of topics): `QuestRules.npc_options` per topic, `visits_to`, `on_visit`; `QuestSystem.visit` and pages; the quest's name as the dialogue's title; objective `says` with 18 lines written; a refused hand-in no longer shows the quest's thanks. 2109 unit tests pass (4 new), smoke and smoke -Party pass (Linux), 0 corrections. Walked Tovin's brand, list and First Iron offer in a running client. Hand check in §4 |
 | — (thread) | 2026-12-21 | Thread session on `claude/project-thread-3l69tz` from main `8605e78`, Evan's playtest: the bag in four sections with bigger rows in two columns (`InventoryPanel.by_section`), the maps down to nodes, stations, party and quest marks (`QuestTargets`, pure; `[minimap] show_nearby`, `[quest_targets] spawn_merge`), the gear box (`equipment_summary`) removed. Evan's follow-up: nodes above your gathering level are off both maps (`MapSource.node_shown`). 2,118 unit tests pass; smoke default and `-Party` pass, 0 corrections. Hand check in §4. |
+| Astra | 2026-12-23 | `astra/ranger-v1.9` from `cc16a79`. Integrated the approved male and female Rangers, three tiers each of longbows, crossbows and skinned wraps, and the feather visual. The pose follows existing projectile release ticks. No combat, save or packet changes. 2,126 unit tests passed. Standard smoke passed (one small vertical correction on client 2), party and Ranger smoke passed (zero corrections). Test Yard client capture after an Ashvale capture timeout. Claude review and Evan's §4 checks pending. |
+| � (Astra) | 2026-12-23 | PR 21 review on `astra/ranger-v1.9`. Eased solved arms and legs with clip timing and kept weapons attached on rolls. Added Ranger LOD1 bodies and wings, capped both complexion maps at 2048 on import with mipmaps. 2,128 unit tests passed. Standard, party and Ranger smoke passed. Party client 2 reported two corrections. In-game checks in �4 remain open. |
+| Astra | 2026-12-26 | Motion v5.5 on `astra/motion-v5.5` from PR 21 head `ab8cdbb`. Both Fighters and male Ranger at two detail levels. Six full-scale wing tuck shapes, equipment and stride corrections, Fighter crest and shader. 2,130 unit tests passed on Godot 4.7.2. Standard, party and Ranger smoke passed with zero corrections. Claude review and live checks in �4 pending. |
 
 ## 7. Costs
 

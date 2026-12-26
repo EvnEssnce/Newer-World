@@ -791,6 +791,7 @@ func _receive_inventory(item_data: Array, slots: int, worn: Dictionary) -> void:
 	if local:
 		var wings := equipment.get_item("wings")
 		local.show_wing_enhancement(wings.item_id if wings else "")
+		local.show_ranger_equipment(equipment)
 	if _panel:
 		_panel.refresh()
 

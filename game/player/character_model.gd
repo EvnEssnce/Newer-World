@@ -59,6 +59,8 @@ var _wing_progress := 0.0
 ## finish after; null = none).
 var _wing_helper: Script
 var _pose_fix: RefCounted
+var ranger_pose: RefCounted
+var _motion: RefCounted
 ## Metres a roll keeps every body joint above the floor (limbs' thickness).
 const ROLL_FLESH := 0.16
 ## Lifts the folded wings out of the floor in low poses (WingGround), or null.
@@ -322,6 +324,12 @@ func _ready() -> void:
 		if pose_helper != null:
 			_pose_fix = pose_helper.new(skeleton,
 					Tuning.get_optional("graphics", section, "female", false) == true)
+		var ranger := _helper(section, "ranger_pose")
+		if ranger != null:
+			ranger_pose = ranger.new(skeleton, Tuning.get_optional("graphics", section, "female", false))
+		var index := ["fighter_male", "fighter_female", "ranger_male"].find(body)
+		if index >= 0 and _pose_fix and _wing_ground and _wings[0].find_blend_shape_by_name("Tuck6") == 7:
+			_motion = preload("character_motion.gd").new(skeleton, _pose_fix, ranger_pose, _wings[0], index)
 		var crest_helper := _helper(section, "crest_helper")
 		if crest_helper != null:
 			var holder: Node3D = crest_helper.attach(skeleton)
@@ -433,6 +441,8 @@ func update_lod(eye: Vector3) -> void:
 	if _wing_fx != null and not _wing_fx.refresh(_far):
 		_put_away_wing_fx()
 	show_wings(_wing_progress, true)
+	if _motion:
+		_motion.refresh()
 
 
 ## Whether this body has wings of its own (Player hides the code-built ones).
@@ -528,6 +538,8 @@ func own_materials() -> Array[BaseMaterial3D]:
 ## each surface's own (NO_SHEEN = its own: hyper armor's shine passes one).
 ## Nothing with the code's flat materials (Player._show sets those).
 func show_look(tint: Color, sheen := NO_SHEEN, flash := 0.0) -> void:
+	if ranger_pose != null:
+		ranger_pose.set_alpha(tint.a)
 	# The wing effect's shader takes the same fade (dithered) and tint, and
 	# `flash` (1 = a hit) blends it toward the flash colour.
 	if _wing_fx != null:
@@ -582,13 +594,19 @@ func _copy_own_materials() -> void:
 ## easing an upper-body swing (pick.upper_seek) in or out over `upper_blend`.
 ## Nothing before the model is in the tree (ZoneSystem's prewarm draws an Ember
 ## Double before adding it).
-func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void:
+func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0, weapon := "") -> void:
 	if _player == null:
 		return
+	if _motion and clip == PlayerAnimation.ROLL:
+		_motion.restore()
 	if _wing_ground != null:
 		_wing_ground.restore()  # after the pose fix, so put back first
+	if _motion and clip != PlayerAnimation.ROLL:
+		_motion.restore()
 	if _pose_fix != null:
 		_pose_fix.restore()  # last frame's fix off before anything reads or poses
+	if ranger_pose != null:
+		ranger_pose.restore()
 	if not _lod_parts.is_empty() and is_inside_tree():
 		var camera := get_viewport().get_camera_3d()
 		if camera:
@@ -628,17 +646,33 @@ func show_pick(pick: PlayerAnimation, blend: float, upper_blend := -1.0) -> void
 	_show_upper(pick, delta, upper_blend if swing and upper_blend >= 0.0 else blend)
 	straighten_spear_guard(timing)
 	_blend_from_held(delta, timing.restart_blend)
+	if _motion and ranger_pose:
+		_motion.capture_stride()
+	if ranger_pose != null:
+		ranger_pose.apply_pose(pick, timing, contact, _player.current_animation_position, delta, blend)
 	if _pose_fix != null:
 		# After the final pose: wing roots follow the back, feet meet the floor
 		# (the skeleton's y 0, the body's feet).
 		# The heavy swing's wind-up: the sword hand turns the blade clear of
 		# the folded wings (v4's fourth argument), by the clip's own time.
 		var windup := 0.0
-		if clip == PlayerAnimation.HEAVY and _pose_fix.has_method("heavy_weight"):
+		if ranger_pose == null and clip == PlayerAnimation.HEAVY \
+				and _pose_fix.has_method("heavy_weight"):
 			windup = _pose_fix.heavy_weight(_player.current_animation_position)
 		_pose_fix.finish(_wing_progress, contact and contact_clip(pick.clip) and pick.pitch == 0.0,
 				0.0, windup)
-	if _wing_ground != null and pick.clip != PlayerAnimation.DEATH:
+	if _motion:
+		if clip == PlayerAnimation.ROLL:
+			var before := skeleton.get_bone_global_pose(1).origin
+			_wing_ground.lift_body(0.0, ROLL_FLESH)
+			if ranger_pose and ranger_pose.carried_item:
+				ranger_pose.carried_item.position += skeleton.get_bone_global_pose(1).origin - before
+		_motion.apply(clip, _player.current_animation_position, _player.current_animation_length,
+				_wing_progress, delta, blend, weapon, pick.upper == "" and not pick.gathering)
+		# WingGround samples the unbent mesh. Only use it outside the authored roll.
+		if clip not in [PlayerAnimation.ROLL, PlayerAnimation.DEATH]:
+			_wing_ground.apply(0.0)
+	elif _wing_ground != null and pick.clip != PlayerAnimation.DEATH:
 		# A roll's tuck lifts clear of the floor (the skeleton's y 0), and
 		# folded wings fold up the back instead of into it (the Recall kneel,
 		# rolls, gathering).
