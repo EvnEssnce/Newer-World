@@ -111,11 +111,22 @@ func _disable_packet_throttle(packet_peer: ENetPacketPeer) -> void:
 		packet_peer.throttle_configure(5000, 32, 0)
 
 
+## How long the other side may be silent before ENet drops it (network.cfg
+## [server] silence_timeout). ENet's own 5 s is less than a client can take to
+## load Ashvale, during which it answers nothing.
+func _allow_long_silence(packet_peer: ENetPacketPeer) -> void:
+	if packet_peer:
+		var ms := int(float(Tuning.get_value("network", "server", "silence_timeout")) * 1000.0)
+		# 32 and 30000 are ENet's own retry limit and longest wait.
+		packet_peer.set_timeout(32, ms, maxi(ms, 30000))
+
+
 func _on_peer_connected(peer_id: int) -> void:
 	if is_server:
 		var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 		if peer:
 			_disable_packet_throttle(peer.get_peer(peer_id))
+			_allow_long_silence(peer.get_peer(peer_id))
 		peer_joined.emit(peer_id)
 
 
@@ -136,6 +147,7 @@ func _on_connected_to_server() -> void:
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if peer:
 		_disable_packet_throttle(peer.get_peer(1))
+		_allow_long_silence(peer.get_peer(1))
 	connected_to_server.emit()
 
 

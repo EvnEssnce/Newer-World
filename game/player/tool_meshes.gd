@@ -1,7 +1,7 @@
 class_name ToolMeshes
 extends RefCounted
 ## The gathering tools held while a gathering clip plays (client, drawing
-## only): a felling axe (chop), a pickaxe (mine) and a sickle (pick), low-poly
+## only): a felling axe (chop), a pickaxe (mine), a sickle (pick) and a fishing rod (fish), low-poly
 ## and flat-shaded (MeshBuilder), built like the code-made weapons: the grip at
 ## the origin, the handle along -Z, the head's working side along +Y (the way
 ## the fist's knuckles face), so CharacterModel.grip(HILT) puts it in the hand
@@ -10,10 +10,12 @@ extends RefCounted
 
 ## Tool kinds, and which one each gathering clip holds (PlayerState.GATHER_ANIMS
 ## name -> kind).
-const KINDS: Array[String] = ["axe", "pickaxe", "sickle"]
-const FOR_ANIM := {"chop": "axe", "mine": "pickaxe", "pick": "sickle"}
+const KINDS: Array[String] = ["axe", "pickaxe", "sickle", "rod"]
+const FOR_ANIM := {"chop": "axe", "mine": "pickaxe", "pick": "sickle", "fish": "rod"}
 ## How far the handle reaches behind the fist (m, +Z).
 const BUTT := 0.09
+## The fishing rod's tip, where the line leaves it (FishingLines).
+const ROD_TIP := Vector3(0.0, 0.62, -1.75)
 
 # Palette (linear vertex colours).
 const HANDLE := Color(0.36, 0.22, 0.11)
@@ -61,6 +63,8 @@ static func build(kind: String) -> ArrayMesh:
 			_pickaxe(b)
 		"sickle":
 			_sickle(b)
+		"rod":
+			_rod(b)
 		_:
 			_axe(b)
 	return b.to_mesh()
@@ -124,6 +128,22 @@ static func _sickle(b: MeshBuilder) -> void:
 			_blade_strip(b, previous_spine, spine, previous_edge, edge)
 		previous_spine = spine
 		previous_edge = edge
+
+
+## A fishing rod: a short grip, then a thin pole bending up to ROD_TIP, a reel
+## under it and rings along it for the line.
+static func _rod(b: MeshBuilder) -> void:
+	_handle(b, -0.2, 0.02, 0.016)
+	var points: Array[Vector3] = []
+	for i in 6:
+		var f := i / 5.0
+		points.append(Vector3(0.0, ROD_TIP.y * pow(f, 1.4), lerpf(-0.2, ROD_TIP.z, f)))
+	for i in 5:
+		b.cylinder(points[i], points[i + 1], lerpf(0.014, 0.005, i / 5.0), lerpf(0.014, 0.005, (i + 1) / 5.0), 5,
+				HANDLE if i % 2 == 0 else HANDLE_DARK)
+		b.box(points[i + 1] + Vector3(0.0, -0.012, 0.0), Basis.IDENTITY, Vector3(0.012, 0.024, 0.008), EDGE)
+	b.cylinder(Vector3(-0.022, -0.05, -0.13), Vector3(0.022, -0.05, -0.13), 0.034, 0.034, 8, IRON)
+	b.box(Vector3(0.0, -0.022, -0.13), Basis.IDENTITY, Vector3(0.01, 0.04, 0.02), IRON_DARK)
 
 
 ## The handle from BUTT behind the fist to `top` (along -Z), tapering from

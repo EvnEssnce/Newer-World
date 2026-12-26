@@ -9,12 +9,13 @@ extends RefCounted
 ## holds none; defend = its event's spot; reach = the place with its radius;
 ## kill and quest_drop = the spots of the enemies that count; gather = the
 ## nearest node with something left (or, for skinning, the animals' spots);
-## craft = the nearest station. Ember and Rebirth objectives have no place.
+## craft = the nearest station. An objective with a `place` (Ember, Rebirth:
+## they name none themselves) = that. While no main story quest is under way,
+## `next_main` = the NPC who gives the next one.
 ##
 ## Enemies that count in several spots: every spot in the same region as the
 ## one nearest you, so a "slay Husks" quest marks this region's Husks, not the
-## whole world's. An objective with more than one sense point (2.3's split
-## pull) is left to its sense arcs: telling the two apart is the quest.
+## whole world's.
 
 ## Meters round a group of enemy spawns that its circle adds.
 const SPAWN_MARGIN := 8.0
@@ -28,6 +29,8 @@ class Target:
 	var pos := Vector2.ZERO
 	## Meters: how big the place is (0 = a spot).
 	var radius := 0.0
+	## Part of the main story (drawn bigger).
+	var main := false
 
 
 ## What a map has to be sent to (MapSource fills it once), and what changes.
@@ -49,10 +52,24 @@ class Places:
 	var nodes: Array[Dictionary] = []
 	## Crafting stations (x, z).
 	var stations := PackedVector2Array()
+	## Each station's kind (data/stations.cfg), by the same index.
+	var station_kinds := PackedStringArray()
 	## x, z -> the region there (any value that compares; null = none).
 	var region_of := Callable()
 	## Item id -> how many the bag holds.
 	var held := Callable()
+
+
+## The stations where craft objective target `recipe_id` is made (a target that
+## names no recipe, any gear of a slot and tier: the Forge).
+static func stations_for(places: Places, recipe_id: String) -> PackedVector2Array:
+	var recipe := RecipeDefs.current().get_recipe(recipe_id)
+	var kind := recipe.station if recipe else "forge"
+	var out := PackedVector2Array()
+	for i in places.stations.size():
+		if i >= places.station_kinds.size() or places.station_kinds[i] == kind:
+			out.append(places.stations[i])
+	return out
 
 
 ## The places for quests `ids` (in that order) as seen from `from` (x, z).
@@ -76,13 +93,31 @@ static func find(rules: QuestRules, ids: PackedStringArray, places: Places,
 					continue
 				seen[target.pos] = true
 				target.quest_id = id
+				target.main = quest.main
 				out.append(target)
 	return out
 
 
-static func _of(o: QuestDefs.Objective, defs: QuestDefs, places: Places, from: Vector2) -> Array[Target]:
-	if o.sense.size() > 1:
+## The NPC who gives the next main story quest (QuestRules.next_main), or none.
+static func next_main(rules: QuestRules, places: Places) -> Array[Target]:
+	var id := rules.next_main()
+	if id.is_empty():
 		return []
+	var out := _spot(places.npcs, rules.defs.get_quest(id).giver)
+	for target in out:
+		target.quest_id = id
+		target.main = true
+	return out
+
+
+static func _of(o: QuestDefs.Objective, defs: QuestDefs, places: Places, from: Vector2) -> Array[Target]:
+	if o.place.has("enemy"):
+		return _spawns(places, from, func(spawn: Dictionary) -> bool:
+			return spawn["kind"] == o.place["enemy"])
+	if o.place.has("npc"):
+		return _spot(places.npcs, o.place["npc"])
+	if o.place.has("x"):
+		return [_target(Vector2(o.place["x"], o.place["z"]), float(o.place.get("radius", 0.0)))]
 	match o.kind:
 		QuestDefs.TALK, QuestDefs.DELIVER:
 			return _spot(places.npcs, o.target)
@@ -106,7 +141,7 @@ static func _of(o: QuestDefs.Objective, defs: QuestDefs, places: Places, from: V
 						and o.target in [spawn["kind"], places.skinnable[spawn["kind"]]])
 			return animals if not animals.is_empty() else _nearest_node(places, o.target, from)
 		QuestDefs.CRAFT:
-			return _nearest(places.stations, from)
+			return _nearest(stations_for(places, o.target), from)
 	return []
 
 

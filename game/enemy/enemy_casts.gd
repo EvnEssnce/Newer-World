@@ -16,6 +16,10 @@ const AT_SELF := "self"
 ## Placed at its target's feet as enemies see it (a decoy counts): the Rime
 ## Warden's frost rings, a telegraphed circle to step out of.
 const AT_TARGET := "target"
+## One at the feet of every player it fights (its threat table), so a boss
+## keeps a whole group moving: Old Cinderhide's eruptions. Players standing
+## together share one (`apart`).
+const AT_EVERYONE := "everyone"
 
 
 ## One [cast_<id>] section.
@@ -31,7 +35,7 @@ class Cast:
 	var cooldown_ticks := 60
 	## Ticks from the start of a fight to the first cast.
 	var first_ticks := 0
-	## Where it lands: AT_SELF or AT_TARGET.
+	## Where it lands: AT_SELF, AT_TARGET or AT_EVERYONE.
 	var at := AT_SELF
 
 
@@ -68,8 +72,9 @@ static func problems(casts: Array[Cast]) -> PackedStringArray:
 			result.append("cast_%s: when must be \"%s\" or \"%s\"" % [cast.id, WHEN_IN_COMBAT, WHEN_TARGET_NEAR])
 		elif cast.when == WHEN_TARGET_NEAR and cast.reach <= 0.0:
 			result.append("cast_%s: target_near needs a range above 0" % cast.id)
-		if cast.at != AT_SELF and cast.at != AT_TARGET:
-			result.append("cast_%s: at must be \"%s\" or \"%s\"" % [cast.id, AT_SELF, AT_TARGET])
+		if cast.at not in [AT_SELF, AT_TARGET, AT_EVERYONE]:
+			result.append("cast_%s: at must be \"%s\", \"%s\" or \"%s\"" % [
+					cast.id, AT_SELF, AT_TARGET, AT_EVERYONE])
 	return result
 
 
@@ -112,9 +117,24 @@ func ticks_left(i: int) -> int:
 
 
 ## Where a cast of `zone_kind` lands (the first of `casts` placing it):
-## AT_TARGET, or AT_SELF when none places it at the target.
+## its `at`, or AT_SELF when there is none.
 static func placement(casts: Array[Cast], zone_kind: String) -> String:
 	for cast in casts:
 		if cast.zone == zone_kind:
 			return cast.at
 	return AT_SELF
+
+
+## `spots` without those within `radius` m (horizontally) of an earlier one
+## kept: a player already inside someone else's circle doesn't get a second.
+static func apart(spots: PackedVector3Array, radius: float) -> PackedVector3Array:
+	var kept := PackedVector3Array()
+	for spot in spots:
+		var free := true
+		for other in kept:
+			if Vector2(spot.x - other.x, spot.z - other.z).length() <= radius:
+				free = false
+				break
+		if free:
+			kept.append(spot)
+	return kept

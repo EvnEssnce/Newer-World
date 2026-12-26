@@ -12,7 +12,9 @@ extends Control
 ## crafted gear; name in its rarity colour, tier, gear score, perk, how it
 ## compares with what you wear, affixes included, Equip and a Salvage... menu
 ## with what salvaging gives back and Discard, or which class it's for); hover
-## a card for every stat. The sections, the filters (item type, class) and the
+## a card for every stat, beside what you wear now. Double-click a bag card to
+## equip it, an equipped one to take it off; or drag it across (the slot it
+## goes in lights up). The slot shows the change under way, then flashes. The sections, the filters (item type, class) and the
 ## sort (within each section) only change what this panel shows, never the
 ## server's bag: its slots are shared by every section. Shows what the server last
 ## sent (LootSystem.inventory / equipment), so it always shows the real gear;
@@ -44,7 +46,16 @@ const HINT_COLOR := Color(0.75, 0.75, 0.8)
 const STAT_COLOR := Color(0.88, 0.88, 0.9)
 const BETTER_COLOR := Color(0.5, 0.95, 0.55)
 const WORSE_COLOR := Color(1.0, 0.5, 0.45)
+const EQUIPPED_COLOR := Color(0.5, 0.95, 0.55)
+## A comparison tooltip's column width (px).
+const TOOLTIP_WIDTH := 280.0
+## How long the panel's own notice line stays (s), and a changed slot's flash.
+const NOTICE_SECONDS := 5.0
+const FLASH_SECONDS := 1.2
 const SECTION_COLOR := Color(0.55, 0.75, 0.9)
+const CARD_COLOR := Color(0.12, 0.13, 0.16)
+## A slot card lit up: where the dragged item goes, and the flash of a change.
+const DROP_COLOR := Color(0.2, 0.34, 0.24)
 ## The gear Salvage... menu's entries.
 const MENU_SALVAGE := 0
 const MENU_DISCARD := 1
@@ -66,6 +77,18 @@ var _equipped: VBoxContainer
 var _equipped_column: VBoxContainer
 var _totals: Label
 var _bag_header: Label
+## The last notice ("Equipped X.", a refusal), beside the bag's header: the
+## feed is behind this panel.
+var _notice: Label
+var _notice_left := 0.0
+## The gear change under way: its slot ("" = none), text, length and time so far (s).
+var _change_slot := ""
+var _change_text := ""
+var _change_seconds := 1.0
+var _change_elapsed := 0.0
+var _change_bar: ProgressBar
+## Equip slot -> its card (refresh).
+var _slot_cards: Dictionary[String, ItemCard] = {}
 ## A title and a grid of cards per section shown (refresh).
 var _bag: VBoxContainer
 var _columns := MAX_COLUMNS
@@ -109,7 +132,7 @@ func _ready() -> void:
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.08, 0.1, 0.95)
+	style.bg_color = Color(0.07, 0.08, 0.1)
 	style.border_color = Color(0.55, 0.75, 0.9, 0.8)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(6)
@@ -131,6 +154,8 @@ func _ready() -> void:
 	body.add_child(_equipped_column)
 	_equipped_column.add_child(_label("Equipped", 15, SECTION_COLOR))
 	var equipped_scroll := _scroll()
+	for area: Control in [_equipped_column, equipped_scroll]:
+		_drop_area(area, _can_drop_on_gear.bind(""), _drop_on_gear.bind(""))
 	_equipped_column.add_child(equipped_scroll)
 	var equipped_list := VBoxContainer.new()
 	equipped_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -148,8 +173,17 @@ func _ready() -> void:
 	bag_column.add_theme_constant_override(&"separation", 5)
 	body.add_child(bag_column)
 	_bag_header = _label("Bag", 15, SECTION_COLOR)
-	bag_column.add_child(_bag_header)
+	_notice = _label("", 14, LootHud.NOTICE_COLOR)
+	_notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_notice.clip_text = true
+	var bag_top := HBoxContainer.new()
+	bag_top.add_child(_bag_header)
+	bag_top.add_child(_notice)
+	bag_column.add_child(bag_top)
 	var bag_scroll := _scroll()
+	for area: Control in [bag_column, bag_scroll]:
+		_drop_area(area, _can_drop_on_bag, _drop_on_bag)
 	bag_column.add_child(bag_scroll)
 	_bag = VBoxContainer.new()
 	_bag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -247,7 +281,7 @@ static func card_width(inner: float, columns: int, gap: float) -> float:
 
 ## The keys as bound (InputActions).
 static func _hint_text() -> String:
-	return "Hover an item for all its stats. Personal loot: only you see your drops; walk up and press %s. Changing gear takes a moment (you can walk, not fight). %s or Esc closes." % [
+	return "Double-click or drag an item to equip it or take it off; hover for all its stats. Personal loot: only you see your drops; walk up and press %s. Changing gear takes a moment (you can walk, not fight). %s or Esc closes." % [
 			InputActions.key_label(&"pickup"), InputActions.key_label(&"toggle_inventory")]
 
 
@@ -258,7 +292,9 @@ func toggle() -> void:
 		hide_other_modals(self)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		refresh()
-	elif not other_modal_open(self):
+	else:
+		get_viewport().gui_cancel_drag()
+	if not visible and not other_modal_open(self):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED  # back to the game
 
 
@@ -303,8 +339,13 @@ func refresh() -> void:
 			_class_picker.set_item_text(i, _class_names[class_id] + (
 					" (you)" if local_class and local_class.id == class_id else ""))
 
+	_change_bar = null
+	_slot_cards.clear()
 	for equip_slot in Equipment.SLOTS:
-		_equipped.add_child(_equipped_card(equip_slot))
+		var card := _equipped_card(equip_slot)
+		_slot_cards[equip_slot] = card
+		_equipped.add_child(card)
+	_mark_drop_slot()
 	_totals.text = _totals_text(stats, curve)
 
 	var items := _loot.inventory
@@ -423,9 +464,11 @@ func _totals_text(stats: Equipment.Stats, curve: GearScore) -> String:
 ## lines (primary stat, every affix, the perk in the perk colour), wrapping in
 ## the column. An empty slot: its name and "Empty" (hover: an empty weapon slot is the
 ## class's plain weapon at the base gear score). Hover: the full tooltip.
-func _equipped_card(equip_slot: String) -> Control:
+func _equipped_card(equip_slot: String) -> ItemCard:
 	var item := _loot.equipment.get_item(equip_slot)
 	var card := _card(item.rarity_color(_db) if item else Color(0.3, 0.3, 0.35))
+	card.can_drop = _can_drop_on_gear.bind(equip_slot)
+	card.drop = _drop_on_gear.bind(equip_slot)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 8)
 	card.add_child(line)
@@ -439,7 +482,8 @@ func _equipped_card(equip_slot: String) -> Control:
 	line.add_child(text)
 	if item == null:
 		text.add_child(_label(Equipment.SLOT_NAMES[equip_slot], 12, HINT_COLOR))
-		text.add_child(_label("Empty", 14, HINT_COLOR))
+		text.add_child(_label(_empty_name(equip_slot), 14, HINT_COLOR))
+		_add_change_bar(text, equip_slot)
 		card.tooltip_text = ("%s is empty. %s" % [Equipment.SLOT_NAMES[equip_slot],
 				_empty_slot_text(equip_slot)]).strip_edges()
 		return card
@@ -451,11 +495,13 @@ func _equipped_card(equip_slot: String) -> Control:
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top.add_child(name_label)
 	var take_off := _button("Take off")
+	_drop_area(take_off, _can_drop_on_gear.bind(equip_slot), _drop_on_gear.bind(equip_slot))
 	take_off.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	take_off.pressed.connect(_loot.request_unequip.bind(equip_slot))
 	top.add_child(take_off)
 	var rarity_def: ItemDatabase.RarityDef = _db.rarities.get(item.rarity)
 	var meta: Array[String] = [
+		_bb("✓ Equipped", EQUIPPED_COLOR),
 		_bb(Equipment.SLOT_NAMES[equip_slot], HINT_COLOR),
 		_bb(rarity_def.name if rarity_def else item.rarity.capitalize(), item.rarity_color(_db)),
 		_bb(item.tier_text(_db), HINT_COLOR),
@@ -471,8 +517,22 @@ func _equipped_card(equip_slot: String) -> Control:
 		var stat_label := _label(stat_line, 12, _db.perks.color if is_perk else STAT_COLOR)
 		stat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(stat_label)
+	_add_change_bar(text, equip_slot)
 	card.tooltip_text = "\n".join(_item_tooltip(item))
+	card.tooltip = func() -> Control:
+		return _tooltip_column(item, "✓ Equipped · %s" % Equipment.SLOT_NAMES[equip_slot], EQUIPPED_COLOR)
+	card.double_clicked.connect(_loot.request_unequip.bind(equip_slot))
+	card.drag_data = func() -> Variant: return {"gear_slot": equip_slot}
+	card.drag_preview = _drag_preview.bind(item)
 	return card
+
+
+## "Empty", naming the plain weapon a weapon slot falls back to.
+func _empty_name(equip_slot: String) -> String:
+	var index := Equipment.weapon_index(equip_slot)
+	var weapons := _loadout()
+	return "Empty (plain %s)" % _weapon_name(weapons[index]) \
+			if index >= 0 and index < weapons.size() else "Empty"
 
 
 ## An empty weapon slot is the class's plain weapon at the base gear score
@@ -499,6 +559,8 @@ func _item_card(item: Item) -> Control:
 	# whatever the cards say (their text clips inside).
 	card.size_flags_horizontal = Control.SIZE_FILL
 	card.custom_minimum_size.x = _card_width
+	card.can_drop = _can_drop_on_bag
+	card.drop = _drop_on_bag
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 8)
 	card.add_child(line)
@@ -537,6 +599,12 @@ func _item_card(item: Item) -> Control:
 	var refusal := "" if resource else _refusal(item, def)
 	if resource and def.quest:
 		detail.append(_bb("Quest item", QuestSystem.QUEST_COLOR))
+	elif resource and not def.eat_status.is_empty():
+		detail.append(_bb(Meals.item_text(def), BETTER_COLOR))
+		var eat := _button("Eat")
+		eat.tooltip_text = "Eat one. A new meal takes the last one's place."
+		eat.pressed.connect(func() -> void: _loot.request_eat(item.uid))
+		buttons.add_child(eat)
 	elif resource:
 		detail.append(_bb("Resource · stacks to %d" % def.max_stack, HINT_COLOR))
 	elif def and refusal.is_empty():
@@ -545,8 +613,11 @@ func _item_card(item: Item) -> Control:
 			detail.append(_bb(_replaces_text(), HINT_COLOR))
 		else:
 			detail.append(compare[0])
-			tooltip.append("")
-			tooltip.append_array(compare[1])
+		card.tooltip = _comparison_tooltip.bind(item, def)
+		card.double_clicked.connect(func() -> void:
+			_loot.request_equip(item.uid, _slot_for(def, "")))
+		card.drag_data = func() -> Variant: return {"bag_uid": item.uid}
+		card.drag_preview = _drag_preview.bind(item)
 		buttons.add_child(_equip_button(item, def))
 	else:
 		detail.append(_bb(refusal, WORSE_COLOR))
@@ -600,9 +671,12 @@ func _salvage_menu(item: Item) -> MenuButton:
 func _item_tooltip(item: Item) -> PackedStringArray:
 	var def: ItemDatabase.ItemDef = _db.items.get(item.item_id)
 	if def and def.is_resource():
-		return PackedStringArray([item.display_name(_db),
+		var lines_of := PackedStringArray([item.display_name(_db),
 				"%s  ·  %s   ×%d" % ["Quest item" if def.quest else "Resource",
 						item.tier_text(_db), item.count]])
+		if not def.eat_status.is_empty():
+			lines_of.append(Meals.item_text(def))
+		return lines_of
 	var lines := PackedStringArray([item.display_name(_db),
 			"%s   Gear score %d" % [item.kind_text(_db), item.gear_score]])
 	lines.append_array(item.stat_lines(_db))
@@ -676,7 +750,7 @@ func _replaces_text() -> String:
 	return "Not in your loadout: replaces your %s" % " or ".join(names)
 
 
-## [one-line BBCode summary, tooltip lines]: every stat that changes
+## [one-line BBCode summary, [text, color] per change for the tooltip]: every stat that changes
 ## (primary stat and affixes) vs. what it would replace. An empty weapon or
 ## Wing slot compares with the base (100) power. [] for a weapon type that
 ## isn't in the loadout (its menu says what it replaces).
@@ -692,22 +766,20 @@ func _comparison(item: Item, def: ItemDatabase.ItemDef) -> Array:
 			def.primary_base if def.slot in ["weapon", "wings"] else 0.0}
 	var changes := Item.stat_changes(item.stat_totals(_db), old_stats)
 	var against := "equipped"
-	var against_long := "Compared with your %s (GS %d):" % [worn.display_name(_db),
-			worn.gear_score] if worn else "Compared with an empty slot:"
 	if worn == null:
 		against = "empty slot"
 		if def.slot == "weapon":
 			against = "plain %s" % _weapon_name(def.weapon_type)
-			against_long = "Compared with your plain %s:" % _weapon_name(def.weapon_type)
 	var gains := false
 	var losses := false
-	var lines := PackedStringArray([against_long])
+	var lines := []
 	for stat: String in changes:
-		lines.append(Item.display_change(stat, changes[stat]))
+		lines.append([Item.display_change(stat, changes[stat]),
+				BETTER_COLOR if changes[stat] > 0.0 else WORSE_COLOR])
 		gains = gains or changes[stat] > 0.0
 		losses = losses or changes[stat] < 0.0
 	if not gains and not losses:
-		lines.append("Same stats.")
+		lines.append(["Same stats.", STAT_COLOR])
 	# The card only shows which way it goes (a trade-off shows both arrows); the
 	# tooltip has every stat.
 	var arrows := ""
@@ -719,6 +791,230 @@ func _comparison(item: Item, def: ItemDatabase.ItemDef) -> Array:
 		arrows = "="
 	return ["%s [color=#%s]vs. %s[/color]" % [arrows, HINT_COLOR.to_html(false), against],
 			lines]
+
+
+# --- Tooltips ---
+
+## A bag item beside what it would replace, then what changes. Every tooltip's
+## background is solid (Main._ready).
+func _comparison_tooltip(item: Item, def: ItemDatabase.ItemDef) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", 4)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override(&"separation", 20)
+	box.add_child(columns)
+	columns.add_child(_tooltip_column(item, "In your bag, not equipped", HINT_COLOR))
+	var compare := _comparison(item, def)
+	if compare.is_empty():
+		box.add_child(_tooltip_label(_replaces_text() + ".", HINT_COLOR))
+		return box
+	var equip_slot := _slot_for(def, "")
+	var worn := _loot.equipment.get_item(equip_slot)
+	if worn:
+		columns.add_child(_tooltip_column(worn, "✓ Equipped now", EQUIPPED_COLOR))
+	else:
+		var empty := VBoxContainer.new()
+		empty.add_child(_tooltip_label("Equipped now", EQUIPPED_COLOR))
+		empty.add_child(_tooltip_label(_empty_name(equip_slot), HINT_COLOR, 15))
+		columns.add_child(empty)
+	box.add_child(HSeparator.new())
+	box.add_child(_tooltip_label("If you equip it:", Color.WHITE))
+	for change: Array in compare[1]:
+		box.add_child(_label(change[0], 14, change[1]))
+	return box
+
+
+## One item in full: `state` (is it worn?), name, kind and gear score, stats.
+func _tooltip_column(item: Item, state: String, state_color: Color) -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 2)
+	column.add_child(_tooltip_label(state, state_color))
+	var lines := _item_tooltip(item)
+	column.add_child(_tooltip_label(lines[0], item.rarity_color(_db), 15))
+	column.add_child(_tooltip_label(lines[1], HINT_COLOR))
+	var perk_text := item.perk_line(_db)
+	for i in range(2, lines.size()):
+		var is_perk := not perk_text.is_empty() and lines[i] == perk_text
+		column.add_child(_tooltip_label(lines[i], _db.perks.color if is_perk else STAT_COLOR))
+	return column
+
+
+func _tooltip_label(text: String, color: Color, font_size := 13) -> Label:
+	var label := _label(text, font_size, color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = TOOLTIP_WIDTH
+	# The tooltip is sized before its first layout: without a width the label
+	# would wrap every letter and make it as tall as the screen.
+	label.size.x = TOOLTIP_WIDTH
+	return label
+
+
+# --- Double-click and drag ---
+
+## The equip slot an item goes in when dropped on `wanted` ("" = nowhere in
+## particular, or a double-click): its own slot; a weapon whose type is in the
+## loadout that type's slot; another weapon the slot asked for, else a slot
+## with no weapon item, else the one in your hand.
+static func equip_slot_for(def: ItemDatabase.ItemDef, wanted: String, loadout: PackedStringArray,
+		worn: Equipment, in_hand: int) -> String:
+	if def.slot != "weapon":
+		return def.slot
+	var fallback := wanted
+	if Equipment.weapon_index(wanted) < 0:
+		fallback = Equipment.SLOTS[clampi(in_hand, 0, 1)]
+		for equip_slot: String in ["weapon_1", "weapon_2"]:
+			if worn.get_item(equip_slot) == null:
+				fallback = equip_slot
+				break
+	return Equipment.weapon_target(def.weapon_type, fallback, loadout)
+
+
+func _slot_for(def: ItemDatabase.ItemDef, wanted: String) -> String:
+	var local := _loot.local_player()
+	return equip_slot_for(def, wanted, _loadout(), _loot.equipment,
+			local.state.equipped if local else 0)
+
+
+## The bag item a drag carries, if your class can equip it; else null.
+func _dragged_item(data: Variant) -> Item:
+	if data is Dictionary and data.has("bag_uid"):
+		for item in _loot.inventory:
+			if item.uid == data["bag_uid"] and _refusal(item, _db.items.get(item.item_id)).is_empty():
+				return item
+	return null
+
+
+func _can_drop_on_gear(data: Variant, wanted: String) -> bool:
+	var item := _dragged_item(data)
+	_mark_drop_slot(wanted if item else "")
+	return item != null
+
+
+func _drop_on_gear(data: Variant, wanted: String) -> void:
+	var item := _dragged_item(data)
+	if item:
+		_loot.request_equip(item.uid, _slot_for(_db.items[item.item_id], wanted))
+
+
+func _can_drop_on_bag(data: Variant) -> bool:
+	return data is Dictionary and data.has("gear_slot")
+
+
+func _drop_on_bag(data: Variant) -> void:
+	if _can_drop_on_bag(data):
+		_loot.request_unequip(data["gear_slot"])
+
+
+## Makes a plain container take drops (ItemCard has its own).
+func _drop_area(area: Control, can: Callable, drop: Callable) -> void:
+	# (bind puts its arguments last, so the position goes first here.)
+	area.set_drag_forwarding(Callable(),
+			func(_at: Vector2, data: Variant) -> bool: return can.call(data),
+			func(_at: Vector2, data: Variant) -> void: drop.call(data))
+
+
+func _drag_preview(item: Item) -> Control:
+	var preview := _card(item.rarity_color(_db))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 8)
+	row.add_child(ItemIcon.for_item(item, _db, 36.0))
+	row.add_child(_label(item.display_name(_db), 15, item.rarity_color(_db)))
+	preview.add_child(row)
+	return preview
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN or what == NOTIFICATION_DRAG_END:
+		_mark_drop_slot()
+
+
+## Lights up the slot the item being dragged goes in (`wanted`: the slot
+## under the mouse); none without a drag.
+func _mark_drop_slot(wanted := "") -> void:
+	if not is_inside_tree():
+		return
+	var item := _dragged_item(get_viewport().gui_get_drag_data()) \
+			if get_viewport().gui_is_dragging() else null
+	var target := _slot_for(_db.items[item.item_id], wanted) if item else ""
+	for equip_slot in _slot_cards:
+		_card_style(_slot_cards[equip_slot]).bg_color = DROP_COLOR if equip_slot == target else CARD_COLOR
+
+
+static func _card_style(card: ItemCard) -> StyleBoxFlat:
+	return card.get_theme_stylebox(&"panel") as StyleBoxFlat
+
+
+# --- The change under way ---
+
+## The server started a gear change (`seconds` long): its slot shows it.
+func show_change(equip_slot: String, text: String, seconds: float) -> void:
+	_change_slot = equip_slot
+	_change_text = text
+	_change_seconds = maxf(seconds, 0.01)
+	_change_elapsed = 0.0
+	refresh()
+
+
+## The bag or gear changed; `before`: the gear until now. A slot with another
+## item in it flashes.
+func gear_changed(before: Equipment) -> void:
+	var changed := changed_slots(before, _loot.equipment)
+	if _change_slot in changed:
+		_change_slot = ""
+	refresh()
+	if not visible:
+		return
+	for equip_slot in changed:
+		var style := _card_style(_slot_cards[equip_slot])
+		style.bg_color = DROP_COLOR.lightened(0.2)
+		_slot_cards[equip_slot].create_tween().tween_property(style, "bg_color", CARD_COLOR, FLASH_SECONDS)
+
+
+## The equip slots whose item differs. Pure.
+static func changed_slots(before: Equipment, after: Equipment) -> PackedStringArray:
+	var changed := PackedStringArray()
+	for equip_slot in Equipment.SLOTS:
+		var old := before.get_item(equip_slot)
+		var new := after.get_item(equip_slot)
+		if (old == null) != (new == null) or (old and old.to_dict() != new.to_dict()):
+			changed.append(equip_slot)
+	return changed
+
+
+## A notice while the panel is open: it covers the feed.
+func show_notice(text: String) -> void:
+	if visible:
+		_notice.text = InputActions.fill_keys(text)
+		_notice_left = NOTICE_SECONDS
+
+
+func _add_change_bar(text: VBoxContainer, equip_slot: String) -> void:
+	if equip_slot != _change_slot:
+		return
+	text.add_child(_label(_change_text + "...", 13, LootHud.NOTICE_COLOR))
+	_change_bar = ProgressBar.new()
+	_change_bar.max_value = 1.0
+	_change_bar.step = 0.0
+	_change_bar.show_percentage = false
+	_change_bar.custom_minimum_size.y = 6
+	_change_bar.value = _change_elapsed / _change_seconds
+	text.add_child(_change_bar)
+
+
+func _process(delta: float) -> void:
+	if _notice_left > 0.0:
+		_notice_left -= delta
+		if _notice_left <= 0.0:
+			_notice.text = ""
+	if _change_slot.is_empty():
+		return
+	_change_elapsed += delta
+	if _change_bar:
+		_change_bar.value = _change_elapsed / _change_seconds
+	# Interrupted (its notice says so): the gear never changes.
+	if _change_elapsed > _change_seconds + 1.0:
+		_change_slot = ""
+		refresh()
 
 
 static func _slot_plural(slot: String) -> String:
@@ -760,11 +1056,11 @@ func _grid(columns: int) -> GridContainer:
 
 ## A card with a rarity-coloured left edge. Its tooltip covers the whole card
 ## (labels and boxes inside pass the hover up to it).
-func _card(color: Color) -> PanelContainer:
-	var card := PanelContainer.new()
+func _card(color: Color) -> ItemCard:
+	var card := ItemCard.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.13, 0.16, 0.95)
+	style.bg_color = CARD_COLOR
 	style.border_color = color
 	style.border_width_left = 4
 	style.set_corner_radius_all(3)

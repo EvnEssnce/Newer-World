@@ -25,6 +25,11 @@ extends Node
 ## lock runs out (Player.equip_finished) QuestSystem.on_interacted(peer, id)
 ## counts it. Refusals and cancels reach the feed (LootSystem.notify).
 ## SUMMARY interact requests= started= done= cancelled= refused= objects=.
+## An object with a body_kind (metadata/body_kind: the fallen Husk) is also
+## every dead enemy of that kind: kneeling at any of them is a use of it.
+## Lore pages (World/Journal) are objects here too, after the markers' ones: a
+## page is wanted until its player has read it, and a finished use goes to
+## JournalSystem.on_read.
 ## --bot-interact (with --bot): once one of its quests wants an interactable
 ## within [rules] range, the bot stands still and uses it (bot_step, from
 ## World's bot input), once per object; `SUMMARY client=N interact sent= done=`.
@@ -38,9 +43,16 @@ var loot: LootSystem
 var quests: QuestSystem
 ## World/Map/Interactables (the level's markers), or null. Set by World.
 var markers: Node
+## World/Enemies: bodies that count as an object (QuestInteractable.body_kind).
+## Set by World.
+var enemies: Node
+## World/Map/EnemySpawns (QuestMarks), or null. Set by World.
+var spawns: Node
 ## World/Defend (defend events: a finished use at an event's spot starts it),
 ## or null. Set by World.
 var defend: DefendSystem
+## World/Journal (its lore pages are read like quest objects), or null. Set by World.
+var journal: JournalSystem
 
 var settings: QuestInteractable.Settings
 var objects: Array[QuestInteractable] = []
@@ -82,6 +94,10 @@ func _ready() -> void:
 		Net.player_left.connect(func(peer: int) -> void: _active.erase(peer))
 		return
 	_is_client = true
+	var marks := QuestMarks.new()
+	marks.name = "Marks"
+	marks.interact = self
+	add_child(marks)
 	_bot_interact = LaunchArgs.has_flag("bot") and LaunchArgs.has_flag("bot-interact")
 
 
@@ -94,24 +110,36 @@ func _tuned() -> QuestInteractable.Settings:
 
 
 func _build_objects() -> void:
-	if markers == null:
-		return
 	var entries: Array = []
-	for marker in markers.get_children():
+	for marker in markers.get_children() if markers else []:
 		if marker is Marker3D:
 			entries.append([marker.name, str(marker.get_meta("id", "")),
 					(marker as Marker3D).global_position, str(marker.get_meta("name", "")),
-					str(marker.get_meta("verb", "")), float(marker.get_meta("cast_time", 0.0))])
+					str(marker.get_meta("verb", "")), float(marker.get_meta("cast_time", 0.0)),
+					str(marker.get_meta("body_kind", ""))])
 	var built: Array = QuestInteractable.from_entries(entries)
 	objects = built[0]
 	for problem: String in built[1]:
 		push_error(problem)
+	if journal:
+		objects.append_array(journal.interactables())
 	for object in objects:
 		_by_id[object.id] = object
 
 
 func get_object(object_id: String) -> QuestInteractable:
 	return _by_id.get(object_id)
+
+
+## Where the dead of `object`'s body_kind lie now (none without one).
+func bodies_of(object: QuestInteractable) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if object == null or object.body_kind.is_empty() or enemies == null:
+		return out
+	for enemy: Enemy in enemies.get_children():
+		if enemy.dead and enemy.kind == object.body_kind:
+			out.append(enemy.global_position)
+	return out
 
 
 ## The index of `object_id` in `objects` (the same on every machine: defend
@@ -149,6 +177,8 @@ func _request_interact(object_id: String) -> void:
 		return
 	_requests += 1
 	var object := get_object(object_id)
+	if object:
+		object = object.nearest_place(player.global_position, bodies_of(object))
 	var wanted := server_wanted(peer).has(object_id)
 	var error := QuestInteractable.start_error(object, player.state, player.global_position,
 			wanted, _active.has(peer), _tuned())
@@ -208,6 +238,10 @@ func finish_interact(player: Player) -> void:
 			loot.notify(peer, text)
 	if quests:
 		quests.on_interacted(peer, object_id)
+	if settings.notes.has(object_id) and loot.npcs:
+		loot.npcs.send_note(peer, settings.notes[object_id][0], settings.notes[object_id][1])
+	if journal:
+		journal.on_read(peer, object_id)
 	# A defend event's spot: the event starts (its objective may have just opened).
 	if defend:
 		defend.try_start(peer, object_id)
@@ -216,14 +250,15 @@ func finish_interact(player: Player) -> void:
 
 ## Server: the interactable ids `peer` may use now (QuestRules.wanted_interactables:
 ## open interact targets, sources of items its quests want, defend spots with
-## no event running).
+## no event running), and the pages it hasn't read.
 func server_wanted(peer: int) -> PackedStringArray:
+	var pages := journal.unread_ids(journal.journal_of(peer)) if journal else PackedStringArray()
 	var rules := quests.quests_of(peer) if quests else null
 	if rules == null:
-		return PackedStringArray()
+		return pages
 	var bag := loot.bag_of(peer) if loot else null
 	return rules.wanted_interactables(_tuned().sources, bag.count_of if bag else Callable(),
-			defend.running_spots() if defend else PackedStringArray())
+			defend.running_spots() if defend else PackedStringArray()) + pages
 
 
 func print_summary() -> void:
@@ -233,8 +268,14 @@ func print_summary() -> void:
 
 # --- Client ---
 
-## Client: the interactable ids the local quests want now.
+## Client: the interactable ids the local quests want now, and the unread pages.
 func wanted_ids() -> PackedStringArray:
+	return quest_wanted_ids() \
+			+ (journal.unread_ids(journal.local) if journal else PackedStringArray())
+
+
+## Client: the interactable ids the local quests want now.
+func quest_wanted_ids() -> PackedStringArray:
 	if quests == null or quests.local == null:
 		return PackedStringArray()
 	return quests.local.wanted_interactables(_tuned().sources, _local_held,
@@ -261,7 +302,12 @@ func target_object(local: Player) -> String:
 		return ""
 	var ray := local.aim_ray()
 	var s := _tuned()
-	return QuestInteractable.pick(objects, wanted, s.range, s.aim_angle, local.global_position,
+	var places: Array[QuestInteractable] = objects.duplicate()
+	for object in objects:
+		if wanted.has(object.id):
+			for at in bodies_of(object):
+				places.append(object.moved_to(at))
+	return QuestInteractable.pick(places, wanted, s.range, s.aim_angle, local.global_position,
 			ray.origin, ray.direction)
 
 

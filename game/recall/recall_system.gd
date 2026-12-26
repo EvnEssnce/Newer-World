@@ -329,6 +329,8 @@ func _show_end(result: int, town: int) -> void:
 	var local := loot.local_player() if loot else null
 	if result == RESULT_REFUSED and local and _casting(local):
 		return
+	if result == RESULT_DONE:
+		Sfx.play("recall_arrive")
 	if result == RESULT_DONE and town >= 0 and town < towns.size():
 		var from := _cast_from if _cast_town >= 0 else (local.global_position if local else towns[town])
 		if RecallTransition.should_show(RecallTransition.horizontal_distance(from, towns[town]),

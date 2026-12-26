@@ -11,7 +11,8 @@ extends Node3D
 ## Fall: a warning circle that fills from the middle and reaches its edge as the
 ## first pulse lands, with a meteor falling into it over its last
 ## METEOR_FALL_SECONDS, then a flash and a shock ring at impact; timed from when
-## the client got it, like its countdown). A decoy shows its seconds left over
+## the client got it, like its countdown), "burst" (the same without the
+## meteor: the ground itself erupts, Old Cinderhide). A decoy shows its seconds left over
 ## its head. Everything fades out over its last FADE_SECONDS. setup_marker
 ## builds the faint landing preview of an aimed zone instead
 ## (ZoneSystem._update_marker).
@@ -111,7 +112,7 @@ func setup(p: ZoneParams, yaw: float, size := Vector2.ZERO) -> void:
 			_countdown.outline_modulate = p.color.darkened(0.75)
 			_countdown.position = Vector3(0.0, COUNTDOWN_HEIGHT, 0.0)
 			add_child(_countdown)
-		"meteor":
+		"meteor", "burst":
 			_build_meteor(p)
 		"wall":
 			var shield_width := width / 3.0
@@ -228,7 +229,7 @@ func _update_meteor(fade: float) -> void:
 	_set_alpha(_meteor_fill_rim, 0.85 * warning * fade)
 	# Falling: from METEOR_FROM to the center, landing at the impact.
 	var fall := 1.0 - (impact - _time) / METEOR_FALL_SECONDS
-	var falling := fall >= 0.0 and since < 0.0
+	var falling := fall >= 0.0 and since < 0.0 and _params.visual != "burst"
 	_meteor.position = METEOR_FROM * (1.0 - clampf(fall, 0.0, 1.0))
 	for part in _meteor.get_children():
 		_set_alpha(part as MeshInstance3D, (1.0 if falling else 0.0) * fade)

@@ -144,12 +144,12 @@ func test_ridges_overlapping_take_the_higher() -> void:
 	assert_almost(s.ridge_height(-60, 40), 10.0, 0.0001)
 
 
-## The world's ground (F6): x -400..400, z -600..200 (other regions are laid
+## The world's ground (F6, longer since Drowsmere): x -400..400, z -1000..200 (other regions are laid
 ## out against these bounds), Ashvale the south.
 func test_the_world_spans_the_decided_bounds() -> void:
 	var map := GameMap.instantiate_map("ashvale")
 	var shape := (map.get_node("Terrain") as Terrain).shape()
-	assert_eq(shape.bounds(), Rect2(-400, -600, 800, 800))
+	assert_eq(shape.bounds(), Rect2(-400, -1000, 800, 1200))
 	map.free()
 
 
@@ -162,6 +162,7 @@ func test_ashvale_keeps_its_ground() -> void:
 	var now := terrain.shape()
 	var old := terrain.make_shape()
 	old.size = 400.0
+	old.size_z = 0.0
 	old.center = Vector2.ZERO
 	old.edge_start = 165.0
 	old.ridges.clear()

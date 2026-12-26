@@ -72,6 +72,7 @@ func _process(delta: float) -> void:
 func _show(region: RegionRules.Region) -> void:
 	_shown = region
 	_age = 0.0
+	Sfx.sting("region_" + region.id)
 	print("[client] region: %s (%s, %s)" % [region.name, region.band_text(), region.level_text()])
 
 

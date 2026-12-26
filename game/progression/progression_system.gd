@@ -191,6 +191,7 @@ func _receive_xp(xp: int, mastery: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_level_up(weapon_id: String, from_level: int, to_level: int) -> void:
 	_level_ups_seen += 1
+	Sfx.sting("level_up" if weapon_id.is_empty() else "mastery_up")
 	var text := level_up_line(weapon_id, from_level, to_level)
 	# Past a full Wing tree (level 20): the level's class bonus instead.
 	var builds := get_parent().get_node_or_null(^"Builds") as BuildService

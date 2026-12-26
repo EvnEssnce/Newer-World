@@ -141,6 +141,29 @@ func ready_ids() -> PackedStringArray:
 	return ids
 
 
+## The active main story quests, in accept order.
+func active_main() -> PackedStringArray:
+	var ids := PackedStringArray()
+	for id in active:
+		if defs.has_quest(id) and defs.get_quest(id).main:
+			ids.append(id)
+	return ids
+
+
+## Where the main story goes on while none of it is under way: the first main
+## quest (data order) not completed whose prerequisites are. Its level may still
+## be too high (the player should know what they're levelling for). "" = a main
+## quest is under way, or the story is done.
+func next_main() -> String:
+	if not active_main().is_empty():
+		return ""
+	for id in defs.order:
+		var quest := defs.quests[id]
+		if quest.main and not completed.has(id) and Array(quest.requires).all(is_completed):
+			return id
+	return ""
+
+
 ## Moves a ready quest to completed; returns it (its rewards are the
 ## caller's to grant), or null if it isn't ready.
 func complete(id: String) -> QuestDefs.Quest:
@@ -394,6 +417,19 @@ func wants(kind: String) -> bool:
 	return false
 
 
+## The unfinished objectives of the active quests' current steps, accept order.
+func open_objectives() -> Array[QuestDefs.Objective]:
+	var out: Array[QuestDefs.Objective] = []
+	for id in active:
+		var step := _current_step(id)
+		if step == null:
+			continue
+		for i in step.objectives.size():
+			if active[id].counts[i] < step.objectives[i].count:
+				out.append(step.objectives[i])
+	return out
+
+
 ## The targets of every unfinished objective of `kind` in the active quests'
 ## current steps (no repeats, accept order): which interactables a player may
 ## use now (QuestInteractable.pick, InteractSystem).
@@ -544,14 +580,18 @@ func _start_step(quest: QuestDefs.Quest, entry: Active, index: int) -> void:
 
 # --- NPCs: what they offer and take ---
 
-## Option ids in an NPC's dialogue: OFFER_PREFIX + quest id takes it,
+## Option ids in an NPC's dialogue: READ_PREFIX + quest id hears its offer,
+## OFFER_PREFIX + quest id takes it (in that offer's conversation only),
 ## TURN_IN_PREFIX + quest id hands it in, STEP_PREFIX + quest id has the
 ## conversation a quest under way wants there (on_visit), TOPICS goes back to
 ## the list of everything that NPC has.
+const READ_PREFIX := "offer:"
 const OFFER_PREFIX := "accept:"
 const TURN_IN_PREFIX := "complete:"
 const STEP_PREFIX := "continue:"
 const TOPICS := "topics"
+## "Not now": the conversation ends, nothing taken.
+const LATER := "later"
 
 
 ## Quests `npc_id` gives that this character may take now (accept_error ""
@@ -562,6 +602,19 @@ func offers_from(npc_id: String, level: int) -> PackedStringArray:
 		return ids
 	for id in defs.order:
 		if defs.quests[id].giver == npc_id and accept_error(id, level, npc_id).is_empty():
+			ids.append(id)
+	return ids
+
+
+## Quests `npc_id` would offer now if the character's level weren't too low, in
+## data order (the panel says from which level, so an NPC with nothing to offer
+## doesn't leave the player guessing).
+func offers_later(npc_id: String, level: int) -> PackedStringArray:
+	var ids := PackedStringArray()
+	for id in defs.order:
+		var quest := defs.quests[id]
+		if not npc_id.is_empty() and quest.giver == npc_id and level < quest.min_level \
+				and accept_error(id, quest.min_level, npc_id).is_empty():
 			ids.append(id)
 	return ids
 
@@ -618,13 +671,16 @@ func npc_options(npc_id: String, level: int, held: Callable = Callable(), topic:
 	for id in visits_to(npc_id, held):
 		options.append(_option(STEP_PREFIX, id, "Continue", NpcDefs.KIND_TURN_IN))
 	for id in offers_from(npc_id, level):
-		options.append(_option(OFFER_PREFIX, id, "Quest", NpcDefs.KIND_OFFER))
+		options.append(_option(READ_PREFIX, id, "Quest", NpcDefs.KIND_OFFER))
 	if topic.is_empty():
 		return options
 	var own: Array = []
 	var other_kind := ""
 	for option: Dictionary in options:
-		if str(option["id"]).get_slice(":", 1) == topic:
+		if str(option["id"]) == READ_PREFIX + topic:
+			own.append({"id": OFFER_PREFIX + topic, "text": "I'll do it", "kind": NpcDefs.KIND_OFFER})
+			own.append({"id": LATER, "text": "Not now", "kind": NpcDefs.KIND_TALK})
+		elif str(option["id"]).get_slice(":", 1) == topic:
 			own.append(option)
 		elif other_kind.is_empty():
 			other_kind = option["kind"]  # the list's first: a hand-in or step before an offer

@@ -25,3 +25,14 @@ static func position(last_time: float, last: Vector3, velocity: Vector3, render_
 		return last
 	var ahead := clampf(render_time - last_time, 0.0, maxf(0.0, max_ahead))
 	return last + velocity * ahead
+
+
+## The attack tick to draw past the newest sample: a swing goes on for as long
+## as the body does, so a gap doesn't freeze an enemy's wind-up. `tick`: at that
+## sample (-1 = not attacking); never past the attack's last tick (`total` long).
+static func attack_tick(last_time: float, tick: float, render_time: float, max_ahead: float,
+		total: int, ticks_per_second: float) -> float:
+	if tick < 0.0:
+		return tick
+	var ahead := clampf(render_time - last_time, 0.0, maxf(0.0, max_ahead))
+	return maxf(tick, minf(tick + ahead * ticks_per_second, total - 1.0))

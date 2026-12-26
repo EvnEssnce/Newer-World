@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform float breeze : hint_range(0.,2.) = 0.72;
+// Ours: 0 on trees, whose resin is darker and doesn't glow (Evan, 2026-12-21); ore and plants 1.
+uniform float glint : hint_range(0.,1.) = 1.0;
 varying vec3 local;
 varying vec3 world;
 uniform sampler2D spruce_map : filter_linear_mipmap, repeat_disable;
@@ -68,7 +70,8 @@ void fragment(){
     if(kind>0.38){EMISSION=c*0.089;}
     if(kind>0.9){
         float t=TIME*1.65+MODEL_MATRIX[3].x+local.y*2.5+local.x*4.;
-        EMISSION=c*(0.37+1.34*pow(max(0.,sin(t)),10.));
+        EMISSION=glint*c*(0.37+1.34*pow(max(0.,sin(t)),10.));
+        ALBEDO=c*mix(.55,1.,glint);
         ROUGHNESS=.33;
         METALLIC=.46;
     }

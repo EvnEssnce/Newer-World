@@ -36,11 +36,12 @@ extends Node
 ## NPCs (World/Npcs, `npcs`): each quest is its own conversation. The server
 ## sets NpcSystem.options_hook to QuestRules.npc_options (one option per quest:
 ## to hand in there, under way and wanting a visit there, or offered) and takes
-## NpcSystem.option_chosen ("accept:<id>" → accept, "complete:<id>" → hand_in,
-## "continue:<id>" → visit, "topics" → back to the list). What was chosen
+## NpcSystem.option_chosen ("offer:<id>" → hear the offer, "accept:<id>" →
+## accept, "later" → not now, "complete:<id>" → hand_in, "continue:<id>" →
+## visit, "topics" → back to the list). What was chosen
 ## becomes the peer's page (_pages): that quest's name, text and options only
-## (NpcSystem.title_hook, lines_hook). NpcSystem.talked (on_talked) starts a
-## fresh conversation: the list, or straight into a visit that is all the NPC has.
+## (NpcSystem.title_hook, lines_hook, page_hook). NpcSystem.talked (on_talked) starts a
+## fresh conversation: the list, or straight into a visit or an offer that is all the NPC has.
 ## Clients set NpcSystem.mark_hook to QuestRules.npc_mark of `local` at the
 ## local character's level (asked every frame, so marks follow quest and
 ## level changes).
@@ -74,6 +75,9 @@ var _waiting: Dictionary[int, PackedStringArray] = {}
 ## Peer -> [quest id, lines] of the quest conversation it is in at an NPC (none
 ## = the NPC's list).
 var _pages: Dictionary[int, Array] = {}
+## Server: peers whose conversation is over with the next dialogue sent (a quest
+## taken with nothing else to talk about, or "Not now").
+var _ending: Dictionary[int, bool] = {}
 var _rng := RandomNumberGenerator.new()
 var _reach_timer := 0.0
 var _completing := false
@@ -119,6 +123,7 @@ func _ready() -> void:
 			npcs.options_hook = npc_options
 			npcs.lines_hook = npc_lines
 			npcs.title_hook = npc_title
+			npcs.page_hook = npc_page
 			npcs.option_chosen.connect(_on_npc_option)
 			npcs.talked.connect(on_talked)
 		return
@@ -221,15 +226,37 @@ func npc_options(peer: int, npc_id: String) -> Array:
 			_pages[peer][0] if _pages.has(peer) else "")
 
 
-## Server: NpcSystem.lines_hook: the quest conversation's text ([] = the NPC's
-## usual lines).
-func npc_lines(peer: int, _npc_id: String) -> PackedStringArray:
-	return _pages[peer][1] if _pages.has(peer) else PackedStringArray()
+## Server: NpcSystem.lines_hook: the quest conversation's text, else the NPC's
+## greetings for the quests this character has completed (NpcDef.lines_for).
+func npc_lines(peer: int, npc_id: String) -> PackedStringArray:
+	if _pages.has(peer):
+		return _pages[peer][1]
+	var def := NpcDefs.current().get_npc(npc_id)
+	return def.lines_for(_rules[peer].completed) if def and _rules.has(peer) else PackedStringArray()
 
 
 ## Server: NpcSystem.title_hook: the name of the quest being talked about.
 func npc_title(peer: int, _npc_id: String) -> String:
 	return defs.get_quest(_pages[peer][0]).name if _pages.has(peer) else ""
+
+
+## Server: NpcSystem.page_hook: what the conversation is at, for the panel:
+## {"quest": id, "stage": NpcDefs.STAGE_*} and "ends" true when it's over.
+## Outside a quest's conversation, "hint" names what this NPC will offer at a
+## higher level.
+func npc_page(peer: int, npc_id: String) -> Dictionary:
+	var page := {}
+	if _pages.has(peer):
+		page = {"quest": _pages[peer][0], "stage": _pages[peer][2]}
+	elif _rules.has(peer):
+		var hints := PackedStringArray()
+		for id in _rules[peer].offers_later(npc_id, _level(peer)):
+			hints.append("%s: from level %d" % [defs.get_quest(id).name, defs.get_quest(id).min_level])
+		if not hints.is_empty():
+			page["hint"] = "\n".join(hints)
+	if _ending.erase(peer):
+		page["ends"] = true
+	return page
 
 
 ## How many of an item `peer`'s bag holds, as a Callable(item id) -> int.
@@ -242,20 +269,33 @@ func _held_by(peer: int) -> Callable:
 ## handed in or moved on), or back to the list. A refused one shows the list.
 func _on_npc_option(peer: int, npc_id: String, option_id: String) -> void:
 	_pages.erase(peer)
+	_ending.erase(peer)
 	var rules: QuestRules = _rules.get(peer)
 	if rules == null:
 		return
-	if option_id.begins_with(QuestRules.OFFER_PREFIX):
-		var id := option_id.trim_prefix(QuestRules.OFFER_PREFIX)
-		if accept(peer, id, npc_id).is_empty():
+	if option_id == QuestRules.LATER:
+		_ending[peer] = true
+	elif option_id.begins_with(QuestRules.READ_PREFIX):
+		_read_offer(peer, npc_id, option_id.trim_prefix(QuestRules.READ_PREFIX))
+	elif option_id.begins_with(QuestRules.OFFER_PREFIX):
+		if accept(peer, option_id.trim_prefix(QuestRules.OFFER_PREFIX), npc_id).is_empty():
 			_npc_accepts += 1
-			_pages[peer] = [id, rules.offer_lines(id)]
+			if npc_options(peer, npc_id).is_empty():
+				_ending[peer] = true  # taken, nothing else to talk about
 	elif option_id.begins_with(QuestRules.TURN_IN_PREFIX):
 		var id := option_id.trim_prefix(QuestRules.TURN_IN_PREFIX)
 		if hand_in(peer, id, npc_id).is_empty():
-			_pages[peer] = [id, rules.complete_lines(id)]
+			_pages[peer] = [id, rules.complete_lines(id), NpcDefs.STAGE_COMPLETE]
 	elif option_id.begins_with(QuestRules.STEP_PREFIX):
 		visit(peer, option_id.trim_prefix(QuestRules.STEP_PREFIX), npc_id)
+
+
+## Server: `peer` hears quest `quest_id`'s offer from `npc_id`: nothing is taken
+## until they say so. One no longer on offer shows the list.
+func _read_offer(peer: int, npc_id: String, quest_id: String) -> void:
+	var rules := _rules[peer]
+	if rules.offers_from(npc_id, _level(peer)).has(quest_id):
+		_pages[peer] = [quest_id, rules.offer_lines(quest_id), NpcDefs.STAGE_OFFER]
 
 
 ## Server: `peer` drops quest `quest_id` (its progress is lost).
@@ -339,14 +379,17 @@ func on_crafted(peer: int, recipe_id: String, made: int) -> void:
 
 ## Server: `peer` talked to NPC `npc_id` (once per conversation). One quest
 ## under way wanting this visit, with nothing else to talk about, goes straight
-## into its conversation (visit); otherwise nothing moves and the NPC lists its
+## into its conversation (visit), and a lone offer is told at once (not taken); otherwise nothing moves and the NPC lists its
 ## quests, each its own conversation. Returns whether it moved a quest on.
 func on_talked(peer: int, npc_id: String) -> bool:
 	_pages.erase(peer)
-	if _is_client or not _rules.has(peer):
+	_ending.erase(peer)
+	if _is_client or not _rules.has(peer) or npc_options(peer, npc_id).size() != 1:
 		return false
 	var visits := _rules[peer].visits_to(npc_id, _held_by(peer))
-	if visits.size() != 1 or npc_options(peer, npc_id).size() != 1:
+	if visits.is_empty():
+		for quest_id in _rules[peer].offers_from(npc_id, _level(peer)):
+			_read_offer(peer, npc_id, quest_id)
 		return false
 	return visit(peer, visits[0], npc_id)
 
@@ -362,7 +405,7 @@ func visit(peer: int, quest_id: String, npc_id: String) -> bool:
 	var moved := rules.on_visit(quest_id, npc_id, _held_by(peer), take)
 	if moved.is_empty():
 		return false
-	_pages[peer] = [quest_id, rules.visit_lines(moved)]
+	_pages[peer] = [quest_id, rules.visit_lines(moved), NpcDefs.STAGE_STEP]
 	if not take.is_empty():
 		var bag := loot.bag_of(peer)
 		for item_id: String in take:
@@ -564,6 +607,8 @@ func _complete_ready(peer: int) -> void:
 			_items_taken += int(take[item_id])
 		_changed(peer)
 		_line(peer, "Quest complete: %s" % quest.name)
+		if npcs and not quest.letter.is_empty():
+			npcs.send_note(peer, quest.letter_title, quest.letter)
 		var unlocked := LootRules.unlock_line(tier_before, LootRules.quest_tier(rules.completed, defs))
 		if not unlocked.is_empty() and Tuning.get_optional("loot", "unlock", "enabled", true):
 			_loot_unlocks += 1
@@ -622,6 +667,7 @@ func _on_peer_left(peer: int) -> void:
 	_rules.erase(peer)
 	_waiting.erase(peer)
 	_pages.erase(peer)
+	_ending.erase(peer)
 
 
 ## The sender, if it has quests (a player in the world); else 0.
@@ -665,9 +711,13 @@ func print_summary() -> void:
 func npc_mark(npc_id: String) -> String:
 	if local == null:
 		return NpcDefs.MARK_NONE
+	return local.npc_mark(npc_id, local_level(), _local_held)
+
+
+## Client: the local character's level, as last sent.
+func local_level() -> int:
 	var progress := progression.local if progression else null
-	return local.npc_mark(npc_id, progress.level() if progress else Progression.START_LEVEL,
-			_local_held)
+	return progress.level() if progress else Progression.START_LEVEL
 
 
 func _local_held(item_id: String) -> int:
@@ -726,6 +776,8 @@ func _receive_quests(data: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_line(text: String, refused: bool) -> void:
 	_lines_seen += 1
+	if refused:
+		Sfx.play("ui_error")
 	var feed := _feed()
 	if feed:
 		feed.add_feed_line(text, REFUSED_COLOR if refused else QUEST_COLOR)

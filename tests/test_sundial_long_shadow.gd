@@ -18,7 +18,7 @@ func test_the_walkthrough() -> void:
 		return
 	assert_eq(quest.giver, "wyn")
 	assert_eq(quest.turn_in, "wyn")
-	assert_eq(quest.xp, 1200)
+	assert_eq(quest.xp, 2800)
 	var sources := QuestInteractable.Settings.from_tuning().sources
 	var rules := QuestRules.new(defs)
 	for required in quest.requires:

@@ -275,3 +275,13 @@ func test_hash_stored_in_an_account_verifies_after_lookup() -> void:
 	assert_false(PasswordHash.verify("open sesame!", account["password_hash"]))
 	assert_eq(p.create_account("ashwyn", stored), 0, "taken ignoring case")
 	p.close()
+
+
+func test_new_account_page_checks_both_passwords() -> void:
+	var real := AccountRules.from_tuning()
+	var password := "a".repeat(real.password_min)
+	assert_eq(ConnectMenu.new_account_error(real, "Wrenna", password, password), "")
+	assert_eq(ConnectMenu.new_account_error(real, "Wrenna", password, password + "b"),
+			"The two passwords don't match.")
+	assert_false(ConnectMenu.new_account_error(real, "", password, password).is_empty(), "a name is needed")
+	assert_false(ConnectMenu.new_account_error(real, "Wrenna", "", "").is_empty(), "a password is needed")

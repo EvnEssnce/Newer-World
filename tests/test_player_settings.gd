@@ -44,6 +44,9 @@ func test_save_load() -> void:
 	assert_eq(empty.ui_scale, null, "untouched settings stay unset")
 	assert_eq(empty.minimap_rotate, null)
 	assert_eq(empty.minimap_square, null)
+	assert_eq(empty.attack_areas, null)
+	assert_true(empty.attack_areas_or(true), "the data default")
+	s.attack_areas = false
 	s.ui_scale = 1.35
 	s.minimap_rotate = false
 	s.minimap_square = true
@@ -52,6 +55,7 @@ func test_save_load() -> void:
 	assert_eq(back.ui_scale, 1.35)
 	assert_eq(back.minimap_rotate, false)
 	assert_eq(back.minimap_square, true)
+	assert_false(back.attack_areas_or(true), "the player's choice wins")
 	var missing := PlayerSettings.load_from("user://no_such_settings.cfg")
 	assert_eq(missing.ui_scale, null)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
@@ -133,4 +137,24 @@ func test_untracked_quests_round_trip() -> void:
 	cfg.save(PATH)
 	assert_eq(PlayerSettings.load_from(PATH).untracked_quests, PackedStringArray(["husk_cull"]),
 			"non-strings ignored")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func test_volumes_round_trip() -> void:
+	var s := PlayerSettings.new()
+	assert_almost(s.volume_or("music", 0.6), 0.6)
+	s.volumes["music"] = 0.25
+	s.mute_unfocused = true
+	s.save(PATH)
+	var back := PlayerSettings.load_from(PATH)
+	assert_almost(back.volume_or("music", 0.6), 0.25)
+	assert_almost(back.volume_or("menus", 0.7), 0.7, 0.0001, "never moved: the default")
+	assert_eq(back.mute_unfocused, true)
+	var cfg := ConfigFile.new()
+	cfg.set_value("sound", "music", 7)
+	cfg.set_value("sound", "menus", "loud")
+	cfg.save(PATH)
+	back = PlayerSettings.load_from(PATH)
+	assert_almost(back.volume_or("music", 0.6), 1.0)
+	assert_almost(back.volume_or("menus", 0.7), 0.7, 0.0001, "a wrong type is ignored")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

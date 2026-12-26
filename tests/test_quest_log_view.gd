@@ -116,6 +116,34 @@ func test_tracked_ids_skip_untracked_up_to_the_max() -> void:
 	assert_eq(QuestLogView.tracked_ids(rules, PackedStringArray(), 0), PackedStringArray())
 
 
+func test_the_main_story_comes_first_and_stays_on_the_maps() -> void:
+	for id in ["cull", "forge", "walk", "many"]:
+		rules.accept(id, 1)
+	defs.get_quest("many").main = true
+	assert_eq(QuestLogView.tracked_ids(rules, PackedStringArray(), 3),
+			PackedStringArray(["many", "cull", "forge"]))
+	var untracked := PackedStringArray(["many", "cull"])
+	assert_eq(QuestLogView.tracked_ids(rules, untracked, 3), PackedStringArray(["forge", "walk"]))
+	assert_eq(QuestLogView.map_ids(rules, untracked, 3), PackedStringArray(["forge", "walk", "many"]),
+			"unticked: off the tracker, still on the maps")
+
+
+func test_the_tracker_says_who_has_the_next_story_quest() -> void:
+	var forge := defs.get_quest("forge")
+	forge.main = true
+	forge.giver = "tovin"
+	forge.min_level = 15
+	forge.requires = ["cull"]
+	assert_true(QuestLogView.next_main_lines(rules, 20, npcs).is_empty(), "not opened yet")
+	rules.completed = PackedStringArray(["cull"])
+	var lines := QuestLogView.next_main_lines(rules, 5, npcs)
+	assert_eq(lines[0]["text"], "Next: Forge")
+	assert_eq(lines[1]["text"], "Reach level 15, then talk to Tovin Coalhand")
+	assert_eq(QuestLogView.next_main_lines(rules, 15, npcs)[1]["text"], "Talk to Tovin Coalhand")
+	rules.accept("forge", 15)
+	assert_true(QuestLogView.next_main_lines(rules, 15, npcs).is_empty(), "under way")
+
+
 func test_tracker_lines_cut_at_max_lines() -> void:
 	rules.accept("cull", 1)
 	rules.accept("many", 1)

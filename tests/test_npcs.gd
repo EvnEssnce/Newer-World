@@ -239,3 +239,18 @@ func test_the_bot_picks_a_hand_in_then_an_offer_never_plain_talk() -> void:
 	assert_eq(NpcSystem.bot_option([talk, offer]), "accept:a")
 	assert_eq(NpcSystem.bot_option([talk]), "")
 	assert_eq(NpcSystem.bot_option([]), "")
+
+
+func test_an_npc_out_of_view_is_told_apart() -> void:
+	# A box-shaped view 10 m wide around the origin, its planes facing outward.
+	var planes: Array[Plane] = [Plane(Vector3.RIGHT, 5.0), Plane(Vector3.LEFT, 5.0),
+			Plane(Vector3.FORWARD, 5.0), Plane(Vector3.BACK, 5.0)]
+	assert_true(NpcVisual.in_view(Vector3.ZERO, 1.0, planes), "in the middle")
+	assert_true(NpcVisual.in_view(Vector3(5.5, 0, 0), 1.0, planes), "partly in")
+	assert_true(not NpcVisual.in_view(Vector3(6.5, 0, 0), 1.0, planes), "all of it past the side")
+	# Godot's own camera planes face the same way.
+	var camera := Camera3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(camera)
+	assert_true(NpcVisual.in_view(Vector3(0, 0, -10), 1.0, camera.get_frustum()), "ahead of the camera")
+	assert_true(not NpcVisual.in_view(Vector3(0, 0, 10), 1.0, camera.get_frustum()), "behind it")
+	camera.free()

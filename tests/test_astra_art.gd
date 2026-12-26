@@ -114,3 +114,27 @@ func test_creature_models_and_far_meshes_exist() -> void:
 		assert_true(ResourceLoader.exists("res://assets/enemies/%s/%s_visual.tscn" % [kind, kind]), kind)
 	for species in ["Cragmaw", "Emberhart", "Thornling"]:
 		assert_true(ResourceLoader.exists("res://assets/enemies/lod/%sFar.glb" % species), species)
+
+
+## Trees' shadows apart from the trees ([decor] tree_shadow_cell_size): every
+## tree throws one, and only one.
+func test_tree_shadows_are_drawn_once() -> void:
+	var items: Array = []
+	for at: Vector3 in [Vector3(3, 0, 3), Vector3(10, 1, 60), Vector3(70, 0, 3), Vector3(-200, 2, 5)]:
+		items.append([Transform3D(Basis.IDENTITY, at), Color.WHITE, Color.WHITE])
+	for cell: float in [64.0, 0.0]:
+		var decor := MapDecor.new()
+		decor._place_wilds("Trees0", "pine_a", 0.0, items, "tree_view_distance", 45.0, cell)
+		var shadows := 0
+		var drawn_with_shadow := 0
+		for child in decor.get_children():
+			var node := child as MultiMeshInstance3D
+			if node == null:
+				continue
+			if node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				shadows += node.multimesh.instance_count
+			elif node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+				drawn_with_shadow += node.multimesh.instance_count
+		assert_eq(shadows, 4 if cell > 0.0 else 0, "shadow only, cells of %s m" % cell)
+		assert_eq(drawn_with_shadow, 0 if cell > 0.0 else 4, "trees throwing their own, cells of %s m" % cell)
+		decor.free()
