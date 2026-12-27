@@ -15,9 +15,9 @@ static func attach(rig:Skeleton3D) -> BoneAttachment3D:
  for side in [-1.0,1.0]:
   for j in 4:
    var start:=Vector3(side*.096,1.717+j*.008,.074-j*.018)
-   var end:=Vector3(side*(.24-.028*j),1.79+j*.065,-.098+j*.026)
+   var end:=Vector3(side*(.183-.019*j),1.751+j*.046,-.098+j*.026)
    var ridge:=start.lerp(end,.42)+Vector3(side*.02,0,.03)
-   var width:=Vector3(0,.031,-.012)
+   var width:=Vector3(0,.019,-.009)
    var edge:=[start,start.lerp(end,.35)+width,end,start.lerp(end,.46)-width]
    for k in 4:
     st.set_color(Color("ffbd54" if k==0 or k==3 else ("d6f4ff" if j%2 else "3976be")).srgb_to_linear())
@@ -27,8 +27,8 @@ static func attach(rig:Skeleton3D) -> BoneAttachment3D:
   for j in band.size()-1:
    var p:Vector3=band[j]*Vector3(side,1,1)
    var q:Vector3=band[j+1]*Vector3(side,1,1)
-   var u:=p+Vector3.UP*(.016+.028*exp(-j*.8))
-   var v:=q+Vector3.UP*(.016+.028*exp(-(j+1)*.8))
+   var u:=p+Vector3.UP*(.010+.013*exp(-j*.8))
+   var v:=q+Vector3.UP*(.010+.013*exp(-(j+1)*.8))
    st.set_color(Color("ffd075").srgb_to_linear())
    for point in [p,u,v,p,v,q]:st.add_vertex(point)
  st.generate_normals()
