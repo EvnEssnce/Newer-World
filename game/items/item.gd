@@ -22,6 +22,8 @@ var count := 1
 ## Made at a crafting station (CraftingRules.roll_gear), not found as loot. The
 ## inventory marks it.
 var crafted := false
+## The character who crafted it, "" = unknown (found gear, older crafts).
+var maker := ""
 ## Its perk (data/perks.cfg id, PerkDefs), "" = none. Rare-or-better gear may
 ## roll one (LootRoller.roll_item); the server applies it while equipped.
 var perk := ""
@@ -48,6 +50,8 @@ func to_dict() -> Dictionary:
 	}
 	if not perk.is_empty():
 		data["perk"] = perk  # left out without one, so older dicts compare the same
+	if not maker.is_empty():
+		data["maker"] = maker
 	return data
 
 
@@ -60,6 +64,7 @@ static func from_dict(data: Dictionary) -> Item:
 	item.gear_score = data.get("gs", 0)
 	item.primary_value = data.get("primary", 0.0)
 	item.crafted = data.get("crafted", false)  # older dicts: found gear
+	item.maker = str(data.get("maker", ""))
 	item.perk = str(data.get("perk", ""))  # older dicts: no perk
 	var rolled: Dictionary = data.get("affixes", {})
 	for affix_id: String in rolled:
@@ -130,10 +135,12 @@ func rarity_color(db: ItemDatabase) -> Color:
 
 ## "Rare  Head  ·  Tier 1", "Common  Weapon (Broadsword)  ·  Tier 2", "Epic
 ## Wing Enhancement  ·  Tier 1", or for crafted gear "Rare  Head  ·  Tier 1  ·
-## Crafted".
+## Crafted" ("Crafted by Maera" when it has a maker).
 func kind_text(db: ItemDatabase) -> String:
 	var text := "%s  ·  %s" % [_kind(db), tier_text(db)]
-	return text + "  ·  Crafted" if crafted else text
+	if not crafted:
+		return text
+	return text + "  ·  Crafted" + (" by " + maker if not maker.is_empty() else "")
 
 
 ## Its definition's tier (items.cfg `tier`; 1 if unknown).
@@ -254,6 +261,11 @@ static func _is_percent(stat: String) -> bool:
 	if STAT_TEXT.has(stat):
 		return STAT_TEXT[stat][1]
 	return stat.ends_with("_pct") or stat.ends_with("_chance") or stat.ends_with("_reduction")
+
+
+## "crit chance", "max health": how the UI names a stat.
+static func stat_name(stat: String) -> String:
+	return _stat_label(stat)
 
 
 static func _stat_label(stat: String) -> String:

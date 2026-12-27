@@ -267,6 +267,9 @@ func _row(item: Item, count: int, db: ItemDatabase) -> HBoxContainer:
 static func _tooltip(item: Item, db: ItemDatabase) -> String:
 	var def: ItemDatabase.ItemDef = db.items.get(item.item_id)
 	var lines := PackedStringArray([item.display_name(db), item.kind_text(db)])
+	var use := db.augments.item_text(item.item_id, db)
+	if not use.is_empty():
+		lines.append(use)
 	if def and not def.is_resource():
 		lines.append("Gear score %d" % item.gear_score)
 		lines.append_array(item.stat_lines(db))

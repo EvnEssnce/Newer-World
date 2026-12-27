@@ -184,7 +184,7 @@ func test_ember_and_rebirth_fields_round_trip() -> void:
 	# bonus (3), air jumps, air jumps used, jump held, gear stamina (2), gather clip,
 	# light combo step and window, wing level and glide (3), cooldowns without
 	# trailing zeros.
-	assert_eq(data[34], PackedInt32Array([12, -1, 40, 2, 0, 1, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]))
+	assert_eq(data[34], PackedInt32Array([12, -1, 40, 2, 0, 1, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]))
 	var copy := PlayerState.from_array(data)
 	assert_true(copy.matches(state))
 	assert_eq(copy.wing_cooldowns.size(), state.wing_cooldowns.size())
