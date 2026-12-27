@@ -30,18 +30,30 @@ void fragment() {
     float outer = (1.0-silver)*(1.0-metal);
     float x = abs(UV.x*2.0-1.0);
     float v = UV.y;
-    float edge = smoothstep(0.83,0.995,x);
-    float tip = 1.0-smoothstep(0.0,0.19,v);
+    // Feather barbs fan away from the shaft. Keep cuts shallow at distance.
+    float row = (v + 0.178*x + 0.017*sin(13.0*v+2.0*UV.x))*54.0;
+    float barb = abs(fract(row)-0.5)*2.0;
+    float detail = 1.0-smoothstep(0.26,0.94,fwidth(row));
+    float margin = mix(0.816,1.0,UV2.x);
+    float cut = smoothstep(0.77,1.0,barb)*(.025+.105*pow(abs(sin(floor(row)*5.76)),8.0));
+    if (!distant && x>margin-cut*detail && x>0.73) { discard; }
+    base *= (1.0+detail*(barb-.5)*.42*smoothstep(.03,.3,x))*(1.0-.45*smoothstep(.5,.82,x)*silver);
+    float edge = smoothstep(0.74,0.98,x)*UV2.x;
+    float tip = 1.0-smoothstep(0.0,0.115,v);
     float inner = 1.0-smoothstep(0.35,0.85,v);
     float rim = max(tip,edge*inner)*outer;
     float hot = smoothstep(0.05,1.0,extension);
     vec3 glow = flame * (0.14+hot*0.65)*rim;
+    float trace = smoothstep(.875,.998,x)*(1.0-smoothstep(.12,.55,v));
+    float spark = 1.0-smoothstep(0.0,.034,v);
+    glow += (flame+vec3(.018,.085,.78))*(.98+1.34*hot)*max(trace,spark)*outer;
+    glow += flame*(.36+.6*hot)*rim;
     float polish = metal;
     if (tier >= 2) {
         // Chevron trim on the light-coloured feathers adjacent to the roots.
         float band = silver*(1.0-smoothstep(0.018,0.055,abs(v-0.31-0.13*x)));
         polish = max(polish,band);
-        base = mix(base,vec3(0.72,0.78,0.86),band*0.88);
+        base = mix(base,vec3(0.72,0.78,0.86),band*0.35);
         glow += flame*rim*(0.12+0.44*hot);
     }
     if (tier >= 3) {
@@ -69,6 +81,6 @@ void fragment() {
     NORMAL_MAP = texture(plume_normal,UV).rgb;
     NORMAL_MAP_DEPTH = 0.68;
     METALLIC = mix(0.24,0.75,polish);
-    ROUGHNESS = mix(0.57,0.32,polish);
+    ROUGHNESS = mix(0.62,0.41,polish);
     EMISSION = mix(glow*intensity*body_tint.rgb,body_tint.rgb*1.25,hit_flash);
 }
