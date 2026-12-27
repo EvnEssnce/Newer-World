@@ -1,0 +1,114 @@
+extends TestCase
+
+const Arsenal = preload("res://game/player/fighter_arsenal.gd")
+const Pose = preload("res://game/player/fighter_weapon_pose.gd")
+
+
+func test_equipment_replaces_each_pivot_and_resets_to_iron() -> void:
+	var pivots := []
+	for part in Arsenal.ITEMS:
+		var pivot := Node3D.new()
+		pivot.add_child(MeshInstance3D.new())
+		pivots.append(pivot)
+	var player := Player.new()
+	player._character = CharacterModel.new()
+	player._arsenal = Arsenal.new(pivots)
+	var worn := Equipment.new()
+	for tier in ["gloomsteel", "cinderglass", "iron"]:
+		var sword := Item.new()
+		sword.item_id = tier + "_broadsword"
+		var spear := Item.new()
+		spear.item_id = tier + "_spear"
+		worn.equip("weapon_1", sword)
+		worn.equip("weapon_2", spear)
+		player.show_weapon_equipment(worn)
+		for i in 3:
+			assert_eq(pivots[i].get_child_count(), 1)
+			assert_eq(pivots[i].get_child(0).scene_file_path,
+					Arsenal.ROOT + tier + "_" + Arsenal.ITEMS[i] + ".glb")
+		var axes := Item.new()
+		axes.item_id = tier + "_hatchets"
+		worn.equip("weapon_2", axes)
+		player.show_weapon_equipment(worn)
+		assert_eq(player.axe_tier(), tier)
+		assert_eq(pivots[2].get_child(0).scene_file_path, Arsenal.ROOT + "iron_spear.glb")
+		for i in [3, 4]:
+			assert_eq(pivots[i].get_child(0).scene_file_path, Arsenal.ROOT + tier + "_hatchets.glb")
+		var previous: Node = pivots[3].get_child(0)
+		player.show_weapon_equipment(worn)
+		assert_true(previous == pivots[3].get_child(0))
+	player._character.free()
+	player.free()
+	for pivot in pivots:
+		pivot.free()
+
+
+func test_fighter_projectiles_keep_equipped_axe_and_feather_visible() -> void:
+	for kind in ["javelin", "boomerang_axe"]:
+		var params := ProjectileParams.new()
+		params.id = kind
+		params.length = 1.5
+		params.glow = 1.0
+		var visual := ProjectileVisual.new()
+		visual.setup(params, "cinderglass")
+		visual.show_at(Vector3.ZERO, Vector3.RIGHT)
+		assert_true(visual._halo == null)
+		if kind == "javelin":
+			assert_true(visual._body.mesh.get_surface_count() > 0)
+			assert_almost((-visual.basis.z).dot(Vector3.RIGHT), 1.0, 0.001)
+		else:
+			assert_eq(visual._body.get_child(0).scene_file_path, Arsenal.ROOT + "cinderglass_hatchets.glb")
+		visual._make_invisible()
+		assert_almost(visual._body.transparency, 1.0, 0.001)
+		visual.free()
+
+
+func test_fighter_spear_support_and_five_thrusts() -> void:
+	var attack := AbilityParams.new()
+	attack.windup_ticks = 9
+	attack.active_ticks = 4
+	attack.recovery_ticks = 21
+	attack.windows = 5
+	attack.window_interval_ticks = 8
+	for key in ["fighter_male", "fighter_female"]:
+		var body := CharacterModel.new()
+		body.body = key
+		(Engine.get_main_loop() as SceneTree).root.add_child(body)
+		var rig := body.skeleton
+		var pose := Pose.new(rig)
+		var pick := PlayerAnimation.new()
+		pick.clip = PlayerAnimation.IDLE
+		pick.seek = true
+		var reach := 0.0
+		for action in ["lunge", "skewer", "perforate"]:
+			for tick in ([24] if action != "perforate" else range(9, 42, 4)):
+				body.show_pick(pick, 0.0, -1.0, "spear")
+				pose.apply(body, "spear", action, attack, tick, -1., -1., Transform3D.IDENTITY, 0., 0.)
+				var shaft := rig.get_bone_global_pose(39) * pose.grip_right
+				var palm := rig.get_bone_global_pose(16) * CharacterModel.grip(CharacterModel.Grip.HILT, false)
+				var offset := palm.origin - shaft.origin
+				assert_true(offset.slide(shaft.basis.z.normalized()).length() < 0.01, action)
+				if action == "perforate":
+					if (tick - 9) % 8 == 0:
+						reach = shaft.origin.z
+					else:
+						assert_true(shaft.origin.z < reach - 0.12, "draw back between hits")
+		body.free()
+
+
+func test_dive_leads_with_head_then_returns_upright() -> void:
+	var ability := AbilityParams.new()
+	ability.dash_start_tick = 3
+	ability.dash_end_tick = 33
+	for key in ["fighter_male", "fighter_female"]:
+		var body := CharacterModel.new()
+		body.body = key
+		(Engine.get_main_loop() as SceneTree).root.add_child(body)
+		var rig := body.skeleton
+		var pose := Pose.new(rig)
+		var axis := rig.get_bone_global_pose(33).origin - rig.get_bone_global_pose(1).origin
+		axis = body._model.basis * rig.basis * axis.normalized()
+		var diving := Basis(Vector3.RIGHT, pose.dive_pitch(ability, 21., .36)) * axis
+		assert_true(diving.y < -0.5 and diving.z < -0.6, key)
+		assert_true((Basis(Vector3.RIGHT, pose.dive_pitch(ability, 59., 1.)) * axis).y > .98)
+		body.free()

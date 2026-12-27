@@ -88,6 +88,8 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
+**Fighter Weapons v1.4 (Dec 27).** PR 27 merged at `587d296`. On `astra/fighter-weapons-v1.4`, both Fighters use the approved sword and shield, spear and dual hatchets in iron, gloomsteel and cinderglass. The private inventory drives local tiers. Other clients see iron for the public family. The pose pass runs after CharacterMotion and before hand attachment. Javelin and the returning axe have dedicated visuals. Combat timing, hitboxes and replication are unchanged.
+
 **Motion v5.5 (Dec 26).** Synced with PR 22 on main at `2cec24d`. Evan approved the studio motion for both Fighters and the male Ranger. Astra integrated it on `astra/motion-v5.5` above the two open PR 21 commits. Keep the female Ranger on v1.9. Claude requested transition fixes and a lighter male Fighter. The revision blends cancelled shots, projectile interruptions and both running and standing swaps. It is ready for re-review and �4 live checks.
 
 **Character art alongside quests (Dec 23).** Evan approved the Ranger v1.9 studio look for both bodies. Astra integrated it on `astra/ranger-v1.9` for Claude's review. PR 21 now includes pose blending, roll equipment and separate distance meshes. Check the live client before using this motion pass as the reference for other classes. See §4.
@@ -688,6 +690,8 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**Fighter Weapons v1.4 (Dec 27, Astra).** On both Fighters, equip each tier and swap at rest and on the run. Check the off hand on Lunge and Skewer, guard into Line Poke, five Perforate thrusts, head-first Diving Strike and standing recovery. Throw Javelin and recall the axe. Check spear lights, running attacks and rolls around the wings, plus shield clearance on heavies and wing actions. The broader automated sweep still flags intermittent contact here. Check slopes, the detail switch and a second client (iron).
 
 **Motion v5.5 (Dec 26, Astra).** Confirm Ranger equipment updates from inventory while wing cosmetics follow the synced wing level on both clients. While running, start and cancel longbow, crossbow and Firebolts shots on both Rangers. Swap from longbow to Firebolts mid-stride and standing. Interrupt a running shot with a projectile ability and watch the planted feet and hands. Swap sword and shield to axes on both Fighters. Check the male Fighter hair and armour at close range. Compare both Fighters and the male Ranger locally and on a second client in Ashvale. Roll on flat ground, slopes and stairs. Watch the feather tips and shield edge through recovery, especially during an interrupted roll. Check the raised hip path for floating. Cross the 15 m detail boundary mid-roll. Run, strafe both ways and fire with the longbow. Switch to crossbow and wraps. Check sword and shield swings, then swap to axes and spear. Confirm the female Ranger still uses v1.9.
 
@@ -3521,6 +3525,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | Astra | 2026-12-26 | Merged main at 2cec24d into astra/motion-v5.5 for PR 27. Kept the inventory equipment notification for Rangers and the synchronized wing-level path from PR 22. Retained both sets of handoff and progress entries. All 2,295 unit tests passed. Standard, party and Ranger smoke passed, zero prediction corrections. Fighter weapon study remains separate. |
 | Astra | 2026-12-26 | PR 27 follow-up. Reproduced crossbow and Firebolts cancellations and longbow-to-Firebolts running swap jumps. Blend from the last solved upper pose on either Ranger. Both hands under 8 cm on the first transition frame across 12 running phases at 60 Hz. All 2,295 tests and standard, party and Ranger smoke passed with zero corrections. Live checks pending. Fighter Weapons v1.2 stays in the studio. |
 | Astra | 2026-12-27 | PR 27. Adapted Claude's cycle rewind and standing swap patch. Also blend the hips into a planted projectile ability. A local graphical Ranger client in Ashvale with scripted presentation inputs showed under 1 mm first-frame movement for the measured longbow interrupt and standing Firebolts swap. Manual input checks pending. Both Ranger rigs covered by regression tests. 2,296 tests passed plus standard, party and Ranger smoke with zero corrections. Fighter 1.4 remains a studio preview. |
+| Astra | 2026-12-27 | Integrated Fighter Weapons v1.4 for review. 2,300 tests passed plus standard, party and Ranger smoke (Ranger retry after a no-kill run). No wing, paired weapon or floor flags in 2,484 focused spear samples. See section 4 for remaining checks from the broader sweep. |
 
 ## 7. Costs
 

@@ -685,7 +685,10 @@ func _add_flying(p: ProjectileParams, from: Vector3, velocity: Vector3, owner_id
 			Tuning.get_value("network", "client", "redirect_smoothing"),
 			Tuning.get_value("network", "client", "redirect_snap_distance"))
 	f.visual = ProjectileVisual.new()
-	f.visual.setup(p)
+	var owner_player: Player
+	if p.id == "boomerang_axe":
+		owner_player = players.get_node_or_null(str(owner_id)) as Player
+	f.visual.setup(p, owner_player.axe_tier() if owner_player else "iron")
 	f.visual.visible = false
 	add_child(f.visual)
 	_flying.append(f)
