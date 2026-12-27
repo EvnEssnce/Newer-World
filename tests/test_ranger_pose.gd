@@ -169,3 +169,55 @@ func test_same_run_clip_eases_shots_cancellation_and_weapon_swap() -> void:
 								var distance := previous[0 if hand == 16 else 1].distance_to(now)
 								assert_true(distance < 0.08, "%s %s hand %d tick %d moved %.3f m" % [key, weapon, hand, tick, distance])
 		body.free()
+
+
+func test_ranger_projectile_interrupt_and_standing_swap() -> void:
+	var shot := AttackParams.new()
+	var ability := AbilityParams.new()
+	for attack in [shot, ability]:
+		attack.projectile = "arrow"
+		attack.projectile_tick = 20
+		attack.windup_ticks = 20
+		attack.active_ticks = 2
+		attack.recovery_ticks = 38
+	var pick := PlayerAnimation.new()
+	pick.seek = true
+	for key in ["ranger_male", "ranger_female"]:
+		var body := CharacterModel.new()
+		body.body = key
+		(Engine.get_main_loop() as SceneTree).root.add_child(body)
+		var rig := body.skeleton
+		for weapon in ["longbow", "crossbow", "firebolts"]:
+			for transition in ["standing", "running", "plant"]:
+				var standing: bool = transition == "standing"
+				pick.clip = PlayerAnimation.IDLE if standing else PlayerAnimation.RUN
+				var bones := range(1, 10) if standing else [16, 39]
+				for phase in 12:
+					var before := {}
+					for step in 3:
+						if not standing:
+							pick.clip = PlayerAnimation.HEAVY if transition == "plant" and step == 2 else PlayerAnimation.RUN
+						var item: String = weapon
+						pick.time = phase * 0.05 + step / 60.0
+						if standing:
+							if step == 2:
+								item = "longbow" if weapon == "firebolts" else "firebolts"
+							body.ranger_pose.prepare(item, null, -1.0)
+						else:
+							# Both attacks fire projectiles. Only the cycle rewinds.
+							body.ranger_pose.prepare(item, ability if step == 2 else shot, 0 if step == 2 else 20 + phase)
+						body._last_usec = Time.get_ticks_usec() - 16667
+						body.show_pick(pick, 0.12 if step == 2 else 0.0, -1.0, item)
+						for bone in bones:
+							var pose := rig.get_bone_global_pose(bone)
+							if step == 1:
+								before[bone] = pose
+							elif step == 2:
+								var last: Transform3D = before[bone]
+								var distance := last.origin.distance_to(pose.origin)
+								assert_true(distance < (0.005 if standing else 0.08),
+										"%s %s %s bone %d moved %.4f m" % [key, weapon, pick.clip, bone, distance])
+								if standing:
+									assert_true(last.basis.get_rotation_quaternion().angle_to(
+											pose.basis.get_rotation_quaternion()) < 0.01, "standing leg rotation")
+		body.free()
