@@ -689,6 +689,14 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
+**Class and weapon balance (2026-12-27, branch `claude/project-thread-wu18e4`).** Scripts changed, so everyone needs the same new build. The numbers come from `tools\balance_report.ps1` (every hit lands, nobody moves), so the feel needs you.
+1. **Ranged damage down:** Firebolts and Throwing Knives did a third more than any melee weapon up close. Still fun, or too weak now? `[heavy] damage` in `data/weapon_firebolts.cfg` and `data/weapon_throwing_knives.cfg`.
+2. **Light attacks and abilities up, heavies slightly down** on most weapons: is mixing them better than holding the button?
+3. **The Fighter's last tree nodes work:** Perfect Guard and Third Strike (Broadsword), Last Stand and Spreading Wounds (Dual Axes). Is the 0.35 s window of Perfect Guard fair? `[perfect_guard]` in `data/combat.cfg`.
+4. **Dual Talons from behind** hit about 10% less.
+5. **Ground effects** (Meteor Fall, Flame Wall, Arrow Rain, Sanctified Ground, Renewal Pulse) grow with your weapon and mastery. Not yet: Bleed, Burn and Poison ticks.
+6. Open question: Ember is nearly always full in a fight, so the Mage's costs hardly matter. Make them bite?
+
 **Motion v5.5 (Dec 26, Astra).** Confirm Ranger equipment updates from inventory while wing cosmetics follow the synced wing level on both clients. While running, start and cancel longbow, crossbow and Firebolts shots on both Rangers. Swap from longbow to Firebolts mid-stride and standing. Interrupt a running shot with a projectile ability and watch the planted feet and hands. Swap sword and shield to axes on both Fighters. Check the male Fighter hair and armour at close range. Compare both Fighters and the male Ranger locally and on a second client in Ashvale. Roll on flat ground, slopes and stairs. Watch the feather tips and shield edge through recovery, especially during an interrupted roll. Check the raised hip path for floating. Cross the 15 m detail boundary mid-roll. Run, strafe both ways and fire with the longbow. Switch to crossbow and wraps. Check sword and shield swings, then swap to axes and spear. Confirm the female Ranger still uses v1.9.
 
 **Ranger v1.9 (Dec 23, Astra).** Use matching builds. Select each Ranger body and check the following in Ashvale.
@@ -3521,6 +3529,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | Astra | 2026-12-26 | Merged main at 2cec24d into astra/motion-v5.5 for PR 27. Kept the inventory equipment notification for Rangers and the synchronized wing-level path from PR 22. Retained both sets of handoff and progress entries. All 2,295 unit tests passed. Standard, party and Ranger smoke passed, zero prediction corrections. Fighter weapon study remains separate. |
 | Astra | 2026-12-26 | PR 27 follow-up. Reproduced crossbow and Firebolts cancellations and longbow-to-Firebolts running swap jumps. Blend from the last solved upper pose on either Ranger. Both hands under 8 cm on the first transition frame across 12 running phases at 60 Hz. All 2,295 tests and standard, party and Ranger smoke passed with zero corrections. Live checks pending. Fighter Weapons v1.2 stays in the studio. |
 | Astra | 2026-12-27 | PR 27. Adapted Claude's cycle rewind and standing swap patch. Also blend the hips into a planted projectile ability. A local graphical Ranger client in Ashvale with scripted presentation inputs showed under 1 mm first-frame movement for the measured longbow interrupt and standing Firebolts swap. Manual input checks pending. Both Ranger rigs covered by regression tests. 2,296 tests passed plus standard, party and Ranger smoke with zero corrections. Fighter 1.4 remains a studio preview. |
+| — (thread) | 2026-12-27 | Class and weapon balance on `claude/project-thread-wu18e4` from main `587d296`, Evan's pick: `tools/balance_report.ps1` (a fight worked out from the data), the numbers of all 15 weapons and most abilities retuned, the four unbuilt Fighter capstones built, zones scale with their owner (`Zone.power`), stale ability descriptions fixed. 2,302 unit tests, party smoke and the smoke test as every class pass, 0 corrections. Needs Evan's hand check (§4). |
 
 ## 7. Costs
 

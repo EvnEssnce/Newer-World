@@ -231,6 +231,10 @@ var last_aim_pitch := 0.0
 ## simulated input (CraftingSystem: moving at a station cancels the craft).
 var last_move := Vector2.ZERO
 var last_buttons := 0
+## Server: how well timed the guard is (Perfect Guard; World._perfect_guard).
+var perfect_guard := PerfectGuard.from_tuning()
+## Server: Last Stand was already used this fight (World._last_stand).
+var last_stand_used := false
 ## Server: the server tick this player's client was drawing everyone else at
 ## when it sent the input being simulated (-1 = unknown); World._lag_position
 ## tests its hits there. Unchecked here: World clamps it.
@@ -580,6 +584,7 @@ func _simulate(move: Vector2, buttons: int, aim_yaw: float, aim_pitch: float, de
 	last_aim_pitch = aim_pitch
 	last_move = move
 	last_buttons = buttons
+	perfect_guard.step(buttons & PlayerState.BUTTON_BLOCK != 0)
 	var was_on_floor := is_on_floor()
 	var was_equipping := state.is_equipping()
 	var air_jumps_before := state.air_jumps_used
@@ -726,6 +731,7 @@ func reset_class_state() -> void:
 	absorb = 0.0
 	blessing_until_tick = -1
 	wall_stun_source = 0
+	last_stand_used = false
 
 
 ## Base max health (the class's: base_max_health) plus gear's and the level bonus.
@@ -828,14 +834,16 @@ func _attack_kind(attack: AttackParams) -> PackedStringArray:
 
 ## Server: the crit multiplier (Headsman, Predator: [crit] in data/combat.cfg)
 ## of the weapon tree that's out for this attack on a target that was (or
-## wasn't) staggered before the hit, and is (or isn't) a backstab; 1 = no crit
+## wasn't) staggered before the hit, and is (or isn't) a backstab, or for this
+## step of a light combo (Third Strike); 1 = no crit
 ## (and always during a Wing ability).
 func crit_multiplier(attack: AttackParams, target_staggered: bool, backstab := false) -> float:
 	if build == null or attack == null or state.is_using_wing():
 		return 1.0
 	var kind := _attack_kind(attack)
 	return build.crit_multiplier(state.weapon_id(), kind[0], kind[1], target_staggered,
-			params.crit_damage_multiplier, backstab)
+			params.crit_damage_multiplier, backstab,
+			state.light_step + 1 if state.attack_type == PlayerState.ATTACK_LIGHT else 0)
 
 
 ## Server: the weapon tree's damage multiplier for this attack when it's a

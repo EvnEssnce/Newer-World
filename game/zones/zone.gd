@@ -25,6 +25,10 @@ var scale := 1.0
 ## Gust Roll; see strip_between).
 var width := 0.0
 var depth := 0.0
+## Server: multiplies its damage and healing: its owner's damage modifiers
+## (Player.damage_multiplier: weapon power, mastery, gear) and damage-dealt
+## statuses when it was placed, like a projectile's. 1 for an enemy's.
+var power := 1.0
 ## Server: the clients told about it (at placement: its owner, whoever sees the
 ## owner or is near; later: a joiner or a client that came within range,
 ## ZoneSystem.server_catch_up); every later event goes to exactly these.

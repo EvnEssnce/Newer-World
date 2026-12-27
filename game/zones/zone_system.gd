@@ -111,16 +111,18 @@ func _process(delta: float) -> void:
 
 ## Server: places a zone of `kind` owned by `owner_id` on the ground below
 ## `at` (the snap starts `snap_from` m above it), facing `yaw`; a wall's box
-## `size` (width, depth) if given, else the kind's. Returns it, or null for an
+## `size` (width, depth) if given, else the kind's; `power` multiplies its
+## damage and healing (Zone.power). Returns it, or null for an
 ## unknown kind.
 func server_spawn(kind: String, owner_id: int, at: Vector3, yaw: float,
-		size := Vector2.ZERO, snap_from := SNAP_FROM) -> Zone:
+		size := Vector2.ZERO, snap_from := SNAP_FROM, power := 1.0) -> Zone:
 	var p := ZoneParams.get_kind(kind)
 	if p == null:
 		push_error("ZoneSystem: unknown zone kind \"%s\"" % kind)
 		return null
 	var zone := Zone.new(p, _ground_below(at, snap_from), yaw, owner_id,
 			world.trap_rearms(owner_id, p))
+	zone.power = power
 	if size != Vector2.ZERO:
 		zone.width = size.x
 		zone.depth = size.y
@@ -152,13 +154,16 @@ func server_spawn(kind: String, owner_id: int, at: Vector3, yaw: float,
 ## Wings, Tripwire; 0 = at the feet).
 func server_place_for_attack(player: Player, attack: AttackParams) -> void:
 	var yaw := player.state.yaw
+	var power := (player.damage_multiplier(attack)
+			* player.state.statuses.damage_dealt_multiplier(player.params.statuses))
 	if is_aimed(attack):
 		var target := aimed_target(player, attack)
-		server_spawn(attack.zone, player.peer_id, target[0], yaw, Vector2.ZERO, target[1])
+		server_spawn(attack.zone, player.peer_id, target[0], yaw, Vector2.ZERO, target[1], power)
 		_aimed += 1
 		return
 	var ahead := Vector3(-sin(yaw), 0.0, -cos(yaw)) * attack.zone_distance
-	server_spawn(attack.zone, player.peer_id, player.global_position + ahead, yaw)
+	server_spawn(attack.zone, player.peer_id, player.global_position + ahead, yaw,
+			Vector2.ZERO, SNAP_FROM, power)
 
 
 ## True if `attack` places its zone at the crosshair.

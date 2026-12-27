@@ -283,3 +283,7 @@ func test_a_turned_strip_contains_what_lies_along_the_roll() -> void:
 	var side := Vector3(2.0 - 0.6, 0.0, 1.5 + 0.8)  # 1 m to the side of the middle
 	assert_false(z.contains(side), "the feet 1 m to the side (half width 0.8)")
 	assert_true(z.contains(side, 0.3), "a body overlapping its edge")
+
+
+func test_a_zones_power_is_one_unless_given() -> void:
+	assert_almost(Zone.new(_params(ZoneParams.TRIGGER_PULSE), Vector3.ZERO, 0.0, 7).power, 1.0, 0.001)
