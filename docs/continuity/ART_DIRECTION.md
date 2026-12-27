@@ -8,6 +8,10 @@ In Infernus-Concepts-v6, compare 01-Ashvale-Wilderness.png and 02-Ashvale-Hold.p
 
 Use Tier 2 craftsmanship as the equipment benchmark. Preserve tier 1–3 differences. Leave tier 4–5 weapon IDs open until backed by game data. Painted icons use transparent backgrounds and consistent lighting. Rarity belongs on the slot frame.
 
+## Ranger v1.9 approval (December 23)
+
+Evan locked the male C and female D1 designs after the underarm and skin weighting pass. Keep the short hair and beard, female braid, natural skin and irises, green and gold feather armour, fitted grips and forward-facing fire feather. The motion review is in `Ranger-v1.9/index.html` in the sibling art workspace. The Fighter skin, eye and equipment study remains a separate follow-up.
+
 ## Creature approvals
 
 Favor majestic mythological forms and readable warnings. V2 replaces the V1 Architect with Corewright and revises Cragmaw and Old Cinderhide as stone golems. V3 locks Emberhart's luminous antlers, Gloomwisp's light spiral, Ashwing Harrier's stitched feathers, Forgebound's rear cage, Corethief's golden siphon and Ashbound Sentinel's shield and empty feathercore setting.

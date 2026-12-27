@@ -75,6 +75,10 @@ func setup(p: ProjectileParams) -> void:
 	_params = p
 	_body = MeshInstance3D.new()
 	_body.mesh = _mesh_for(p)
+	if _is_firebolt(p):
+		# The hand effect faces +Z. Show the same quill along the projectile's -Z.
+		_body.rotation.y = PI
+		_body.scale = Vector3.ONE * (p.length / 0.53)
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_body)
 	_add_hit_sphere(p)
@@ -180,9 +184,16 @@ func _make_invisible() -> void:
 		instance.material_override = copy
 
 
+static func _is_firebolt(p: ProjectileParams) -> bool:
+	return p.id == "firebolt" or p.id.begins_with("firebolt_")
+
+
 static func _mesh_for(p: ProjectileParams) -> Mesh:
 	_check_looks_version()
 	if not _meshes.has(p.id):
+		if _is_firebolt(p):
+			_meshes[p.id] = preload("res://assets/characters/ranger_v19/plume.gd").flight_mesh()
+			return _meshes[p.id]
 		match p.visual:
 			ProjectileParams.VISUAL_AXE:
 				_meshes[p.id] = _build_axe(p)
