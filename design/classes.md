@@ -469,8 +469,8 @@ changing a number, and keep near these:
   others), Ranger 220-240 up close and 180-230 from 10 m, Great Staff about 230,
   Paladin 210-230 with 8-22 healing a second, Gauntlet about 150 with about 45.
   Ranged weapons stay at or below melee, since they can hit from safety.
-- **Heavy against light attacks:** a heavy is worth 5-35% more a second (the Great Staff
-  50%: standing to charge), for its slower, riskier swing. It was 25-95%.
+- **Heavy against light attacks:** a heavy is worth 0-30% more a second (the Great Staff
+  55%: standing to charge), for its slower, riskier swing. It was 25-95%.
 - **Abilities:** a damage ability beats the heavies it replaces. One that mostly
   controls (roots, pulls, blinds) may cost a little damage.
 - **Ground effects** (zones) carry their owner's damage modifiers when placed
