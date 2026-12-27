@@ -252,7 +252,8 @@ func server_step(delta: float) -> void:
 		if proj.ended != Projectile.END_NONE:
 			if proj.attack and not proj.attack.zone_on_impact.is_empty():
 				world.zones.server_spawn(proj.attack.zone_on_impact, proj.owner_id, proj.position,
-						PlayerState.yaw_for_direction(Vector2(proj.velocity.x, proj.velocity.z)))
+						PlayerState.yaw_for_direction(Vector2(proj.velocity.x, proj.velocity.z)),
+						Vector2.ZERO, ZoneSystem.SNAP_FROM, proj.damage_scale if proj.owner_id > 0 else 1.0)
 			_send_event(proj, proj.ended)
 			_ended[proj.ended] = _ended.get(proj.ended, 0) + 1
 			_active.erase(proj)

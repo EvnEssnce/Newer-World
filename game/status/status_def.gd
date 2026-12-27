@@ -98,6 +98,8 @@ var absorbs := false
 ## and its allies within hit_heal_radius m this much.
 var hit_heal := 0.0
 var hit_heal_radius := 0.0
+## Last Stand: hits heal the owner this fraction of the damage they deal.
+var lifesteal := 0.0
 ## Guardian Wing: this fraction of the damage hits deal to the owner goes to
 ## whoever applied it instead (while that player lives).
 var damage_share := 0.0
@@ -171,6 +173,7 @@ static func from_tuning(file: String, status_id: String, tps: float) -> StatusDe
 	s.absorbs = Tuning.get_optional(file, section, "absorbs", false)
 	s.hit_heal = Tuning.get_optional(file, section, "hit_heal", 0.0)
 	s.hit_heal_radius = Tuning.get_optional(file, section, "hit_heal_radius", 0.0)
+	s.lifesteal = Tuning.get_optional(file, section, "lifesteal", 0.0)
 	s.damage_share = clampf(Tuning.get_optional(file, section, "damage_share", 0.0), 0.0, 1.0)
 	s.attack_speed = Tuning.get_optional(file, section, "attack_speed", 1.0)
 	s.attack_speed_min_stamina = Tuning.get_optional(file, section, "attack_speed_min_stamina", 0.0)

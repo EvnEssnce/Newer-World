@@ -339,6 +339,11 @@ var _reflections := 0
 var _shared_damage := 0.0
 var _kindled := 0
 var _judgments := 0
+## Server: the Fighter's capstones: perfectly timed blocks, Last Stands started,
+## enemies a dying one's bleed spread to.
+var _perfect_blocks := 0
+var _last_stands := 0
+var _wounds_spread := 0
 
 ## World/Map: the level (ground, walls, enemy/node/station/spawn markers).
 var map: GameMap
@@ -729,6 +734,7 @@ func _server_tick(delta: float) -> void:
 			player.state.remove_rebirth_charge()  # Phoenix Blessing ran out unused
 		_check_wall_stun(player)
 		_apply_player_status_damage(player)
+		_last_stand(player)
 		_apply_player_status_heal(player)
 		_regen_health(player)
 	_enemy_view = _enemy_targets()
@@ -1318,6 +1324,8 @@ func _strike_player(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 			damage_scale, execute)
 	if result in [HIT_DAMAGED, HIT_BLOCKED, HIT_GUARD_BROKEN]:
 		_brace_counter(attacker_id, target)
+	if result == HIT_BLOCKED:
+		_perfect_guard_counter(attacker_id, target)
 	return result
 
 
@@ -1373,8 +1381,11 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 	var result := HIT_DAMAGED
 	var unblocked := damage
 	if guarded:
+		var perfect := _perfect_guard(target) != null
 		var broke := target.state.take_blocked_hit(attack, target.params,
-				target.block_stamina_multiplier())
+				0.0 if perfect else target.block_stamina_multiplier())
+		if perfect and not broke:
+			_perfect_blocks += 1
 		damage *= attack.through_guard(target.params.block_damage_taken)
 		result = HIT_GUARD_BROKEN if broke else HIT_BLOCKED
 		if broke:
@@ -1792,6 +1803,65 @@ func _brace_counter(attacker_id: int, target: Player) -> void:
 		print("[server] peer %d's Brace staggers %d" % [target.peer_id, attacker_id])
 
 
+## Perfect Guard (the Broadsword's Vanguard capstone, "perfect_guard"): the node
+## if a hit `target` blocks now is perfectly timed (PerfectGuard) and its weapon
+## out has the capstone; else null.
+func _perfect_guard(target: Player) -> MasteryTree.MasteryNode:
+	if target.build == null or not target.perfect_guard.is_perfect():
+		return null
+	return target.build.weapon_effect(target.state.weapon_id(), "perfect_guard")
+
+
+## Perfect Guard: `target` just blocked a melee hit; if it was perfectly timed
+## the attacker is staggered for the node's amount (s). Immunities, hyper armor
+## and a boss's protected swings hold.
+func _perfect_guard_counter(attacker_id: int, target: Player) -> void:
+	var node := _perfect_guard(target)
+	if node == null:
+		return
+	var ticks := roundi(node.amount * Engine.physics_ticks_per_second)
+	var attacker := _player_by_id(attacker_id)
+	if attacker:
+		if not attacker.state.dead:
+			attacker.state.apply_stagger(ticks, attacker.params)
+		return
+	var enemy := _enemies.get_node_or_null(str(attacker_id)) as Enemy
+	if enemy and not enemy.dead and not enemy.statuses.stagger_immune(enemy.status_defs):
+		enemy.stagger(ticks)
+
+
+## Last Stand (the Dual Axes' Berserker capstone, "last_stand"): once per fight
+## (until out of combat, PlayerState.combat_ticks 0), a living player whose
+## health is below the node's threshold with that weapon out gets its status
+## (a server event). Every server tick, after its damage.
+func _last_stand(player: Player) -> void:
+	if player.state.combat_ticks <= 0:
+		player.last_stand_used = false
+		return
+	if (player.last_stand_used or player.state.dead or player.build == null
+			or player.health >= player.max_health()):
+		return
+	var node := player.build.weapon_effect(player.state.weapon_id(), "last_stand")
+	if node == null or player.health >= player.max_health() * node.threshold:
+		return
+	if _give_status(player.peer_id, player, StatusDefs.current().index_of(node.status), 1, -1):
+		player.last_stand_used = true
+		_last_stands += 1
+
+
+## Spreading Wounds (the Dual Axes' Reaver capstone, "spread_status"): an enemy
+## carrying `stacks` of the node's applies_to status died to attacker_id: the
+## living enemies within its threshold (m) get as many.
+func _spread_wounds(enemy: Enemy, attacker_id: int, node: MasteryTree.MasteryNode,
+		stacks: int) -> void:
+	var index := StatusDefs.current().index_of(node.applies_to)
+	for other: Enemy in _enemies.get_children():
+		if (other != enemy and not other.dead and not other.warded
+				and other.global_position.distance_to(enemy.global_position) <= node.threshold
+				and _give_status(attacker_id, other, index, stacks, -1)):
+			_wounds_spread += 1
+
+
 ## Iron Hide: the multiplier on damage a player takes from its crowd statuses
 ## (StatusEffects.crowd_damage_taken_multiplier), counting living enemies and
 ## hostile players within the largest crowd_radius. 1 without one.
@@ -2131,13 +2201,16 @@ func _absorb(target: Player, damage: float) -> float:
 
 
 ## Siphon ("lifesteal"): heals the attacking player a fraction of the damage it
-## dealt; with the Siphon capstone ("siphon_share", the weapon tree that's out)
+## dealt, plus its statuses' lifesteal (Last Stand); with the Siphon capstone ("siphon_share", the weapon tree that's out)
 ## its allies within the node's threshold (m) get the same.
 func _lifesteal(attacker_id: int, attack: AttackParams, damage: float) -> void:
-	if attack.lifesteal <= 0.0 or damage <= 0.0:
-		return
 	var attacker := _player_by_id(attacker_id)
-	if attacker == null:
+	if attacker == null or damage <= 0.0:
+		return
+	var from_status := attacker.state.statuses.lifesteal(attacker.params.statuses)
+	if from_status > 0.0:
+		_heal_player(attacker, damage * from_status, attacker_id)
+	if attack.lifesteal <= 0.0:
 		return
 	var amount := damage * attack.lifesteal
 	_heal_player(attacker, amount, attacker_id)
@@ -2378,7 +2451,8 @@ func _enemy_targets() -> Dictionary:
 
 
 ## A zone's pulse (or a trap firing) reaches `target` (a Player or an Enemy):
-## its damage (like damage over time: no block, crit or armor; × damage taken),
+## its damage (like damage over time: no block, crit or armor; × damage taken,
+## × the zone's power: its owner's damage modifiers when it was placed),
 ## healing (_heal_player), and status (_give_status, which refuses debuffs on
 ## allies), all from the zone's owner.
 func zone_effect(zone: Zone, target: Node3D) -> void:
@@ -2389,7 +2463,7 @@ func zone_effect(zone: Zone, target: Node3D) -> void:
 		# Sanctified Ground: allies are healed (and, with the Sanctuary capstone,
 		# protected), never hurt.
 		if p.heal > 0.0:
-			_heal_player(player, p.heal, zone.owner_id)
+			_heal_player(player, p.heal * zone.power, zone.owner_id)
 		_sanctuary(zone, player)
 		return
 	if player and p.affects != ZoneParams.AFFECTS_ALLY and town_blocks_pvp(zone.owner_id, player.peer_id):
@@ -2397,7 +2471,7 @@ func zone_effect(zone: Zone, target: Node3D) -> void:
 		return
 	if p.damage > 0.0:
 		if player:
-			var damage := (p.damage * player.state.statuses.damage_taken_multiplier(player.params.statuses)
+			var damage := (p.damage * zone.power * player.state.statuses.damage_taken_multiplier(player.params.statuses)
 					* player.damage_taken_multiplier() * _crowd_multiplier(player))
 			player.health = maxf(0.0, player.health - damage)
 			_ember_from_damage(zone.owner_id, player, damage)
@@ -2407,12 +2481,12 @@ func zone_effect(zone: Zone, target: Node3D) -> void:
 				_kill_player(player)
 			_send_hit(zone.owner_id, player.peer_id, damage, result)
 		elif enemy:
-			var damage := p.damage * enemy.statuses.damage_taken_multiplier(enemy.status_defs)
+			var damage := p.damage * zone.power * enemy.statuses.damage_taken_multiplier(enemy.status_defs)
 			_ember_from_damage(zone.owner_id, null, damage)
 			if _damage_enemy(enemy, damage, 0, zone.owner_id, HIT_STATUS_DAMAGE):
 				return
 	if p.heal > 0.0 and player and p.affects != ZoneParams.AFFECTS_BOTH:
-		_heal_player(player, p.heal, zone.owner_id)
+		_heal_player(player, p.heal * zone.power, zone.owner_id)
 	if not p.applies_status.is_empty() and not (player and player.state.dead):
 		_give_status(zone.owner_id, target, StatusDefs.current().index_of(p.applies_status),
 				p.status_stacks, p.status_duration_ticks)
@@ -2430,7 +2504,7 @@ func zone_effect(zone: Zone, target: Node3D) -> void:
 func zone_owner_heal(zone: Zone) -> void:
 	var owner := _player_by_id(zone.owner_id)
 	if owner:
-		_heal_player(owner, zone.params.owner_heal, zone.owner_id)
+		_heal_player(owner, zone.params.owner_heal * zone.power, zone.owner_id)
 
 
 ## Conflagration capstone ("zone_grow", applies_to = a status): the owner's
@@ -2803,7 +2877,15 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 	if enemy.gates != null and enemy.gates.stage == BossWingGates.Stage.GROUNDED:
 		damage = enemy.gates.capped_damage(enemy.params.wing_gates, damage, enemy.health,
 				enemy.params.max_health)
+	# Read before the hit: dying clears its statuses.
+	var attacker := _player_by_id(attacker_id)
+	var spread := attacker.build.weapon_effect(attacker.state.weapon_id(), "spread_status") \
+			if attacker and attacker.build else null
+	var wounds := enemy.statuses.stacks(StatusDefs.current().index_of(spread.applies_to)) \
+			if spread else 0
 	var killed := enemy.take_hit(damage, stagger_ticks, attacker_id, _credited_weapon(attacker_id))
+	if killed and wounds > 0:
+		_spread_wounds(enemy, attacker_id, spread, wounds)
 	if killed:
 		enemy.respawn_at_tick = _tick + enemy.params.respawn_ticks
 		_enemy_kills += 1
@@ -5460,6 +5542,8 @@ func print_summary() -> void:
 		print("SUMMARY abilities uses=%d ability_hits=%d parries=%d swaps=%d builds=%d builds_refused=%d line_pokes=%d light_chains=%d light_finishers=%d" % [
 				_ability_uses, _ability_hits, _parries, _swaps, _builds.accepted, _builds.rejected,
 				_line_pokes, _light_chains, _light_finishers])
+		print("SUMMARY fighter_capstones perfect_blocks=%d last_stands=%d wounds_spread=%d" % [
+				_perfect_blocks, _last_stands, _wounds_spread])
 		print("SUMMARY statuses applied=%d on_enemies=%d self_buffs=%d dot_ticks=%d dot_damage=%d ally_refused=%d ally_applied=%d" % [
 				_statuses_applied, _statuses_on_enemies, _self_buffs, _status_ticks,
 				roundi(_status_damage), _ally_statuses_refused, _ally_statuses_applied])

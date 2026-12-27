@@ -346,6 +346,17 @@ func hit_heal(defs: StatusDefs) -> Vector2:
 	return result
 
 
+## Last Stand: the fraction of the damage the owner's hits deal that heals it,
+## the strongest status's.
+func lifesteal(defs: StatusDefs) -> float:
+	var result := 0.0
+	for e in entries:
+		var def := defs.get_def(e.status)
+		if def:
+			result = maxf(result, def.lifesteal)
+	return result
+
+
 ## Guardian Wing: [index, fraction] of a damage_share status, or [-1, 0].
 func damage_share(defs: StatusDefs) -> Array:
 	for e in entries:

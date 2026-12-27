@@ -40,7 +40,8 @@ class MasteryNode:
 	## "none", or (Wing trees)
 	## "damage_taken", "mantle_heal", "surge_stagger", "force_distance",
 	## "wall_stun", "roar_guard"; War Hammer: "heavy_shockwave",
-	## "heavy_breaks_block".
+	## "heavy_breaks_block"; Broadsword: "perfect_guard", "crit_combo"; Dual
+	## Axes: "last_stand", "spread_status".
 	var effect := "none"
 	## "damage", "crit_staggered", "backstab_damage", "crit_backstab": "light",
 	## "heavy", "abilities", "all" or one ability id.
@@ -56,7 +57,8 @@ class MasteryNode:
 	## "wall_stun" / "roar_guard": the status (data/status_effects.cfg id) it
 	## applies.
 	var status := ""
-	## "hit_pulse_heal": every count-th attack that connects.
+	## "hit_pulse_heal": every count-th attack that connects. "crit_combo": the
+	## step of a light combo that crits.
 	var count := 0
 	## Node ids (in this tree) that must be learned before this one: a combo
 	## whose ability does nothing without them. Same or lower tier, any branch.
@@ -500,17 +502,20 @@ static func covers(applies_to: String, attack_kind: String, ability_id: String) 
 ## covering this attack has its condition: "crit_staggered" (the Halberd's
 ## Headsman capstone) a target staggered before the hit, "crit_backstab" (the
 ## Dual Talons' Predator capstone) a backstab (World._is_backstab: from
-## behind, or an enemy fighting someone else). Else 1.
+## behind, or an enemy fighting someone else), "crit_combo" (the Broadsword's
+## Third Strike capstone) step `count` of a light combo (combo_step: 1 = its
+## first light, 0 = not a light). Else 1.
 func crit_multiplier(allocated: PackedStringArray, attack_kind: String, ability_id: String,
-		target_staggered: bool, crit_damage: float, backstab := false) -> float:
-	if not target_staggered and not backstab:
+		target_staggered: bool, crit_damage: float, backstab := false, combo_step := 0) -> float:
+	if not target_staggered and not backstab and combo_step <= 0:
 		return 1.0
 	for id in allocated:
 		var n := get_node(id)
 		if n == null or n.kind == KIND_ACTIVE or not covers(n.applies_to, attack_kind, ability_id):
 			continue
 		if ((n.effect == "crit_staggered" and target_staggered)
-				or (n.effect == "crit_backstab" and backstab)):
+				or (n.effect == "crit_backstab" and backstab)
+				or (n.effect == "crit_combo" and combo_step > 0 and combo_step == n.count)):
 			return crit_damage
 	return 1.0
 

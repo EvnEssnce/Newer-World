@@ -458,6 +458,28 @@ Reach and sweeps. Protects an area.
 
 ---
 
+## Balance targets (2026-12-27)
+
+`tools\balance_report.ps1` works out every weapon's damage a second from the data
+(standing still, every hit landing, a full tree, no gear). Run it before and after
+changing a number, and keep near these:
+
+- **One target, best rotation:** Fighter and Juggernaut 230-255, Assassin about 240
+  (Talons about 405 from behind: its reward for position and for fighting beside
+  others), Ranger 220-240 up close and 180-230 from 10 m, Great Staff about 230,
+  Paladin 210-230 with 8-22 healing a second, Gauntlet about 150 with about 45.
+  Ranged weapons stay at or below melee, since they can hit from safety.
+- **Heavy against light attacks:** a heavy is worth 5-35% more a second (the Great Staff
+  50%: standing to charge), for its slower, riskier swing. It was 25-95%.
+- **Abilities:** a damage ability beats the heavies it replaces. One that mostly
+  controls (roots, pulls, blinds) may cost a little damage.
+- **Ground effects** (zones) carry their owner's damage modifiers when placed
+  (`Zone.power`), like a projectile. Damage over time (Bleed, Burn, Poison) doesn't yet.
+- **Fighter capstones** (server, `World`): Perfect Guard (`perfect_guard`, `PerfectGuard`,
+  combat.cfg `[perfect_guard]`), Third Strike (`crit_combo`), Last Stand (`last_stand`,
+  status `last_stand`, `lifesteal`), Spreading Wounds (`spread_status`).
+  `SUMMARY fighter_capstones perfect_blocks= last_stands= wounds_spread=`.
+
 ## Implementation notes (as built)
 
 How each class beyond the Fighter was built: data files, the `World` helper blocks,
@@ -597,7 +619,7 @@ behind, bonus or not).
   `bloodied_stacks=` on the juggernaut line.
 - **Throwing Knives** (`weapon_throwing_knives.cfg`, tree `mastery_throwing_knives.cfg`:
   Venom / Flurry). Every attack throws `[projectile_knife]` (feather, 30 m/s, ~15 m,
-  stops at the first target or a guard): light 1 knife (32), heavy 3 fanned 16° (42
+  stops at the first target or a guard): light 1 knife (28), heavy 3 fanned 16° (29
   each). Fan of Knives (5 over 50°), Pinning Knife (Slow 3 s), Marked Blade (Marked),
   Venom Coat (self: next 5 hits poison, like Bloodlust). Defaults: all four learned,
   Q/E/R = Fan of Knives, Pinning Knife, Venom Coat. Ricochet (`[projectile_knife_ricochet]`,
@@ -639,8 +661,8 @@ glowing ember wraps on both hands). World helpers: "Ranger: Longbow, Crossbow an
 Firebolts mechanics". Counters: `SUMMARY ranger ignites= ignited_stacks= loaded_shots=
 piercing_heavies= parting_shots= hunted_hits=` (no smoke check).
 
-- **Longbow** (Marksman / Skirmisher): light quick shot (45), heavy full draw (0.6 s,
-  140). Piercing Shot (pierce 4), Arrow Rain (a zone 12 m ahead: 35 damage every
+- **Longbow** (Marksman / Skirmisher): light quick shot (60), heavy full draw (0.6 s,
+  130). Piercing Shot (pierce 4), Arrow Rain (a zone 12 m ahead: 35 damage every
   0.5 s for 2.5 s), Snare Arrow (Root 1.5 s),
   Backstep Shot (3.5 m `dash_direction="back"` + arrow), Hunter's Mark (**Hunted**:
   `damage_taken_from_source` +15% from the marker, `World._hunted_scale`), Rapid Nock
@@ -663,7 +685,7 @@ piercing_heavies= parting_shots= hunted_hits=` (no smoke check).
   (`trap_rearm` 1: traps re-arm once).
 - **Firebolts** (Kindling / Flashfire): light firebolt (26, 0.4 s; Overheat's ×1.6 brings it to 0.27 s, +1 **Burn**),
   heavy 3 bolts (60 each, Burn). Burn: 6 dps per stack, max 6, 4 s. Scatterflame (5
-  bolts, 40°, Burn), **Ignite** (`detonates_status="burn"`, `detonate_damage` 35: on a
+  bolts, 40°, Burn), **Ignite** (`detonates_status="burn"`, `detonate_damage` 23: on a
   hit, every Burn stack is removed for +35 base damage each, `World._detonate`, before
   the damage scales), Flare (**Flared**: `blind` 0.85, 2 s), Overheat (self attack speed
   1.6, 4 s; no lockout). Capstones: **Inferno** (`status_cap`: Burn you apply stacks to
@@ -704,9 +726,9 @@ models in `player.gd` (a staff with an orb, carried like the crossbow; a glowing
 gauntlet). World helpers: "Mage: heals, shields, channels". Counters: `SUMMARY mage
 ally_supports= shields= absorbed= focus_refunds= aura_refunds=` (no checks).
 
-- **Great Staff** (Conflagration / Focus): light fire bolt (40), heavy charged fireball
-  (120, Burn ×2). Firebrand (5 Ember: Burn ×2), Meteor Fall (30: zone `meteor` 10 m
-  ahead, one 220 blast after 1.2 s), Flame Wall (20: zone `flame_wall`, a 6 m box of fire
+- **Great Staff** (Conflagration / Focus): light fire bolt (52), heavy charged fireball
+  (130, Burn ×2). Firebrand (5 Ember: Burn ×2), Meteor Fall (30: zone `meteor` where you aim,
+  up to 10 m, one 220 blast after 1.2 s), Flame Wall (20: zone `flame_wall`, a 6 m box of fire
   5 m ahead, not solid: 20 + Burn every 0.5 s), Searing Ray (15: a 10 m beam, 6 windows,
   `window_ramp` 0.3: window i deals ×(1 + 0.3 i), applied to `damage_scale` in
   `_on_attack_stepped`), Blink (10: a 7 m teleport the way you move, forward with none, i-frames),
@@ -715,13 +737,13 @@ ally_supports= shields= absorbed= focus_refunds= aura_refunds=` (no checks).
   to 2×, `World.zone_growth` → `Zone.scale`, `_receive_zone_scaled`) and **Clear Mind**
   (`focus_refund`: an ability started within 3 s of landing a heavy refunds its Ember,
   `Player.last_heavy_hit_tick`, `World._mage_ability_started`).
-- **Gauntlet** (Lifeweaver / Siphon): light life bolt (35), heavy 8 m drain beam (90,
+- **Gauntlet** (Lifeweaver / Siphon): light life bolt (45), heavy 8 m drain beam (100,
   `lifesteal` 0.3). Mending Beam (15: 10 m beam, 6 windows, `ally_heal` 30 per window,
   `allies_only`; you heal 75% of it per window, `self_heal` 22.5), Renewal Pulse (25: zone
   `renewal_pulse`, 160 to your side in a 3 m circle 6 m ahead; 120 to you when you
-  aren't in it, zone `owner_heal`), Siphon (10: 8 m beam, 5 windows of 30, `lifesteal` 0.5), Ward (20:
+  aren't in it, zone `owner_heal`), Siphon (10: 8 m beam, 5 windows of 38, `lifesteal` 0.5), Ward (20:
   `ally_shield` 150 to you and allies in a 10 m beam, `allies_only`), Sapping Pulse (15:
-  4 m radial, 50 damage, **Sapped** 6 s: a mark (`mark_attacks="light_heavy"`): your
+  4 m radial, 75 damage, **Sapped** 6 s: a mark (`mark_attacks="light_heavy"`): your
   next light or heavy hit on it, projectiles included, deals +40% and heals you half
   of that hit, `World._marked_scale` / `_heal_from_mark`; replaced Life Spore in
   session 60), Withering
@@ -774,10 +796,10 @@ deflections= reflections= shared_damage= kindled= judgments=` (no checks).
   `count` 4th attack that connects heals 50 within 6 m; `Player.hit_counter`, a
   `HeavyCounter`; `MasteryNode.count`) and **Guarded Grace** (`parry_heal` 120 to you
   and your nearest ally, `World._parry_heal` from `_try_parry`).
-- **Longstaff** (Sanctuary / Judgment): light 60 sweep (2.8 m), heavy 160. Sanctified
+- **Longstaff** (Sanctuary / Judgment): light 65 sweep (2.8 m), heavy 150. Sanctified
   Ground (zone `sanctified_ground`, `affects="both"`: allies healed 12 per 0.5 s,
   hostiles 10 + Burn; 4 m, 8 s), Sweeping Rebuke (5 m wide, knockback 3.5 m),
-  Guardian's Leap (7 m leap, 60 damage around the landing, Ward 80 to allies there),
+  Guardian's Leap (7 m leap, 130 damage around the landing, Ward 80 to allies there),
   Staff Spin (5 windows while walking, `deflects`), Smite (Stun 1.2 s), Benediction
   (200 to you and allies within 8 m, 40 s). Capstones: **Sanctuary**
   (`zone_ally_status`: allies on your ground get **Sanctified**, −15% damage taken)
