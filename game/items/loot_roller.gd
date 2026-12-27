@@ -78,8 +78,11 @@ static func class_item_weights(weights: Dictionary, db: ItemDatabase, class_id: 
 ## twice, each value rolled in its range and scaled by gear score / 100. An
 ## item with affix_weights (its family's lean) picks them by those weights.
 ## Then its perk, if any (roll_perk).
+## with_affix / with_perk: a bonus stat and a perk it's sure to have (a craft
+## with a cinder or a seal, AugmentDefs), the stat in place of one it would
+## roll; "" = rolled as usual.
 static func roll_item(def: ItemDatabase.ItemDef, rarity: String, gear_score: int,
-		db: ItemDatabase, rng: RandomNumberGenerator) -> Item:
+		db: ItemDatabase, rng: RandomNumberGenerator, with_affix := "", with_perk := "") -> Item:
 	var item := Item.new()
 	item.item_id = def.id
 	item.rarity = rarity
@@ -88,13 +91,14 @@ static func roll_item(def: ItemDatabase.ItemDef, rarity: String, gear_score: int
 	var pool := db.affixes_for_slot(def.slot, rarity)
 	var count := mini(db.rarities[rarity].affix_count, pool.size())
 	for i in count:
-		var index := rng.randi_range(0, pool.size() - 1) if def.affix_weights.is_empty() \
+		var sure := pool.find(db.affixes.get(with_affix)) if i == 0 else -1
+		var index := sure if sure >= 0 else rng.randi_range(0, pool.size() - 1) if def.affix_weights.is_empty() \
 				else _weighted_affix(pool, def.affix_weights, rng)
 		var affix: ItemDatabase.AffixDef = pool[index]
 		pool.remove_at(index)
 		var value := rng.randf_range(affix.min_per_100_gs, affix.max_per_100_gs)
 		item.affixes[affix.id] = value * gear_score / 100.0
-	item.perk = roll_perk(def, rarity, db, rng)
+	item.perk = with_perk if not with_perk.is_empty() else roll_perk(def, rarity, db, rng)
 	return item
 
 

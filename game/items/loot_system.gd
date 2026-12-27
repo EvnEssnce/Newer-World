@@ -722,13 +722,16 @@ func weapons_changed(player: Player) -> void:
 
 ## Server: the gear totals the combat numbers use, max health (current
 ## health never goes above it) and the stamina stats the sim needs
-## (PlayerState.set_gear_stamina, a server event when they change), and the
+## (PlayerState.set_gear_stamina, a server event when they change; so is the
+## Steady Hands perk, set_guard_regen), and the
 ## wing level (LootRules.wing_level: the worn Wing Enhancement's tier).
 func _apply_gear(player: Player) -> void:
 	var stats := _equipment[player.peer_id].stats(_db, GearScore.current().average_weights)
 	player.gear = stats
 	player.bonus_max_health = stats.bonus("max_health")
 	player.state.set_gear_stamina(stats.stamina_milli(), stats.stamina_regen_pm(), player.params)
+	var steady := PerkDefs.current().get_perk("steady_hands") if stats.has_perk("steady_hands") else null
+	player.state.set_guard_regen(roundi(steady.amount * 1000.0) if steady else 0)
 	var wings := _equipment[player.peer_id].get_item("wings")
 	player.state.set_wing_level(LootRules.wing_level(_db.items.get(wings.item_id) if wings else null,
 			Tuning.get_optional("testing", "wings", "min_level", 0)))

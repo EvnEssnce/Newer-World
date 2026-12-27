@@ -277,6 +277,8 @@ var _armor_stopped := 0.0
 ## Gear perks (PerkDefs) that went off, perk id -> times (SUMMARY perks), and
 ## the health/Ember/damage they gave.
 var _perk_triggers: Dictionary[String, int] = {}
+## Server: gear perks' cooldowns and what they follow between ticks.
+var _perk_clock := PerkClock.new()
 var _perk_amounts: Dictionary[String, float] = {}
 var _hook_staggers := 0
 var _brace_staggers := 0
@@ -558,6 +560,9 @@ func _ready() -> void:
 	gathering.yield_bonus_hook = _gather_bonus_yield
 	_add_crafting_system()
 	_add_fishing_system()
+	# A gather or a catch may turn up a cinder (server).
+	gathering.gathered.connect(crafting.on_gathered)
+	fishing.caught.connect(crafting.on_gathered)
 	_add_npc_system()
 	_add_recall_system()
 	_add_trade_system()
@@ -727,10 +732,12 @@ func _server_tick(delta: float) -> void:
 		if player.blessing_until_tick >= 0 and _tick >= player.blessing_until_tick:
 			player.blessing_until_tick = -1
 			player.state.remove_rebirth_charge()  # Phoenix Blessing ran out unused
+		_perk_clock.note_guard(player.peer_id, player.state.blocking, _tick)
 		_check_wall_stun(player)
 		_apply_player_status_damage(player)
 		_apply_player_status_heal(player)
 		_regen_health(player)
+		_banked_fire(player)
 	_enemy_view = _enemy_targets()
 	for enemy: Enemy in _enemies.get_children():
 		if enemy.dead:
@@ -1018,7 +1025,7 @@ func _client_ready() -> void:
 			+ Vector3.UP * 0.1
 	player.attack_stepped.connect(_on_attack_stepped)
 	player.ability_started.connect(_on_ability_started)
-	player.weapon_swapped.connect(func(_p: Player) -> void: _swaps += 1)
+	player.weapon_swapped.connect(_on_weapon_swapped)
 	player.light_chained.connect(_on_light_chained)
 	player.projectile_released.connect(_projectiles.server_fire)
 	player.projectile_released.connect(_knife_flurry)
@@ -1077,6 +1084,7 @@ func _on_peer_left(peer_id: int) -> void:
 		player.queue_free()
 	_histories.erase(peer_id)
 	_interest.forget(peer_id)
+	_perk_clock.forget(peer_id)
 	print("[server] peer %d left (%d players)" % [peer_id, _players.get_child_count()])
 
 
@@ -1210,6 +1218,7 @@ func strike_enemy(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 			* _backstab_scale(attacker_id, attack, backstab)
 			* _marked_scale(attacker_id, attack, enemy.statuses, enemy.status_defs, null)
 			* _hunted_scale(attacker_id, enemy.statuses, enemy.status_defs)
+			* _far_sight_scale(attacker_id, enemy)
 			* _execute_scale(execute, attack, enemy.health / enemy.max_health, attacker_id)
 			* enemy.statuses.damage_taken_multiplier(enemy.status_defs))
 	_enemy_damaged += 1
@@ -1222,6 +1231,7 @@ func strike_enemy(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float,
 			HIT_CRITICAL if crit > 1.0 else HIT_DAMAGED):
 		return true
 	_give_hit_statuses(attacker_id, attack, on_hit.call(), enemy)
+	_stoked(attacker_id, enemy.enemy_id)
 	_force_enemy(attacker_pos, attacker_yaw, attack, enemy, was_staggered, attacker_id)
 	return false
 
@@ -1347,6 +1357,7 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 		results[target.peer_id] = false
 		_send_hit(attacker_id, target.peer_id, 0.0, HIT_EVADED)
 		_ashen_step(target)
+		_perk_status(target, "slipstream")
 		return HIT_EVADED
 	results[target.peer_id] = true
 	if _try_parry(attacker_id, attacker_pos, target):
@@ -1366,6 +1377,7 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 			* _backstab_scale(attacker_id, attack, backstab)
 			* _marked_scale(attacker_id, attack, target.state.statuses, target.params.statuses, target)
 			* _hunted_scale(attacker_id, target.state.statuses, target.params.statuses)
+			* _far_sight_scale(attacker_id, target)
 			* _execute_scale(execute, attack, target.health / target.max_health(), attacker_id))
 	var damage := _after_armor(base_damage
 			* target.state.statuses.damage_taken_multiplier(target.params.statuses)
@@ -1373,8 +1385,11 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 	var result := HIT_DAMAGED
 	var unblocked := damage
 	if guarded:
+		var stamina_before := target.state.stamina
 		var broke := target.state.take_blocked_hit(attack, target.params,
 				target.block_stamina_multiplier())
+		if not broke:
+			_second_breath(target, stamina_before - target.state.stamina)
 		damage *= attack.through_guard(target.params.block_damage_taken)
 		result = HIT_GUARD_BROKEN if broke else HIT_BLOCKED
 		if broke:
@@ -1406,6 +1421,8 @@ func resolve_strike(attacker_id: int, attacker_pos: Vector3, attacker_yaw: float
 	_send_hit(attacker_id, target.peer_id, damage, shown)
 	if result == HIT_BLOCKED:
 		_splinters(target, attacker_id, unblocked)
+	if result == HIT_DAMAGED:
+		_stoked(attacker_id, target.peer_id)
 	if result != HIT_DEFEATED:
 		_mantle_heal(target, base_damage, result != HIT_DAMAGED)
 	if result == HIT_DAMAGED or result == HIT_DEFEATED:
@@ -1474,6 +1491,107 @@ func _hamstringer(attacker: Player, target: Node3D) -> void:
 	if _give_status(attacker.peer_id, target, index, 1,
 			roundi(perk.duration * Engine.physics_ticks_per_second)):
 		_count_perk("hamstringer")
+
+
+## Server: gives a player its own perk's status (Changeover, Slipstream, Banked
+## Fire, Ashrunner, Rising Heat) for the perk's duration, if it has that perk
+## working now. A server event; the HUD shows it like any status.
+func _perk_status(player: Player, perk_id: String) -> void:
+	var perk := player.perk(perk_id)
+	if perk == null or player.state.dead:
+		return
+	if _give_status(player.peer_id, player, StatusDefs.current().index_of(perk.status), 1,
+			_perk_ticks(perk.duration)):
+		_count_perk(perk_id)
+
+
+static func _perk_ticks(seconds: float) -> int:
+	return roundi(seconds * Engine.physics_ticks_per_second)
+
+
+func _on_weapon_swapped(player: Player) -> void:
+	_swaps += 1
+	_perk_status(player, "changeover")
+
+
+## Server: the Second Breath perk: a hit blocked just after the guard went up
+## gives back the stamina it cost.
+func _second_breath(target: Player, cost: float) -> void:
+	var perk := target.perk("second_breath")
+	if perk == null or cost <= 0.0 or not _perk_clock.guard_is_fresh(target.peer_id, _tick,
+			_perk_ticks(perk.duration)):
+		return
+	target.state.refund_stamina(cost, target.params)
+	_count_perk("second_breath", cost)
+
+
+## Server: the Stoked perk: another stack for a damaging hit on the target the
+## player keeps hitting; a new target starts over (PerkClock.stoke; the perk's
+## cooldown is how long the old one must have gone without a hit).
+func _stoked(attacker_id: int, target_id: int) -> void:
+	var attacker := _player_by_id(attacker_id)
+	var perk := attacker.perk("stoked") if attacker else null
+	if perk == null or attacker.state.dead:
+		return
+	var step := _perk_clock.stoke(attacker_id, target_id, _tick, _perk_ticks(perk.cooldown))
+	if step == PerkClock.Stoke.IGNORE:
+		return
+	if step == PerkClock.Stoke.RESTART:
+		attacker.state.remove_status(StatusDefs.current().index_of(perk.status))
+	_perk_status(attacker, "stoked")
+
+
+## Server: the Banked Fire perk: health falling below the threshold, whatever
+## took it (checked once a tick).
+func _banked_fire(player: Player) -> void:
+	var perk := player.perk("banked_fire")
+	if perk == null:
+		return
+	if _perk_clock.fell_below(player.peer_id, player.health / player.max_health(),
+			perk.threshold) and _perk_clock.use(player.peer_id, perk.id, _tick,
+			_perk_ticks(perk.cooldown)):
+		_perk_status(player, "banked_fire")
+
+
+## Server: the perks a Wing ability sets off: Backdraft, Rising Heat and
+## Hearthlight (its owner and party members in reach).
+func _wing_perks(player: Player) -> void:
+	_perk_status(player, "rising_heat")
+	var backdraft := player.perk("backdraft")
+	if backdraft and player.state.cut_ability_cooldowns(_perk_ticks(backdraft.amount)):
+		_count_perk("backdraft")
+	var light := player.perk("hearthlight")
+	if light == null or not _perk_clock.use(player.peer_id, light.id, _tick,
+			_perk_ticks(light.cooldown)):
+		return
+	var healed := 0.0
+	for target: Player in _players.get_children():
+		if are_allies(player.peer_id, target.peer_id) and target.global_position.distance_to(
+				player.global_position) <= light.distance:
+			healed += _heal_player(target, light.amount * target.max_health(), player.peer_id)
+	_count_perk("hearthlight", healed)
+
+
+## The Far Sight perk of the attacking player on a target this far off; 1 for
+## anyone else.
+func _far_sight_scale(attacker_id: int, target: Node3D) -> float:
+	var attacker := _player_by_id(attacker_id)
+	var perk := attacker.perk("far_sight") if attacker else null
+	if perk == null:
+		return 1.0
+	var scale := PerkDefs.far_multiplier(perk.amount, perk.distance,
+			attacker.global_position.distance_to(target.global_position))
+	if scale > 1.0:
+		_count_perk("far_sight")
+	return scale
+
+
+## Server: the Quickened perk: a crit shortens the weapon's longest cooldown.
+func _quickened(attacker: Player) -> void:
+	var perk := attacker.perk("quickened")
+	if perk and _perk_clock.use(attacker.peer_id, perk.id, _tick, _perk_ticks(perk.cooldown)) \
+			and attacker.state.cut_longest_cooldown(_perk_ticks(perk.amount)):
+		_count_perk("quickened")
 
 
 ## True if a player's own guard is up and faces attacker_pos (within its block arc).
@@ -1700,6 +1818,7 @@ func _crit_multiplier(attacker_id: int, attack: AttackParams, target_staggered: 
 		_gear_crits += 1
 	if crit > 1.0:
 		_crits += 1
+		_quickened(attacker)
 	return crit
 
 
@@ -2816,7 +2935,7 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 			quests.on_enemy_killed(enemy)
 			journal.on_enemy_killed(enemy)
 			gathering.on_enemy_killed(enemy)
-		_kindling(enemy)
+		_kill_perks(enemy)
 		if enemy.boss_id != 0:
 			enemy.despawn_at_tick = _tick + _add_corpse_ticks(enemy)
 		elif enemy.temporary:
@@ -2828,11 +2947,15 @@ func _damage_enemy(enemy: Enemy, damage: float, stagger_ticks: int, attacker_id:
 	return killed
 
 
-## Server: the Kindling perk: every player with kill credit on `enemy` (its
-## damaged_by, as loot and XP use) gains the perk's Ember (a server event).
-func _kindling(enemy: Enemy) -> void:
+## Server: the perks of every player with kill credit on `enemy` (its
+## damaged_by, as loot and XP use): Kindling gives Ember (a server event),
+## Ashrunner speed. Its Stoked hitters may start on the next target at once.
+func _kill_perks(enemy: Enemy) -> void:
+	_perk_clock.target_fell(enemy.enemy_id)
 	for peer: int in enemy.damaged_by:
 		var player := _player_by_id(peer)
+		if player:
+			_perk_status(player, "ashrunner")
 		var perk := player.perk("kindling") if player else null
 		if perk == null or player.state.dead:
 			continue
@@ -3725,6 +3848,7 @@ func _on_wing_started(player: Player) -> void:
 	_wing_uses += 1
 	_ember_spent += player.state.ember_cost_of(wing)
 	_wing_gates_used(player)
+	_wing_perks(player)
 	if _verbose:
 		print("[server] peer %d uses wing %s (ember %.0f left)" % [player.peer_id, wing.id,
 				player.state.ember])

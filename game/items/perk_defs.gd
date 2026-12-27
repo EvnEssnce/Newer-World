@@ -6,11 +6,13 @@ extends RefCounted
 ## Player.perk). Tests build their own and fill `perks` / `chances` by hand.
 
 const SECTION_PREFIX := "perk_"
-## The perks the game applies (World: kindling, splinters, ashen_step,
-## hamstringer, executioner, ember_ward, foragers_eye). validate() refuses a
-## perk marked built that isn't one of these.
+## The perks the game applies (World; steady_hands through
+## PlayerState.set_guard_regen). validate() refuses a perk marked built that
+## isn't one of these.
 const IMPLEMENTED: PackedStringArray = ["kindling", "splinters", "ashen_step", "hamstringer",
-		"executioner", "ember_ward", "foragers_eye"]
+		"executioner", "ember_ward", "foragers_eye", "second_breath", "steady_hands", "quickened",
+		"changeover", "stoked", "hearthlight", "far_sight", "banked_fire", "slipstream",
+		"ashrunner", "backdraft", "rising_heat"]
 
 
 class PerkDef:
@@ -23,12 +25,16 @@ class PerkDef:
 	## Relative weight among the perks of one slot.
 	var weight := 1.0
 	## Shown on the item, with {amount}, {amount_pct}, {threshold_pct},
-	## {duration} filled in (text()).
+	## {duration}, {cooldown}, {distance} filled in (text()).
 	var description := ""
 	var amount := 0.0
 	var threshold := 0.0
 	## Seconds.
 	var duration := 0.0
+	## Seconds before it can work again for the same player (PerkClock); 0 = none.
+	var cooldown := 0.0
+	## Meters.
+	var distance := 0.0
 	## A status id (data/status_effects.cfg), for perks that apply one.
 	var status := ""
 
@@ -39,6 +45,8 @@ class PerkDef:
 			"amount_pct": _number(amount * 100.0) + "%",
 			"threshold_pct": _number(threshold * 100.0) + "%",
 			"duration": _number(duration),
+			"cooldown": _number(cooldown),
+			"distance": _number(distance),
 		})
 
 	static func _number(value: float) -> String:
@@ -88,6 +96,8 @@ static func from_tuning() -> PerkDefs:
 		perk.amount = Tuning.get_optional("perks", section, "amount", 0.0)
 		perk.threshold = Tuning.get_optional("perks", section, "threshold", 0.0)
 		perk.duration = Tuning.get_optional("perks", section, "duration", 0.0)
+		perk.cooldown = Tuning.get_optional("perks", section, "cooldown", 0.0)
+		perk.distance = Tuning.get_optional("perks", section, "distance", 0.0)
 		perk.status = Tuning.get_optional("perks", section, "status", "")
 		defs.perks[perk.id] = perk
 	return defs
@@ -158,7 +168,7 @@ func validate(rarity_ids := PackedStringArray(), status_ids := PackedStringArray
 			problems.append("perk '%s' is marked built but the game doesn't apply it" % perk.id)
 		if perk.threshold < 0.0 or perk.threshold > 1.0:
 			problems.append("perk '%s' threshold must be 0-1" % perk.id)
-		if perk.amount < 0.0 or perk.duration < 0.0:
+		if perk.amount < 0.0 or perk.duration < 0.0 or perk.cooldown < 0.0 or perk.distance < 0.0:
 			problems.append("perk '%s' numbers must be >= 0" % perk.id)
 		if perk.text().contains("{"):
 			problems.append("perk '%s' description has an unknown {placeholder}" % perk.id)
@@ -189,3 +199,8 @@ static func splinter_damage(amount: float, unblocked_damage: float) -> float:
 ## Ashen Step: the heal for an evade.
 static func evade_heal(amount: float, max_health: float) -> float:
 	return maxf(0.0, amount * max_health)
+
+
+## Far Sight: the damage factor on a target `away` meters off.
+static func far_multiplier(amount: float, distance: float, away: float) -> float:
+	return 1.0 + amount if away > distance else 1.0

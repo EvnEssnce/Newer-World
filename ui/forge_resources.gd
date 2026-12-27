@@ -3,11 +3,12 @@ extends PanelContainer
 ## The station panel's side window (client only, built in code): every
 ## resource in the local bag with its icon, name and total count over all its
 ## stacks, raw materials first, then refined ones (a refining recipe's output),
-## each group in tier order (rows, pure, unit tested). CraftingPanel puts it
+## then seals and cinders (AugmentDefs), each group in tier order (rows, pure, unit tested). CraftingPanel puts it
 ## beside itself and calls show_bag on every refresh (the bag the server last
 ## sent, so a finished craft shows at once); nothing is sent.
 
 const WIDTH := 230.0
+const GROUP_NAMES: PackedStringArray = ["Raw", "Refined", "Seals and cinders"]
 const ICON_SIZE := 22.0
 const HEADER_COLOR := Color(0.95, 0.65, 0.35)
 const NAME_COLOR := Color(0.88, 0.88, 0.9)
@@ -23,7 +24,8 @@ var _shown: Array = []
 
 ## The bag's resources as rows {id, name, count, refined, tier, def}: one per
 ## item id (count = Inventory.count_of), raw before refined (`refined_ids`:
-## item id -> true for every refining recipe's output), then by tier, then
+## item id -> true for every refining recipe's output), seals and cinders last
+## (group 0, 1, 2 = GROUP_NAMES), then by tier, then
 ## name. Gear is left out.
 static func rows(bag: Inventory, db: ItemDatabase, refined_ids: Dictionary) -> Array:
 	var result: Array = []
@@ -36,10 +38,11 @@ static func rows(bag: Inventory, db: ItemDatabase, refined_ids: Dictionary) -> A
 			continue
 		seen[item.item_id] = true
 		result.append({"id": item.item_id, "name": def.name, "count": bag.count_of(item.item_id),
-				"refined": refined_ids.has(item.item_id), "tier": def.tier, "def": def})
+				"refined": refined_ids.has(item.item_id), "group": 2 if def.icon in ["seal", "cinder"]
+				else 1 if refined_ids.has(item.item_id) else 0, "tier": def.tier, "def": def})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if a["refined"] != b["refined"]:
-			return not a["refined"]
+		if a["group"] != b["group"]:
+			return a["group"] < b["group"]
 		if a["tier"] != b["tier"]:
 			return a["tier"] < b["tier"]
 		return a["name"] < b["name"])
@@ -102,10 +105,9 @@ func _rebuild(shown: Array) -> void:
 		return
 	var group := -1
 	for row: Dictionary in shown:
-		var refined := 1 if row["refined"] else 0
-		if refined != group:
-			group = refined
-			var header := _label("Refined" if row["refined"] else "Raw", 13, HEADER_COLOR)
+		if row["group"] != group:
+			group = row["group"]
+			var header := _label(GROUP_NAMES[group], 13, HEADER_COLOR)
 			header.custom_minimum_size.y = 20
 			header.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 			_list.add_child(header)

@@ -45,6 +45,20 @@ class Recipe:
 	## A quest id (data/quests.cfg) the crafter must have completed: a recipe
 	## the quest teaches (CraftingRules.quest_error). "" = anyone.
 	var requires_quest := ""
+	## Only on a copy made by AugmentDefs.augmented (a craft with a seal or a
+	## cinder): the perk and bonus stat its gear is sure to have, and the
+	## lowest rarity it rolls. "" = as rolled.
+	var with_perk := ""
+	var with_affix := ""
+	var min_rarity := ""
+
+	func copy() -> Recipe:
+		var other := Recipe.new()
+		for property in get_property_list():
+			if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				other.set(property["name"], get(property["name"]))
+		other.inputs = inputs.duplicate()
+		return other
 
 	## Ticks a batch of `quantity` takes.
 	func ticks_for(quantity: int) -> int:
@@ -73,6 +87,8 @@ class StationDef:
 	## Meters (horizontal) from its center it can be used from.
 	var reach := 3.0
 	var visual := ""
+	## Its panel has the Temper tab (TemperRules).
+	var tempers := false
 	## The boxes it collides as ([station_<kind>] colliders): the station's own
 	## space (m, origin on the ground at its marker, +Z its front), turned with
 	## the marker (CraftingStation.hulls). None = walk-through.
@@ -154,6 +170,7 @@ static func from_tuning() -> RecipeDefs:
 			station.action = Tuning.get_optional("stations", section, "action", "Use")
 			station.reach = Tuning.get_value("stations", section, "range")
 			station.visual = Tuning.get_optional("stations", section, "visual", station.id)
+			station.tempers = Tuning.get_optional("stations", section, "tempers", false)
 			for box: Variant in Tuning.get_optional("stations", section, "colliders", []):
 				if box is AABB:
 					station.colliders.append(box)

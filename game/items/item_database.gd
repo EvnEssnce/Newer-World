@@ -16,7 +16,7 @@ const PRIMARY_STATS: PackedStringArray = ["weapon_power", "wing_power", "armor"]
 ## Enhancements, then materials.
 const ICONS: PackedStringArray = ["melee", "ranged", "head", "chest", "legs", "wings",
 		"ore", "ingot", "log", "plank", "fiber", "cloth", "hide", "leather", "thorn", "brand", "clasp", "letter", "key",
-		"badge", "fish", "meal"]
+		"badge", "fish", "meal", "seal", "cinder"]
 const TABLE_PREFIX := "table_"
 
 
@@ -157,6 +157,9 @@ var gear := GearScore.new()
 ## Gear perks (data/perks.cfg): what LootRoller.roll_item rolls on Rare+ gear.
 ## Empty in hand-built databases (tests), so nothing rolls a perk there.
 var perks := PerkDefs.new()
+## Seals, cinders and tempering (data/augments.cfg). Empty in hand-built
+## databases (tests), so nothing there gives a seal or can be tempered.
+var augments := AugmentDefs.new()
 ## Item tiers by the killed enemy's gear score (loot.cfg [tiers]): entry N =
 ## the lowest enemy GS whose drops are tier N + 1. One entry = only tier 1.
 var tier_min_enemy_gear_score: PackedInt32Array = [0]
@@ -278,6 +281,8 @@ static func from_tuning() -> ItemDatabase:
 		affix.slots = PackedStringArray(Tuning.get_value("affixes", id, "slots"))
 		affix.min_rarity = Tuning.get_optional("affixes", id, "min_rarity", "")
 		db.affixes[id] = affix
+	db.augments = AugmentDefs.from_tuning()
+	db.augments.add_items(db)
 	return db
 
 

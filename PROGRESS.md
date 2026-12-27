@@ -689,6 +689,13 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 
 ### Needs a hand playtest
 
+**Deeper perks, crafting and trading (2026-12-27, branch `claude/project-thread-kpjveo`).** Scripts changed, so everyone needs the same new build. To see it quickly: `tools\run_local_test.ps1 -Tune 'perks/roll/common=1','perks/roll/rare=1','perks/roll/epic=1','loot/table_husk/drop_chance=1','augments/finds/chance=1'` (every drop has a perk, every gather finds a cinder).
+1. **Perks:** twelve more (19 in all). Fight with a few: do they change how you play, and can you tell when one is on (the status row over your bars)? Best ones to feel: Changeover (swap weapons), Stoked (stay on one target), Second Breath (raise your guard late), Slipstream (dodge through a hit), Hearthlight (a Wing ability beside a friend).
+2. **Seals:** salvage a piece with a perk (I): it gives seals of that perk. At the Forge, three of them on a gear row guarantee the perk.
+3. **Cinders:** gather until one turns up; at the Forge it guarantees its bonus stat.
+4. **Temper** tab: raise a bag item's gear score, as far as your crafting level could make it. Worn gear has to come off first.
+5. **Trading (G):** give a friend seals, cinders or an item to temper. Crafted gear says "Crafted by" and the maker's name.
+
 **Motion v5.5 (Dec 26, Astra).** Confirm Ranger equipment updates from inventory while wing cosmetics follow the synced wing level on both clients. While running, start and cancel longbow, crossbow and Firebolts shots on both Rangers. Swap from longbow to Firebolts mid-stride and standing. Interrupt a running shot with a projectile ability and watch the planted feet and hands. Swap sword and shield to axes on both Fighters. Check the male Fighter hair and armour at close range. Compare both Fighters and the male Ranger locally and on a second client in Ashvale. Roll on flat ground, slopes and stairs. Watch the feather tips and shield edge through recovery, especially during an interrupted roll. Check the raised hip path for floating. Cross the 15 m detail boundary mid-roll. Run, strafe both ways and fire with the longbow. Switch to crossbow and wraps. Check sword and shield swings, then swap to axes and spear. Confirm the female Ranger still uses v1.9.
 
 **Ranger v1.9 (Dec 23, Astra).** Use matching builds. Select each Ranger body and check the following in Ashvale.
@@ -2479,6 +2486,14 @@ Each with what the developer said and the fix agreed on the call.
 
 ### Decisions to confirm (defaults that were built)
 
+- **Decisions needed from Evan (perks, crafting and trading, 2026-12-27)** (values in `data/perks.cfg` and `data/augments.cfg`):
+  1. **Names:** Seal, Cinder, Temper, and the perks Changeover, Stoked, Hearthlight, Far Sight, Banked Fire, Slipstream, Ashrunner, Backdraft, Rising Heat. Keep?
+  2. **Seals:** 1 / 2 / 3 from a Rare / Epic / Legendary, 3 for a craft. Faster or slower?
+  3. **Cinders:** 4% a gather, about one in 25. More or fewer?
+  4. **A guaranteed craft is at least Rare.** Keep?
+  5. **Tempering** stops at what the crafter's level could make, for a quarter of the recipe per 10 gear score. Keep?
+  6. **Perk strength:** the damage ones give 6 to 15% while they last. The balance work counts them as extra.
+
 Say "keep" or what to change.
 
 - **Decisions needed from Evan (Act 3 wing abilities, 2026-12-22)** (defaults built; `data/movement.cfg [glide]`, `data/enemy_ashwing_matriarch.cfg [wing_gates]`, `data/loot.cfg [unlock]`):
@@ -3521,6 +3536,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | Astra | 2026-12-26 | Merged main at 2cec24d into astra/motion-v5.5 for PR 27. Kept the inventory equipment notification for Rangers and the synchronized wing-level path from PR 22. Retained both sets of handoff and progress entries. All 2,295 unit tests passed. Standard, party and Ranger smoke passed, zero prediction corrections. Fighter weapon study remains separate. |
 | Astra | 2026-12-26 | PR 27 follow-up. Reproduced crossbow and Firebolts cancellations and longbow-to-Firebolts running swap jumps. Blend from the last solved upper pose on either Ranger. Both hands under 8 cm on the first transition frame across 12 running phases at 60 Hz. All 2,295 tests and standard, party and Ranger smoke passed with zero corrections. Live checks pending. Fighter Weapons v1.2 stays in the studio. |
 | Astra | 2026-12-27 | PR 27. Adapted Claude's cycle rewind and standing swap patch. Also blend the hips into a planted projectile ability. A local graphical Ranger client in Ashvale with scripted presentation inputs showed under 1 mm first-frame movement for the measured longbow interrupt and standing Firebolts swap. Manual input checks pending. Both Ranger rigs covered by regression tests. 2,296 tests passed plus standard, party and Ranger smoke with zero corrections. Fighter 1.4 remains a studio preview. |
+| — (thread) | 2026-12-27 | Thread session on `claude/project-thread-kpjveo` from main `587d296`, Evan's "items 1 and 4 are good places to start" (4: gear and crafting depth). Twelve perks (Second Breath, Steady Hands, Quickened and nine new), perk seals from salvage, stat cinders from gathering, tempering at the Forge, makers' names (`PerkClock`, `AugmentDefs`, `TemperRules`, `data/augments.cfg`). 2,320 unit tests, solo and party smoke passed with 0 corrections; every perk with a trigger went off in bot fights except Hamstringer and Ember Ward (both older). Next: Evan's try (§4), then the numbers with the balance work. |
 
 ## 7. Costs
 

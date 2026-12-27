@@ -20,6 +20,11 @@ extends Control
 ## (each row's Pin button; CraftingSystem.pins, also listed on the HUD). The tab
 ## you last chose stays chosen. A gear craft's results come up one at a time in
 ## a CraftResultDialog over the panel: OK keeps it, Discard (twice) throws it away.
+## Gear rows have two pickers, a perk seal and a stat cinder (data/augments.cfg):
+## every one that fits, with have/need; the craft then costs them and is sure to
+## have that perk or bonus stat (AugmentDefs.augmented). A station that tempers
+## adds a Temper tab: the bag's gear, what the next tempering gives and costs
+## (TemperRules.plan), and a Temper button.
 ## Beside it, a ForgeResources side window lists every resource in the bag
 ## with its count (raw, then refined), refreshed with the panel.
 ## **One width for every tab** (panel_width): set from the viewport, never from
@@ -65,6 +70,13 @@ var _rows: Dictionary[String, Dictionary] = {}
 var _tabs: HFlowContainer
 var _tab := ""
 var _recipes: Array[RecipeDefs.Recipe] = []
+var _station: RecipeDefs.StationDef
+## The Temper tab's rows: bag uid -> {root, text, inputs, status, button}...
+var _temper_rows: Dictionary[int, Dictionary] = {}
+## ...and what they were built from (uids and gear scores), rebuilt when it changes.
+var _temper_key: Array = []
+## The seal and cinder last chosen per recipe id: [perk id, affix id].
+var _chosen: Dictionary[String, Array] = {}
 ## Gear just crafted (one card at a time, over the panel).
 var _result: CraftResultDialog
 ## The side window: the bag's resources and counts.
@@ -72,6 +84,8 @@ var _materials: ForgeResources
 
 const TAB_PINNED := "pinned"
 const TAB_REFINING := "refining"
+const TAB_TEMPER := "temper"
+const AUGMENT_COLOR := Color(1.0, 0.78, 0.4)
 const PIN_COLOR := Color(1.0, 0.85, 0.35)
 
 
@@ -120,6 +134,8 @@ static func tab_title(tab: String, skills: TradeskillDefs) -> String:
 			return "Pinned"
 		TAB_REFINING:
 			return "Refining"
+		TAB_TEMPER:
+			return "Temper"
 	return skills.display_name(tab)
 
 
@@ -272,6 +288,7 @@ func open(station: RecipeDefs.StationDef, recipes: Array[RecipeDefs.Recipe]) -> 
 	_hint.text = _hint_text()
 	_title.text = station.name
 	_recipes = recipes
+	_station = station
 	_rebuild()
 	if not visible:
 		visible = true
@@ -283,11 +300,18 @@ func open(station: RecipeDefs.StationDef, recipes: Array[RecipeDefs.Recipe]) -> 
 	_fit_list.call_deferred()
 
 
+func _shown_tabs() -> PackedStringArray:
+	var tabs := tabs_for(_recipes, _system.tradeskills.defs, not _system.pins.ids.is_empty())
+	if _station and _station.tempers:
+		tabs.append(TAB_TEMPER)
+	return tabs
+
+
 ## The tab buttons and the shown tab's rows.
 func _rebuild() -> void:
 	var skills := _system.tradeskills.defs
 	var pins := _system.pins
-	var tabs := tabs_for(_recipes, skills, not pins.ids.is_empty())
+	var tabs := _shown_tabs()
 	if not _tab in tabs:
 		_tab = tabs[1] if tabs.size() > 1 and tabs[0] == TAB_PINNED else (tabs[0] if not tabs.is_empty() else "")
 	for child in _tabs.get_children():
@@ -311,6 +335,13 @@ func _rebuild() -> void:
 		_list.remove_child(child)
 		child.queue_free()
 	_rows.clear()
+	_temper_rows.clear()
+	if _tab == TAB_TEMPER:
+		_build_temper_rows()
+		if visible:
+			refresh()
+			_fit_list.call_deferred()
+		return
 	var shown: Array[RecipeDefs.Recipe] = []
 	if _tab == TAB_PINNED:
 		for id in pins.ids:
@@ -347,7 +378,7 @@ func _rebuild() -> void:
 ## The tab after the one shown (the last wraps to the first): screenshot checks
 ## (--crafting-panel-tabs).
 func show_next_tab() -> void:
-	var tabs := tabs_for(_recipes, _system.tradeskills.defs, not _system.pins.ids.is_empty())
+	var tabs := _shown_tabs()
 	if not tabs.is_empty():
 		_select_tab(tabs[(tabs.find(_tab) + 1) % tabs.size()])
 
@@ -440,6 +471,30 @@ func _recipe_row(recipe: RecipeDefs.Recipe) -> Control:
 			var rarity_label := _label("", 13, db.rarities[rarity].color)
 			rarity_label.set_meta(&"rarity", rarity)
 			odds.add_child(rarity_label)
+	var seal: OptionButton = null
+	var cinder: OptionButton = null
+	if recipe.output_kind == RecipeDefs.OUTPUT_GEAR:
+		var db := ItemDatabase.current()
+		var chosen: Array = _chosen.get(recipe.id, ["", ""])
+		var pickers := HFlowContainer.new()
+		pickers.add_theme_constant_override(&"h_separation", 8)
+		info.add_child(pickers)
+		var perks := db.augments.perks_for(recipe, db)
+		seal = _augment_picker("Perk: by chance", perks.map(func(p: PerkDefs.PerkDef) -> Array:
+			return [p.id, AugmentDefs.seal_id(p.id), p.text()]), chosen[0])
+		seal.tooltip_text = "Seals come from salvaging gear that has a perk. %d of one kind make sure of that perk, and of at least %s." % [
+				db.augments.seals_per_craft, db.rarities[db.augments.min_rarity].name]
+		pickers.add_child(seal)
+		var stats := db.augments.affixes_for(recipe, db)
+		cinder = _augment_picker("Bonus: by chance", stats.map(func(a: ItemDatabase.AffixDef) -> Array:
+			return [a.id, AugmentDefs.cinder_id(a.id), Item.stat_name(a.stat)]), chosen[1])
+		cinder.tooltip_text = "Cinders turn up now and then while gathering. One makes sure of that bonus stat, and of at least %s." % \
+				db.rarities[db.augments.min_rarity].name
+		pickers.add_child(cinder)
+		for button: OptionButton in [seal, cinder]:
+			button.item_selected.connect(func(_index: int) -> void:
+				_chosen[recipe.id] = [_picked(seal), _picked(cinder)]
+				refresh())
 	var status := _wrapping(_label("", 12, DETAIL_COLOR))
 	info.add_child(status)
 	var picker := HBoxContainer.new()
@@ -477,8 +532,154 @@ func _recipe_row(recipe: RecipeDefs.Recipe) -> Control:
 	pin.pressed.connect(_toggle_pin.bind(recipe.id))
 	row.add_child(pin)
 	_rows[recipe.id] = {"recipe": recipe, "root": frame, "name": name_label, "inputs": inputs, "odds": odds,
-			"status": status, "quantity": quantity, "craft": craft, "pin": pin, "mode": 0}
+			"status": status, "quantity": quantity, "craft": craft, "pin": pin, "mode": 0,
+			"seal": seal, "cinder": cinder}
 	return frame
+
+
+## A seal or cinder picker: `none_text`, then one line per choice [id, item id,
+## what it does], whose have/need refresh fills in.
+func _augment_picker(none_text: String, choices: Array, chosen: String) -> OptionButton:
+	var button := OptionButton.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.fit_to_longest_item = false
+	button.add_theme_font_size_override(&"font_size", 12)
+	button.get_popup().add_theme_font_size_override(&"font_size", 13)
+	button.add_item(none_text)
+	button.set_item_metadata(0, ["", ""])
+	for choice: Array in choices:
+		button.add_item(choice[1])
+		var index := button.item_count - 1
+		button.set_item_metadata(index, [choice[0], choice[1]])
+		button.set_item_tooltip(index, choice[2])
+		if choice[0] == chosen:
+			button.select(index)
+	button.disabled = choices.is_empty()
+	return button
+
+
+## The perk or affix id a picker is on, "" = none.
+static func _picked(button: OptionButton) -> String:
+	return button.get_selected_metadata()[0] if button and button.selected >= 0 else ""
+
+
+## A picker's have/need for `quantity` crafts using `each` apiece. The one
+## chosen is red when short.
+static func _show_counts(button: OptionButton, bag: Inventory, db: ItemDatabase, each: int,
+		quantity: int) -> void:
+	var color := Color.WHITE
+	for i in range(1, button.item_count):
+		var item_id: String = button.get_item_metadata(i)[1]
+		var have := bag.count_of(item_id)
+		var need := each * quantity
+		button.set_item_text(i, "%s  %d/%d" % [db.items[item_id].name, have, need])
+		if i == button.selected:
+			color = AUGMENT_COLOR if have >= need else SHORT_COLOR
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
+		button.add_theme_color_override(state, color)
+
+
+## The recipe a row crafts now: its own, or with the seal and cinder chosen.
+func _row_recipe(row: Dictionary) -> RecipeDefs.Recipe:
+	var db := ItemDatabase.current()
+	var recipe: RecipeDefs.Recipe = row["recipe"]
+	var augmented := db.augments.augmented(recipe, _picked(row["seal"]), _picked(row["cinder"]), db)
+	return augmented if augmented else recipe
+
+
+# --- Temper tab ---
+
+func _temper_items() -> Array[Item]:
+	var db := ItemDatabase.current()
+	var items: Array[Item] = []
+	for item in _system.local_bag().items:
+		if TemperRules.plan(item, db, _system.defs, _system.tradeskills.defs, _system.local_level):
+			items.append(item)
+	return items
+
+
+func _build_temper_rows() -> void:
+	var db := ItemDatabase.current()
+	var items := _temper_items()
+	_temper_key = _key_of(items)
+	_list.add_child(_wrapping(_label("Tempering raises the gear score of gear in your bag, up to the best your level could craft. It keeps its rarity, bonus stats and perk. Take off what you wear to temper it, or trade it to a better crafter.",
+			13, DETAIL_COLOR)))
+	if items.is_empty():
+		_list.add_child(_label("No gear in your bag.", 14, DETAIL_COLOR))
+	for item in items:
+		var frame := PanelContainer.new()
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.14, 0.12, 0.11, 0.9)
+		style.set_corner_radius_all(4)
+		style.set_content_margin_all(8)
+		frame.add_theme_stylebox_override(&"panel", style)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 10)
+		frame.add_child(row)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override(&"separation", 2)
+		row.add_child(info)
+		var text := _wrapping(_label("", 15, item.rarity_color(db)))
+		info.add_child(text)
+		var inputs := HFlowContainer.new()
+		inputs.add_theme_constant_override(&"h_separation", 14)
+		info.add_child(inputs)
+		var status := _wrapping(_label("", 12, DETAIL_COLOR))
+		info.add_child(status)
+		var button := Button.new()
+		button.text = "Temper"
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(84, 34)
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		button.pressed.connect(func() -> void:
+			_system.request_temper(item.uid)
+			refresh())
+		row.add_child(button)
+		_list.add_child(frame)
+		_temper_rows[item.uid] = {"root": frame, "text": text, "inputs": inputs, "status": status,
+				"button": button}
+
+
+static func _key_of(items: Array[Item]) -> Array:
+	return items.map(func(item: Item) -> Array: return [item.uid, item.gear_score])
+
+
+func _refresh_temper(bag: Inventory, db: ItemDatabase) -> void:
+	if _key_of(_temper_items()) != _temper_key:
+		_rebuild.call_deferred()  # an item came, went or was tempered
+		return
+	var skills := _system.tradeskills.defs
+	for uid: int in _temper_rows:
+		var row := _temper_rows[uid]
+		var item := bag.get_item(uid)
+		var next := TemperRules.plan(item, db, _system.defs, skills, _system.local_level)
+		var error := TemperRules.check(uid, bag, db, _system.defs, skills, _system.local_level)
+		var can_rise := next.gear_score > item.gear_score
+		(row["text"] as Label).text = "%s  GS %d" % [item.display_name(db), item.gear_score] \
+				+ (" to %d" % next.gear_score if can_rise else "")
+		(row["root"] as Control).modulate.a = 1.0 if can_rise else LOCKED_ALPHA
+		var inputs := row["inputs"] as Container
+		inputs.visible = can_rise
+		if inputs.get_child_count() == 0:
+			for item_id in next.inputs:
+				inputs.add_child(_label("", 13, HAVE_COLOR))
+		var index := 0
+		for item_id in next.inputs:
+			var have := bag.count_of(item_id)
+			var label := inputs.get_child(index) as Label
+			label.text = "%s  %d/%d" % [db.items[item_id].name, have, next.inputs[item_id]]
+			label.add_theme_color_override(&"font_color",
+					HAVE_COLOR if have >= next.inputs[item_id] else SHORT_COLOR)
+			index += 1
+		var status := row["status"] as Label
+		var short := error.begins_with("Not enough")
+		status.text = "%s   %.1f s   +%d XP" % [skills.display_name(next.skill),
+				next.ticks / float(Engine.physics_ticks_per_second), next.xp] \
+				if error.is_empty() or short else error
+		status.add_theme_color_override(&"font_color",
+				DETAIL_COLOR if error.is_empty() or short else SHORT_COLOR)
+		(row["button"] as Button).disabled = not error.is_empty() or _system.crafting()
 
 
 func _set_mode(recipe_id: String, mode: int) -> void:
@@ -490,13 +691,14 @@ func _set_mode(recipe_id: String, mode: int) -> void:
 func _craft(recipe_id: String) -> void:
 	var quantity := _quantity(_rows[recipe_id])
 	if quantity > 0:
-		_system.request_craft(recipe_id, quantity)
+		_system.request_craft(recipe_id, quantity, _picked(_rows[recipe_id]["seal"]),
+				_picked(_rows[recipe_id]["cinder"]))
 		refresh()
 
 
 ## The quantity a row's picker means now (Max = as many as you can, 0 if none).
 func _quantity(row: Dictionary) -> int:
-	var recipe: RecipeDefs.Recipe = row["recipe"]
+	var recipe := _row_recipe(row)
 	match int(row["mode"]):
 		0:
 			return 1
@@ -519,9 +721,11 @@ func refresh() -> void:
 		if child.has_meta(&"skill"):
 			var skill: String = child.get_meta(&"skill")
 			(child as Label).text = "%s   Lv %d" % [skills.display_name(skill), _system.local_level(skill)]
+	if _tab == TAB_TEMPER:
+		_refresh_temper(bag, db)
 	for recipe_id: String in _rows:
 		var row := _rows[recipe_id]
-		var recipe: RecipeDefs.Recipe = row["recipe"]
+		var recipe := _row_recipe(row)
 		var level := _system.local_level(recipe.tradeskill)
 		var learned := CraftingRules.learned_error(recipe, _system.completed_quests())
 		var locked := level < recipe.level or not learned.is_empty()
@@ -538,7 +742,9 @@ func refresh() -> void:
 			input_label.text = "%s  %d/%d" % [def.name if def else item_id, have, need]
 			input_label.add_theme_color_override(&"font_color", HAVE_COLOR if have >= need else SHORT_COLOR)
 		if row["odds"] != null:
-			_show_odds(row["odds"], skills, level, recipe.gear_tier(db), db)
+			_show_odds(row["odds"], skills, level, recipe, db)
+			_show_counts(row["seal"], bag, db, db.augments.seals_per_craft, shown)
+			_show_counts(row["cinder"], bag, db, db.augments.cinders_per_craft, shown)
 		var error := CraftingRules.check(recipe, shown, bag, level, db, _system.defs.max_batch, skills)
 		if not learned.is_empty():
 			error = learned
@@ -571,12 +777,19 @@ func refresh() -> void:
 
 
 ## A gear recipe's roll at `level`: "Tier 2 · GS 175-185", then "Rare 14%"
-## per rarity that can roll (others hidden).
-func _show_odds(odds: HFlowContainer, skills: TradeskillDefs, level: int, tier: int,
-		db: ItemDatabase) -> void:
+## per rarity that can roll (others hidden; with a seal or a cinder the ones
+## below its min_rarity count as that one).
+func _show_odds(odds: HFlowContainer, skills: TradeskillDefs, level: int,
+		recipe: RecipeDefs.Recipe, db: ItemDatabase) -> void:
+	var tier := recipe.gear_tier(db)
 	var gs_range := skills.gear_score_range(level, tier)
 	(odds.get_child(0) as Label).text = "Tier %d · GS %d–%d" % [tier, gs_range.x, gs_range.y]
 	var chances := skills.gear_rarity_odds(level)
+	var lowest := db.rarity_order.find(recipe.min_rarity)
+	for i in lowest:
+		var below := db.rarity_order[i]
+		chances[recipe.min_rarity] = chances.get(recipe.min_rarity, 0.0) + chances.get(below, 0.0)
+		chances[below] = 0.0
 	for i in range(1, odds.get_child_count()):
 		var label := odds.get_child(i) as Label
 		var rarity: String = label.get_meta(&"rarity")

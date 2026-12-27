@@ -35,7 +35,11 @@ extends Node
 ## this node's server RNG, gear_made= on the SUMMARY line), the owner gets the bag and a feed
 ## line (LootSystem.bag_changed), and the tradeskill its XP
 ## (TradeskillSystem.on_crafted, with the "+30 Smelting XP" line).
-## Server -> owner, reliable: _receive_craft_started(recipe, quantity, ticks)
+## A gear craft may name a seal and a cinder (data/augments.cfg): it is then
+## AugmentDefs.augmented's copy of the recipe. A station with tempers=true also
+## raises a bag item's gear score (TemperRules, _request_temper), one job like a
+## craft. on_gathered (server) turns up the cinders.
+## Server -> owner, reliable: _receive_craft_started(recipe, quantity, ticks, title)
 ## and _receive_craft_ended(result: RESULT_*) after every request.
 ## A --bot that has the materials for a recipe walks to the Forge on purpose
 ## as its circling starts (bot_trip: it skips fighting until it's done), opens
@@ -74,6 +78,22 @@ const PENDING_MS := 3000
 ## The feed line when moving cancels a craft.
 const MOVED_TEXT := "Crafting cancelled: you moved."
 
+
+## Server: one player's craft or tempering under way.
+class Job:
+	extends RefCounted
+	var station := 0
+	## What's being crafted (with its seal and cinder); null while tempering...
+	var recipe: RecipeDefs.Recipe
+	var quantity := 1
+	## ...the bag uid of the item then.
+	var temper_uid := 0
+	## Health when last checked, and the lock's ticks: all of them, and left when last seen.
+	var health := 0.0
+	var ticks := 0
+	var left := 0
+
+
 ## World/Players, World/Loot and World/Tradeskills. Set by World before adding this node.
 var players: Node3D
 var loot: LootSystem
@@ -96,8 +116,7 @@ var _is_client := false
 var _reach_of := {}
 # Server
 var _verbose := false
-## Peer -> [station id, recipe id, quantity, health when last checked].
-var _active: Dictionary[int, Array] = {}
+var _active: Dictionary[int, Job] = {}
 var _started := 0
 var _crafts := 0
 var _items_made := 0
@@ -106,6 +125,11 @@ var _refused := 0
 var _failed := 0
 ## Gear pieces crafted (gear recipes; also counted in _items_made).
 var _gear_made := 0
+## Crafts with a seal / a cinder, items tempered, and cinders found.
+var _sealed := 0
+var _cindered := 0
+var _tempered := 0
+var _cinders_found := 0
 ## Crafts cancelled by the owner's request (closing the panel), and by moving.
 var _cancel_requests := 0
 var _moved_cancels := 0
@@ -136,6 +160,8 @@ var _cancels_sent := 0
 var _crafts_seen := 0
 ## The local craft under way (from _receive_craft_started), or null...
 var _current: CraftProgress
+## ...its name for the panel...
+var _current_title := ""
 ## ...when its start message came (ms), and whether the predicted lock showed up.
 var _current_msec := 0
 var _current_locked := false
@@ -170,6 +196,8 @@ func _ready() -> void:
 	_db = ItemDatabase.current()
 	for problem in defs.validate(_db, TradeskillDefs.current()):
 		push_error("Crafting data: " + problem)
+	for problem in _db.augments.validate(_db, TradeskillDefs.current()):
+		push_error("Augment data: " + problem)
 	_build_stations()
 	if multiplayer.is_server():
 		_verbose = LaunchArgs.has_flag("verbose")
@@ -250,8 +278,8 @@ func _physics_process(_delta: float) -> void:
 			continue
 		var reason := _interruption(player, _active[peer])
 		if reason.is_empty():
-			_active[peer][3] = player.health
-			_active[peer][4] = player.state.equip_left  # how far the batch got
+			_active[peer].health = player.health
+			_active[peer].left = player.state.equip_left  # how far the batch got
 			continue
 		if reason == MOVED_TEXT:
 			_moved_cancels += 1
@@ -267,14 +295,14 @@ func _physics_process(_delta: float) -> void:
 ## under way is dropped and costs nothing.
 func _cancel(player: Player, reason: String) -> void:
 	var peer := player.peer_id
-	var active: Array = _active[peer]
+	var job := _active[peer]
 	_active.erase(peer)
 	_cancelled += 1
-	var recipe := defs.get_recipe(active[1])
-	var quantity: int = active[2]
+	var recipe := job.recipe
+	var quantity := job.quantity
 	# The lock's ticks left: the live count if it's still running, else the
 	# last one seen (a stagger or death may already have ended it).
-	var left: int = player.state.equip_left if player.state.is_equipping() else active[4]
+	var left: int = player.state.equip_left if player.state.is_equipping() else job.left
 	var done := CraftProgress.pieces_done(recipe.ticks_for(quantity), left,
 			recipe.craft_ticks, quantity) if recipe else 0
 	player.state.cancel_equip()
@@ -287,33 +315,84 @@ func _cancel(player: Player, reason: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_craft(station_id: int, recipe_id: String, quantity: int) -> void:
+func _request_craft(station_id: int, recipe_id: String, quantity: int, perk_id: String,
+		affix_id: String) -> void:
 	if _is_client:
 		return
 	var peer := multiplayer.get_remote_sender_id()
 	var player := players.get_node_or_null(str(peer)) as Player
 	if player == null:
 		return
-	var error := _craft_error(player, station_id, recipe_id, quantity)
+	var recipe := _db.augments.augmented(defs.get_recipe(recipe_id), perk_id, affix_id, _db)
+	var error := _craft_error(player, station_id, recipe, quantity)
 	if error.is_empty():
-		var recipe := defs.get_recipe(recipe_id)
-		var ticks := recipe.ticks_for(quantity)
-		if player.state.start_gather(ticks):
-			# [station, recipe, quantity, health, lock ticks left]
-			_active[peer] = [station_id, recipe_id, quantity, player.health, ticks]
-			_started += 1
-			loot.show_busy_bar(peer, _batch_text(recipe, quantity), ticks)
-			_receive_craft_started.rpc_id(peer, recipe_id, quantity, ticks)
-			if _verbose:
-				print("[server] crafting: %d started %d x %s at station %d" % [peer, quantity, recipe_id, station_id])
-		else:
-			error = "Finish what you're doing first."
+		var job := Job.new()
+		job.station = station_id
+		job.recipe = recipe
+		job.quantity = quantity
+		job.ticks = recipe.ticks_for(quantity)
+		error = _start(player, job, _batch_text(recipe, quantity), recipe.display_name(_db))
 	if not error.is_empty():
-		_refused += 1
-		loot.notify(peer, error)
-		_receive_craft_ended.rpc_id(peer, RESULT_REFUSED)
-		if _verbose:
-			print("[server] crafting: %d refused %d x %s (%s)" % [peer, quantity, recipe_id, error])
+		_refuse(peer, "%d x %s" % [quantity, recipe_id], error)
+
+
+## Server: begins a job: the walk-only lock, the busy bar and the owner's
+## panel. "" or why not.
+func _start(player: Player, job: Job, bar_text: String, title: String) -> String:
+	if not player.state.start_gather(job.ticks):
+		return "Finish what you're doing first."
+	job.health = player.health
+	job.left = job.ticks
+	_active[player.peer_id] = job
+	_started += 1
+	loot.show_busy_bar(player.peer_id, bar_text, job.ticks)
+	_receive_craft_started.rpc_id(player.peer_id, job.recipe.id if job.recipe else "",
+			job.quantity, job.ticks, title)
+	if _verbose:
+		print("[server] crafting: %d started %s at station %d" % [player.peer_id, bar_text, job.station])
+	return ""
+
+
+## Server: skill id -> `peer`'s level in it (TemperRules).
+func _levels_of(peer: int) -> Callable:
+	return func(skill: String) -> int: return tradeskills.level(peer, skill)
+
+
+func _refuse(peer: int, what: String, error: String) -> void:
+	_refused += 1
+	loot.notify(peer, error)
+	_receive_craft_ended.rpc_id(peer, RESULT_REFUSED)
+	if _verbose:
+		print("[server] crafting: %d refused %s (%s)" % [peer, what, error])
+
+
+## Client -> server: temper bag item `uid` at a station (TemperRules).
+@rpc("any_peer", "call_remote", "reliable")
+func _request_temper(station_id: int, uid: int) -> void:
+	if _is_client:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var player := players.get_node_or_null(str(peer)) as Player
+	if player == null:
+		return
+	var bag := loot.bag_of(peer)
+	var error := _station_error(player, station_id)
+	if error.is_empty() and not defs.get_station(stations[station_id].kind).tempers:
+		error = "You can't temper anything here."
+	if error.is_empty():
+		error = "No inventory yet." if bag == null else TemperRules.check(uid, bag, _db, defs,
+				tradeskills.defs, _levels_of(peer))
+	if error.is_empty():
+		var item := bag.get_item(uid)
+		var job := Job.new()
+		job.station = station_id
+		job.temper_uid = uid
+		job.ticks = TemperRules.plan(item, _db, defs, tradeskills.defs,
+				_levels_of(peer)).ticks
+		var title := "Tempering %s" % item.display_name(_db)
+		error = _start(player, job, title, title)
+	if not error.is_empty():
+		_refuse(peer, "tempering %d" % uid, error)
 
 
 ## Client -> server: the owner closed the station's panel, which cancels its
@@ -332,14 +411,13 @@ func _request_cancel_craft() -> void:
 
 ## Why `player` can't start crafting now; "" if it can (the sim's own rules,
 ## PlayerState.start_gather, come after).
-func _craft_error(player: Player, station_id: int, recipe_id: String, quantity: int) -> String:
-	if station_id < 0 or station_id >= stations.size():
-		return "There's no station there."
+func _craft_error(player: Player, station_id: int, recipe: RecipeDefs.Recipe, quantity: int) -> String:
+	var station_error := _station_error(player, station_id)
+	if not station_error.is_empty():
+		return station_error
 	var station := stations[station_id]
-	var kind := defs.get_station(station.kind)
-	var recipe := defs.get_recipe(recipe_id)
 	if recipe == null or recipe.station != station.kind:
-		return "The %s can't make that." % kind.name
+		return "The %s can't make that." % defs.get_station(station.kind).name
 	if not recipe.quest.is_empty():
 		var rules := quests.quests_of(player.peer_id) if quests else null
 		var quest := rules.defs.get_quest(recipe.quest) if rules else null
@@ -347,12 +425,6 @@ func _craft_error(player: Player, station_id: int, recipe_id: String, quantity: 
 				quest.name if quest else "")
 		if not error.is_empty():
 			return error
-	if player.state.dead:
-		return "You can't craft while defeated."
-	if _active.has(player.peer_id) or player.state.is_equipping():
-		return "Finish what you're doing first."
-	if not station.in_reach(player.global_position, kind.reach + defs.range_tolerance):
-		return "Too far from the %s." % kind.name
 	var learned := CraftingRules.learned_error(recipe, completed_quests(player.peer_id))
 	if not learned.is_empty():
 		return learned
@@ -363,13 +435,28 @@ func _craft_error(player: Player, station_id: int, recipe_id: String, quantity: 
 			_db, defs.max_batch, tradeskills.defs)
 
 
+## Why `player` can't use station `station_id` now; "" if it can.
+func _station_error(player: Player, station_id: int) -> String:
+	if station_id < 0 or station_id >= stations.size():
+		return "There's no station there."
+	var station := stations[station_id]
+	var kind := defs.get_station(station.kind)
+	if player.state.dead:
+		return "You can't craft while defeated."
+	if _active.has(player.peer_id) or player.state.is_equipping():
+		return "Finish what you're doing first."
+	if not station.in_reach(player.global_position, kind.reach + defs.range_tolerance):
+		return "Too far from the %s." % kind.name
+	return ""
+
+
 ## "" while the craft can go on, else why it stopped.
-func _interruption(player: Player, active: Array) -> String:
-	var station := stations[active[0]]
+func _interruption(player: Player, job: Job) -> String:
+	var station := stations[job.station]
 	var kind := defs.get_station(station.kind)
 	if player.state.dead or not player.state.is_equipping() or not player.state.can_act():
 		return "Crafting interrupted."
-	if player.health < active[3]:
+	if player.health < job.health:
 		return "Crafting interrupted: you were hit."
 	if not station.in_reach(player.global_position, kind.reach + defs.range_tolerance):
 		return "You moved away from the %s." % kind.name
@@ -384,10 +471,9 @@ func finish_craft(player: Player) -> void:
 	var peer := player.peer_id
 	if not _active.has(peer):
 		return
-	var active: Array = _active[peer]
+	var job := _active[peer]
 	_active.erase(peer)
-	var recipe := defs.get_recipe(active[1])
-	if recipe == null or not _make(player, recipe, active[2]):
+	if not (_make(player, job.recipe, job.quantity) if job.recipe else _temper(player, job.temper_uid)):
 		_receive_craft_ended.rpc_id(peer, RESULT_FAILED)
 		return
 	_receive_craft_ended.rpc_id(peer, RESULT_FINISHED)
@@ -412,6 +498,10 @@ func _make(player: Player, recipe: RecipeDefs.Recipe, quantity: int) -> bool:
 	_items_made += made
 	if recipe.output_kind == RecipeDefs.OUTPUT_GEAR:
 		_gear_made += made
+		_sealed += quantity if not recipe.with_perk.is_empty() else 0
+		_cindered += quantity if not recipe.with_affix.is_empty() else 0
+		for item in made_items:  # the bag's own items, not copies
+			item.maker = AccountService.player_name(self, peer)
 	var gained := []
 	for item in made_items:
 		gained.append(item.to_dict())
@@ -425,6 +515,40 @@ func _make(player: Player, recipe: RecipeDefs.Recipe, quantity: int) -> bool:
 	return true
 
 
+## Server: tempers bag item `uid` of `player` now: materials taken, the item
+## raised, XP, a feed line. False (with a notice) if it can't.
+func _temper(player: Player, uid: int) -> bool:
+	var peer := player.peer_id
+	var bag := loot.bag_of(peer)
+	if bag == null:
+		return false
+	var level_of := _levels_of(peer)
+	var item := bag.get_item(uid)
+	var next := TemperRules.plan(item, _db, defs, tradeskills.defs, level_of) if item else null
+	var error := TemperRules.apply(uid, bag, _db, defs, tradeskills.defs, level_of)
+	if not error.is_empty():
+		_failed += 1
+		loot.notify(peer, error)
+		return false
+	_tempered += 1
+	loot.bag_changed(peer, [])
+	loot.notify(peer, "Tempered %s to gear score %d." % [item.display_name(_db), item.gear_score])
+	tradeskills.on_crafted(peer, next.skill, next.xp)
+	if _verbose:
+		print("[server] crafting: %d tempered %s to %d" % [peer, item.item_id, item.gear_score])
+	return true
+
+
+## Server (GatheringSystem.gathered, FishingSystem.caught): now and then a
+## gather turns up a cinder too (AugmentDefs.roll_find), if the bag has room.
+func on_gathered(peer: int, skill: String, _kind: String, _amount: int) -> void:
+	if _is_client:
+		return
+	var found := _db.augments.roll_find(skill, _rng)
+	if not found.is_empty() and loot.give_resources(peer, found, 1) > 0:
+		_cinders_found += 1
+
+
 ## The busy bar's label: "Smelting Rustvein Ingot x5".
 func _batch_text(recipe: RecipeDefs.Recipe, quantity: int) -> String:
 	var text := "%s %s" % [tradeskills.defs.display_name(recipe.tradeskill), recipe.display_name(_db)]
@@ -432,9 +556,9 @@ func _batch_text(recipe: RecipeDefs.Recipe, quantity: int) -> String:
 
 
 func print_summary() -> void:
-	print("SUMMARY crafting crafts=%d items_made=%d started=%d cancelled=%d refused=%d failed=%d stations=%d recipes=%d gear_made=%d cancel_requests=%d moved_cancels=%d" % [
+	print("SUMMARY crafting crafts=%d items_made=%d started=%d cancelled=%d refused=%d failed=%d stations=%d recipes=%d gear_made=%d cancel_requests=%d moved_cancels=%d sealed=%d cindered=%d tempered=%d cinders_found=%d" % [
 			_crafts, _items_made, _started, _cancelled, _refused, _failed, stations.size(), defs.recipes.size(), _gear_made,
-			_cancel_requests, _moved_cancels])
+			_cancel_requests, _moved_cancels, _sealed, _cindered, _tempered, _cinders_found])
 
 
 # --- Client ---
@@ -498,8 +622,7 @@ func _progress_view(local: Player) -> Array:
 	else:
 		var elapsed := roundi((Time.get_ticks_msec() - _current_msec) / 1000.0 * tps)
 		left = _current.ticks_left_after(elapsed)
-	var recipe := defs.get_recipe(_current.recipe_id)
-	var title := recipe.display_name(_db) if recipe else _current.recipe_id
+	var title := _current_title
 	if _current.quantity > 1:
 		title += "  x%d" % _current.quantity
 	return [title, _current.fraction(left), _current.status_text(left, tps)]
@@ -511,7 +634,8 @@ func is_crafting() -> bool:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_craft_started(recipe_id: String, quantity: int, ticks: int) -> void:
+func _receive_craft_started(recipe_id: String, quantity: int, ticks: int, title: String) -> void:
+	_current_title = title
 	var recipe := defs.get_recipe(recipe_id)
 	_current = CraftProgress.new(recipe_id, quantity, ticks, recipe.craft_ticks if recipe else ticks)
 	_current_msec = Time.get_ticks_msec()
@@ -599,15 +723,28 @@ func close_panel() -> void:
 	_panel_station = -1
 
 
-## Client: asks the server to craft at the open panel's station.
-func request_craft(recipe_id: String, quantity: int) -> void:
+## Client: asks the server to craft at the open panel's station, with the
+## seals of a perk and the cinder of a bonus stat ("" = without).
+func request_craft(recipe_id: String, quantity: int, perk_id := "", affix_id := "") -> void:
 	if _panel_station < 0 or crafting():
 		return
+	_note_request()
+	_request_craft.rpc_id(1, _panel_station, recipe_id, quantity, perk_id, affix_id)
+
+
+## Client: asks the server to temper bag item `uid` at the open panel's station.
+func request_temper(uid: int) -> void:
+	if _panel_station < 0 or crafting():
+		return
+	_note_request()
+	_request_temper.rpc_id(1, _panel_station, uid)
+
+
+func _note_request() -> void:
 	_requests += 1
 	_pending = true
 	_pending_msec = Time.get_ticks_msec()
 	_last_result = -1
-	_request_craft.rpc_id(1, _panel_station, recipe_id, quantity)
 
 
 ## Client: a craft of ours is under way or asked for (the panel's Craft
@@ -737,7 +874,16 @@ func bot_trip(local: Player, phase: float, cycle: int) -> Variant:
 		open_panel(_bot_station)
 	_bot_tries += 1
 	_bot_asked_msec = now
-	request_craft(_bot_recipe, quantity)
+	# With what it has: a cinder it found goes into the first gear it fits.
+	var recipe := defs.get_recipe(_bot_recipe)
+	var cinder := ""
+	for affix in _db.augments.affixes_for(recipe, _db):
+		if CraftingRules.check(_db.augments.augmented(recipe, "", affix.id, _db), 1, local_bag(),
+				local_level(recipe.tradeskill), _db, defs.max_batch).is_empty():
+			cinder = affix.id
+			quantity = 1
+			break
+	request_craft(_bot_recipe, quantity, "", cinder)
 	if LaunchArgs.has_flag("verbose"):
 		print("[client] crafts %d x %s at station %d (frame %d)" % [quantity, _bot_recipe, _bot_station, now / 250])
 	return Vector2.ZERO

@@ -676,6 +676,9 @@ func _item_tooltip(item: Item) -> PackedStringArray:
 						item.tier_text(_db), item.count]])
 		if not def.eat_status.is_empty():
 			lines_of.append(Meals.item_text(def))
+		var use := _db.augments.item_text(def.id, _db)
+		if not use.is_empty():
+			lines_of.append(use)
 		return lines_of
 	var lines := PackedStringArray([item.display_name(_db),
 			"%s   Gear score %d" % [item.kind_text(_db), item.gear_score]])

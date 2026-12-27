@@ -208,6 +208,9 @@ var bonus_ember_cut_pm := 0
 ## stamina_regen_per_tick(), never params directly.
 var gear_stamina_milli := 0
 var gear_regen_pm := 0
+## Extra stamina regen while blocking, in thousandths (the Steady Hands perk;
+## the server's, set_guard_regen).
+var guard_regen_pm := 0
 ## Jumps allowed in the air before landing (the Ranger's Second Wind: 1; set by
 ## the server: set_air_jumps).
 var air_jumps := 0
@@ -397,7 +400,7 @@ func step(move: Vector2, buttons: int, aim_yaw: float, on_floor: bool, params: P
 		else:
 			var regen := stamina_regen_per_tick(params)
 			if blocking:
-				regen *= params.block_regen_multiplier
+				regen *= params.block_regen_multiplier * (1.0 + guard_regen_pm / 1000.0)
 			stamina = minf(max_stamina(params), stamina + regen)
 		if attack_tick < 0 and not blocking and can_act() and move.length_squared() > 0.01:
 			yaw = rotate_toward(yaw, yaw_for_direction(move), params.turn_speed * delta)
@@ -1139,6 +1142,35 @@ func reduce_ability_cooldowns(fraction: float) -> void:
 		server_events += 1
 
 
+## Server: `ticks` off every running weapon ability cooldown, both weapons (the
+## Backdraft perk). A server event if any was running (returns whether).
+func cut_ability_cooldowns(ticks: int) -> bool:
+	var changed := false
+	for i in cooldowns.size():
+		if cooldowns[i] > 0 and ticks > 0:
+			cooldowns[i] = maxi(0, cooldowns[i] - ticks)
+			changed = true
+	if changed:
+		server_events += 1
+	return changed
+
+
+## Server: `ticks` off the longest running ability cooldown of the weapon
+## that's out (the Quickened perk). A server event if one was running (returns
+## whether).
+func cut_longest_cooldown(ticks: int) -> bool:
+	var first := equipped * WeaponParams.MAX_ABILITIES
+	var longest := first
+	for i in range(first, first + WeaponParams.MAX_ABILITIES):
+		if cooldowns[i] > cooldowns[longest]:
+			longest = i
+	if ticks <= 0 or cooldowns[longest] <= 0:
+		return false
+	cooldowns[longest] = maxi(0, cooldowns[longest] - ticks)
+	server_events += 1
+	return true
+
+
 ## Server: whether the player's decoy is out (decoy_active); a server event
 ## when it changes.
 func set_decoy_active(active: bool) -> void:
@@ -1198,6 +1230,24 @@ func set_gear_stamina(stamina_milli: int, regen_pm: int, params: PlayerParams) -
 	gear_stamina_milli = stamina_milli
 	gear_regen_pm = regen_pm
 	stamina = minf(stamina, max_stamina(params))
+	server_events += 1
+
+
+## Server: extra stamina regen while blocking, in thousandths (the Steady Hands
+## perk). A server event when it changes.
+func set_guard_regen(regen_pm: int) -> void:
+	if regen_pm == guard_regen_pm:
+		return
+	guard_regen_pm = regen_pm
+	server_events += 1
+
+
+## Server: gives back stamina a blocked hit just cost (the Second Breath perk).
+## A server event.
+func refund_stamina(amount: float, params: PlayerParams) -> void:
+	if amount <= 0.0 or dead:
+		return
+	stamina = minf(max_stamina(params), stamina + amount)
 	server_events += 1
 
 
@@ -1749,9 +1799,9 @@ static func from_array(data: Array) -> PlayerState:
 ## bonus_ember_cut_pm, air_jumps, air_jumps_used, jump_held (0/1),
 ## gear_stamina_milli, gear_regen_pm, gather_anim, gather_ticks, light_step,
 ## combo_ticks (owner-only), wing_level, gliding (0/1), glide_spent and
-## glide_cooldown (both owner-only), then Wing cooldowns by pool index, without
+## glide_cooldown (both owner-only), guard_regen_pm (owner-only), then Wing cooldowns by pool index, without
 ## trailing zeros].
-const PACKED_WING_HEADER := 28
+const PACKED_WING_HEADER := 29
 
 
 func _pack_ember_wings() -> PackedInt32Array:
@@ -1760,7 +1810,7 @@ func _pack_ember_wings() -> PackedInt32Array:
 			1 if decoy_active else 0, beam_pitch, bonus_move_pm, bonus_dodge_cut_pm, bonus_ember_cut_pm,
 			air_jumps, air_jumps_used, 1 if jump_held else 0, gear_stamina_milli, gear_regen_pm,
 			gather_anim, gather_ticks, light_step, combo_ticks,
-			wing_level, 1 if gliding else 0, glide_spent, glide_cooldown])
+			wing_level, 1 if gliding else 0, glide_spent, glide_cooldown, guard_regen_pm])
 	var last := wing_cooldowns.size() - 1
 	while last >= 0 and wing_cooldowns[last] == 0:
 		last -= 1
@@ -1797,6 +1847,7 @@ func _unpack_ember_wings(packed: PackedInt32Array) -> void:
 	gliding = packed[25] != 0
 	glide_spent = packed[26]
 	glide_cooldown = packed[27]
+	guard_regen_pm = packed[28]
 	wing_cooldowns.fill(0)
 	for i in mini(packed.size() - PACKED_WING_HEADER, wing_cooldowns.size()):
 		wing_cooldowns[i] = packed[PACKED_WING_HEADER + i]
@@ -1848,6 +1899,7 @@ func view_array() -> Array:
 	view.bonus_ember_cut_pm = 0
 	view.gear_stamina_milli = 0
 	view.gear_regen_pm = 0
+	view.guard_regen_pm = 0
 	view.air_jumps = 0
 	view.glide_spent = 0
 	view.glide_cooldown = 0
@@ -1895,6 +1947,7 @@ func matches(other: PlayerState) -> bool:
 			and bonus_move_pm == other.bonus_move_pm and bonus_dodge_cut_pm == other.bonus_dodge_cut_pm
 			and bonus_ember_cut_pm == other.bonus_ember_cut_pm
 			and gear_stamina_milli == other.gear_stamina_milli and gear_regen_pm == other.gear_regen_pm
+			and guard_regen_pm == other.guard_regen_pm
 			and air_jumps == other.air_jumps and air_jumps_used == other.air_jumps_used
 			and jump_held == other.jump_held
 			and wing_level == other.wing_level and gliding == other.gliding

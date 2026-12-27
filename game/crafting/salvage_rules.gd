@@ -9,7 +9,8 @@ extends RefCounted
 ## The yield: the first recipe whose output is the item (else the
 ## fallback_tier_<tier> inputs: Wing Enhancements have no recipe), each input
 ## floor(count × return_fraction × the rarity's multiplier), the largest input
-## at least min_main. Resources only; never gear. All or nothing, like
+## at least min_main. Gear with a perk also gives that perk's seals
+## (AugmentDefs.seals_from). Resources only; never gear. All or nothing, like
 ## CraftingRules: the change is made on a copy of the bag first (the item out,
 ## then the stacks in, so its slot counts as room).
 
@@ -24,10 +25,16 @@ static func source_inputs(item: Item, db: ItemDatabase, defs: RecipeDefs) -> Dic
 	var def: ItemDatabase.ItemDef = db.items.get(item.item_id) if item else null
 	if def == null or def.is_resource():
 		return {}
+	var recipe := source_recipe(item.item_id, defs)
+	return recipe.inputs if recipe else defs.salvage_fallbacks.get(def.tier, {})
+
+
+## The first gear recipe that makes `item_id`, or null (Wing Enhancements).
+static func source_recipe(item_id: String, defs: RecipeDefs) -> RecipeDefs.Recipe:
 	for recipe: RecipeDefs.Recipe in defs.recipes.values():
-		if recipe.output_kind == RecipeDefs.OUTPUT_GEAR and recipe.output == item.item_id:
-			return recipe.inputs
-	return defs.salvage_fallbacks.get(def.tier, {})
+		if recipe.output_kind == RecipeDefs.OUTPUT_GEAR and recipe.output == item_id:
+			return recipe
+	return null
 
 
 ## What salvaging `item` gives: resource id -> count (> 0 only, in recipe
@@ -48,6 +55,9 @@ static func yield_of(item: Item, db: ItemDatabase, defs: RecipeDefs) -> Dictiona
 			count = maxi(count, defs.salvage_min_main)
 		if count > 0:
 			result[item_id] = count
+	var seals := db.augments.seals_from(item, db)
+	if not seals.is_empty():
+		result[seals[0]] = seals[1]
 	return result
 
 
