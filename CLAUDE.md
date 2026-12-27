@@ -274,6 +274,8 @@ game/
   items/item_database.gd     Rarity, item, affix and loot table definitions; validate().
   items/perk_defs.gd         PerkDefs: gear perks (data/perks.cfg), the roll by rarity and
                              slot, validate(), the effects' maths. Pure, unit tested (see "Loot and gear").
+                             perk_clock.gd: PerkClock (server: internal cooldowns, when a guard
+                             went up, Stoked's target, the fall below Banked Fire's threshold; pure, tested).
   items/item.gd              One rolled item (plain data, to_dict/from_dict).
   items/loot_roller.gd       Rolls loot tables and items (and a kill: one roll per contributor).
                              Pure logic, unit tested.
@@ -371,6 +373,10 @@ game/
                              user://pinned_recipes.cfg; pure apart from load/save, tested).
                              salvage_rules.gd: SalvageRules (gear back into part of its recipe's
                              inputs, see "Loot and gear"; pure, unit tested).
+                             augment_defs.gd: AugmentDefs (data/augments.cfg: perk seals and stat
+                             cinders, made into resources by `add_items`), temper_rules.gd:
+                             TemperRules (raising a piece's gear score); pure, tests/test_augments.gd;
+                             see "Seals, cinders and tempering".
   persistence/persistence.gd The one database module (server): SQLite via godot-sqlite (made through
                              ClassDB, so it parses where the extension is missing), migrations in
                              `PRAGMA user_version`, accounts, characters (save parts as JSON text
@@ -594,7 +600,8 @@ data/                Tuning files: network, movement, combat, camera, enemy_husk
                      class_<id> (fighter, juggernaut, assassin, ranger, mage, paladin),
                      mastery (shared tree rules), mastery_<weapon>, wings_<class> (Wing
                      abilities), mastery_wings_<class> (Wing tree), ember (Ember + Rebirth),
-                     loot (rarities + loot tables), items, affixes, perks (gear perks, perk chance per rarity), gear (gear score curve,
+                     loot (rarities + loot tables), items, affixes, perks (gear perks, perk chance per rarity),
+                     augments (perk seals, stat cinders and their find chance, tempering), gear (gear score curve,
                      armor, equip time), party, status_effects, projectiles, zones, wing_lights, navigation, gathering
                      (node kinds), tradeskills (skills, XP curve, gathering effects),
                      recipes (refining/crafting recipes, [salvage]), stations (station kinds),
@@ -1496,7 +1503,8 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   combo_ticks (the combo window, owner-only), Wing cooldowns by pool index
   without trailing zeros]`
   (before the Wing cooldowns also wing_level and gliding (both in `view_array()`), glide_spent and
-  glide_cooldown (owner-only); `PACKED_WING_HEADER` = 28; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
+  glide_cooldown and guard_regen_pm (owner-only; Steady Hands' extra stamina regen while blocking, in
+  thousandths, `set_guard_regen`); `PACKED_WING_HEADER` = 29; new small ints can go in that header too; `beam_pitch` = the aim pitch in whole degrees while a beam runs, drawing-only: kept in `view_array()`, not compared in `matches()`); 35 =
   `attack_speed_carry` (float, Rampage: see "Attack speed" under Status effects); 36 =
   ammo, a `PackedInt32Array` `[spent slot0, spent slot1, timer slot0, timer slot1,
   attack_ammo]` (Throwing Knives magazine; `attack_ammo` = knives a partial heavy took;
@@ -3342,7 +3350,7 @@ key (`InputActions.key_label`); server notices that name a key carry a
   definition if it works now: **a weapon perk only while its weapon is out and not
   during a Wing ability** (a projectile's at the hit, by the weapon out then).
   **Server only, none touches `PlayerState` beyond existing server events**: Kindling
-  (wings: Ember per enemy kill to everyone with kill credit, `World._kindling`),
+  (wings: Ember per enemy kill to everyone with kill credit, `World._kill_perks`),
   Splinters (chest: on `HIT_BLOCKED` the attacker, enemy or hostile player, takes
   `amount` of the hit's unblocked damage like damage over time, `_splinters`; an enemy
   killed mid-swing stops swinging), Ashen Step (legs: an evade heals `amount` of max
@@ -3351,15 +3359,40 @@ key (`InputActions.key_label`); server notices that name a key carry a
   don't), Executioner (weapon: × (1 + amount) under `threshold` health, folded into
   `_execute_scale` by attacker id), Ember Ward (head: added to `start_rebirth`'s server
   discount; the HUD shows the lower threshold from the client's equipment copy),
-  Forager's Eye (head: `_gather_time_multiplier`). **Not built** (`built=false`, never
-  roll): Second Breath, Steady Hands, Quickened (they change predicted stamina or
-  cooldowns). A built perk must be in `PerkDefs.IMPLEMENTED` (`validate()`). Unknown
+  Forager's Eye (head: `_gather_time_multiplier`). **Twelve more**
+  (2026-12-27): conditional ones show as an ordinary status (status_effects.cfg `status_<perk>`,
+  `World._perk_status`, a server event), so the owner sees them on the HUD row: Changeover
+  (weapon: damage after swapping to it), Stoked (weapon: a stack per hit on one target,
+  `PerkClock.stoke`; another target restarts it only after `cooldown` s, so a sweep doesn't),
+  Banked Fire (chest: falling below `threshold`), Slipstream (legs: an evade), Ashrunner (legs:
+  kill credit, the one that is sim state: speed), Rising Heat (wings: a Wing ability). Others:
+  Second Breath (chest: a guard younger than `duration` gives the hit's stamina back,
+  `PlayerState.refund_stamina`), Steady Hands (legs: `guard_regen_pm`, set by
+  `LootSystem._apply_gear`), Quickened (weapon: a crit → `cut_longest_cooldown`), Backdraft
+  (wings: a Wing ability → `cut_ability_cooldowns`), Hearthlight (head: a Wing ability heals the
+  party near), Far Sight (head: `_far_sight_scale`). Descriptions fill `{amount_pct}`,
+  `{duration}`, `{cooldown}`, `{distance}`. A built perk must be in `PerkDefs.IMPLEMENTED` (`validate()`). Unknown
   perk ids do nothing and are cleared on load (`CharacterSave.drop_unknown_perks`, item
   kept, logged). UI: the perk's name in the perk colour (`[roll] color`) on bag and
   equipped cards, "Perk · Name: text" last in `Item.stat_lines` (tooltips, trade, the
   craft result window, coloured there). `SUMMARY
   perks <id>=... splinter_damage= ashen_healed= kindling_ember=` (World; no checks;
   the smoke test tunes every rarity's chance to 1 so the bots wear perks).
+- **Seals, cinders and tempering** (2026-12-27, `data/augments.cfg`, `AugmentDefs`, `TemperRules`,
+  held as `ItemDatabase.augments`; ordinary tradeable resources, generated in code, so items.cfg
+  doesn't list them). A **seal** (`seal_<perk id>`, one per built perk) comes only from salvaging
+  gear with that perk (1/2/3 by rarity); `[seals] per_craft` of them guarantee the perk on a craft. A
+  **cinder** (`cinder_<affix id>`) is a rare find while gathering, skinning or fishing
+  (`[finds] chance`, `skills` = which skill finds which, `CraftingSystem.on_gathered`);
+  one guarantees that bonus stat. Either makes the piece at least `min_rarity` (Rare). The craft
+  runs on a copy of the recipe with the extra inputs (`Recipe.copy`, `with_perk`, `with_affix`),
+  so checks, room and cancels are the ordinary ones: `_request_craft(station, recipe, quantity,
+  perk_id, affix_id)`. **Tempering** (a station with `tempers=true`: the Forge; `_request_temper(
+  station, uid)`): a bag item's gear score +`step`, up to the best your crafting level could roll
+  at its tier, for a share of its recipe's inputs × rarity; affixes scale with it; rarity, perk and
+  maker stay. The server rechecks everything as the lock ends. Crafted gear keeps its maker's
+  name (`Item.maker`, "Crafted by X"). `SUMMARY crafting ... sealed= cindered= tempered=
+  cinders_found=` (no checks). UI: two pickers on each gear row, a Temper tab.
 
 ## Parties and allies
 

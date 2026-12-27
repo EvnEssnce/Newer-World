@@ -55,22 +55,34 @@ mission or a zone's final quest). A drop's gear score stays inside its tier's ba
 
 Perks are effects, not stats; one per Rare+ item at most, from a pool by slot
 (session 96: built as `data/perks.cfg` / `PerkDefs`; see CLAUDE.md "Loot and gear").
-**Built** = in the game and rolling; **not built** = in data with `built=false`
-(they change stamina or cooldowns the client predicts):
+All of them are in the game (the last twelve since 2026-12-27; values in `data/perks.cfg`):
 
 - **Kindling** (Wing Enhancement): a kill gives 5 Ember. *Built* (every player with kill credit).
-- **Second Breath** (chest): a perfect-timed block (in its first 0.2 s) refunds its stamina. *Not built.*
+- **Second Breath** (chest): a perfect-timed block (in its first 0.3 s) refunds its stamina. *Built.*
 - **Ashen Step** (legs): a dodge through an enemy's swing heals 2% max health. *Built* (any evade, once per hit).
 - **Splinters** (chest): an attacker that hits your guard takes 10% of the blocked damage. *Built* (10% of the hit's damage before the block).
-- **Quickened** (weapon): a crit takes 1 s off that weapon's longest cooldown. *Not built.*
+- **Quickened** (weapon): a crit takes 1.5 s off that weapon's longest cooldown. *Built.*
 - **Hamstringer** (weapon): heavies Slow for 1 s. *Built* (melee heavies).
 - **Ember Ward** (head): Rebirth needs 5 less Ember. *Built.*
 - **Forager's Eye** (head): gathering takes 10% less time. *Built.*
 - **Executioner** (weapon): +10% damage to targets under 30% health. *Built.*
-- **Steady Hands** (legs): stamina regen +15% while blocking. *Not built.*
+- **Steady Hands** (legs): stamina regen +50% while blocking (blocking slows regen, so 15% was not felt). *Built.*
+- **Changeover** (weapon): more damage for a few seconds after swapping to it.
+- **Stoked** (weapon): more damage for each hit in a row on one target.
+- **Hearthlight** (head): a Wing ability heals you and party members near you.
+- **Far Sight** (head): more damage to far targets.
+- **Banked Fire** (chest): falling below 30% health cuts damage taken for a few seconds.
+- **Slipstream** (legs): dodging through a hit gives a short damage boost.
+- **Ashrunner** (legs): a kill you helped with makes you faster.
+- **Backdraft** (Wing Enhancement): a Wing ability shortens your weapon cooldowns.
+- **Rising Heat** (Wing Enhancement): a Wing ability gives a short damage boost.
 
-Salvage (gear back into materials, a fraction of its recipe by tier) comes with the perks
-(not built yet).
+## Reasons to craft and trade (2026-12-27)
+
+Drops stay the surprise; crafting is how you get exactly what you want. Salvaging a perk you
+don't need gives seals of it, gathering now and then gives a cinder of one bonus stat, and the
+Forge spends them to guarantee that perk or stat. Tempering keeps a loved piece useful and asks
+for a skilled crafter, who may be somebody else: all of it can be traded.
 
 ## Pacing check: the main story against levels, gear and tradeskills (ongoing)
 
