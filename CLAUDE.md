@@ -1982,6 +1982,9 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   `World.zone_effect(zone, target)` for every target of the zone's side inside
   (`Zone.contains`: circle + height band, or the wall's box); traps hit the first
   hostile (enemies first). `World.trap_rearms`: the Trapper capstone (`trap_rearm`).
+- **Power**: a player's zone keeps its owner's damage modifiers from when it was placed
+  (`Zone.power`: weapon power, mastery, gear, damage-dealt statuses; a projectile's zone
+  the projectile's) and multiplies its damage and healing by it. Enemies' zones 1.
 - **Decoys** (`decoy=true`): `World._enemy_targets()` hands enemies the decoy's
   position as its owner's while it lives, so Husks chase and swing at it (swings test
   real positions, so they hit nobody there). `World.on_decoy_ended`: Mirror Image
@@ -2144,6 +2147,14 @@ tools/               PowerShell run scripts, unit test runner, smoke test; run_l
   projectile captures it at release (`Projectile.execute`) like `damage_scale`. An
   attack can have its own (`execute_damage` / `execute_threshold` keys →
   `AttackParams.execute`: Executioner's Swing); `World._execute_scale` multiplies the two.
+- **Fighter capstones** (server only; `SUMMARY fighter_capstones`): **Perfect Guard**
+  (`perfect_guard`: a melee or ranged hit blocked within combat.cfg `[perfect_guard]
+  window` of a fresh press of block, `PerfectGuard`, costs no stamina; a melee attacker is
+  staggered `amount` s, not through a boss's protected swing; guard-breakers still
+  break it), **Third Strike** (`crit_combo`: the combo's `count`-th light crits),
+  **Last Stand** (`last_stand`: once per fight below `threshold` health, the `status`
+  with `lifesteal`, `World._last_stand`), **Spreading Wounds** (`spread_status`: an
+  enemy you kill passes its `applies_to` stacks to enemies within `threshold` m).
 - **Hold the Line** (Spear Lancer capstone, `effect="hold_the_line"`, `applies_to` = the
   internal ability `line_poke` in `weapon_spear.cfg`: its box, damage 40, Slow 2 s, and
   its `cooldown` (2 s) is **per target**). Server only (`World._hold_the_line`, every
@@ -3428,6 +3439,7 @@ powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1             # unit 
 powershell -ExecutionPolicy Bypass -File tools\roll_loot.ps1             # what a loot table drops over 50,000 kills
 powershell -ExecutionPolicy Bypass -File tools\fps_tour.ps1 -Compare     # FPS at eight fixed spots on this PC, the old drawing against the new
 powershell -ExecutionPolicy Bypass -File tools\pacing_report.ps1         # the level each quest leaves a player at, and quests they reach under level (run it after changing XP)
+powershell -ExecutionPolicy Bypass -File tools\balance_report.ps1        # every weapon's damage a second, healing and guard from the data (run it before and after changing a weapon, ability or mastery number; -Weapon longbow shows what each ability adds). Targets: design/classes.md "Balance targets"
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1            # 2 bots, 48 s, then ~10 s of restart: make an account and character and log in (a fresh database file), move, dodge, fight each other and Husks, block (the bots' duel), die, respawn, abilities, swap, respec, statuses (on a Husk), a bleed tick, Spear, knockback on players (the duel, Husks) and enemies (Husks, the training dummy), Ember gained and spent, Wing abilities, a Rebirth, projectiles thrown and one hitting, Husk loot dropped, picked up and equipped, characters saved (periodic, after changes, on leaving), snapshots under one packet; then a second server on the same database file: the first bot (account smoke_keeper, character Keeper) logs in again and must come back exactly as last saved (fingerprint), and is saved as that server shuts down; that bot also recalls to town (`--bot-recall`) without a correction and goes to Character select and back in (`--bot-reselect=2`)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Class assassin   # same, as Assassins (or -Class juggernaut / ranger / mage / paladin)
 powershell -ExecutionPolicy Bypass -File tools\smoke_test.ps1 -Party     # same bots in a party: 0 hits, debuffs, forced moves or projectile hits on each other, Husk fights (and Ember, Wings, a Rebirth, projectile hits) still happen
