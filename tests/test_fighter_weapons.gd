@@ -111,4 +111,87 @@ func test_dive_leads_with_head_then_returns_upright() -> void:
 		var diving := Basis(Vector3.RIGHT, pose.dive_pitch(ability, 21., .36)) * axis
 		assert_true(diving.y < -0.5 and diving.z < -0.6, key)
 		assert_true((Basis(Vector3.RIGHT, pose.dive_pitch(ability, 59., 1.)) * axis).y > .98)
+		# Cancelling in mid-air must preserve lift as well as pitch.
+		var snapshot := pose.dive_transform(true, 2.4, -1.9, 1. / 60.)
+		pose._last_action = "diving_strike"
+		assert_eq(pose.dive_transform(false, 0., 0., 1. / 60.), snapshot)
+		pose._last_action = ""
+		var last := snapshot
+		for frame in 12:
+			var next := pose.dive_transform(false, 0., 0., 1. / 60.)
+			assert_true(next.x <= last.x and next.y >= last.y)
+			last = next
+		assert_eq(last, Vector2.ZERO)
+		body.free()
+
+
+func test_preload_keeps_all_twelve_weapon_scenes() -> void:
+	Arsenal.preload_all()
+	for tier in Arsenal.TIERS:
+		for part in Arsenal.ITEMS:
+			var path: String = Arsenal.ROOT + tier + "_" + part + ".glb"
+			assert_true(Arsenal._scenes.has(path))
+			assert_true(Arsenal.scene(tier, part) is PackedScene)
+			assert_true(Arsenal.scene(tier, part) == Arsenal._scenes[path])
+
+
+func test_opposing_aim_and_shield_half_turn() -> void:
+	for distance in [.99, 1., 1.01]:
+		var aim := Pose._steer(Vector3.FORWARD, Vector3.BACK * distance + Vector3.RIGHT * .01)
+		assert_true(aim.dot(Vector3.FORWARD) > .99)
+	var facing := Basis.IDENTITY
+	for angle in [179., 180., 181.]:
+		var next := Pose._limit_turn(facing, Basis(Vector3.UP, deg_to_rad(angle)), .38)
+		assert_true(next.get_rotation_quaternion().angle_to(facing.get_rotation_quaternion()) < .39)
+		facing = next
+
+
+func test_spear_guard_roll_and_interrupted_thrusts() -> void:
+	var params := PlayerParams.current()
+	var weapon: WeaponParams = params.weapons["spear"]
+	for key in ["fighter_male", "fighter_female"]:
+		var body := CharacterModel.new()
+		body.body = key
+		(Engine.get_main_loop() as SceneTree).root.add_child(body)
+		var rig := body.skeleton
+		var pose := Pose.new(rig)
+		var pick := PlayerAnimation.new()
+		pick.seek = true
+		var last := Transform3D.IDENTITY
+		var last_slide := 0.
+		var frame := 0
+		for action in ["run", "guard", "run", "guard", "light", "roll", "heavy",
+				"perforate", "run", "lunge", "run", "skewer", "run", "diving_strike", "run"]:
+			var attack: AttackParams
+			if action == "light":
+				attack = weapon.light_attack
+			elif action == "heavy":
+				attack = weapon.heavy_attack
+			else:
+				for ability in weapon.abilities + params.wings["fighter"].abilities:
+					if ability.id == action:
+						attack = ability
+			var frames := 30 if action == "roll" else 20
+			if action == "heavy":
+				frames = attack.total_ticks()
+			for i in frames:
+				var rolling: bool = action == "roll"
+				var phase := float(i) / (frames - 1)
+				pick.clip = PlayerAnimation.ROLL if rolling else PlayerAnimation.RUN
+				pick.time = phase * pose.timing.length(pick.clip)
+				body._last_usec = Time.get_ticks_usec() - 16667
+				body.show_pick(pick, .12, .15, "spear")
+				body._delta = 1. / 60.
+				var world := body._model.transform * rig.transform
+				pose.apply(body, "spear", action, attack, i, phase if rolling else -1.,
+						-1., world, 0., .12)
+				var shaft := (rig.get_bone_global_pose(39) * pose.grip_right).orthonormalized()
+				var slide := pose.grip_right.origin.distance_to(CharacterModel.GRIP_FIST)
+				if frame > 0:
+					var turn := shaft.basis.get_rotation_quaternion().angle_to(last.basis.get_rotation_quaternion())
+					assert_true(turn < deg_to_rad(40.), "%s %s tick %d" % [key, action, i])
+					assert_true(absf(slide - last_slide) < .08, action)
+				last = shaft
+				last_slide = slide
+				frame += 1
 		body.free()

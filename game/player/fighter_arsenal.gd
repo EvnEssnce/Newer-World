@@ -3,6 +3,9 @@ extends RefCounted
 const ROOT = "res://assets/characters/fighter_weapons/"
 const TIERS = ["iron", "gloomsteel", "cinderglass"]
 const ITEMS = ["broadsword", "shield", "spear", "hatchets", "hatchets"]
+## Keeps every weapon scene loaded once used, so a Fighter coming into view or a
+## tier equipped again never reads the files mid-play.
+static var _scenes := {}
 var _pivots: Array
 var _ids := {}
 var axe_tier := "iron"
@@ -14,7 +17,17 @@ func _init(pivots: Array):
 
 
 static func scene(tier: String, part: String) -> PackedScene:
-	return load(ROOT + tier + "_" + part + ".glb") as PackedScene
+	var path := ROOT + tier + "_" + part + ".glb"
+	if not _scenes.has(path):
+		_scenes[path] = load(path) as PackedScene
+	return _scenes[path]
+
+
+## Every tier, while the world loads (CharacterModel.preload_assets).
+static func preload_all() -> void:
+	for tier in TIERS:
+		for part in ITEMS:
+			scene(tier, part)
 
 
 func equip(ids: Array) -> void:

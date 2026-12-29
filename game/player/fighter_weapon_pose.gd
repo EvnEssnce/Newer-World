@@ -14,6 +14,40 @@ var _from := {}
 var _stance := ""
 var _elapsed := 0.0
 var _duration := 0.0
+var _last_action := ""
+var _shaft_slide := 0.0
+var _last_shaft := Basis.IDENTITY
+var _from_grip := Transform3D.IDENTITY
+var _blend_grip := false
+var _dive_pose := Vector2.ZERO
+var _dive_return := 0.0
+var _wrists := {}
+var _hand_positions := {}
+
+
+## A correction is a rotation in the tangent plane. Opposing offsets taper
+## to zero instead of reversing the aim as the two vectors cancel.
+static func _steer(axis: Vector3, offset: Vector3, limit := .6) -> Vector3:
+	var turn := axis.cross(offset)
+	var magnitude := turn.length()
+	if magnitude < .00001:
+		return axis
+	return axis.rotated(turn / magnitude, minf(magnitude, limit))
+
+
+## Keep the whole body continuous if a dive is interrupted mid-flight.
+func dive_transform(diving: bool, lift: float, pitch: float, delta: float) -> Vector2:
+	var target := Vector2(lift, pitch)
+	if diving:
+		_dive_pose = target
+		_dive_return = 0.
+	elif _last_action == "diving_strike":
+		_dive_return = timing.blend
+	if _dive_return > 0.:
+		var weight := smoothstep(0., timing.blend, _dive_return)
+		_dive_return = maxf(0., _dive_return - delta)
+		return target.lerp(_dive_pose, weight)
+	return target
 
 
 func _init(skeleton: Skeleton3D):
@@ -61,6 +95,7 @@ func apply(
 		_from.clear()
 		_guard_time = 0.
 		_stance = ""
+		_last_action = ""
 		return
 	var guarding = family == 1 and action == "guard"
 	_guard_time = _guard_time + delta if guarding else 0.
@@ -74,7 +109,14 @@ func apply(
 	# Rebase on the last displayed arms when changing weapons or leaving
 	# guard. CharacterMotion.restore removes these adjustments before sampling.
 	var stance = model + ("_guard" if guarding else "")
-	if stance != _stance:
+	var same_family := _stance == model
+	var same_spear := family == 1 and _stance.begins_with("spear")
+	var interrupted := action != _last_action and (_last_action == "diving_strike"
+			or (same_spear and _last_action in ["light", "perforate", "lunge", "skewer"]))
+	_last_action = action
+	if stance != _stance or interrupted:
+		_blend_grip = same_spear
+		_from_grip = grip_right
 		_from = _previous.duplicate()
 		_elapsed = 0.
 		_duration = blend
@@ -92,7 +134,83 @@ func apply(
 				bone,
 				start.interpolate_with(rig.get_bone_pose(bone), smoothstep(0., _duration, _elapsed))
 			)
+	var blending_spear := _blend_grip and not _from.is_empty()
+	if blending_spear:
+		var weight := smoothstep(0., _duration, _elapsed)
+		grip_right = _from_grip.interpolate_with(grip_right, weight)
+	# Clamp the reach into a tuck or out of a cancelled thrust. Work in
+	# skeleton space so moving the player never drags the hands behind.
+	var frame := world.basis.orthonormalized()
+	for hand in [16, 39]:
+		var wrist := rig.get_bone_global_pose(hand)
+		var basis := (frame * wrist.basis).orthonormalized()
+		if blend > 0. and _hand_positions.has(hand):
+			if (same_family and action == "roll") or blending_spear:
+				var previous: Vector3 = _hand_positions[hand]
+				var target := previous.move_toward(wrist.origin, 9. * delta)
+				if not target.is_equal_approx(wrist.origin):
+					var elbow := rig.get_bone_global_pose(hand - 1).origin
+					var shoulder := rig.get_bone_global_pose(hand - 2).origin
+					b._motion.arm(hand - 2, target, elbow - shoulder)
+					b._motion.turn(hand, wrist.basis)
+			if same_family and family != 1:
+				var speed := 23. if family == 2 or hand == 16 else 33.
+				if action == "roll":
+					speed = 22.
+				basis = _limit_turn(_wrists[hand], basis, speed * delta)
+				b._motion.turn(hand, frame.inverse() * basis)
+		_wrists[hand] = basis
+		_hand_positions[hand] = rig.get_bone_global_pose(hand).origin
+	if family == 1:
+		_finish_spear(b, world, delta, same_spear and blend > 0.)
+	for bone in [14, 15, 16, 37, 38, 39]:
 		_previous[bone] = rig.get_bone_pose(bone)
+
+
+static func _limit_turn(start: Basis, target: Basis, angle: float) -> Basis:
+	var arc := start.get_rotation_quaternion().angle_to(target.get_rotation_quaternion())
+	return start.slerp(target, angle / arc) if arc > angle else target
+
+
+## Slide along the shaft, never across it. While the hand catches up,
+## tilt the spear at the wrist to keep both ends above the floor.
+func _finish_spear(b: CharacterModel, world: Transform3D, delta: float, continuous: bool):
+	var fist := CharacterModel.grip(CharacterModel.Grip.HILT, true).origin
+	var slide := (grip_right.origin - fist).dot(grip_right.basis.z)
+	_shaft_slide = move_toward(_shaft_slide, slide, 4.2 * delta) if continuous else slide
+	grip_right.origin = fist + grip_right.basis.z * _shaft_slide
+	var hand := rig.get_bone_global_pose(39)
+	var frame := world.basis.orthonormalized()
+	var shaft := (frame * hand.basis * grip_right.basis).orthonormalized()
+	if continuous:
+		shaft = _limit_turn(_last_shaft, shaft, 20. * delta)
+	# Rotating the wrist moves the fist too. Check floor height again
+	# after the first correction, using the actual offset from the wrist.
+	for pass_index in 2:
+		var palm := world * hand.origin + shaft * (grip_right.basis.inverse() * fist)
+		var height := maxf(.01, palm.y - .06)
+		var axis := -shaft.z
+		var y := clampf(axis.y, -height / maxf(.1, 2.055 - _shaft_slide),
+				height / maxf(.1, .70 + _shaft_slide))
+		if y == axis.y:
+			break
+		var flat := axis.slide(Vector3.UP)
+		if flat.length_squared() < .0001:
+			flat = Vector3.BACK
+		var safe := flat.normalized() * sqrt(1. - y * y) + Vector3.UP * y
+		shaft = Basis(Quaternion(axis, safe)) * shaft
+	_last_shaft = shaft
+	b._motion.turn(39, frame.inverse() * shaft * grip_right.basis.inverse())
+	if _last_action == "perforate":
+		# Keep the support palm on the displayed shaft when a running
+		# stride turns the shoulders faster than the spear can turn.
+		var held := rig.get_bone_global_pose(39) * grip_right
+		var off := CharacterModel.grip(CharacterModel.Grip.HILT, false)
+		var palm := rig.get_bone_global_pose(16) * off
+		var target := held.origin + (palm.origin - held.origin).project(held.basis.z)
+		var weight: float = b._motion.window(phase, 0., .10, .8, 1.)
+		b._motion.carry(off, 16, target, palm.basis, Vector3(.9, -1, -.3), weight)
+		_hand_positions[16] = rig.get_bone_global_pose(16).origin
 
 
 ## Shield clearance, separated hatchet arcs, spear support and floor clearance.
@@ -136,26 +254,20 @@ func _adjust(b, world, f, id, grip, shield, off):
 			var tuck = 1. - smoothstep(.14, .45, local.dot(front))
 			goal += front * rear * 1.28 + out * clampf(.34 - local.dot(out), 0., .24)
 			var cover = body * Basis(Vector3.UP, .62) * Basis(Vector3.RIGHT, -.18)
-			facing = facing.slerp(cover, .64 * tuck)
+			# Ease away from the ambiguous half-turn before choosing a side.
+			var alignment = absf(facing.get_rotation_quaternion().dot(cover.get_rotation_quaternion()))
+			var tuck_mix = .64 * tuck * smoothstep(0., .55, alignment)
+			facing = facing.slerp(cover, lerpf(tuck_mix, 1., sweep_weight))
 			goal = goal.lerp(chest.origin + front * .31 + side * .61 - up * .08, sweep_weight * .80)
-			facing = facing.slerp(cover, sweep_weight * .84)
 		else:
 			var push = clampf(.22 - local.dot(out), 0., .2)
 			if f == 2:
 				goal += out * maxf(spread, push * .67) + front * rear * 1.06
-				axis = (
-					(
-						axis
-						+ out * (.13 + spread * 1.4)
-						+ front * maxf(0., -.32 - axis.dot(front)) * .75
-					)
-					. normalized()
-				)
+				axis = _steer(axis, out * (.13 + spread * 1.4)
+						+ front * maxf(0., -.32 - axis.dot(front)) * .75)
 			elif f == 0:
 				goal += front * rear * .64 + out * push * .68
-				axis = (
-					(axis + front * maxf(0., .12 - axis.dot(front)) * .84 + out * .10).normalized()
-				)
+				axis = _steer(axis, front * maxf(0., .12 - axis.dot(front)) * .84 + out * .10)
 			else:
 				goal += out * (.05 + push * .43) + front * rear * .7
 				var sweep = 1. - smoothstep(.2, .67, absf(axis.dot(front)))
@@ -227,14 +339,17 @@ func _adjust(b, world, f, id, grip, shield, off):
 					axis.lerp((front * .55 + out * .26 + up * .81).normalized(), fold).normalized()
 				)
 			if roll > 0.:
-				goal = goal.lerp(chest.origin + out * .38 + front * .32 - up * .16, roll * .76)
-				axis = (
-					axis
-					. lerp((out * .76 + front * .44 - up * .6).normalized(), roll * .87)
-					. normalized()
-				)
+				# Keep both blades outside the shoulder line as the chest
+				# turns upside down. Local X stays lateral through the roll.
+				var lateral_out = Vector3.RIGHT * signum
+				goal = goal.lerp(shoulder + lateral_out * .21 + front * .34 - up * .14, roll)
+				var tuck = (lateral_out + front * .35).normalized()
+				var turn = axis.cross(tuck)
+				if turn.length() > .001:
+					axis = axis.rotated(turn.normalized(), axis.angle_to(tuck) * roll)
 			if sweep_weight > 0.:
-				goal += front * .16 * sweep_weight
+				goal += front * .26 * sweep_weight
+				axis = _steer(axis, (front * .95 + up * .46) * sweep_weight, .88)
 				axis = (axis + out * .27 * sweep_weight).normalized()
 			var head = s.get_bone_global_pose(33).origin + up * .11 + front * .04
 			var near = (
@@ -269,7 +384,7 @@ func _adjust(b, world, f, id, grip, shield, off):
 				if lateral.length() < .01:
 					lateral = Vector3.BACK.slide(vertical)
 				axis = lateral.normalized() * sqrt(1. - safe * safe) + vertical * safe
-			facing = CharacterModel.point_toward(pose, axis, 1.).basis
+			facing = Basis(Quaternion(-pose.basis.z, axis)) * pose.basis
 			if dive > 0.:
 				facing = (
 					facing * Basis(Vector3.BACK, 1.86 * motion.window(phase, .0, .13, .48, .61))
@@ -341,10 +456,16 @@ func _brace(b, id, grip, off, at, a):
 	var d = phase
 	var hold = id in ["guard", "line_poke"]
 	var burst = id == "perforate"
+	var light = id == "light"
 	var strength = m.window(d, 0., .14, .82, 1.)
 	if hold:
 		strength = 1. if id == "line_poke" else smoothstep(0., .25, d)
 	var power = m.window(d, .16, .41, .58, .84)
+	if light:
+		# Short thrust timed to the light hit window. Keep the butt clear
+		# of the wing through the recovery of the shared chop clip.
+		power = m.window(at, 1., a.windup_ticks, a.windup_ticks + a.active_ticks, a.total_ticks() - 4.)
+		strength = m.window(d, 0., .17, .77, 1.)
 	if burst:
 		var beat = (at - a.windup_ticks) / a.window_interval_ticks
 		var nearest = clampf(roundf(beat), 0., a.windows - 1.)
@@ -422,12 +543,24 @@ func _solve(b: CharacterModel, world: Transform3D, f, id, a, at, vy):
 			grip = CharacterModel.point_toward(
 				grip, local * Vector3.DOWN, Player._vault_plant(a, id, at, vy)
 			)
-	if f == 1 and id in ["guard", "lunge", "skewer", "line_poke", "perforate"]:
+	if f == 1 and id == "roll":
+		# Carry the shaft crosswise in front of the chest through the tuck,
+		# instead of chasing the floor with the tip as the body turns over.
+		var chest = s.get_bone_global_pose(12)
+		var body = (chest.basis * s.get_bone_global_rest(12).basis.inverse()).orthonormalized()
+		var mix = b._motion.window(phase, 0., .26, .74, 1.)
+		var aim = body.x
+		var across = Basis.looking_at(aim, body.y)
+		var rear = chest.origin + body * Vector3(-.30, -.09, .34)
+		grip = CharacterModel.grip(CharacterModel.Grip.HILT, true)
+		b._motion.carry(grip, 39, rear, across, -body.x - body.y, mix)
+		b._motion.carry(off, 16, rear + aim * .60, across * Basis(Vector3.BACK, -1.2), body.x - body.y, mix)
+	elif f == 1 and id in ["guard", "light", "lunge", "skewer", "line_poke", "perforate"]:
 		grip = CharacterModel.grip(CharacterModel.Grip.HILT, true)
 		_brace(b, id, grip, off, at, a)
-		if id == "perforate":
+		if id in ["perforate", "light"]:
 			grip = CharacterModel.slide_along(
-				grip, -.27 * b._motion.window(phase, .0, .10, .88, 1.)
+				grip, -.41 * b._motion.window(phase, .0, .14, .87, 1.)
 			)
 	else:
 		grip = _adjust(b, world, f, id, grip, shield, off)

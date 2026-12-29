@@ -657,6 +657,7 @@ func _ready() -> void:
 		# Load the player model and its clips now, not as the first player spawns
 		# (a long frame there cost a prediction correction).
 		CharacterModel.preload_assets()
+		preload("res://game/player/fighter_arsenal.gd").preload_all()
 		_client_ready.rpc_id(1)
 
 
@@ -5263,6 +5264,8 @@ func _spawn_client_player(peer_id: int, local: bool, pos: Vector3) -> Player:
 	_players.add_child(player)
 	if local:
 		_local_player = player
+		# The first inventory usually arrives before this body exists.
+		player.show_weapon_equipment(loot.equipment)
 		_joined_msec = Time.get_ticks_msec()
 		player.projectile_released.connect(_projectiles.client_fire)
 	else:

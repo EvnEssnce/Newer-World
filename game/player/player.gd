@@ -1446,12 +1446,13 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		action = "light"
 	elif not attack and view.blocking:
 		action = "guard"
-	# Perforate drives the arms directly from its hit windows. Keep locomotion
+	# Spear light and Perforate drive the arms from hit windows. Keep locomotion
 	# underneath instead of layering the shared stab on the same joints.
-	var burst := _fighter_pose != null and action == "perforate"
+	var thrust := (_fighter_pose != null and view.weapon(params).model == "spear"
+			and action in ["perforate", "light"])
 	var poke_age := (now - _poke_at) / 1000.0 if _poke_at >= 0 else -1.0
-	var pick := PlayerAnimation.pick(view, null if burst else attack,
-			-1.0 if burst else attack_tick, dodge_progress, ground_velocity,
+	var pick := PlayerAnimation.pick(view, null if thrust else attack,
+			-1.0 if thrust else attack_tick, dodge_progress, ground_velocity,
 			vertical_speed, -1.0 if view.on_floor else (now - _air_since) / 1000.0,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
 			timing, _attack_on_move, (now - _gather_since) / 1000.0,
@@ -1479,9 +1480,13 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		elif action == "diving_strike" and pick.clip == PlayerAnimation.DIVE_STRIKE:
 			_roll_pivot.rotation.x = _fighter_pose.dive_pitch(ability, attack_tick,
 					FighterPose.progress(attack, attack_tick))
-		# Map the roll pivot and the imported +Z skeleton into a yaw-neutral
-		# frame. Include leap and vault height in the weapon floor constraint.
-		var height := ability.leap_lift(attack_tick) if ability else 0.0
+		# Ease cosmetic height and pitch together on interruption. Keep
+		# the weapon floor in the same frame as the visible actor.
+		var dive := _fighter_pose.dive_transform(action == "diving_strike",
+				_model.position.y - _draw_offset.y, _roll_pivot.rotation.x, _character._delta)
+		_model.position.y = _draw_offset.y + dive.x
+		_roll_pivot.rotation.x = dive.y
+		var height := dive.x
 		if action == "vault" and not view.on_floor:
 			height = maxf(height, _model.global_position.y - _takeoff_y)
 		var frame := Transform3D(Basis(Vector3.UP, PI), Vector3.UP * height)
