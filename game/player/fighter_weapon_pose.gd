@@ -97,6 +97,8 @@ func apply(
 		_stance = ""
 		_last_action = ""
 		return
+	if attack and action == "":
+		action = "heavy"
 	var guarding = family == 1 and action == "guard"
 	_guard_time = _guard_time + delta if guarding else 0.
 	if guarding:
@@ -157,6 +159,11 @@ func apply(
 				var speed := 23. if family == 2 or hand == 16 else 33.
 				if action == "roll":
 					speed = 22.
+				elif hand == 39 and action in ["light", "heavy", "whirlwind_edge"]:
+					# Ease into the cut without a catch-up snap after a roll.
+					# The spinning cut has a shorter forward arc at the hit.
+					var peak := 64. if action == "whirlwind_edge" else 45.
+					speed = minf(peak, speed * maxf(1., tick - 2.))
 				basis = _limit_turn(_wrists[hand], basis, speed * delta)
 				b._motion.turn(hand, frame.inverse() * basis)
 		_wrists[hand] = basis
@@ -253,6 +260,9 @@ func _adjust(b, world, f, id, grip, shield, off):
 		if f == 0 and j == 1:
 			var tuck = 1. - smoothstep(.14, .45, local.dot(front))
 			goal += front * rear * 1.28 + out * clampf(.34 - local.dot(out), 0., .24)
+			if id in ["heavy", "shield_wall", "pyre_heart", "stagger"]:
+				var brace = motion.window(phase, 0., .11, .88, 1.) if id != "stagger" else 1.
+				goal = goal.lerp(chest.origin + front * .32 + side * .64 - up * .08, brace)
 			var cover = body * Basis(Vector3.UP, .62) * Basis(Vector3.RIGHT, -.18)
 			# Ease away from the ambiguous half-turn before choosing a side.
 			var alignment = absf(facing.get_rotation_quaternion().dot(cover.get_rotation_quaternion()))
@@ -265,6 +275,10 @@ func _adjust(b, world, f, id, grip, shield, off):
 				goal += out * maxf(spread, push * .67) + front * rear * 1.06
 				axis = _steer(axis, out * (.13 + spread * 1.4)
 						+ front * maxf(0., -.32 - axis.dot(front)) * .75)
+				if id == "guard" and j == 0:
+					# A nearly reversed blade has no reliable steering axis.
+					# Carry it upright and ahead of the shoulder instead.
+					axis = (front * .52 + up * .81 + out * .19).normalized()
 			elif f == 0:
 				goal += front * rear * .64 + out * push * .68
 				axis = _steer(axis, front * maxf(0., .12 - axis.dot(front)) * .84 + out * .10)
@@ -288,6 +302,12 @@ func _adjust(b, world, f, id, grip, shield, off):
 				var sep = clampf(.49 - near_plate.distance_to(plate.origin), 0., .29)
 				goal += out * sep * .6
 				axis = (axis + out * sep * 1.22).normalized()
+			if f == 0 and id in ["shield_wall", "pyre_heart"]:
+				# The shared heavy clip sweeps through the raised shield.
+				# Keep the sword in a high outside guard during the cast.
+				var brace = motion.window(phase, 0., .14, .80, 1.)
+				goal = goal.lerp(chest.origin + out * .48 + front * .39 - up * .13, brace)
+				axis = axis.slerp((up + out * .32 + front * .38).normalized(), brace)
 			if f == 1:
 				goal += out * .18 * maxf(0., -axis.dot(up))
 				goal += front * .12 + out * .055
@@ -462,9 +482,9 @@ func _brace(b, id, grip, off, at, a):
 		strength = 1. if id == "line_poke" else smoothstep(0., .25, d)
 	var power = m.window(d, .16, .41, .58, .84)
 	if light:
-		# Short thrust timed to the light hit window. Keep the butt clear
-		# of the wing through the recovery of the shared chop clip.
-		power = m.window(at, 1., a.windup_ticks, a.windup_ticks + a.active_ticks, a.total_ticks() - 4.)
+		var hit = a.windup_ticks
+		var end = hit + a.active_ticks
+		power = m.window(at, hit - 1., hit + a.active_ticks * .75, end, a.total_ticks() - 5.)
 		strength = m.window(d, 0., .17, .77, 1.)
 	if burst:
 		var beat = (at - a.windup_ticks) / a.window_interval_ticks
@@ -494,21 +514,31 @@ func _brace(b, id, grip, off, at, a):
 		var pivot = s.get_bone_global_pose(37).origin
 		rear = pivot + Vector3(.06 + .09 * power, -.14 + .035 * power, .19 + .32 * power)
 		aim = Vector3(.16, 0., 1.).normalized()
+	if light:
+		# Aim in the player frame. Shorten the support reach along the
+		# shaft as the shoulders move, without steering toward the palm.
+		aim = Vector3(.04, .38 * (1. - power), 1.).normalized()
+		rear = center + Vector3(-.025, -.20 + power * .07, .12 + power * .26)
 	var lead = rear + aim * (.41 - .12 * power)
 	var upper = s.get_bone_global_pose(14).origin
-	var front_dir = lead - upper
-	lead = upper + front_dir.limit_length(.535)
-	aim = (lead - rear).normalized()
+	if light:
+		var lateral = (rear - upper).slide(aim)
+		var reach = sqrt(maxf(0., .54 * .54 - lateral.length_squared()))
+		var along = (upper - rear).dot(aim) + reach
+		lead = rear + aim * clampf(along, .12, .39)
+	else:
+		lead = upper + (lead - upper).limit_length(.535)
+		aim = (lead - rear).normalized()
 	var shaft = Basis.looking_at(aim, Vector3.UP) * Basis(Vector3.BACK, .20)
 	m.carry(grip, 39, rear, shaft, Vector3(-1, -.85, -.42), strength)
 	var g = s.get_bone_global_pose(39) * grip
 	var direction = -g.basis.z.normalized()
-	var t = clampf((lead - g.origin).dot(direction), .22, .52)
+	var t = clampf((lead - g.origin).dot(direction), .12 if light else .22, .52)
 	var target = g.origin + direction * t
 	var over = Basis.looking_at(direction, Vector3.UP) * Basis(Vector3.BACK, -.64)
 	m.carry(off, 16, target, over, Vector3(.9, -1, -.3), strength)
 	var p = s.get_bone_global_pose(16) * off
-	if strength > .0:
+	if strength > .0 and not light:
 		var desired = (p.origin - g.origin).normalized()
 		var point = CharacterModel.point_toward(g.orthonormalized(), desired, strength)
 		m.carry(grip, 39, g.origin, point.basis, Vector3(-1, -.85, -.42), strength)
@@ -558,7 +588,11 @@ func _solve(b: CharacterModel, world: Transform3D, f, id, a, at, vy):
 	elif f == 1 and id in ["guard", "light", "lunge", "skewer", "line_poke", "perforate"]:
 		grip = CharacterModel.grip(CharacterModel.Grip.HILT, true)
 		_brace(b, id, grip, off, at, a)
-		if id in ["perforate", "light"]:
+		if id == "light":
+			var extension = smoothstep(a.windup_ticks, a.windup_ticks + a.active_ticks * .75, at)
+			grip = CharacterModel.slide_along(grip, -(.50 + .10 * extension)
+					* b._motion.window(phase, 0., .17, .82, 1.))
+		elif id == "perforate":
 			grip = CharacterModel.slide_along(
 				grip, -.41 * b._motion.window(phase, .0, .14, .87, 1.)
 			)

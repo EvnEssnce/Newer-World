@@ -195,3 +195,88 @@ func test_spear_guard_roll_and_interrupted_thrusts() -> void:
 				last_slide = slide
 				frame += 1
 		body.free()
+
+
+## Measure a point on the actual weapon in the player frame. A smooth
+## wrist that trails the strike until recovery must still fail this test.
+func test_weapon_reach_during_hit_windows() -> void:
+	for key in ["fighter_male", "fighter_female"]:
+		var actor: Player = load("res://game/player/player.tscn").instantiate()
+		actor.process_mode = Node.PROCESS_MODE_DISABLED
+		actor.body = key
+		(Engine.get_main_loop() as SceneTree).root.add_child(actor)
+		# The offline player normally skips client presentation.
+		actor._character = CharacterModel.new()
+		actor._character.body = key
+		actor._character.position.y = -Player.BODY_HEIGHT / 2.
+		actor._roll_pivot.add_child(actor._character)
+		actor.build_weapon_models()
+		actor._attach_to_body()
+		actor.state.on_floor = true
+		actor.state.wing_set = "fighter"
+		for running in [false, true]:
+			_check_swing(actor, "broadsword", "light", running, 1.05, 1.35)
+			_check_swing(actor, "broadsword", "whirlwind_edge", running, 1.05, 1.30)
+			_check_swing(actor, "dual_axes", "light", running, .54, .98)
+			_check_swing(actor, "dual_axes", "heavy", running, .54, .50)
+			_check_swing(actor, "spear", "light", running, 2.055, 2.65)
+		# Hold guard through a full stride. A reversed right hatchet
+		# used to swing back through the wing for most of this cycle.
+		actor.state.weapons = PackedStringArray(["dual_axes"])
+		actor.state.attack_type = PlayerState.ATTACK_NONE
+		actor.state.blocking = true
+		for i in 66:
+			actor._character._last_usec = Time.get_ticks_usec() - 16667
+			actor._animate_body(actor.state, null, -1., -1., Vector2(0., actor.params.move_speed), 0.)
+			var axe := actor._right_hand.global_transform * actor._fighter_pose.grip_right
+			if i >= 12:
+				assert_true((axe * (Vector3.FORWARD * .54)).z < -.5, key)
+		actor.free()
+
+
+func _check_swing(actor: Player, weapon: String, action: String, running: bool,
+		length: float, minimum: float) -> void:
+	var state := actor.state
+	state.weapons = PackedStringArray([weapon])
+	var spec: WeaponParams = actor.params.weapons[weapon]
+	var attack := spec.light_attack
+	var kind := PlayerState.ATTACK_LIGHT
+	if action == "heavy":
+		kind = PlayerState.ATTACK_HEAVY
+		attack = spec.heavy_attack
+	elif action == "whirlwind_edge":
+		kind = PlayerState.ATTACK_ABILITY
+		for ability in spec.abilities:
+			if ability.id == action:
+				attack = ability
+				state.ability = spec.abilities.find(ability)
+	var velocity := Vector2(0., actor.params.move_speed) if running else Vector2.ZERO
+	var peak := -INF
+	var start := 0.
+	var last := Quaternion.IDENTITY
+	var label := "%s %s %s running=%s" % [actor.body, weapon, action, running]
+	for tick in range(-34, attack.total_ticks()):
+		state.attack_type = kind if tick >= 0 else PlayerState.ATTACK_NONE
+		state.attack_tick = tick
+		var roll := -1.
+		if action == "heavy" and tick < 0:
+			roll = (tick + 34.) / 33.
+		actor._character._last_usec = Time.get_ticks_usec() - 16667
+		actor._animate_body(state, attack if tick >= 0 else null, tick, roll, velocity, 0.)
+		var grip := actor._fighter_pose.grip_right
+		var held := (actor._right_hand.global_transform * grip).orthonormalized()
+		var rotation := held.basis.get_rotation_quaternion()
+		if action == "heavy" and tick >= 0:
+			assert_true(rotation.angle_to(last) < deg_to_rad(55.), label)
+		last = rotation
+		if attack.window_at(tick) < 0:
+			continue
+		var tip := held * (Vector3.FORWARD * length)
+		peak = maxf(peak, -tip.z)
+		if weapon == "spear":
+			if tick == attack.windup_ticks:
+				start = -tip.z
+			assert_true(absf(atan2(held.basis.z.x, held.basis.z.z)) < deg_to_rad(10.), label)
+	assert_true(peak >= minimum, "%s reached %.2f m" % [label, peak])
+	if weapon == "spear":
+		assert_true(peak - start > .34, label)
