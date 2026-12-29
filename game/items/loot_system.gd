@@ -860,7 +860,7 @@ func _receive_inventory(item_data: Array, slots: int, worn: Dictionary) -> void:
 	equipment = Equipment.from_dict(worn)
 	var local := local_player()
 	if local:
-		local.show_ranger_equipment(equipment)
+		local.show_weapon_equipment(equipment)
 	if _panel:
 		_panel.gear_changed(before)
 

@@ -71,10 +71,23 @@ static var _hit_sphere_material: StandardMaterial3D
 const HIT_SPHERE_COLOR := Color(1.0, 0.1, 0.1, 0.65)
 
 
-func setup(p: ProjectileParams) -> void:
+const Arsenal = preload("res://game/player/fighter_arsenal.gd")
+
+
+func setup(p: ProjectileParams, axe_tier := "iron") -> void:
 	_params = p
 	_body = MeshInstance3D.new()
-	_body.mesh = _mesh_for(p)
+	if p.id == "boomerang_axe":
+		var axe := Arsenal.scene(axe_tier, "hatchets").instantiate() as Node3D
+		axe.rotation.z = 0.18
+		axe.position.z = 0.19
+		axe.scale = Vector3.ONE * 1.36
+		_body.add_child(axe)
+	else:
+		_body.mesh = _mesh_for(p)
+	if p.id == "javelin":
+		_body.rotation.z = 1.2
+		_body.scale = Vector3(1.24, 1.24, 1.15)
 	if _is_firebolt(p):
 		# The hand effect faces +Z. Show the same quill along the projectile's -Z.
 		_body.rotation.y = PI
@@ -87,7 +100,7 @@ func setup(p: ProjectileParams) -> void:
 	var wave := p.visual == ProjectileParams.VISUAL_WAVE
 	_halo_size = (HALO_BASE + HALO_PER_LENGTH * p.length) * p.glow
 	_trail_length = p.speed * TRAIL_SECONDS * p.glow
-	if not wave:
+	if not wave and p.id not in ["boomerang_axe", "javelin"]:
 		_halo = MeshInstance3D.new()
 		_halo.mesh = _quad_mesh()
 		_halo.material_override = _halo_material(p)
@@ -116,7 +129,10 @@ func show_at(pos: Vector3, velocity: Vector3) -> void:
 	basis = Basis.looking_at(dir, up)
 	if _params.spin != 0.0:
 		_spin = fmod(_spin + _params.spin * get_process_delta_time(), TAU)
-		_body.rotation = Vector3(0.0, _spin, 0.0)
+		if _params.id == "boomerang_axe":
+			_body.basis = Basis(Vector3.BACK, 0.18) * Basis(Vector3.RIGHT, _spin)
+		else:
+			_body.rotation = Vector3(0.0, _spin, 0.0)
 	_show_glow(pos)
 	_hit_sphere.visible = Player.show_hitboxes and _params.hits
 
@@ -147,6 +163,11 @@ func _add_hit_sphere(p: ProjectileParams) -> void:
 func _show_glow(pos: Vector3) -> void:
 	if _trail == null:
 		return
+	if _params.id in ["javelin", "boomerang_axe"]:
+		# Short, narrow wake so the vane and rotating head remain readable.
+		_trail.scale = Vector3(0.046, 0.046, clampf(_travelled, 0.01, 0.62))
+		_trail.position.z = 0.36 if _params.returns else 0.61
+		return
 	var camera := get_viewport().get_camera_3d()
 	var distance := camera.global_position.distance_to(pos) if camera else 0.0
 	var size := maxf(_halo_size, distance * HALO_MIN_ANGLE * _params.glow)
@@ -164,9 +185,10 @@ static func prewarm_looks() -> Node3D:
 	var root := Node3D.new()
 	var seen := {}
 	for p in ProjectileParams.all_kinds():
-		if seen.has(p.visual):
+		var key := p.id if p.id in ["javelin", "boomerang_axe"] else p.visual
+		if seen.has(key):
 			continue
-		seen[p.visual] = true
+		seen[key] = true
 		var look := ProjectileVisual.new()
 		look.setup(p)
 		look._make_invisible()
@@ -177,6 +199,13 @@ static func prewarm_looks() -> Node3D:
 func _make_invisible() -> void:
 	for child in get_children():
 		var instance := child as MeshInstance3D
+		# The returning axe is a scene under a meshless spin pivot. Never
+		# mutate its shared materials (the same asset is carried in hand).
+		if instance == _body and _params.id in ["boomerang_axe", "javelin"]:
+			instance.transparency = 1.0
+			for part in instance.find_children("*", "MeshInstance3D", true, false):
+				part.transparency = 1.0
+			continue
 		var m := (instance.material_override if instance.material_override
 				else instance.mesh.surface_get_material(0)) as StandardMaterial3D
 		var copy := m.duplicate() as StandardMaterial3D
@@ -191,6 +220,9 @@ static func _is_firebolt(p: ProjectileParams) -> bool:
 static func _mesh_for(p: ProjectileParams) -> Mesh:
 	_check_looks_version()
 	if not _meshes.has(p.id):
+		if p.id == "javelin":
+			_meshes[p.id] = Arsenal.quill()
+			return _meshes[p.id]
 		if _is_firebolt(p):
 			_meshes[p.id] = preload("res://assets/characters/ranger_v19/plume.gd").flight_mesh()
 			return _meshes[p.id]

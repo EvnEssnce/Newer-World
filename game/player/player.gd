@@ -427,8 +427,17 @@ var _drawn_on_floor := true
 @onready var _spear_rest_position: Vector3 = _spear_pivot.position
 @onready var _sword_rest_position: Vector3 = _sword_pivot.position
 var _axe_thrown := false
+const FighterArsenal = preload("fighter_arsenal.gd")
+const FighterPose = preload("fighter_weapon_pose.gd")
+var _arsenal: FighterArsenal
+var _fighter_pose: FighterPose
+
 @onready var _hitbox_debug: MeshInstance3D = $Model/HitboxDebug
 @onready var _name_label: Label3D = $NameLabel
+
+
+func axe_tier() -> String:
+	return _arsenal.axe_tier if _arsenal else "iron"
 
 
 func _ready() -> void:
@@ -496,8 +505,13 @@ func build_weapon_models() -> void:
 		_axe_right_pivot = $Model/RollPivot/AxeRightPivot
 		_axe_left_pivot = $Model/RollPivot/AxeLeftPivot
 		_spear_pivot = $Model/RollPivot/SpearPivot
-	_swap_weapon_model(_sword_pivot, "sword_model")
-	_swap_weapon_model(_shield_pivot, "shield_model")
+	if _character and _character._motion and body in ["fighter_male", "fighter_female"]:
+		_fighter_pose = FighterPose.new(_character.skeleton)
+		_arsenal = FighterArsenal.new([_sword_pivot, _shield_pivot, _spear_pivot,
+				_axe_right_pivot, _axe_left_pivot])
+	else:
+		_swap_weapon_model(_sword_pivot, "sword_model")
+		_swap_weapon_model(_shield_pivot, "shield_model")
 	_build_halberd_greataxe()
 	_build_hammer_model()
 	_build_assassin_models()
@@ -688,15 +702,18 @@ func server_process_inputs(max_per_tick: int, delta: float) -> void:
 
 ## The inventory payload is private to this client. Other bodies use the base
 ## art for the weapon type in their public loadout.
-func show_ranger_equipment(worn: Equipment) -> void:
-	if _character == null or _character.ranger_pose == null:
+func show_weapon_equipment(worn: Equipment) -> void:
+	if _character == null or (not _arsenal and not _character.ranger_pose):
 		return
 	var ids := []
 	for slot in ["weapon_1", "weapon_2"]:
 		var item := worn.get_item(slot)
 		if item:
 			ids.append(item.item_id)
-	_character.ranger_pose.equipped = ids
+	if _arsenal:
+		_arsenal.equip(ids)
+	else:
+		_character.ranger_pose.equipped = ids
 
 
 ## Server: this player's snapshot entry for its own client (everything
@@ -1423,11 +1440,23 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 		_stand_anim = _drawn_gather if view.gather_anim == 0 and _drawn_gathering else 0
 		_stand_since = now
 	_drawn_gather = view.gather_anim
-	var pick := PlayerAnimation.pick(view, attack, attack_tick, dodge_progress, ground_velocity,
+	var ability := attack as AbilityParams
+	var action := ability.id if ability else ""
+	if not ability and view.attack_type == PlayerState.ATTACK_LIGHT and attack:
+		action = "light"
+	elif not attack and view.blocking:
+		action = "guard"
+	# Spear light and Perforate drive the arms from hit windows. Keep locomotion
+	# underneath instead of layering the shared stab on the same joints.
+	var thrust := (_fighter_pose != null and view.weapon(params).model == "spear"
+			and action in ["perforate", "light"])
+	var poke_age := (now - _poke_at) / 1000.0 if _poke_at >= 0 else -1.0
+	var pick := PlayerAnimation.pick(view, null if thrust else attack,
+			-1.0 if thrust else attack_tick, dodge_progress, ground_velocity,
 			vertical_speed, -1.0 if view.on_floor else (now - _air_since) / 1000.0,
 			(now - _dead_since) / 1000.0, (now - _stagger_since) / 1000.0, _rebirth_rise(view),
 			timing, _attack_on_move, (now - _gather_since) / 1000.0,
-			(now - _poke_at) / 1000.0 if _poke_at >= 0 else -1.0,
+			poke_age,
 			_stand_anim, (now - _stand_since) / 1000.0)
 	if not pick.standing_up:
 		_stand_anim = 0  # over, or cut short (moving, blocking, an attack...)
@@ -1435,14 +1464,35 @@ func _animate_body(view: PlayerState, attack: AttackParams, attack_tick: float,
 	_character.contact = view.on_floor and not view.dead
 	if _character.ranger_pose != null:
 		_character.ranger_pose.prepare(view.weapon(params).model, attack, attack_tick)
-	_character.show_pick(pick, pick.blend_from(_character.clip, timing, _drawn_gathering),
-			timing.upper_blend, view.weapon(params).model)
+	var blend := pick.blend_from(_character.clip, timing, _drawn_gathering)
+	_character.show_pick(pick, blend, timing.upper_blend, view.weapon(params).model)
 	_drawn_gathering = pick.gathering
 	_hold_handle(view, pick, timing)
 	# A dive pitches the whole body forward about its middle (Diving Strike),
 	# the weapons pointing ahead of the head.
 	_roll_pivot.rotation.x = -deg_to_rad(pick.pitch) + _launch_tilt(view, staggered, now)
 	_dive_lead = clampf(pick.pitch / timing.dive_pitch, 0.0, 1.0) if timing.dive_pitch > 0.0 else 0.0
+	if _fighter_pose:
+		if view.dead or pick.gathering or pick.standing_up:
+			action = "skip"
+		elif staggered:
+			action = "stagger"
+		elif action == "diving_strike" and pick.clip == PlayerAnimation.DIVE_STRIKE:
+			_roll_pivot.rotation.x = _fighter_pose.dive_pitch(ability, attack_tick,
+					FighterPose.progress(attack, attack_tick))
+		# Ease cosmetic height and pitch together on interruption. Keep
+		# the weapon floor in the same frame as the visible actor.
+		var dive := _fighter_pose.dive_transform(action == "diving_strike",
+				_model.position.y - _draw_offset.y, _roll_pivot.rotation.x, _character._delta)
+		_model.position.y = _draw_offset.y + dive.x
+		_roll_pivot.rotation.x = dive.y
+		var height := dive.x
+		if action == "vault" and not view.on_floor:
+			height = maxf(height, _model.global_position.y - _takeoff_y)
+		var frame := Transform3D(Basis(Vector3.UP, PI), Vector3.UP * height)
+		frame = frame * _roll_pivot.transform * _character.transform * _character._model.transform
+		_fighter_pose.apply(_character, view.weapon(params).model, action, attack, attack_tick,
+				dodge_progress, poke_age, frame * _character.skeleton.transform, vertical_speed, blend)
 	_right_hand.transform = _character.hand_transform(true)
 	_left_hand.transform = _character.hand_transform(false)
 	# Weapons are put away while a gathering pose (or the recall kneel) plays;
@@ -1521,6 +1571,12 @@ func _launch_tilt(view: PlayerState, moved: bool, now: int) -> float:
 func _hold_weapons(plant := 0.0, lead := 0.0) -> void:
 	for pivot in _grips:
 		pivot.transform = _grips[pivot]
+	if _fighter_pose and (_spear_pivot.visible or _sword_pivot.visible or _axe_left_pivot.visible):
+		if _spear_pivot.visible:
+			_spear_pivot.transform = _fighter_pose.grip_right
+		elif _sword_pivot.visible:
+			_sword_pivot.transform = _fighter_pose.grip_right
+		return
 	var timing := PlayerAnimation.tuned()
 	var ahead := -_model.global_transform.basis.z
 	var both := _character.two_hand_weight()
