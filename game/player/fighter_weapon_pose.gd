@@ -159,10 +159,11 @@ func apply(
 				var speed := 23. if family == 2 or hand == 16 else 33.
 				if action == "roll":
 					speed = 22.
-				elif hand == 39 and action in ["light", "heavy", "whirlwind_edge"]:
+				elif (hand == 39 and action in ["light", "heavy", "whirlwind_edge",
+						"opening_strike", "frenzy", "crashing_leap"]):
 					# Ease into the cut without a catch-up snap after a roll.
 					# The spinning cut has a shorter forward arc at the hit.
-					var peak := 64. if action == "whirlwind_edge" else 45.
+					var peak := 64. if action in ["whirlwind_edge", "opening_strike"] else 45.
 					speed = minf(peak, speed * maxf(1., tick - 2.))
 				basis = _limit_turn(_wrists[hand], basis, speed * delta)
 				b._motion.turn(hand, frame.inverse() * basis)

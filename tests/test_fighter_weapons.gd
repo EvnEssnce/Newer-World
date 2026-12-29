@@ -217,6 +217,9 @@ func test_weapon_reach_during_hit_windows() -> void:
 		for running in [false, true]:
 			_check_swing(actor, "broadsword", "light", running, 1.05, 1.35)
 			_check_swing(actor, "broadsword", "whirlwind_edge", running, 1.05, 1.30)
+			_check_swing(actor, "broadsword", "opening_strike", running, 1.05, 1.05)
+			_check_swing(actor, "dual_axes", "frenzy", running, .54, .95)
+			_check_swing(actor, "dual_axes", "crashing_leap", running, .54, .91)
 			_check_swing(actor, "dual_axes", "light", running, .54, .98)
 			_check_swing(actor, "dual_axes", "heavy", running, .54, .50)
 			_check_swing(actor, "spear", "light", running, 2.055, 2.65)
@@ -244,16 +247,19 @@ func _check_swing(actor: Player, weapon: String, action: String, running: bool,
 	if action == "heavy":
 		kind = PlayerState.ATTACK_HEAVY
 		attack = spec.heavy_attack
-	elif action == "whirlwind_edge":
+	elif action != "light":
 		kind = PlayerState.ATTACK_ABILITY
 		for ability in spec.abilities:
 			if ability.id == action:
 				attack = ability
 				state.ability = spec.abilities.find(ability)
+				break
+		assert_true(attack != spec.light_attack, "Missing ability " + action)
 	var velocity := Vector2(0., actor.params.move_speed) if running else Vector2.ZERO
 	var peak := -INF
 	var start := 0.
 	var last := Quaternion.IDENTITY
+	var arc := 0.
 	var label := "%s %s %s running=%s" % [actor.body, weapon, action, running]
 	for tick in range(-34, attack.total_ticks()):
 		state.attack_type = kind if tick >= 0 else PlayerState.ATTACK_NONE
@@ -268,6 +274,9 @@ func _check_swing(actor: Player, weapon: String, action: String, running: bool,
 		var rotation := held.basis.get_rotation_quaternion()
 		if action == "heavy" and tick >= 0:
 			assert_true(rotation.angle_to(last) < deg_to_rad(55.), label)
+		# Count the return between chops, but exclude windup and recovery.
+		if action == "frenzy" and tick >= attack.windup_ticks and tick < attack.recovery_start_tick():
+			arc += (last * Vector3.FORWARD).angle_to(rotation * Vector3.FORWARD)
 		last = rotation
 		if attack.window_at(tick) < 0:
 			continue
@@ -277,6 +286,8 @@ func _check_swing(actor: Player, weapon: String, action: String, running: bool,
 			if tick == attack.windup_ticks:
 				start = -tip.z
 			assert_true(absf(atan2(held.basis.z.x, held.basis.z.z)) < deg_to_rad(10.), label)
+	if action == "frenzy":
+		assert_true(rad_to_deg(arc) >= 700., "%s swung %.1f degrees" % [label, rad_to_deg(arc)])
 	assert_true(peak >= minimum, "%s reached %.2f m" % [label, peak])
 	if weapon == "spear":
 		assert_true(peak - start > .34, label)

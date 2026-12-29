@@ -88,6 +88,8 @@ Rule from the brief: **don't start an item until the one before it works** (buil
 tested and playtested). Each sub-item is roughly one session with one testable goal.
 (Session log entries before session 44 use the old step letters A–G.)
 
+**PR 29 ability reach (Dec 29).** Applied Claude's remaining wrist correction for Opening Strike, Frenzy and Crashing Leap. The hit-window regression checks both bodies at rest and running. It measures tip reach and, for Frenzy, the sweep of the shaft across four chops. Combat timing is unchanged.
+
 **PR 29 swing revision (Dec 29).** Adapted Claude's reach patch on top of `8628ffd`. The attacking wrist now turns faster during strikes with a separate ceiling for Whirlwind Edge. The spear light extends through the hit along the player's heading. The right hatchet guards forward, and defensive casts carry the sword outside the shield. No changes to simulation timing or damage.
 
 **PR 29 revision (Dec 29).** Claude's login patch restores worn weapons on the first local spawn for Fighters and Rangers. The world preloads all 12 Fighter scenes. Fighter wrist corrections now limit rotation, spear rolls carry across the chest, and interrupted thrusts blend grip and arms together. The spear light uses its hit window. Interrupted Diving Strike keeps cosmetic height and pitch continuous. Remote weapon tiers are still out of scope.
@@ -694,6 +696,8 @@ Milestone 3, gathering and crafting (45–48); Milestone 5, persistence (49–51
 ## 4. Outstanding work
 
 ### Needs a hand playtest
+
+**PR 29 playtest (Dec 29).** On both Fighters compare Opening Strike to the displayed hits, watch all four Frenzy chops and check the Crashing Leap landing. The three-tier replay still flagged one frame of sword contact with a wing per tier on the running male at Opening Strike tick 31. Check it from behind and from the side.
 
 **PR 29 swing recheck (Dec 29).** Try sword light, Whirlwind Edge, hatchet light, roll into hatchet heavy and moving spear light on both rigs. Compare contact timing to the hit display. Hold guard for a full stride then release. Review brief hatchet proximity on release and wing contact flags on Whirlwind Edge, left hatchet light, Pyre Heart and Shield Wall. No sword/shield contacts in the new sampled heavy, Shield Wall, Pyre Heart or roll into stagger.
 
@@ -3536,6 +3540,7 @@ Full entries: sessions 1–28 in `git show 5cc5148:PROGRESS.md`, 29–43 in
 | Astra | 2026-12-27 | Integrated Fighter Weapons v1.4 for review. 2,300 tests passed plus standard, party and Ranger smoke (Ranger retry after a no-kill run). No wing, paired weapon or floor flags in 2,484 focused spear samples. See section 4 for remaining checks from the broader sweep. |
 | Astra | 2026-12-29 | PR 29 review fixes over 23377e5. Verified pre-spawn equipment on all four bodies and checked both Fighters at 60 fps across three tiers. 2,303 unit tests and standard, party and Ranger smoke passed. Manual recheck pending. |
 | Astra | 2026-12-29 | PR 29 swing revision. New regression measures reach in the active window, running spear aim, roll into heavy and guarded axe clearance. 2,304 tests passed plus standard, party and Ranger smoke. Three-tier scan and manual checks in section 4. |
+| Astra | 2026-12-29 | PR 29 ability reach over bc2e678. Opening Strike and Frenzy checks failed before the patch on both bodies and passed after. 2,304 tests and standard, party and Ranger smoke passed. Awaiting Evan playtest. |
 
 ## 7. Costs
 
